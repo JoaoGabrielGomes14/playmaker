@@ -1,18 +1,13 @@
 # Design
-- Use local HTML, SVG and JS in Edge app mode and Android WebView for identical touch geometry and offline playback. Two separate native renderers would risk drift.
+- Flutter AOT for Linux, Windows and Android replaces the browser shells by user request. Use Dart models, CustomPainter, one animation clock and native local files. Keep the web app only until feature parity.
 - Store versioned JSON with ordered slides, stable object IDs, positions in metres, ball owner, action anchors, target IDs and speed. Export one play per file instead of requiring a server or login.
 - Interpolate cubic Hermite splines through taps and resample by accumulated distance for zigzags and playback. Equal time per segment causes speed changes.
 - Use one normalized transition clock and build all player routes before resolving ball flights. A moving passer releases partway through and a receiver is sampled at catch time, avoiding stale coordinates.
 - [FIBA Rule 2](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2024-v10a.pdf#page=6) governs the 28 × 15 m floor and 5 cm lines. [WABC glossary](https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf#page=15) uses dotted pass and shot arrows, zigzag dribbles and crossed handoffs. Combine x numbers and direction with the requested colored markers and arms, and show a small ball for possession.
-- git init failed on the protected empty .git, so use .history as Git directory here. No prior history existed. DNS failed for npm. Android SDK, JDK compiler and NSIS are absent, so prefer offline packaging.
 - Uniform Catmull–Rom failed the clustered-knot speed test. Switched to chord-scaled Hermite tangents with an arc-length table.
 - Preload six editable examples in a new library to teach diagramming. Save synchronously on completed edits and import into a fresh ID so transfers cannot overwrite existing plays.
-- Pointer events in court coordinates support mouse and touch. Desktop uses a dock and narrow screens a compact tool strip. Chromium failed on sandbox socket shutdown, escalation rejected, Firefox crashed and WebKitGTK lacked a display.
-- Build a per-user Windows .cmd installer with PowerShell, Start menu and desktop shortcuts to a dedicated Edge app profile. It avoids admin rights and distributing a browser. The profile remains intact on upgrade.
-- Android uses an offline WebView activity, synchronous private preferences and the system document picker. The SDK was unavailable so a narrow DEX and binary manifest writer packages it locally. Verify on an emulator before release. Preserve .signing outside Git for upgrades.
-- Review against the Dalvik instruction table caught primitive iput on two reference fields. Changed both to iput-object and added an opcode walk to the package tests.
 - If a coach reorders or manually changes slides, join paths to the new positions and reserve the last quarter for a possession change only when needed. Abrupt cuts previously risked jumps.
-- Offline Firefox with a disposable HOME and profile and crash reporting disabled successfully produced screenshots. They revealed cut-off actions, rotated full-court numbers and overlap in phone landscape. Use two rows on portrait phones and a fixed controls area on landscape phones.
-- Verified export and restart with a real Firefox download and imported its bytes through a file input in a second profile. Store unfinished point sequences per slide and recover them on open.
 - [2026 line changes](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-rule-changes-v1-1-en.pdf#page=6) allow flexible line colors. Retain one per court. Bench marks start at the baselines and 5 m either side of centre, cropped to the displayed margin.
 - Straight mode now bypasses intermediate points, preserving them for switching back to curves. The earlier polyline mode left corners.
+- Imported the prior history into the real .git with permission. The sandbox hides .git, so request approval for Git commands. The old offline SDK workaround is retired.
+- Use Flutter 3.50.4, JDK 21, Android API 36, rpmbuild and a Windows runner with Inno Setup. Android CLI 24 changed sdkmanager, so use official 19.0 for interactive license review. Set FLUTTER_SUPPRESS_ANALYTICS=true to avoid read-only telemetry writes.

@@ -81,3 +81,70 @@ BEFORE YOU SAY IT IS DONE
 - Go through SPEC.md one requirement at a time and confirm each is actually implemented.
 
 At the end, tell me how to install it on Windows and Android, the main decisions you made, and honestly what you could not test or what is unfinished.
+
+REVISED REQUIREMENTS — These take precedence over the original request above.
+
+Rebuild Playmaker as a real native app for Fedora, Windows and Android, with a new interface based on my existing app Alcove.
+
+Alcove's source code is at: [PUT THE PATH TO ALCOVE HERE]
+
+Read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md first. My requirements have changed, and this message takes priority over anything in those files that conflicts with it. Before coding, update SPEC.md with the new requirements, record the change of stack in DECISIONS.md, and set every item in PROGRESS.md back to unverified, because the new app must be tested from scratch.
+
+Think thoroughly, make no mistakes, and don't stop to ask me questions unless you are truly blocked.
+
+NATIVE APP
+- Use Flutter, with release builds compiled ahead of time to native machine code.
+- The final app must contain no HTML, JavaScript, WebView, Electron, Tauri, browser window, local web server or Python. This applies to all three platforms.
+- It must work fully offline. It must never need Wi-Fi, an account or a server.
+- Fedora KDE: an installable package that adds the app to the application launcher and opens it in its own window.
+- Windows: a proper installer that installs a real executable. It must not depend on Edge or any other browser.
+- Android: a signed release APK for phones and tablets.
+- It must start quickly, and drawing, dragging and animation must stay smooth, including on a mid-range Android phone.
+
+TOOLCHAIN
+Check first that you have network access and can get the Flutter and Android SDKs. If something is missing, install it or request the permission you need. If you are still blocked, stop and tell me exactly what to run or enable. Do not work around a missing tool by switching to web technology, another stack or a homemade package builder.
+
+A Windows build of a Flutter app needs a Windows machine, so set up GitHub Actions to build the Windows installer. If you cannot push or run the workflow yourself, give me the exact steps. Never describe a build as working if it has not run.
+
+WHAT TO KEEP
+The current web version is a reference for behavior, not code to wrap or embed. Keep what it got right: the FIBA court research, the diagram symbols, the animation rules, the example plays and the test cases. Reimplement them natively. Every requirement in SPEC.md still applies unless this message changes it.
+
+The most important one is still the animation: everyone moving between two slides starts together and arrives together, each at a constant speed that matches the length of their path.
+
+Once the native version covers everything the web version did, remove the web version and its build scripts from the project. It will remain in the git history.
+
+INTERFACE
+Playmaker must look and feel like it belongs to the same family as Alcove.
+- Before designing anything, study Alcove's source code. If it can be run, run it and look at its real screens. Do not modify Alcove.
+- Work out its visual language: colors, typography, spacing, corner shapes, surfaces, icons, buttons, menus, dialogs, animations, and light or dark themes. Write a short summary in DECISIONS.md.
+- Apply that language to every screen of Playmaker: the menu of plays, the editor, the slides, the playback controls and all dialogs.
+- Match the style, not the layout. Playmaker is a drawing tool, so the court should be the center of the editor, with tools easy to reach.
+- Design properly for each device: mouse and keyboard on a computer, fingers on a phone or tablet.
+- The court, players and lines must stay easy to read. Clarity comes before decoration.
+
+SHOW ME THE RESULT
+- As soon as the menu and editor have their real design, take screenshots of the actual running app, place them next to Alcove's in a comparison, show them to me, and continue working.
+- Look at every screenshot yourself and fix anything that is ugly, cramped, inconsistent or unlike Alcove.
+- At the end, show me final screenshots of the main screens at desktop, tablet and phone sizes.
+
+WORKING METHOD
+Follow the session rules in AGENTS.md: one piece at a time, test it, update PROGRESS.md and commit. Update AGENTS.md with the new commands and remove what is outdated. Commit to the real git repository. If .git is read-only, request permission instead of creating a separate history.
+
+BEFORE YOU SAY IT IS DONE
+- Build the release version for Fedora, install it, open it from the launcher and use it.
+- Build the release APK. Test it on an Android emulator or connected device if possible, including closing the app from the background and reopening it without losing work.
+- Run the Windows build and confirm it produces an installer.
+- Rerun the animation timing tests against the native code: simultaneous start and arrival, speed proportional to path length, and even speed along curves.
+- Test saving, reopening, and moving a play between devices.
+- Confirm that no web technology is left in any of the packages.
+- Go through SPEC.md one requirement at a time and confirm each is actually implemented.
+
+At the end, tell me how to install and run it on Fedora, Windows and Android, and state honestly what you could not test or what is unfinished.
+
+TOOLCHAIN FOLLOW-UP
+
+The environment is ready. Flutter is in ~/development/flutter, Java 21 is in ~/development/jdk-21 and Flutter is configured to use it, the Linux build tools are installed, network access is on, and you can now ask me for permissions.
+
+Verify this first. Then install the Android command-line tools, SDK and an emulator in ~/Android/Sdk, without Android Studio. Set JAVA_HOME to ~/development/jdk-21 when running the Android tools. When the Android licenses need accepting, give me the command to run myself. For .git writes, request my approval.
+
+Then continue with the full native rebuild exactly as I described, starting with the SPEC.md updates. Do not stop again unless you are truly blocked.
