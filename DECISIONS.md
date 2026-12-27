@@ -10,3 +10,4 @@
 - Pointer events in court coordinates support mouse and touch. Desktop uses a dock and narrow screens a scrolling tool strip. Chromium failed on sandbox socket shutdown, escalation rejected, Firefox crashed and WebKitGTK lacked a display. Use isolated JS contexts and render SVG independently pending browser tests.
 - Build a per-user Windows .cmd installer with PowerShell, Start menu and desktop shortcuts to a dedicated Edge app profile. It avoids admin rights and distributing a browser. The profile remains intact on upgrade.
 - Android uses an offline WebView activity, synchronous private preferences and the system document picker. The SDK was unavailable so a narrow DEX and binary manifest writer packages it locally. Verify on an emulator before release. Preserve .signing outside Git for upgrades.
+- Review against the Dalvik instruction table caught primitive iput on two reference fields. Changed both to iput-object and added an opcode walk to the package tests.

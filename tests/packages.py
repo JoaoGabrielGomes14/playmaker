@@ -54,3 +54,21 @@ with ZipFile(path) as z:
         i+=size
     assert i==len(xml)
 print('Signature, package digest, DEX checksum, map and manifest chunks passed')
+code=next(s for s in sections if s[0]==0x2001)
+addr=code[-1]
+writes=0
+for i in range(code[2]):
+    addr=(addr+3)&~3
+    count=u(dex,addr+12)
+    start=addr+16
+    end=start+2*count
+    pc=start
+    while pc<end:
+        op=dex[pc]
+        assert op in [10,12,13,14,15,17,19,26,34,50,51,84,91,110,111,112,113,114],hex(op)
+        if op==91:writes+=1
+        if op==0x33:assert dex[pc+1]==0x0a
+        pc+=6 if op>=110 else 4 if op>=19 else 2
+    assert pc==end
+    addr=end
+assert writes==2

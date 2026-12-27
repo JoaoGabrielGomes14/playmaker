@@ -22,7 +22,7 @@ VIRTUAL,SUPER,DIRECT,INTERFACE=0x6e,0x6f,0x70,0x72
 def activity():
     d=Dex(MAIN,ACT)
     call,emit,string=d.call,d.emit,d.string
-    def put(r,obj,f):emit(0x59+r*256+obj*4096,('f',f))
+    def put(r,obj,f):emit(0x5b+r*256+obj*4096,('f',f))
     def get(r,obj,f):emit(0x54+r*256+obj*4096,('f',f))
     def const(r,n):emit(0x13+r*256,n&65535)
     def js():
