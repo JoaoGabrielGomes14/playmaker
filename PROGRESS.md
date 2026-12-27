@@ -17,7 +17,7 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Alcove styling compared with its real library, light and dark, desktop, tablet, phone, landscape
 - [x] Signed release APK on phone and tablet emulators, process death and reopen
 - [x] RPM built, unpacked and run through its launcher entry in an isolated session
-- [ ] RPM installed system-wide (needs the user's sudo)
+- [x] RPM installed system-wide by the user (2.1.0)
 - [ ] Smoothness on a real Redmi Note 12 Pro+ 5G. Emulator: about 0.6 ms to build a playback frame, 0.3 ms while dragging; GPU time not measurable there
 
 # Arms, floors, video and 3D (branch animate-3d)
@@ -34,7 +34,7 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Version 2.1.0 RPM (run unpacked) and APK in dist/native. Data written by the real 2.0 app opens unchanged
 - [ ] Windows: Build-Windows.cmd checked for syntax only. NOTHING has run on Windows yet
 
-# Technique revision on ChatGPT only (local commits, no merge or PR)
+# Technique revision (branch ChatGPT, merged)
 - [x] Linux app, baseline footage and 38 tests before edits
 - [x] Research, test and inspect frame sequences from two angles per movement
 - [x] Screen approach, angle, stop, wide plant and hold
@@ -52,19 +52,15 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] 15 MP4s decoded, including 5v5. RPM run unpacked. Signed APK installed and run on Playmaker_pixel_4
 - [ ] Current build on mid-range Android hardware
 
-## For review
-- Local ChatGPT only. Review lib/model.dart for shared routes, contacts and timing, lib/acting.dart for footwork and poses, lib/arena.dart for shapes. lib/editor.dart and lib/court.dart handle options and diagrams.
-- In Select, right-click or long-press a pass, inside shot or defender. Each defender’s setting applies throughout the play. Older files use ordinary passes, jump shots and steady arms.
-- tool/review.dart generates drills and close-ups. Local dist/technique holds frames and 30 fps H.264 samples including five-3d.mp4. dist/native holds the APK and RPM with the existing version. Generated artifacts stay ignored.
-- Inspect fast cuts and crowded transfers. No collision solver. A distant handoff becomes a short toss, overlapping routes can clip and compressed timing can rush plants or hand contact. Screen targets are inferred. The renderer flagged overlapping projected shadows during one export.
-- Final emulator playback with 11 players averaged 60 fps in three 127-frame samples. Real Redmi, Windows, on-device MP4 export in this revision and system RPM installation remain untested.
-Next: Claude reviews ChatGPT. Check crowded plays and the exports on the Redmi.
+- [x] Reviewed and merged into main as 2.2.0. 60 tests, invented plays now include every option. RPM run unpacked, APK updated an older install, 60 fps with 11 players on the emulator, 3D MP4 made on both
+- [x] Fixed in review: knees flipping on turns, hands chasing a flying ball, rushed handoffs, hips dropping on impossible speeds, a layup out of range moving a hand-placed player
+
+Known limits: no collision solver, so crowded players and screens can overlap. A distant handoff becomes a short toss. Several ball actions in one short slide still look rushed. Screen targets are inferred.
 
 # Language and About
 - [x] Persistent Language page, European Portuguese, Simplified Chinese, German, Russian
 - [x] Localized library, editor, playback and sharing, About last with author and GitHub
 
-## For review
-- `lib/language.dart` contains the offline translations. `main.dart` sets the locale and adds the two settings entries. `storage.dart` keeps the choice on this device. English remains the default. Error messages and play content stay unchanged.
-- Analyzer clean, 58 tests passed including switching, persistence and phone layouts. Checked all four languages on Linux. RPM and APK built in `dist/native`, screenshots in `dist/native/languages`.
-- Native speakers should review coaching terminology. No physical phone or Windows checks for this change.
+- [ ] Native speakers should review coaching terms. Error messages stay in English
+
+Next: the user runs Build-Windows.cmd on a Windows PC, then fix what it finds and test video and 3D there. Try the APK on the Redmi, above all crowded plays, video and speed.
