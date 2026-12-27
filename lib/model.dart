@@ -166,6 +166,14 @@ class Play {
     return p;
   }
   factory Play.decode(String text) => Play.parse(jsonDecode(text));
+  // A shared file holds one play, or a list when a whole playbook moves.
+  static List<Play> decodeAll(String text) {
+    final data = jsonDecode(text);
+    if (data is! List) return [Play.parse(data)];
+    if (data.isEmpty) throw const FormatException('Empty playbook');
+    return [for (final j in data) Play.parse(j)];
+  }
+
   Json toJson() => {
     'version': 1,
     'name': name,
@@ -178,6 +186,26 @@ class Play {
     'changed': changed,
     'slides': slides.map((s) => s.toJson()).toList(),
   };
+  // Someone added late still belongs on the slides that follow.
+  void place(int index, Piece p) {
+    for (final s in slides.skip(index)) {
+      s.items.add(Piece.parse(p.toJson()));
+    }
+  }
+
+  void remove(int index, String id) {
+    for (final s in slides.skip(index)) {
+      final p = s.find(id);
+      if (p == null) continue;
+      s.items.remove(p);
+      s.lines.removeWhere((l) => l.from == id || l.to == id);
+      if (s.owner == id) {
+        s.owner = null;
+        s.loose = grip(p.pos);
+      }
+    }
+  }
+
   // Carry the consequences of earlier edits through inherited positions.
   void propagate(int index) {
     for (int i = index; i < slides.length - 1; i++) {
@@ -186,8 +214,10 @@ class Play {
         final source = end.find(p.id);
         if (source != null &&
             (!p.manual ||
-                s.lines.any((l) => l.from == p.id && !flight(l.kind))))
+                s.lines.any((l) => l.from == p.id && !flight(l.kind)))) {
           p.pos = source.pos;
+          p.manual = false;
+        }
       }
       if (!n.manualBall) {
         n.owner = n.find(end.owner)?.id;

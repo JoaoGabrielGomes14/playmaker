@@ -68,9 +68,12 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   late Play p = widget.play;
   final history = <Snapshot>[], future = <Snapshot>[];
   final strip = ScrollController();
+  final keys = FocusNode(debugLabel: 'court');
+  final moved = ValueNotifier(0);
   int index = 0, handle = -1;
+  int? finger;
   String tool = 'Select';
-  bool straight = false;
+  bool straight = false, turning = false, dragging = false;
   Object? selected;
   Snapshot? beforeDrag;
   Offset? origin, grab;
@@ -88,6 +91,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     strip.dispose();
+    keys.dispose();
+    moved.dispose();
     super.dispose();
   }
 
@@ -149,10 +154,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   }
 
   void choose(String kind) {
-    if (s.draft != null) {
-      s.draft = null;
-      save();
-    }
+    if (s.draft != null) edit(() => s.draft = null);
     setState(() {
       selected = null;
       tool = kind;
@@ -165,9 +167,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     if (obj == null) return;
     edit(() {
       if (obj is Piece) {
-        s.items.remove(obj);
-        s.lines.removeWhere((l) => l.from == obj.id || l.to == obj.id);
-        if (s.owner == obj.id) s.owner = null;
+        p.remove(index, obj.id);
       } else if (obj is Line) {
         s.lines.remove(obj);
       } else {
@@ -210,14 +210,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       return null;
     }
 
-    final source = who(l.points.first);
-    if (flight(l.kind) &&
-        plan.finalOwner != null &&
-        source != null &&
-        plan.finalOwner != source) {
-      context.message('Start from the player with the ball.');
-      return;
-    }
+    final source = l.from ?? who(l.points.first);
     edit(() {
       l.from = source;
       if (flight(l.kind)) {
@@ -225,7 +218,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         if (l.kind == 'Shot') {
           l.points.last = Offset(7.5, l.points.last.dy > 14 ? 26.425 : 1.575);
         } else {
-          l.to = who(l.points.last);
+          final to = who(l.points.last);
+          l.to = to == l.from ? null : to;
         }
       }
       if ((l.kind == 'Dribble' || flight(l.kind)) &&
@@ -240,15 +234,64 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     }, sync: true);
   }
 
+  // Lines begin at a player, or where that player's earlier line ends.
+  bool begin(Offset q, double radius) {
+    final plan = TransitionPlan(s),
+        needsBall = tool == 'Dribble' || flight(tool);
+    final spot = plan.ball(1), free = plan.finalOwner == null && spot != null;
+    if (flight(tool) && free && (spot - q).distance < radius) {
+      s.draft = Line(tool, [spot], straight: straight);
+      return true;
+    }
+    String? id;
+    if (needsBall) {
+      final o = s.find(plan.finalOwner);
+      if (o != null &&
+          ((o.pos - q).distance < radius ||
+              (plan.tracks[o.id]!.at(1) - q).distance < radius))
+        id = o.id;
+    }
+    id ??= near(q, playersOnly: true, radius: radius)?.id;
+    if (id == null) {
+      var best = radius;
+      for (final item in s.items.where((p) => player(p.kind))) {
+        final d = (plan.tracks[item.id]!.at(1) - q).distance;
+        if (d < best) {
+          best = d;
+          id = item.id;
+        }
+      }
+    }
+    if (id == null) {
+      context.message('Start on a player.');
+      return false;
+    }
+    if (needsBall && (free || (plan.finalOwner ?? id) != id)) {
+      context.message('Start from the player with the ball.');
+      return false;
+    }
+    s.draft = Line(
+      tool,
+      [plan.tracks[id]!.at(1)],
+      from: id,
+      straight: straight,
+    );
+    return true;
+  }
+
   void down(Offset q, CourtView v) {
-    if (beforeDrag != null) return;
+    keys.requestFocus();
     q = clamp(q);
     final radius = math.max(.68, math.min(1.1, 17 / v.scale));
     final hit = near(q, radius: radius);
     if (actions.contains(tool)) {
-      edit(() {
-        (s.draft ??= Line(tool, [], straight: straight)).points.add(q);
-      });
+      if (s.draft == null) {
+        final before = snapshot();
+        if (begin(q, radius)) record(before);
+        return;
+      }
+      if ((s.draft!.points.last - q).distance < .15) return;
+      edit(() => s.draft!.points.add(q));
       if (straight && s.draft!.points.length == 2) finish();
       return;
     }
@@ -259,7 +302,9 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           s.loose = s.owner == null ? q : null;
           s.manualBall = true;
         } else {
-          final used = s.items
+          final used = p.slides
+              .skip(index)
+              .expand((s) => s.items)
               .where((p) => p.kind == tool)
               .map((p) => p.number)
               .toSet();
@@ -267,13 +312,23 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           while (used.contains('$n')) {
             n++;
           }
-          s.items.add(Piece(tool, q, number: '$n'));
+          p.place(index, Piece(tool, q, number: '$n'));
         }
       }, sync: true);
       return;
     }
     final plan = TransitionPlan(s);
     handle = -1;
+    turning = dragging = false;
+    origin = null;
+    if (selected case final Piece d
+        when d.kind == 'Defense' &&
+            (facing(d) - q).distance < radius * .7 &&
+            (d.pos - q).distance > .6) {
+      turning = true;
+      beforeDrag = snapshot();
+      return;
+    }
     if (selected case final Line l) {
       final route = plan.paths[l]!;
       var best = radius * .83;
@@ -316,8 +371,20 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  void move(Offset q) {
+  void move(Offset q, double slop) {
     if (beforeDrag == null) return;
+    if (turning) {
+      final d = q - (selected as Piece).pos;
+      if (d.distance > .2) {
+        final a = math.atan2(d.dx, -d.dy) * 180 / math.pi;
+        (selected as Piece).angle = (a / 5).round() * 5 % 360;
+        moved.value++;
+      }
+      return;
+    }
+    // A tap that trembles is still a tap.
+    if (!dragging && (q - grab!).distance < slop) return;
+    dragging = true;
     final pos = clamp(origin! + (q - grab!));
     final obj = selected;
     if (obj is Piece) {
@@ -333,13 +400,14 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       if (handle == 0) obj.from = dest;
       if (handle == obj.points.length - 1 && flight(obj.kind)) obj.to = dest;
     }
-    setState(() {});
+    moved.value++;
   }
 
   void endDrag() {
     final before = beforeDrag;
     if (before == null) return;
     beforeDrag = null;
+    finger = null;
     if (snapshot() == before) return;
     if (selected == 'ball') {
       final hit = near(s.loose!, playersOnly: true);
@@ -351,6 +419,12 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     }
     p.propagate(index);
     record(before);
+  }
+
+  void lift(int pointer) {
+    if (pointer != finger) return;
+    finger = null;
+    endDrag();
   }
 
   Future<void> changeDetails(bool slide) async {
@@ -425,6 +499,16 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     });
   }
 
+  void reorder(int from, int to) {
+    if (from == to) return;
+    edit(() {
+      final open = s;
+      p.slides.insert(to, p.slides.removeAt(from));
+      index = p.slides.indexOf(open);
+      resume();
+    });
+  }
+
   void court() {
     if (p.full &&
         p.slides.any(
@@ -435,7 +519,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             ?s.loose,
           ].any((q) => q.dy > 14),
         )) {
-      context.message('Move all objects and paths into the upper half first.');
+      context.message('Move everyone into the upper half first.');
       return;
     }
     edit(() => p.full = !p.full);
@@ -581,6 +665,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
               key: ValueKey(obj.id),
               initialValue: obj.number,
               keyboardType: TextInputType.number,
+              onTapOutside: (_) => keys.requestFocus(),
+              onFieldSubmitted: (_) => keys.requestFocus(),
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 prefixText: '# ',
@@ -639,18 +725,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         }
       }, sync: true);
       controls.addAll([
-        icon(
-          I.spline,
-          'Curve',
-          () => toggle(false),
-          color: (l?.straight ?? straight) ? null : context.colors.primary,
+        steps(
+          context,
+          const ['Curve', 'Straight'],
+          (l?.straight ?? straight) ? 'Straight' : 'Curve',
+          (v) => toggle(v == 'Straight'),
         ),
-        icon(
-          I.moveRight,
-          'Straight',
-          () => toggle(true),
-          color: (l?.straight ?? straight) ? context.colors.primary : null,
-        ),
+        gap,
       ]);
       if (obj is Line) {
         controls.add(
@@ -694,7 +775,14 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           );
         } else {
           controls.add(
-            quiet(context, l == null ? 'Tap the start' : 'Tap the next point'),
+            quiet(
+              context,
+              l != null
+                  ? 'Tap the next point'
+                  : tool == 'Dribble' || flight(tool)
+                  ? 'Tap the player with the ball'
+                  : 'Tap the player who moves',
+            ),
           );
         }
       }
@@ -703,7 +791,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         quiet(
           context,
           tool == 'Select'
-              ? 'Select or drag a player or line'
+              ? 'Drag players, or tap a line to edit it'
               : 'Tap to place ${tool.toLowerCase()}',
         ),
       );
@@ -837,20 +925,35 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                               ? SystemMouseCursors.basic
                               : SystemMouseCursors.precise,
                           child: Listener(
-                            onPointerDown: (e) =>
-                                down(v.local(e.localPosition), v),
-                            onPointerMove: (e) =>
-                                move(v.local(e.localPosition)),
-                            onPointerUp: (_) => endDrag(),
-                            onPointerCancel: (_) => endDrag(),
+                            onPointerDown: (e) {
+                              // One finger or the main button draws.
+                              if (finger != null ||
+                                  e.kind == PointerDeviceKind.mouse &&
+                                      e.buttons != kPrimaryButton)
+                                return;
+                              finger = e.pointer;
+                              down(v.local(e.localPosition), v);
+                            },
+                            onPointerMove: (e) {
+                              if (e.pointer == finger)
+                                move(
+                                  v.local(e.localPosition),
+                                  (e.kind == PointerDeviceKind.touch ? 7 : 3) /
+                                      v.scale,
+                                );
+                            },
+                            onPointerUp: (e) => lift(e.pointer),
+                            onPointerCancel: (e) => lift(e.pointer),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
-                              child: CustomPaint(
-                                painter: Board(
+                              child: diagram(
+                                Board(
                                   p,
                                   TransitionPlan(s),
                                   selection: selected,
                                   dark: c.dark,
+                                  live: () => (TransitionPlan(s), 0),
+                                  repaint: moved,
                                 ),
                               ),
                             ),
@@ -901,56 +1004,69 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           color: context.colors.primary,
         ),
     ];
-    final slides = ListView.builder(
-      controller: strip,
+    final touch = context.touch;
+    final slides = ReorderableListView.builder(
+      scrollController: strip,
+      buildDefaultDragHandles: false,
+      onReorderItem: reorder,
+      proxyDecorator: (child, _, _) =>
+          Material(color: Colors.transparent, child: child),
       itemCount: p.slides.length,
       scrollDirection: side ? Axis.vertical : Axis.horizontal,
       itemExtent: side ? 74 : 100,
       itemBuilder: (c, i) {
         final stage = p.slides[i];
-        return Padding(
-          padding: const EdgeInsets.all(3),
-          child: InkWell(
-            onTap: () => setState(() {
-              index = i;
-              resume();
-            }),
-            child: Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(
-                  width: 2,
-                  color: index == i ? c.colors.primary : Colors.transparent,
+        final drag = touch
+            ? ReorderableDelayedDragStartListener.new
+            : ReorderableDragStartListener.new;
+        return drag(
+          key: ObjectKey(stage),
+          index: i,
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(9),
+              onTap: () => setState(() {
+                index = i;
+                resume();
+              }),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    width: 2,
+                    color: index == i ? c.colors.primary : Colors.transparent,
+                  ),
                 ),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CustomPaint(
-                    painter: Board(
-                      p,
-                      TransitionPlan(stage),
-                      preview: true,
-                      dark: c.dark,
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 2,
-                    left: 2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      decoration: BoxDecoration(
-                        color: navy.withValues(alpha: .77),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        '${i + 1}',
-                        style: const TextStyle(color: white, fontSize: 11),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    diagram(
+                      Board(
+                        p,
+                        TransitionPlan(stage),
+                        preview: true,
+                        dark: c.dark,
                       ),
                     ),
-                  ),
-                ],
+                    Positioned(
+                      bottom: 2,
+                      left: 2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        decoration: BoxDecoration(
+                          color: navy.withValues(alpha: .77),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(color: white, fontSize: 11),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -980,93 +1096,121 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         side = size.height < 525 && size.width > 590,
         narrow = side || size.width < 780,
         dock = side || size.width >= 860;
-    return CallbackShortcuts(
+    return Shortcut(
+      node: keys,
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
             restore(history, future),
+        const SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: true,
+          shift: true,
+        ): () =>
+            restore(future, history),
         const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
             restore(future, history),
         const SingleActivator(LogicalKeyboardKey.delete): remove,
+        const SingleActivator(LogicalKeyboardKey.backspace): remove,
         const SingleActivator(LogicalKeyboardKey.enter): finish,
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             choose('Select'),
         const SingleActivator(LogicalKeyboardKey.space): () =>
             showMovie(c, p, widget.library),
       },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          resizeToAvoidBottomInset: false,
-          body: SafeArea(
-            child: Column(
-              children: [
-                Material(
-                  color: c.colors.surfaceContainer,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: narrow ? 2 : 12,
-                      vertical: 5,
-                    ),
-                    child: Row(
-                      children: [
-                        icon(I.arrowLeft, 'Playbook', () => Navigator.pop(c)),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => changeDetails(false),
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: heading(p.name, narrow ? 16 : 20),
-                                ),
-                                gap,
-                                if (!narrow) const Icon(I.pencil, size: 16),
-                              ],
-                            ),
-                          ),
-                        ),
-                        icon(
-                          I.undo2,
-                          'Undo',
-                          history.isEmpty
-                              ? null
-                              : () => restore(history, future),
-                        ),
-                        icon(
-                          I.redo2,
-                          'Redo',
-                          future.isEmpty
-                              ? null
-                              : () => restore(future, history),
-                        ),
-                        TextButton(
-                          onPressed: court,
-                          child: Text(p.full ? 'Full' : 'Half'),
-                        ),
-                        icon(
-                          I.download,
-                          'Export',
-                          () => exportPlay(c, widget.library, p),
-                        ),
-                      ],
-                    ),
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Material(
+                color: c.colors.surfaceContainer,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: narrow ? 2 : 12,
+                    vertical: 5,
                   ),
-                ),
-                const Divider(),
-                Expanded(
                   child: Row(
                     children: [
-                      if (dock) tools(true),
-                      if (dock) gap,
-                      canvas(),
-                      if (dock) gap,
-                      if (side) timeline(true, true),
+                      icon(I.arrowLeft, 'Playbook', () => Navigator.pop(c)),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => changeDetails(false),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: heading(p.name, narrow ? 16 : 20),
+                              ),
+                              gap,
+                              if (!narrow) const Icon(I.pencil, size: 16),
+                            ],
+                          ),
+                        ),
+                      ),
+                      icon(
+                        I.undo2,
+                        'Undo',
+                        history.isEmpty ? null : () => restore(history, future),
+                      ),
+                      icon(
+                        I.redo2,
+                        'Redo',
+                        future.isEmpty ? null : () => restore(future, history),
+                      ),
+                      if (narrow)
+                        choiceMenu(
+                          'More',
+                          I.ellipsis,
+                          {
+                            p.full ? 'Half court' : 'Full court': p.full
+                                ? I.panelTop
+                                : I.columns2,
+                            'Edit play': I.pencil,
+                            'Share play': I.share2,
+                          },
+                          (v) {
+                            if (v == 'Edit play') {
+                              changeDetails(false);
+                            } else if (v == 'Share play') {
+                              sharePlays(c, widget.library, [p]);
+                            } else {
+                              court();
+                            }
+                          },
+                        )
+                      else ...[
+                        gap,
+                        steps(
+                          c,
+                          const ['Half court', 'Full court'],
+                          p.full ? 'Full court' : 'Half court',
+                          (_) => court(),
+                        ),
+                        gap,
+                        OutlinedButton.icon(
+                          onPressed: () => sharePlays(c, widget.library, [p]),
+                          icon: const Icon(I.share2, size: 16),
+                          label: const Text('Share'),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                if (!dock) tools(false),
-                if (!side) ...[const Divider(), timeline(narrow, false)],
-              ],
-            ),
+              ),
+              const Divider(),
+              Expanded(
+                child: Row(
+                  children: [
+                    if (dock) tools(true),
+                    if (dock) gap,
+                    canvas(),
+                    if (dock) gap,
+                    if (side) timeline(true, true),
+                  ],
+                ),
+              ),
+              if (!dock) tools(false),
+              if (!side) ...[const Divider(), timeline(narrow, false)],
+            ],
           ),
         ),
       ),
@@ -1089,6 +1233,7 @@ class _Playback extends State<Playback>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Movie movie = Movie(widget.play);
   late final AnimationController clock = AnimationController(vsync: this);
+  final keys = FocusNode(debugLabel: 'playback');
   @override
   void initState() {
     super.initState();
@@ -1123,104 +1268,116 @@ class _Playback extends State<Playback>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     clock.dispose();
+    keys.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.play;
-    return CallbackShortcuts(
+    (int, double) now() => movie.sample(movie.total * clock.value);
+    final c = context;
+    return Shortcut(
+      node: keys,
       bindings: {
         const SingleActivator(LogicalKeyboardKey.space): toggle,
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             Navigator.pop(context),
       },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          body: SafeArea(
-            child: AnimatedBuilder(
-              animation: clock,
-              builder: (c, _) {
-                final (i, t) = movie.sample(movie.total * clock.value);
-                final s = p.slides[i];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: heading(p.name, 20)),
-                          icon(I.x, 'Close', () => Navigator.pop(c)),
-                        ],
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: heading(p.name, 20)),
+                    icon(I.x, 'Close', () => Navigator.pop(c)),
+                  ],
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, box) => Center(
+                      child: AspectRatio(
+                        aspectRatio: p.full
+                            ? (box.maxWidth > box.maxHeight
+                                  ? 29.4 / 16.4
+                                  : 16.4 / 29.4)
+                            : 16.4 / 15.4,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: diagram(
+                            Board(
+                              p,
+                              movie.plans.first,
+                              playing: true,
+                              dark: c.dark,
+                              live: () {
+                                final (i, t) = now();
+                                return (movie.plans[i], t);
+                              },
+                              repaint: clock,
+                            ),
+                          ),
+                        ),
                       ),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (_, box) => Center(
-                            child: AspectRatio(
-                              aspectRatio: p.full
-                                  ? (box.maxWidth > box.maxHeight
-                                        ? 29.4 / 16.4
-                                        : 16.4 / 29.4)
-                                  : 16.4 / 15.4,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: CustomPaint(
-                                  painter: Board(
-                                    p,
-                                    movie.plans[i],
-                                    playing: true,
-                                    time: t,
-                                    dark: c.dark,
-                                  ),
-                                ),
+                    ),
+                  ),
+                ),
+                AnimatedBuilder(
+                  animation: clock,
+                  builder: (c, _) {
+                    final i = now().$1, s = p.slides[i];
+                    final note = [
+                      s.name,
+                      s.description,
+                    ].where((v) => v.isNotEmpty).join('  ·  ');
+                    return Column(
+                      children: [
+                        if (note.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              note,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            icon(I.skipBack, 'Restart', () {
+                              clock.reset();
+                              start();
+                            }),
+                            icon(
+                              clock.isAnimating ? I.pause : I.play,
+                              clock.isAnimating ? 'Pause' : 'Play',
+                              toggle,
+                              color: c.colors.primary,
+                            ),
+                            Text('${i + 1}/${p.slides.length}'),
+                            Expanded(
+                              child: Slider(
+                                value: clock.value,
+                                onChanged: (v) => clock.value = v,
                               ),
                             ),
-                          ),
+                            rates(p.rate, (v) {
+                              final running = clock.isAnimating;
+                              p.rate = v;
+                              widget.library.save(p);
+                              setState(() {
+                                if (running) start();
+                              });
+                            }),
+                          ],
                         ),
-                      ),
-                      if (s.name.isNotEmpty || s.description.isNotEmpty)
-                        Text(
-                          [
-                            s.name,
-                            s.description,
-                          ].where((v) => v.isNotEmpty).join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      Row(
-                        children: [
-                          icon(I.skipBack, 'Restart', () {
-                            clock.reset();
-                            start();
-                          }),
-                          icon(
-                            clock.isAnimating ? I.pause : I.play,
-                            clock.isAnimating ? 'Pause' : 'Play',
-                            toggle,
-                            color: c.colors.primary,
-                          ),
-                          Text('${i + 1}/${p.slides.length}'),
-                          Expanded(
-                            child: Slider(
-                              value: clock.value,
-                              onChanged: (v) => clock.value = v,
-                            ),
-                          ),
-                          rates(p.rate, (v) {
-                            final running = clock.isAnimating;
-                            p.rate = v;
-                            widget.library.save(p);
-                            setState(() {
-                              if (running) start();
-                            });
-                          }),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
           ),
         ),

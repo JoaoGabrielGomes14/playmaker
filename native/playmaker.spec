@@ -9,7 +9,7 @@ Requires: gtk3, xdg-desktop-portal
 %global debug_package %{nil}
 %global _binary_payload w6T2.zstdio
 %global __provides_exclude_from ^%{_libdir}/playmaker/.*$
-%global __requires_exclude ^lib(flutter_linux_gtk|app|dartjni)\\.so.*$
+%global __requires_exclude ^lib(flutter_linux_gtk|app)\\.so.*$
 %description
 Design, animate and exchange coaching diagrams using a native Flutter application.
 %install
@@ -18,11 +18,13 @@ cp -a "%{project}/build/linux/x64/release/bundle/." %{buildroot}%{_libdir}/playm
 ln -s ../lib64/playmaker/playmaker %{buildroot}%{_bindir}/playmaker
 install -Dm644 "%{project}/native/org.playmaker.desktop" %{buildroot}%{_datadir}/applications/org.playmaker.desktop
 install -Dm644 "%{project}/native/playmaker.svg" %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
+install -Dm644 "%{project}/native/org.playmaker.xml" %{buildroot}%{_datadir}/mime/packages/org.playmaker.xml
 %files
 %{_libdir}/playmaker
 %{_bindir}/playmaker
 %{_datadir}/applications/org.playmaker.desktop
 %{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
+%{_datadir}/mime/packages/org.playmaker.xml
 %changelog
 * Sun Dec 27 2026 Playmaker <playmaker@localhost> - 2.0.0-1
 - Initial native release

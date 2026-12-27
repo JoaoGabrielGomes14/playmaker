@@ -5,10 +5,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'model.dart';
 
+const extension = 'playmaker';
+const files = MethodChannel('playmaker/files');
+
 class Library {
   final Directory directory;
   final List<Play> plays = [];
   int theme = 0;
+  // Files that could not be read. They stay on disk and never hide the rest.
+  int damaged = 0;
   Library(this.directory);
   static Future<Library> open() async {
     final folder = await getApplicationSupportDirectory();
@@ -32,12 +37,23 @@ class Library {
       }
       write('initialized', '2');
     }
-    if (file('appearance').existsSync())
-      theme = int.parse(file('appearance').readAsStringSync());
+    final look = file('appearance');
+    if (look.existsSync())
+      theme = (int.tryParse(look.readAsStringSync()) ?? 0).clamp(0, 2);
+    load();
+  }
+
+  void load() {
+    plays.clear();
+    damaged = 0;
     for (final f in directory.listSync().whereType<File>().where(
       (f) => f.path.endsWith('.json'),
     )) {
-      plays.add(Play.decode(f.readAsStringSync()));
+      try {
+        plays.add(Play.decode(f.readAsStringSync()));
+      } catch (_) {
+        damaged++;
+      }
     }
     plays.sort(
       (a, b) => a.changed == b.changed
@@ -59,31 +75,53 @@ class Library {
     plays.insert(0, p);
   }
 
+  Play? twin(Play p) => plays.where((o) => o.id == p.id).firstOrNull;
+  // A play keeps its identity between devices, so a newer copy can update it.
+  void receive(Play p, {bool replace = false}) {
+    final old = twin(p);
+    if (old != null && !replace ||
+        !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(p.id)) {
+      add(p);
+      return;
+    }
+    if (old != null) p.star = old.star;
+    save(p);
+    plays.remove(old);
+    plays.insert(0, p);
+  }
+
   void delete(Play p) {
     file('${p.id}.json').deleteSync();
     plays.remove(p);
   }
 
-  Future<Play?> importPlay() async {
+  Future<String?> pick() async {
     final result = await FilePicker.platform.pickFiles(withData: true);
     if (result == null) return null;
     final f = result.files.single;
-    final data = f.bytes ?? await File(f.path!).readAsBytes();
-    final p = Play.decode(utf8.decode(data));
-    add(p);
-    return p;
+    return utf8.decode(f.bytes ?? await File(f.path!).readAsBytes());
   }
 
-  Future<bool> export(Play p) async {
-    final bytes = utf8.encode(jsonEncode(p));
-    final path = await FilePicker.platform.saveFile(
-      dialogTitle: 'Export play',
-      fileName:
-          '${p.name.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '_')}.play.json',
-      bytes: bytes,
+  /// Opens Android's share sheet, or saves a file on a computer.
+  /// Returns where the file went, or null when there is nothing to report.
+  Future<String?> export(List<Play> list) async {
+    final title = list.length == 1 ? list.single.name : 'Playbook';
+    final clean = title
+        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
+        .trim();
+    final name = '${clean.isEmpty ? 'Play' : clean}.$extension';
+    final text = jsonEncode(list.length == 1 ? list.single : list);
+    if (Platform.isAndroid) {
+      await files.invokeMethod('share', {'name': name, 'text': text});
+      return null;
+    }
+    var path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save for another device',
+      fileName: name,
     );
-    if (path == null) return false;
-    if (!Platform.isAndroid) await File(path).writeAsBytes(bytes, flush: true);
-    return true;
+    if (path == null) return null;
+    if (!path.endsWith('.$extension')) path += '.$extension';
+    await File(path).writeAsString(text, flush: true);
+    return path;
   }
 }

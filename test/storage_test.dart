@@ -27,6 +27,63 @@ void main() {
     expect(load().plays, isEmpty);
     expect(() => Play.decode('{}'), throwsFormatException);
   });
+  test('a damaged file never hides the other plays', () {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    lib.file('broken.json').writeAsStringSync('{"version":1,"name":');
+    lib.file('appearance').writeAsStringSync('nonsense');
+    final again = Library(dir)..read(seed);
+    expect((again.plays.length, again.damaged, again.theme), (6, 1, 0));
+    expect(lib.file('broken.json').existsSync(), isTrue);
+  });
+  test('moving plays between devices keeps identity and motion', () {
+    Library device() {
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      return Library(dir)..read(seed);
+    }
+
+    final pc = device(), tablet = device();
+    final play = Play.decode(jsonEncode(pc.plays[1]));
+    pc.add(play);
+    final moved = Play.decodeAll(jsonEncode(play)).single;
+    tablet.receive(moved);
+    expect(tablet.plays.length, 7);
+    final a = Movie(play), b = Movie(tablet.plays.first);
+    for (double ms = 0; ms <= a.total; ms += 7) {
+      final (i, t) = a.sample(ms);
+      final (j, u) = b.sample(ms);
+      expect((i, t), (j, u));
+      for (final id in a.plans[i].tracks.keys) {
+        expect(b.plans[j].tracks[id]!.at(u), a.plans[i].tracks[id]!.at(t));
+      }
+      expect(b.plans[j].ball(u), a.plans[i].ball(t));
+    }
+    play.name = 'Revised';
+    tablet.receive(Play.decode(jsonEncode(play)), replace: true);
+    expect(tablet.plays.length, 7);
+    expect(tablet.plays.first.name, 'Revised');
+    tablet.receive(Play.decode(jsonEncode(play)));
+    expect(tablet.plays.length, 8);
+    expect(Play.decodeAll(jsonEncode(pc.plays)).length, pc.plays.length);
+    expect(() => Play.decodeAll('[]'), throwsFormatException);
+  });
+  test('players added or removed later stay consistent on every slide', () {
+    final p = Play('Late')..slides = [Stage(), Stage(), Stage()];
+    p.place(1, Piece('Attack', const Offset(3, 3), key: 'a'));
+    expect(p.slides.map((s) => s.items.length), [0, 1, 1]);
+    p.slides[1].owner = 'a';
+    p.slides[1].lines.add(
+      Line('Dribble', [const Offset(3, 3), const Offset(6, 3)], from: 'a'),
+    );
+    p.propagate(1);
+    expect(p.slides[2].find('a')!.pos, const Offset(6, 3));
+    expect(p.slides[2].owner, 'a');
+    p.remove(2, 'a');
+    expect(p.slides.map((s) => s.items.length), [0, 1, 0]);
+    expect(p.slides[2].loose, isNotNull);
+  });
   test('meter and pointer coordinates invert at phone and desktop sizes', () {
     for (final size in [const Size(393, 455), const Size(1000, 510)]) {
       final v = CourtView(size, true);

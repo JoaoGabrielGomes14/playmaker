@@ -1,10 +1,14 @@
 import 'dart:ui' show PointerDeviceKind;
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/main.dart';
 import 'package:playmaker/court.dart';
+import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart';
 
 void main() {
@@ -147,6 +151,18 @@ void main() {
       await text('Apply');
       expect(d.shape, 'Diamond');
       expect(d.style, 'Italic');
+      // Turn the defender by its handle, from facing 30° to facing right.
+      final a = 30 * math.pi / 180;
+      await drag(8 + 1.2 * math.sin(a), 7 - 1.2 * math.cos(a), 10, 7);
+      expect(d.angle, 90);
+      expect(d.pos.dx, closeTo(8, .01));
+      // Typing in the number field must not reach the court's shortcuts.
+      await t.showKeyboard(find.byType(TextFormField).first);
+      await t.sendKeyEvent(LogicalKeyboardKey.delete);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pumpAndSettle();
+      expect(s.items.length, 16);
+      expect(find.byTooltip('Restart'), findsNothing);
       await button('Delete selection');
       expect(s.items.length, 15);
       await button('Undo');
@@ -154,7 +170,13 @@ void main() {
       await button('Redo');
       await put(1, 3);
       await button('Give ball');
+      await text('Move');
+      await put(14, 12);
+      expect(find.text('Start on a player.'), findsOneWidget);
+      expect(lib.plays.first.slides.first.draft, isNull);
       await text('Dribble');
+      await put(2, 3);
+      expect(find.text('Start from the player with the ball.'), findsOneWidget);
       await put(1, 3);
       await put(2, 7);
       await put(5, 8);
@@ -163,9 +185,9 @@ void main() {
       await drag(2, 7, 3, 7);
       final slide = lib.plays.first.slides.first;
       expect(slide.lines.single.points[1].dx, closeTo(3, .01));
-      await button('Straight');
+      await text('Straight');
       expect(slide.lines.single.straight, isTrue);
-      await button('Curve');
+      await text('Curve');
       await button('Done');
       await text('Pass');
       await put(5, 8);
@@ -179,10 +201,24 @@ void main() {
       final next = lib.plays.first.slides.last;
       expect(next.owner, next.items[3].id);
       expect(next.items.first.pos.dx, closeTo(5, .01));
+      // A second finger never disturbs the one that is dragging.
+      final hold = await t.startGesture(xy(5, 8), kind: pointer);
+      if (pointer == PointerDeviceKind.touch) {
+        final other = await t.startGesture(xy(12, 3), pointer: 77);
+        await other.moveTo(xy(12, 12));
+        await other.up();
+      }
+      await hold.moveTo(xy(6, 9));
+      await hold.up();
+      await t.pumpAndSettle();
+      expect(next.items.first.pos.dx, closeTo(6, .01));
+      expect(next.items.length, lib.plays.first.slides.first.items.length);
+      await button('Undo');
+      expect(lib.plays.first.slides.last.items.first.pos.dx, closeTo(5, .01));
       await button('Slide notes');
       await field('Cut');
       await text('Save');
-      expect(next.name, 'Cut');
+      expect(lib.plays.first.slides.last.name, 'Cut');
       await button('Slide options');
       await text('Duplicate');
       await button('Slide options');
@@ -191,7 +227,8 @@ void main() {
       await text('Delete slide');
       await text('Delete');
       expect(lib.plays.first.slides.length, 2);
-      await text('Half');
+      if (pointer == PointerDeviceKind.touch) await button('More');
+      await text('Full court');
       expect(lib.plays.first.full, true);
       await button('Playbook');
       await button('Play options');
@@ -205,9 +242,52 @@ void main() {
       await text('Delete');
       await tap(find.widgetWithText(FilledButton, 'Delete'));
       expect(lib.plays.length, 6);
-      await button('Appearance');
+      await button('Options');
       await text('Dark');
       expect(lib.theme, 2);
     });
   }
+  testWidgets('a received play updates the copy already here', (t) async {
+    t.view.physicalSize = const Size(393, 873);
+    t.view.devicePixelRatio = 1;
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    final sent = Play.decode(jsonEncode(lib.plays[2]))..name = 'Newer version';
+    await t.pumpWidget(Playmaker(lib, incoming: jsonEncode(sent)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Update'));
+    await t.pumpAndSettle();
+    expect(lib.plays.length, 6);
+    expect(lib.plays.first.name, 'Newer version');
+    expect(find.byTooltip('Undo'), findsOneWidget);
+  });
+  testWidgets('slides reorder by dragging', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Horns Flare'));
+    await t.pumpAndSettle();
+    final play = lib.plays.first, first = play.slides.first;
+    final thumb = find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint &&
+          w.painter is Board &&
+          (w.painter as Board).preview,
+    );
+    final g = await t.startGesture(t.getCenter(thumb.first));
+    for (int i = 0; i < 12; i++) {
+      await g.moveBy(const Offset(10, 0));
+      await t.pump(const Duration(milliseconds: 30));
+    }
+    await g.up();
+    await t.pumpAndSettle();
+    expect(play.slides.indexOf(first), 1);
+    debugDefaultTargetPlatformOverride = null;
+  });
 }

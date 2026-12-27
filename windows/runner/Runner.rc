@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "org" "\0"
-            VALUE "FileDescription", "playmaker" "\0"
+            VALUE "CompanyName", "Playmaker" "\0"
+            VALUE "FileDescription", "Playmaker" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "playmaker" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 org. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Playmaker. All rights reserved." "\0"
             VALUE "OriginalFilename", "playmaker.exe" "\0"
-            VALUE "ProductName", "playmaker" "\0"
+            VALUE "ProductName", "Playmaker" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

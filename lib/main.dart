@@ -1,5 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
@@ -10,10 +13,13 @@ part 'editor.dart';
 
 typedef I = lucide.LucideIcons;
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    runApp(Playmaker(await Library.open()));
+    final library = await Library.open();
+    // A play opened from the file manager arrives as a path.
+    final path = args.where((a) => File(a).existsSync()).firstOrNull;
+    runApp(Playmaker(library, incoming: path == null ? null : contents(path)));
   } catch (e) {
     runApp(
       MaterialApp(
@@ -29,16 +35,26 @@ Future<void> main() async {
   }
 }
 
+// Unreadable files become empty text, which is reported like any wrong file.
+String contents(String path) {
+  try {
+    return File(path).readAsStringSync();
+  } catch (_) {
+    return '';
+  }
+}
+
 class Playmaker extends StatefulWidget {
   final Library library;
-  const Playmaker(this.library, {super.key});
+  final String? incoming;
+  const Playmaker(this.library, {this.incoming, super.key});
   @override
   State<Playmaker> createState() => _Playmaker();
 }
 
 const pine = Color(0xff1b6a4d), mint = Color(0xff79d0a8);
 const round = RoundedRectangleBorder(
-  borderRadius: BorderRadius.all(Radius.circular(10)),
+  borderRadius: BorderRadius.all(Radius.circular(9)),
 );
 const gap = SizedBox(width: 8, height: 8);
 ThemeData skin(bool dark) {
@@ -46,7 +62,10 @@ ThemeData skin(bool dark) {
   final panel = dark ? const Color(0xff131a17) : const Color(0xfffafcfa);
   final raised = dark ? const Color(0xff1a2320) : white;
   final ink = dark ? const Color(0xffe7eeea) : const Color(0xff15201b);
-  final edge = dark ? const Color(0xff35443c) : const Color(0xffd5dfd8);
+  final line = dark ? const Color(0xff243029) : const Color(0xffdde5df);
+  final edge = dark ? const Color(0xff35443c) : const Color(0xffc8d3cc);
+  final hover = dark ? const Color(0xff1d2723) : const Color(0xffe8eeea);
+  final danger = dark ? const Color(0xfff0897b) : const Color(0xffb0372b);
   final accent = dark ? mint : pine;
   final scheme =
       ColorScheme.fromSeed(
@@ -58,7 +77,11 @@ ThemeData skin(bool dark) {
         surface: raised,
         surfaceContainer: panel,
         onSurface: ink,
-        outlineVariant: edge,
+        outlineVariant: line,
+        outline: edge,
+        surfaceContainerHigh: hover,
+        error: danger,
+        onError: raised,
         onSurfaceVariant: dark
             ? const Color(0xffa6b5ad)
             : const Color(0xff51605a),
@@ -67,13 +90,16 @@ ThemeData skin(bool dark) {
             : const Color(0xffd9eae1),
       );
   final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(10),
+    borderRadius: BorderRadius.circular(9),
     borderSide: BorderSide(color: edge),
   );
   final style = TextButton.styleFrom(
     shape: round,
     padding: const EdgeInsets.symmetric(horizontal: 14),
-    minimumSize: const Size(0, 40),
+    minimumSize: Size(
+      0,
+      defaultTargetPlatform == TargetPlatform.android ? 42 : 36,
+    ),
     textStyle: const TextStyle(
       fontFamily: 'Figtree',
       fontSize: 14,
@@ -84,8 +110,8 @@ ThemeData skin(bool dark) {
     fontFamily: 'Figtree',
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
-    dividerColor: edge,
-    hoverColor: accent.withValues(alpha: .07),
+    dividerColor: line,
+    hoverColor: hover,
     splashFactory: NoSplash.splashFactory,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -114,15 +140,20 @@ ThemeData skin(bool dark) {
         foregroundColor: scheme.onSurfaceVariant,
       ),
     ),
-    dividerTheme: DividerThemeData(color: edge, space: 1),
+    dividerTheme: DividerThemeData(color: line, space: 1),
     dialogTheme: DialogThemeData(
       backgroundColor: raised,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: raised,
-      shape: round,
-      elevation: 5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: line),
+      ),
+      menuPadding: const EdgeInsets.all(5),
+      elevation: 6,
+      shadowColor: const Color(0x55142820),
       surfaceTintColor: Colors.transparent,
     ),
   );
@@ -138,7 +169,8 @@ class _Playmaker extends State<Playmaker> {
     themeMode: ThemeMode.values[widget.library.theme],
     home: Home(
       widget.library,
-      (mode) => setState(() {
+      incoming: widget.incoming,
+      theme: (mode) => setState(() {
         widget.library.theme = mode;
         widget.library.write('appearance', '$mode');
       }),
@@ -150,6 +182,7 @@ extension Design on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   bool get dark => colors.brightness == Brightness.dark;
   bool get compact => MediaQuery.sizeOf(this).width < 650;
+  bool get touch => defaultTargetPlatform == TargetPlatform.android;
   void message(String text) {
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
@@ -186,23 +219,135 @@ Widget icon(IconData data, String tip, VoidCallback? fn, {Color? color}) =>
       onPressed: fn,
       icon: Icon(data, size: 19, color: color),
     );
+// Alcove's choice of one among a few.
+Widget steps(
+  BuildContext c,
+  List<String> labels,
+  String value,
+  ValueChanged<String> pick,
+) => Container(
+  padding: const EdgeInsets.all(3),
+  decoration: BoxDecoration(
+    color: c.colors.surfaceContainerHigh,
+    borderRadius: BorderRadius.circular(10),
+  ),
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final label in labels)
+        Semantics(
+          button: true,
+          selected: label == value,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: label == value ? null : () => pick(label),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              height: c.touch ? 36 : 30,
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: label == value ? c.colors.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: label == value
+                      ? c.colors.onPrimary
+                      : c.colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  ),
+);
+
+/// Keyboard shortcuts that stay out of the way while someone is typing.
+class Shortcut extends StatelessWidget {
+  final FocusNode node;
+  final Map<SingleActivator, VoidCallback> bindings;
+  final Widget child;
+  const Shortcut({
+    required this.node,
+    required this.bindings,
+    required this.child,
+    super.key,
+  });
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: node,
+    autofocus: true,
+    onKeyEvent: (_, event) {
+      final at = FocusManager.instance.primaryFocus?.context;
+      if (at?.findAncestorWidgetOfExactType<EditableText>() != null)
+        return KeyEventResult.ignored;
+      for (final e in bindings.entries) {
+        if (e.key.accepts(event, HardwareKeyboard.instance)) {
+          e.value();
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    },
+    child: child,
+  );
+}
+
 Widget choiceMenu(
   String tip,
   IconData glyph,
   Map<String, IconData> items,
-  ValueChanged<String> select,
-) => PopupMenuButton<String>(
+  ValueChanged<String> select, {
+  Widget? child,
+  String? current,
+}) => PopupMenuButton<String>(
   tooltip: tip,
-  icon: Icon(glyph, size: 20),
+  icon: child == null ? Icon(glyph, size: 19) : null,
+  position: PopupMenuPosition.under,
   onSelected: select,
   itemBuilder: (context) => [
     for (final e in items.entries)
       PopupMenuItem(
         value: e.key,
-        child: Row(children: [Icon(e.value, size: 17), gap, Text(e.key)]),
+        height: context.touch ? 46 : 36,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        child: Row(
+          children: [
+            Icon(
+              e.value,
+              size: 16,
+              color: e.key.startsWith('Delete')
+                  ? context.colors.error
+                  : context.colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                e.key,
+                style: TextStyle(
+                  fontFamily: 'Figtree',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: e.key.startsWith('Delete')
+                      ? context.colors.error
+                      : context.colors.onSurface,
+                ),
+              ),
+            ),
+            if (e.key == current)
+              Icon(I.check, size: 16, color: context.colors.primary),
+          ],
+        ),
       ),
   ],
+  child: child,
 );
+Color warm(BuildContext c) =>
+    c.dark ? const Color(0xffeaac6c) : const Color(0xffb8641b);
 Widget brand(BuildContext c) => Row(
   mainAxisSize: MainAxisSize.min,
   children: [
@@ -232,7 +377,10 @@ Future<bool> confirm(BuildContext c, String title, String info) async =>
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: d.colors.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: d.colors.error,
+              foregroundColor: d.colors.onError,
+            ),
             onPressed: () => Navigator.pop(d, true),
             child: const Text('Delete'),
           ),
@@ -342,31 +490,153 @@ Future<({String name, String notes, int tone})?> details(
   );
 }
 
-Future<void> exportPlay(BuildContext c, Library library, Play play) async {
+Future<void> sharePlays(
+  BuildContext c,
+  Library library,
+  List<Play> plays,
+) async {
   try {
-    if (await library.export(play) && c.mounted)
-      c.message('File saved. Send it to your device and choose Import.');
+    final path = await library.export(plays);
+    if (path == null || !c.mounted) return;
+    await showDialog<void>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: heading('Ready for your phone', 20),
+        content: SizedBox(
+          width: 380,
+          child: Text(
+            'Saved as $path\n\nSend this file to your phone by email, chat or '
+            'cable. Tap it there and choose Playmaker.',
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
   } catch (e) {
-    if (c.mounted)
-      c.message('Export failed. Check the destination and try again.');
+    if (c.mounted) c.message('Could not share. Try saving somewhere else.');
   }
 }
 
 class Home extends StatefulWidget {
   final Library library;
   final ValueChanged<int> theme;
-  const Home(this.library, this.theme, {super.key});
+  final String? incoming;
+  const Home(this.library, {required this.theme, this.incoming, super.key});
   @override
   State<Home> createState() => _Home();
 }
 
-class _Home extends State<Home> {
+class _Home extends State<Home> with WidgetsBindingObserver {
   Library get lib => widget.library;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (lib.damaged > 0)
+        context.message(
+          lib.damaged == 1
+              ? 'One saved play could not be read. Its file is kept.'
+              : '${lib.damaged} saved plays could not be read. Their files are kept.',
+        );
+      if (widget.incoming != null) receive(widget.incoming!);
+      if (Platform.isAndroid) {
+        files.setMethodCallHandler((_) => take());
+        take();
+      }
+    });
+  }
+
+  // Another window may have changed the playbook meanwhile.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !Platform.isAndroid &&
+        (ModalRoute.of(context)?.isCurrent ?? false))
+      setState(lib.load);
+  }
+
+  Future<void> take() async {
+    final text = await files.invokeMethod<String>('take');
+    if (text == null || !mounted) return;
+    Navigator.popUntil(context, (route) => route.isFirst);
+    await receive(text);
+  }
+
+  Future<void> receive(String text) async {
+    final List<Play> found;
+    try {
+      found = Play.decodeAll(text);
+    } catch (_) {
+      context.message('This is not a Playmaker file.');
+      return;
+    }
+    final known = found.where((p) => lib.twin(p) != null).length;
+    var replace = false;
+    if (known > 0) {
+      final answer = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: heading(
+            found.length == 1 ? 'Update this play?' : 'Update your plays?',
+            20,
+          ),
+          content: Text(
+            found.length == 1
+                ? '“${found.single.name}” is already on this device. Updating '
+                      'replaces it with the version you just opened.'
+                : '$known of these ${found.length} plays are already on this '
+                      'device. Updating replaces them with the versions you '
+                      'just opened.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d),
+              child: const Text('Cancel'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Keep both'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Update'),
+            ),
+          ],
+        ),
+      );
+      if (answer == null || !mounted) return;
+      replace = answer;
+    }
+    try {
+      for (final p in found.reversed) {
+        lib.receive(p, replace: replace);
+      }
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+    }
+    setState(() {
+      section = 'All plays';
+      search.clear();
+    });
+    if (found.length == 1) {
+      open(found.single);
+    } else {
+      context.message('${found.length} plays added.');
+    }
+  }
+
   final search = TextEditingController(), focus = FocusNode();
   bool list = false;
   String section = 'All plays', sort = 'Last edited';
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     search.dispose();
     focus.dispose();
     super.dispose();
@@ -393,7 +663,12 @@ class _Home extends State<Home> {
     final data = await details(context);
     if (data == null || !mounted) return;
     final p = Play(data.name, description: data.notes, tone: data.tone);
-    lib.add(p);
+    try {
+      lib.add(p);
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+      return;
+    }
     section = 'All plays';
     search.clear();
     open(p);
@@ -401,17 +676,10 @@ class _Home extends State<Home> {
 
   Future<void> import() async {
     try {
-      final p = await lib.importPlay();
-      if (mounted && p != null) {
-        section = 'All plays';
-        search.clear();
-        open(p);
-      }
+      final text = await lib.pick();
+      if (mounted && text != null) await receive(text);
     } catch (e) {
-      if (mounted)
-        context.message(
-          'Cannot open this file. Choose a Playmaker .play.json export.',
-        );
+      if (mounted) context.message('This is not a Playmaker file.');
     }
   }
 
@@ -437,46 +705,34 @@ class _Home extends State<Home> {
           lib.delete(p);
           setState(() {});
         }
-      case 'Export play':
-        await exportPlay(context, lib, p);
+      case 'Share play':
+        await sharePlays(context, lib, [p]);
       case 'Play animation':
         showMovie(context, p, lib);
     }
   }
 
-  Widget appearance() => choiceMenu('Appearance', I.sunMoon, {
-    'System': I.monitor,
-    'Light': I.sun,
-    'Dark': I.moon,
-  }, (v) => widget.theme(['System', 'Light', 'Dark'].indexOf(v)));
+  Widget settings({Widget? child}) => choiceMenu(
+    'Options',
+    I.settings,
+    {
+      if (lib.plays.isNotEmpty) 'Share all plays': I.share2,
+      'System theme': I.monitor,
+      'Light': I.sun,
+      'Dark': I.moon,
+    },
+    (v) => v == 'Share all plays'
+        ? sharePlays(context, lib, lib.plays)
+        : widget.theme(['System theme', 'Light', 'Dark'].indexOf(v)),
+    current: ['System theme', 'Light', 'Dark'][lib.theme],
+    child: child,
+  );
   Widget tile(Play p) {
     final c = context;
     final art = ClipRRect(
-      borderRadius: BorderRadius.circular(11),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(
-            child: CustomPaint(
-              painter: Board(
-                p,
-                TransitionPlan(p.slides.first),
-                preview: true,
-                dark: c.dark,
-              ),
-            ),
-          ),
-          if (!list)
-            Positioned(
-              top: 6,
-              right: 6,
-              child: Material(
-                color: c.colors.surface.withValues(alpha: .92),
-                borderRadius: BorderRadius.circular(10),
-                child: star(p),
-              ),
-            ),
-        ],
+      borderRadius: BorderRadius.circular(10),
+      child: diagram(
+        Board(p, TransitionPlan(p.slides.first), preview: true, dark: c.dark),
       ),
     );
     final info = Row(
@@ -486,8 +742,16 @@ class _Home extends State<Home> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              heading(p.name, 17),
-              const SizedBox(height: 3),
+              Text(
+                p.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 1),
               quiet(
                 c,
                 '${p.slides.length} slide${p.slides.length == 1 ? '' : 's'}  ·  ${p.full ? 'Full' : 'Half'} court',
@@ -496,32 +760,29 @@ class _Home extends State<Home> {
             ],
           ),
         ),
-        if (list) star(p),
+        star(p),
         choiceMenu('Play options', I.ellipsis, {
           'Play animation': I.play,
           'Edit play': I.pencil,
           'Duplicate': I.copy,
-          'Export play': I.download,
+          'Share play': I.share2,
           'Delete': I.trash2,
         }, (v) => option(p, v)),
       ],
     );
     return Material(
-      color: c.colors.surfaceContainer,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-        side: BorderSide(color: c.colors.outlineVariant),
-      ),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => open(p),
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: list
               ? Row(
                   children: [
-                    SizedBox(width: c.compact ? 82 : 140, child: art),
-                    gap,
+                    SizedBox(width: c.compact ? 96 : 130, child: art),
+                    const SizedBox(width: 12),
                     Expanded(child: info),
                   ],
                 )
@@ -529,9 +790,9 @@ class _Home extends State<Home> {
                   children: [
                     Expanded(child: art),
                     SizedBox(
-                      height: 64,
+                      height: 54,
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 9),
+                        padding: const EdgeInsets.only(left: 4),
                         child: info,
                       ),
                     ),
@@ -545,18 +806,58 @@ class _Home extends State<Home> {
   Widget star(Play p) => icon(I.star, p.star ? 'Unstar' : 'Star', () {
     p.star = !p.star;
     store(p);
-  }, color: p.star ? const Color(0xffcc790e) : null);
+  }, color: p.star ? warm(context) : null);
+  Widget entry(
+    IconData glyph,
+    String label, {
+    bool on = false,
+    VoidCallback? tap,
+  }) {
+    final color = on ? context.colors.primary : context.colors.onSurfaceVariant;
+    final row = Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        children: [
+          Icon(glyph, size: 17, color: color),
+          const SizedBox(width: 11),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (tap == null) return row;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: on ? context.colors.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: tap,
+          child: row,
+        ),
+      ),
+    );
+  }
+
   Widget sidebar() {
     final c = context;
+    final slides = lib.plays.fold(0, (n, p) => n + p.slides.length);
     return Container(
-      width: 212,
+      width: 226,
       color: c.colors.surfaceContainer,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 10, bottom: 28),
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
             child: brand(c),
           ),
           for (final e in {
@@ -565,32 +866,38 @@ class _Home extends State<Home> {
             'Half court': I.panelTop,
             'Full court': I.columns2,
           }.entries) ...[
-            if (e.key == 'Half court') const Divider(height: 25),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: TextButton(
-                onPressed: () => setState(() => section = e.key),
-                style: TextButton.styleFrom(
-                  backgroundColor: section == e.key
-                      ? c.colors.primaryContainer
-                      : null,
-                  foregroundColor: section == e.key
-                      ? c.colors.primary
-                      : c.colors.onSurfaceVariant,
-                ),
-                child: Row(
-                  children: [Icon(e.value, size: 17), gap, Text(e.key)],
-                ),
-              ),
+            if (e.key == 'Half court')
+              const Divider(height: 15, indent: 10, endIndent: 10),
+            entry(
+              e.value,
+              e.key,
+              on: section == e.key,
+              tap: () => setState(() => section = e.key),
             ),
           ],
           const Spacer(),
-          Row(children: [appearance(), const Text('Appearance')]),
-          gap,
-          Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: quiet(c, 'Saved on this device'),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            decoration: BoxDecoration(
+              color: Theme.of(c).scaffoldBackgroundColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.colors.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Saved on this device',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                quiet(c, '${lib.plays.length} plays, $slides slides'),
+              ],
+            ),
           ),
+          const SizedBox(height: 6),
+          settings(child: entry(I.settings, 'Options')),
         ],
       ),
     );
@@ -621,14 +928,27 @@ class _Home extends State<Home> {
                 ? a.tone.compareTo(b.tone)
                 : b.changed.compareTo(a.changed),
           );
+    final tall = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+    OutlineInputBorder rim(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: color, width: width),
+        );
     final add = FilledButton.icon(
       onPressed: create,
+      style: tall,
       icon: const Icon(I.plus, size: 18),
       label: const Text('New play'),
     );
     final load = OutlinedButton.icon(
       onPressed: import,
-      icon: const Icon(I.upload, size: 17),
+      style: tall,
+      icon: const Icon(I.folderOpen, size: 17),
       label: const Text('Import'),
     );
     final field = TextField(
@@ -637,9 +957,19 @@ class _Home extends State<Home> {
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         hintText: 'Search plays',
+        hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
+        constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
+        contentPadding: EdgeInsets.zero,
+        enabledBorder: rim(c.colors.outlineVariant),
+        focusedBorder: rim(c.colors.primary, 2),
         prefixIcon: const Icon(I.search, size: 18),
         suffixIcon: query.isEmpty
-            ? null
+            ? rail
+                  ? Padding(
+                      padding: const EdgeInsets.only(right: 13),
+                      child: Center(widthFactor: 1, child: quiet(c, 'Ctrl F')),
+                    )
+                  : null
             : icon(I.x, 'Clear', () => setState(search.clear)),
       ),
     );
@@ -657,9 +987,9 @@ class _Home extends State<Home> {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    phone ? 14 : 28,
-                    phone ? 10 : 22,
-                    phone ? 14 : 28,
+                    phone ? 14 : 24,
+                    phone ? 10 : 14,
+                    phone ? 14 : 24,
                     0,
                   ),
                   child: Column(
@@ -687,7 +1017,7 @@ class _Home extends State<Home> {
                                 alignment: Alignment.centerLeft,
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
-                                    maxWidth: 510,
+                                    maxWidth: 680,
                                   ),
                                   child: field,
                                 ),
@@ -695,7 +1025,7 @@ class _Home extends State<Home> {
                             )
                           else
                             const SizedBox.shrink(),
-                          if (!rail) appearance(),
+                          if (!rail) settings(),
                           if (!phone) ...[gap, load],
                           gap,
                           add,
@@ -715,7 +1045,7 @@ class _Home extends State<Home> {
                       Row(
                         children: [
                           if (rail)
-                            heading(section)
+                            heading(section, 26)
                           else
                             PopupMenuButton<String>(
                               onSelected: (v) => setState(() => section = v),
@@ -738,28 +1068,89 @@ class _Home extends State<Home> {
                           gap,
                           quiet(c, '${data.length}'),
                           const Spacer(),
-                          if (!phone) quiet(c, sort),
-                          choiceMenu('Sort plays', I.arrowDownWideNarrow, {
-                            'Last edited': I.clock,
-                            'Name': I.letterText,
-                            'Most slides': I.layers,
-                          }, (v) => setState(() => sort = v)),
-                          icon(
-                            list ? I.layoutGrid : I.list,
-                            list ? 'Grid view' : 'List view',
-                            () => setState(() => list = !list),
+                          choiceMenu(
+                            'Sort plays',
+                            I.arrowDownWideNarrow,
+                            {
+                              'Last edited': I.clock,
+                              'Name': I.letterText,
+                              'Most slides': I.layers,
+                            },
+                            (v) => setState(() => sort = v),
+                            current: sort,
+                            child: SizedBox(
+                              height: 40,
+                              child: Row(
+                                children: [
+                                  gap,
+                                  Icon(
+                                    I.arrowDownWideNarrow,
+                                    size: 17,
+                                    color: c.colors.onSurfaceVariant,
+                                  ),
+                                  if (!phone) ...[
+                                    gap,
+                                    Text(
+                                      sort,
+                                      style: TextStyle(
+                                        color: c.colors.onSurfaceVariant,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                  gap,
+                                ],
+                              ),
+                            ),
                           ),
+                          for (final (glyph, label, on) in [
+                            (I.layoutGrid, 'Grid view', !list),
+                            (I.list, 'List view', list),
+                          ])
+                            IconButton(
+                              tooltip: label,
+                              isSelected: on,
+                              style: IconButton.styleFrom(
+                                backgroundColor: on
+                                    ? c.colors.primaryContainer
+                                    : null,
+                                foregroundColor: on
+                                    ? c.colors.primary
+                                    : c.colors.onSurfaceVariant,
+                              ),
+                              onPressed: () =>
+                                  setState(() => list = label == 'List view'),
+                              icon: Icon(glyph, size: 18),
+                            ),
                         ],
                       ),
                       gap,
                       Expanded(
                         child: data.isEmpty
                             ? Center(
-                                child: heading(
-                                  query.isNotEmpty
-                                      ? 'No matching plays'
-                                      : 'No plays here yet',
-                                  18,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      query.isNotEmpty ? I.search : I.bookOpen,
+                                      size: 30,
+                                      color: c.colors.outline,
+                                    ),
+                                    gap,
+                                    heading(
+                                      query.isNotEmpty
+                                          ? 'No matching plays'
+                                          : 'No plays here yet',
+                                      19,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    quiet(
+                                      c,
+                                      query.isNotEmpty
+                                          ? 'Try another name'
+                                          : 'New play starts one',
+                                    ),
+                                  ],
                                 ),
                               )
                             : LayoutBuilder(

@@ -288,10 +288,50 @@ void token(
   c.restore();
 }
 
+// Where a defender faces: the handle that turns them sits here.
+Offset facing(Piece p, [double reach = 1.2]) {
+  final a = p.angle * math.pi / 180;
+  return p.pos + Offset(math.sin(a), -math.cos(a)) * reach;
+}
+
+// The floor only changes with the play's look, so it keeps its own layer.
+class Floor extends CustomPainter {
+  final int tone;
+  final bool full, preview, dark;
+  Floor(this.tone, this.full, this.preview, this.dark);
+  @override
+  void paint(Canvas c, Size size) {
+    c.clipRect(zero & size);
+    CourtView(size, full, preview: preview).apply(c);
+    floor(c, tone, full, dark);
+  }
+
+  @override
+  bool shouldRepaint(Floor old) =>
+      old.tone != tone ||
+      old.full != full ||
+      old.preview != preview ||
+      old.dark != dark;
+}
+
+Widget diagram(Board b) => Stack(
+  fit: StackFit.expand,
+  children: [
+    RepaintBoundary(
+      child: CustomPaint(
+        painter: Floor(b.play.tone, b.play.full, b.preview, b.dark),
+      ),
+    ),
+    RepaintBoundary(child: CustomPaint(painter: b)),
+  ],
+);
+
 class Board extends CustomPainter {
   final Play play;
   final TransitionPlan plan;
   final double time;
+  // Read at paint time, so dragging and playback repaint without a rebuild.
+  final (TransitionPlan, double) Function()? live;
   final bool preview, dark, playing;
   final Object? selection;
   Board(
@@ -302,14 +342,16 @@ class Board extends CustomPainter {
     this.dark = false,
     this.playing = false,
     this.selection,
+    this.live,
+    super.repaint,
   });
   @override
   void paint(Canvas c, Size size) {
+    final (plan, time) = live?.call() ?? (this.plan, this.time);
     final v = CourtView(size, play.full, preview: preview), s = plan.stage;
     c.save();
     c.clipRect(zero & size);
     v.apply(c);
-    floor(c, play.tone, play.full, dark);
     if (!playing) {
       for (final l in s.lines) {
         drawAction(
@@ -344,6 +386,12 @@ class Board extends CustomPainter {
       ball(c, b);
     }
     if (!playing && !preview) {
+      if (selection case final Piece p when p.kind == 'Defense') {
+        final h = facing(p);
+        c.drawLine(facing(p, .8), h, stroke(blue, .05));
+        c.drawCircle(h, .2, fill(white));
+        c.drawCircle(h, .2, stroke(blue, .07));
+      }
       final l = s.draft ?? (selection is Line ? selection as Line : null);
       if (l != null) {
         final r = plan.paths[l] ?? Track.line(l.points, l.straight);
