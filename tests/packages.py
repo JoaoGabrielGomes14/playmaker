@@ -71,4 +71,9 @@ for i in range(code[2]):
         pc+=6 if op>=110 else 4 if op>=19 else 2
     assert pc==end
     addr=end
+    if unpack_from("<H",dex,start-10)[0]:
+        addr=((end+3)&~3)+8
+        for field in range(4):
+            while dex[addr]&128:addr+=1
+            addr+=1
 assert writes==2
