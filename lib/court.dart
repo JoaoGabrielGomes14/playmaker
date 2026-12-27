@@ -474,6 +474,12 @@ class Board extends CustomPainter {
               ? 0.33
               : clearance(plan.paths[l]!, s.find(l.to)?.pos),
         );
+        if (l.bounce)
+          c.drawCircle(
+            plan.paths[l]!.at(bouncePoint),
+            .18,
+            stroke(bright ? white : navy, .068),
+          );
         if (plan.layups.containsKey(l)) {
           final path = plan.paths[l]!;
           for (final u in [.48, .63]) {
@@ -510,6 +516,16 @@ class Board extends CustomPainter {
     }
     final b = plan.ball(time);
     if (b != null) {
+      for (final f in plan.transfers) {
+        if (!playing || !f.bounce || time < f.start || time > f.end) continue;
+        final d = ((time - f.start) / (f.end - f.start) - bouncePoint).abs();
+        if (d < .13)
+          c.drawCircle(
+            f.path.at(bouncePoint),
+            .31 + d * 2,
+            stroke((bright ? white : navy).withValues(alpha: 1 - d / .13), .06),
+          );
+      }
       if (selection == 'ball') c.drawCircle(b, .42, stroke(blue, .07));
       ball(c, b);
     }

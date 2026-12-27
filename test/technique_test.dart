@@ -92,4 +92,14 @@ void main() {
       greaterThan(.1),
     );
   });
+  test('bounce pass strikes the floor once and rises into the catch', () {
+    final acting = Acting(drill('bounce'));
+    final f = acting.movie.plans.first.transfers.single;
+    double height(double u) =>
+        acting.ball(2.4 * (f.start + (f.end - f.start) * u))!.y;
+    expect(height(.64), closeTo(ballSize, .0001));
+    expect(height(.6), greaterThan(ballSize));
+    expect(height(.7), greaterThan(ballSize));
+    expect(height(1), closeTo(1.04, .01));
+  });
 }

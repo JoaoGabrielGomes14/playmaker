@@ -92,13 +92,14 @@ class Line {
   String kind;
   String? from, to;
   List<Offset> points;
-  bool straight, layup;
+  bool straight, layup, bounce;
   Line(
     this.kind,
     this.points, {
     this.from,
     this.to,
     this.layup = false,
+    this.bounce = false,
     this.straight = false,
   });
   factory Line.parse(Json j, {int min = 2}) {
@@ -109,6 +110,7 @@ class Line {
       points,
       from: j['from'],
       to: j['to'],
+      bounce: j['kind'] == 'Pass' && j['bounce'] == true,
       layup: j['kind'] == 'Shot' && j['layup'] == true,
       straight: j['straight'] == true,
     );
@@ -120,6 +122,7 @@ class Line {
     'to': to,
     'straight': straight,
     if (layup) 'layup': true,
+    if (bounce) 'bounce': true,
   };
 }
 
@@ -361,6 +364,8 @@ class Track {
   }
 }
 
+const bouncePoint = .64;
+
 typedef Flight = ({
   double start,
   double end,
@@ -369,6 +374,7 @@ typedef Flight = ({
   String? to,
   String kind,
   int? finishHand,
+  bool bounce,
 });
 
 typedef ExchangePose = ({
@@ -377,6 +383,7 @@ typedef ExchangePose = ({
   double extension,
   double dt,
   bool sending,
+  bool bounce,
 });
 
 class TransitionPlan {
@@ -406,6 +413,7 @@ class TransitionPlan {
             double before,
             double after,
             bool sending,
+            bool bounce,
           })
         >
       >{};
@@ -539,6 +547,7 @@ class TransitionPlan {
             before: min(520 / duration, span * (moving ? .17 : .35)),
             after: min(355 / duration, end - start),
             sending: true,
+            bounce: send.bounce,
           ));
           if (send.to != null && target != null) {
             (_passes[send.to!] ??= []).add((
@@ -547,6 +556,7 @@ class TransitionPlan {
               before: min(510 / duration, end - start),
               after: min(360 / duration, (i + 1) * span - end),
               sending: false,
+              bounce: send.bounce,
             ));
           }
         }
@@ -606,6 +616,7 @@ class TransitionPlan {
         to: l.to,
         kind: l.kind,
         finishHand: layups[l],
+        bounce: l.bounce,
       ));
       if (!layups.containsKey(l)) paths[l] = r;
       holder = l.to;
@@ -625,6 +636,7 @@ class TransitionPlan {
         to: taker?.id,
         kind: 'Pass',
         finishHand: null,
+        bounce: false,
       ));
     }
   }
@@ -726,6 +738,7 @@ class TransitionPlan {
         extension: ease(reach),
         dt: seconds,
         sending: x.sending,
+        bounce: x.bounce,
       );
     }
     return null;

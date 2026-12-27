@@ -33,7 +33,7 @@ class _Spell {
   double low = ballSize, high = ballSize, arc = 0;
   double spun = 0, descent = 0;
   int? finishHand;
-  bool shooting = false;
+  bool shooting = false, bounce = false;
   final dribbles = <(double, double, int)>[];
   _Spell(this.kind, this.start, this.end, {this.from, this.to, this.spot});
   bool get held => kind == 'Hold';
@@ -121,13 +121,15 @@ class Acting {
         rest(f.start);
         _spells.add(
           _Spell(
-            f.kind,
-            a + f.start * d,
-            a + f.end * d,
-            from: f.from,
-            to: f.to,
-            spot: f.path.samples.last,
-          )..finishHand = f.finishHand,
+              f.kind,
+              a + f.start * d,
+              a + f.end * d,
+              from: f.from,
+              to: f.to,
+              spot: f.path.samples.last,
+            )
+            ..bounce = f.bounce
+            ..finishHand = f.finishHand,
         );
         from = f.end;
         holder = f.to;
@@ -145,7 +147,7 @@ class Acting {
         final wanted = switch (next?.kind) {
           'Shot' => next?.finishHand == null ? _above : 2.39,
           'Handoff' => _low,
-          'Pass' => _chest,
+          'Pass' => next!.bounce ? 1.09 : _chest,
           _ => _held,
         };
         // A quick touch pass leaves no time to raise the ball.
@@ -159,7 +161,11 @@ class Acting {
       } else {
         final distance = _run(s);
         if (s.to != null) {
-          s.high = s.kind == 'Handoff' ? _low : _chest;
+          s.high = s.bounce
+              ? 1.04
+              : s.kind == 'Handoff'
+              ? _low
+              : _chest;
         } else if (s.kind == 'Shot' && hoop(s.spot!)) {
           s.high = rimHeight;
         }
@@ -260,7 +266,20 @@ class Acting {
       final u = s.length == 0
           ? 1.0
           : ((t - s.start) / s.length).clamp(0, 1).toDouble();
-      y = _mix(s.low, s.high, u) + 4 * u * (1 - u) * s.arc;
+      if (s.bounce) {
+        // Two concave-down arcs meet at the radius, with an instantaneous
+        // change of vertical velocity at contact.
+        final down = u < bouncePoint;
+        final v = down
+            ? u / bouncePoint
+            : (u - bouncePoint) / (1 - bouncePoint);
+        final arc = down ? .17 : .12;
+        y =
+            (down ? _mix(s.low, ballSize, v) : _mix(ballSize, s.high, v)) +
+            4 * arc * v * (1 - v);
+      } else {
+        y = _mix(s.low, s.high, u) + 4 * u * (1 - u) * s.arc;
+      }
     }
     return Vector3(p.dx, y, p.dy);
   }
@@ -808,7 +827,13 @@ class Actor {
         p.yaw - swing * .22 + .5 * reach * (1 - dribble * .8) * (1 - set);
     if (pass != null) {
       p.chestYaw = _mix(p.chestYaw, p.yaw + pass.turn, pass.weight);
-      p.lean += pass.weight * (pass.sending ? .09 : .04);
+      p.lean +=
+          pass.weight *
+          (pass.bounce
+              ? .19
+              : pass.sending
+              ? .09
+              : .04);
     }
     p.spine = (Vector3(0, cos(p.lean), 0) + front * sin(p.lean));
     p.neck = p.hips + p.spine * .53;
@@ -873,8 +898,12 @@ class Actor {
         final contact = ball + across * (.14 * s) - ahead * .037;
         final ready = point(
           -.06 + .086 * open,
-          -.045,
-          pass.sending ? .604 : .515,
+          pass.bounce ? -.32 : -.045,
+          pass.bounce
+              ? .51
+              : pass.sending
+              ? .604
+              : .515,
         );
         final free = pass.sending ? pass.dt > 0 : pass.dt < 0;
         hand = _blend(
@@ -924,7 +953,9 @@ class Actor {
         tips.setFrom(
           _blend(
             tips,
-            ahead + across * (s * flick) - up * (.44 * flick),
+            ahead +
+                across * (s * flick) -
+                up * (.44 * flick + (pass.bounce ? .46 : 0)),
             passWeight,
           ),
         );

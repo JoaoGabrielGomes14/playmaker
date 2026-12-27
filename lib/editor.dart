@@ -307,7 +307,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     if (tool != 'Select' || (finger != null && (dragging || turning))) return;
     final q = v.local(local), plan = TransitionPlan(s);
     final l = lineAt(q, v, plan);
-    if (l == null || !plan.inside.contains(l)) return;
+    if (l == null || (!plan.inside.contains(l) && l.kind != 'Pass')) return;
+    final pass = l.kind == 'Pass', current = pass ? l.bounce : l.layup;
     if (finger != null) lift(finger!);
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final chosen = await showMenu<bool>(
@@ -319,18 +320,24 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       items: [
         CheckedPopupMenuItem(
           value: false,
-          checked: !l.layup,
-          child: const Text('Jump shot'),
+          checked: !current,
+          child: Text(pass ? 'Normal pass' : 'Jump shot'),
         ),
         CheckedPopupMenuItem(
           value: true,
-          checked: l.layup,
-          child: const Text('Layup'),
+          checked: current,
+          child: Text(pass ? 'Bounce pass' : 'Layup'),
         ),
       ],
     );
-    if (!mounted || chosen == null || chosen == l.layup) return;
-    edit(() => l.layup = chosen, sync: true);
+    if (!mounted || chosen == null || chosen == current) return;
+    edit(() {
+      if (pass) {
+        l.bounce = chosen;
+      } else {
+        l.layup = chosen;
+      }
+    }, sync: true);
   }
 
   void down(Offset q, CourtView v) {

@@ -78,6 +78,16 @@ void main() {
       final dir = Directory.systemTemp.createTempSync();
       addTearDown(() => dir.deleteSync(recursive: true));
       final p = drill('shot');
+      final stage = p.slides.first;
+      stage.items.add(Piece('Attack', const Offset(2, 7)));
+      stage.lines.add(
+        Line(
+          'Pass',
+          [stage.items.first.pos, stage.items.last.pos],
+          from: 'p0',
+          to: stage.items.last.id,
+        ),
+      );
       final lib = Library(dir)
         ..read('[]')
         ..add(p);
@@ -110,6 +120,16 @@ void main() {
       expect(s.lines.first.layup, true);
       await choose(TransitionPlan(s).paths[s.lines.first]!.at(.5), 'Jump shot');
       expect(s.lines.first.layup, false);
+      await choose(
+        TransitionPlan(s).paths[s.lines.last]!.at(.5),
+        'Bounce pass',
+      );
+      expect(s.lines.last.bounce, true);
+      await choose(
+        TransitionPlan(s).paths[s.lines.last]!.at(.5),
+        'Normal pass',
+      );
+      expect(s.lines.last.bounce, false);
     });
     testWidgets('coach editing scenario with $pointer', (t) async {
       t.view.physicalSize = pointer == PointerDeviceKind.touch

@@ -60,6 +60,7 @@ Play drill(String name) {
       add(7.5, 7);
       s.owner = 'p0';
       line('Shot', 0, 7.5, 1.575);
+    case 'bounce':
     case 'pass':
     case 'catch':
       add(6, 10);
@@ -67,6 +68,7 @@ Play drill(String name) {
       s.owner = 'p0';
       line('Move', 1, 5, 4);
       line('Pass', 0, 9, 4, to: 1);
+      s.lines.last.bounce = name == 'bounce';
     case 'five':
       return Play.parse(
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
@@ -95,6 +97,7 @@ Future<void> main(List<String> args) async {
         a = name == "catch" ? acting.actors.last : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
+      'bounce' => .864,
       'pass' => .464,
       'catch' => acting.movie.plans.first.transfers.first.end * 2.4 - .4,
       'layup' || 'left' => 1.29,
@@ -102,7 +105,9 @@ Future<void> main(List<String> args) async {
       _ => .0,
     };
     for (final (j, turn)
-        in (name == 'screen'
+        in (name == 'bounce'
+                ? [1.44, -1.34]
+                : name == 'screen'
                 ? [.18, 2.12]
                 : name == 'catch'
                 ? [2.78, 1.3]
@@ -111,7 +116,10 @@ Future<void> main(List<String> args) async {
       for (int i = 0; i < 9; i++) {
         final t = start + i * (name == 'layup' || name == 'left' ? .125 : .1),
             at = a.place(t);
-        final target = Vector3(at.dx, 1.23, at.dy);
+        final target = name == 'bounce'
+            ? Vector3(6.6, 1, 7)
+            : Vector3(at.dx, 1.23, at.dy);
+        final range = name == 'bounce' ? 15.5 : 4.6;
         final r = PictureRecorder();
         arena.paint(
           Canvas(r),
@@ -120,7 +128,8 @@ Future<void> main(List<String> args) async {
           (turn, .15),
           pixelRatio: 1,
           lens: PerspectiveCamera(
-            position: target + Vector3(sin(turn) * 4.6, .69, -cos(turn) * 4.6),
+            position:
+                target + Vector3(sin(turn) * range, .69, -cos(turn) * range),
             target: target,
             fovRadiansY: .58,
             fovNear: .1,
