@@ -86,7 +86,7 @@ REVISED REQUIREMENTS — These take precedence over the original request above.
 
 Rebuild Playmaker as a real native app for Fedora, Windows and Android, with a new interface based on my existing app Alcove.
 
-Alcove's source code is at: [PUT THE PATH TO ALCOVE HERE]
+Alcove's source code is at: /home/joao/Desktop/Discord Project
 
 Read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md first. My requirements have changed, and this message takes priority over anything in those files that conflicts with it. Before coding, update SPEC.md with the new requirements, record the change of stack in DECISIONS.md, and set every item in PROGRESS.md back to unverified, because the new app must be tested from scratch.
 
@@ -152,3 +152,13 @@ Then continue with the full native rebuild exactly as I described, starting with
 PRIMARY PHONE TARGET
 
 The phone you should be targetting at bes t is the Redmi Note 12 Pro+ 5G
+
+HANDOVER REQUIREMENTS (restated by the user, all must hold)
+- A real native app for Fedora KDE, Windows and Android, built with Flutter and compiled ahead of time to machine code.
+- The finished app contains no HTML, JavaScript, WebView, Electron, Tauri, browser window, local web server or Python. The original web version is only a reference for behavior. Remove it once the native app covers everything it did.
+- It works fully offline, with no account or server.
+- Fedora gets an installable package that opens from the application launcher. Windows gets a proper installer with a real executable that does not depend on a browser. Android gets a signed release APK for phones and tablets.
+- Everything moving between two slides moves at the same time: all players start together and arrive together, each at a constant speed that matches the length of their path.
+- The interface looks and feels like it belongs to the same family as Alcove, located at "/home/joao/Desktop/Discord Project". Study its code and real screens, but do not modify it. Match its style, not its layout: the court is the center of the editor.
+- Drawing, dragging and animation stay smooth, including on a mid-range Android phone.
+- The phone model to target is the Redmi Note 12 Pro+ 5G.

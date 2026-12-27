@@ -9,6 +9,8 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
   path_provider: ^2.1.5
+  # 2.3 adds a host JVM library to desktop releases.
+  path_provider_android: 2.2.23
   file_picker: ^10.3.10
   lucide_icons_flutter: ^3.1.9
 dev_dependencies:

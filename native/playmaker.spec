@@ -1,0 +1,28 @@
+Name: playmaker
+Version: 2.0.0
+Release: 1%{?dist}
+Summary: Offline basketball play designer
+License: LicenseRef-Proprietary
+ExclusiveArch: x86_64
+Prefix: /usr
+Requires: gtk3, xdg-desktop-portal
+%global debug_package %{nil}
+%global _binary_payload w6T2.zstdio
+%global __provides_exclude_from ^%{_libdir}/playmaker/.*$
+%global __requires_exclude ^lib(flutter_linux_gtk|app|dartjni)\\.so.*$
+%description
+Design, animate and exchange coaching diagrams using a native Flutter application.
+%install
+install -d %{buildroot}%{_libdir}/playmaker %{buildroot}%{_bindir}
+cp -a "%{project}/build/linux/x64/release/bundle/." %{buildroot}%{_libdir}/playmaker/
+ln -s ../lib64/playmaker/playmaker %{buildroot}%{_bindir}/playmaker
+install -Dm644 "%{project}/native/org.playmaker.desktop" %{buildroot}%{_datadir}/applications/org.playmaker.desktop
+install -Dm644 "%{project}/native/playmaker.svg" %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
+%files
+%{_libdir}/playmaker
+%{_bindir}/playmaker
+%{_datadir}/applications/org.playmaker.desktop
+%{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
+%changelog
+* Sun Dec 27 2026 Playmaker <playmaker@localhost> - 2.0.0-1
+- Initial native release
