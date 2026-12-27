@@ -1,6 +1,6 @@
 # Verification
-- [ ] Git and five session files, incremental updates and commits
-- [ ] Research FIBA dimensions, markings and WABC symbols, record differences and design before code
+- [x] Git and five session files, incremental updates and commits
+- [x] Research FIBA dimensions, markings and WABC symbols, record differences and design before code
 - [ ] Scaled half/full courts with all markings, rims and boards
 - [ ] Unlimited numbered attackers and directional defenders with rotation, placement, drag, delete and renumber via mouse and touch
 - [ ] Fill, number style/color, shape, cones, other equipment, loose and owned ball
@@ -18,6 +18,6 @@
 - [ ] Native installation and runtime on Windows, Android phone and tablet
 - [ ] Final spec review, install guidance, decisions, limitations
 
-Current — planning. Empty repository, no app or tests to run.
+Current — timing tests pass for simultaneous 1:2 motion, uniform curve speed, release and catch.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — implement the path and transition engine with timing tests.
+Next — draw courts, actions and example plays.
