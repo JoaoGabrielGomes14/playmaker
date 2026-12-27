@@ -1191,13 +1191,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                                 ? I.panelTop
                                 : I.columns2,
                             'Edit play': I.pencil,
-                            'Share play': I.share2,
+                            'Share': I.share2,
                           },
                           (v) {
                             if (v == 'Edit play') {
                               changeDetails(false);
-                            } else if (v == 'Share play') {
-                              sharePlays(c, widget.library, [p]);
+                            } else if (v == 'Share') {
+                              share(c, widget.library, p);
                             } else {
                               court();
                             }
@@ -1213,7 +1213,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                         ),
                         gap,
                         OutlinedButton.icon(
-                          onPressed: () => sharePlays(c, widget.library, [p]),
+                          onPressed: () => share(c, widget.library, p),
                           icon: const Icon(I.share2, size: 16),
                           label: const Text('Share'),
                         ),

@@ -10,7 +10,9 @@ import 'model.dart';
 import 'court.dart';
 import 'floors.dart';
 import 'storage.dart';
+import 'video.dart';
 part 'editor.dart';
+part 'share.dart';
 
 typedef I = lucide.LucideIcons;
 
@@ -764,7 +766,11 @@ Future<void> help(BuildContext c) => showDialog<void>(
               ),
               (
                 'Move to your phone',
-                'Share a play, send yourself the file and tap it on the phone.',
+                'Share, then Share play. Send yourself the file and tap it on the phone.',
+              ),
+              (
+                'Send a video',
+                'Share, then Share animation, makes an MP4 that anyone can watch.',
               ),
             ]) ...[
               Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -1001,8 +1007,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           lib.delete(p);
           setState(() {});
         }
-      case 'Share play':
-        await sharePlays(context, lib, [p]);
+      case 'Share':
+        await share(context, lib, p);
       case 'Play animation':
         showMovie(context, p, lib);
     }
@@ -1077,7 +1083,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           'Play animation': I.play,
           'Edit play': I.pencil,
           'Duplicate': I.copy,
-          'Share play': I.share2,
+          'Share': I.share2,
           'Delete': I.trash2,
         }, (v) => option(p, v)),
       ],

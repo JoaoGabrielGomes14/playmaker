@@ -6,6 +6,8 @@ License: LicenseRef-Proprietary
 ExclusiveArch: x86_64
 Prefix: /usr
 Requires: gtk3, xdg-desktop-portal
+# Cisco's build, from the fedora-cisco-openh264 repository Fedora enables by default.
+Requires: openh264%{?_isa} >= 2.6
 %global debug_package %{nil}
 %global _binary_payload w6T2.zstdio
 %global __provides_exclude_from ^%{_libdir}/playmaker/.*$

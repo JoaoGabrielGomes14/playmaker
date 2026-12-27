@@ -26,6 +26,6 @@ Next — once billing is fixed, run the Windows workflow (gh workflow run build.
 # Arms, floors, video and 3D (branch animate-3d)
 - [x] Part 1: attacker arms, rotation, on/off per kind, app default and per play
 - [x] Part 2: wooden floor, own image, app default and per play, travels with a shared play
-- [ ] Part 3: Share menu, MP4 of the 2D animation on Fedora and Android
+- [x] Part 3: Share menu, MP4 of the 2D animation made and checked on Fedora and the Android emulator
 - [ ] Part 4: engine test, then the 3D animation, cameras, controls and 3D MP4
 - [ ] Windows: one script for the user's PC (untested there)

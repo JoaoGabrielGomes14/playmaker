@@ -149,14 +149,18 @@ class Library {
     return utf8.decode(f.bytes ?? await File(f.path!).readAsBytes());
   }
 
+  static String fileName(String title) {
+    final clean = title
+        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
+        .trim();
+    return clean.isEmpty ? 'Play' : clean;
+  }
+
   /// Opens Android's share sheet, or saves a file on a computer.
   /// Returns where the file went, or null when there is nothing to report.
   Future<String?> export(List<Play> list) async {
     final title = list.length == 1 ? list.single.name : 'Playbook';
-    final clean = title
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
-        .trim();
-    final name = '${clean.isEmpty ? 'Play' : clean}.$extension';
+    final name = '${fileName(title)}.$extension';
     final text = bundle(list);
     if (Platform.isAndroid) {
       await files.invokeMethod('share', {'name': name, 'text': text});
@@ -170,5 +174,27 @@ class Library {
     if (!path.endsWith('.$extension')) path += '.$extension';
     await File(path).writeAsString(text, flush: true);
     return path;
+  }
+
+  /// Asks a computer where a video should go.
+  Future<String?> filmPath(String title) async {
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save the video',
+      fileName: '${fileName(title)}.mp4',
+    );
+    return path == null || path.endsWith('.mp4') ? path : '$path.mp4';
+  }
+
+  /// Hands a finished video to Android's share sheet, or puts it at [path].
+  Future<void> deliver(File film, String title, String? path) async {
+    if (path == null) {
+      await files.invokeMethod('share', {
+        'name': '${fileName(title)}.mp4',
+        'path': film.path,
+      });
+    } else {
+      await film.copy(path);
+      await film.delete();
+    }
   }
 }
