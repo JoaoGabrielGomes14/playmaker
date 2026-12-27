@@ -1,0 +1,9 @@
+material { name: "Figure", shading_model: unlit, blending: opaque }
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec3 n = normalize(GetWorldNormal());
+    float sun = max(dot(n, vec3(0.36, 0.85, 0.39)), 0.0);
+    float sky = 0.5 + 0.5 * n.y;
+    material.base_color = vec4(GetVertexColor().rgb * (0.36 + 0.24 * sky + 0.46 * sun), 1.0);
+  }
+}

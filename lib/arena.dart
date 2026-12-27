@@ -1,0 +1,945 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show Listenable;
+import 'package:flutter/painting.dart';
+import 'package:flutter_scene/scene.dart';
+import 'package:vector_math/vector_math.dart' as vm;
+import 'acting.dart';
+import 'court.dart';
+import 'floors.dart';
+import 'model.dart';
+import 'video.dart';
+
+typedef _V = vm.Vector3;
+
+/// The places to watch from, on a map with the top hoop above:
+/// across from -1 (left) to 1 (right), down from -1 (top) to 1 (bottom).
+class Seat {
+  final String name;
+  final int across, down;
+  const Seat(this.name, this.across, this.down);
+  static List<Seat> all(bool full) => [
+    Seat(full ? 'Top left corner' : 'Left baseline corner', -1, -1),
+    Seat(full ? 'Below the top hoop' : 'Below the hoop', 0, -1),
+    Seat(full ? 'Top right corner' : 'Right baseline corner', 1, -1),
+    Seat(full ? 'Half court, left side' : 'Left sideline', -1, 0),
+    Seat(full ? 'Half court, right side' : 'Right sideline', 1, 0),
+    Seat(full ? 'Bottom left corner' : 'Left halfway corner', -1, 1),
+    Seat(full ? 'Below the bottom hoop' : 'Half court, facing the hoop', 0, 1),
+    Seat(full ? 'Bottom right corner' : 'Right halfway corner', 1, 1),
+  ];
+
+  /// Coaches usually watch from the bench side, or facing the only hoop.
+  static Seat first(bool full) => all(full)[full ? 4 : 6];
+
+  /// The direction to look from, as a turn around the court and a height.
+  (double, double) angles(bool full) {
+    final deep = full ? 28 / 15 : 14 / 15;
+    final turn = math.atan2(across.toDouble(), -down * deep);
+    final low = across == 0 && (full || down < 0);
+    return (turn, low ? .3 : (across == 0 || down == 0 ? .42 : .4));
+  }
+}
+
+/// Gathers triangles, all sides facing outwards.
+class _Shape {
+  final points = <double>[], normals = <double>[], colors = <double>[];
+  final indices = <int>[];
+  ui.Color color = const ui.Color(0xffffffff);
+  int _add(_V p, _V n) {
+    points.addAll(p.storage);
+    normals.addAll(n.storage);
+    colors.addAll(_linear(color).storage);
+    return points.length ~/ 3 - 1;
+  }
+
+  void quad(_V a, _V b, _V c, _V d) {
+    final n = (b - a).cross(c - a)..normalize();
+    final i = _add(a, n);
+    _add(b, n);
+    _add(c, n);
+    _add(d, n);
+    indices.addAll([i, i + 1, i + 2, i, i + 2, i + 3]);
+  }
+
+  void box(_V low, _V high) {
+    _V at(int i) => _V(
+      (i & 1) == 0 ? low.x : high.x,
+      (i & 2) == 0 ? low.y : high.y,
+      (i & 4) == 0 ? low.z : high.z,
+    );
+    for (final f in const [
+      [0, 2, 3, 1],
+      [4, 5, 7, 6],
+      [0, 1, 5, 4],
+      [2, 6, 7, 3],
+      [0, 4, 6, 2],
+      [1, 3, 7, 5],
+    ]) {
+      quad(at(f[0]), at(f[1]), at(f[2]), at(f[3]));
+    }
+  }
+
+  /// Rings of (height, half width, half depth, shift back) from top to bottom.
+  /// A higher [square] makes them boxier.
+  void rings(
+    List<(double, double, double, double)> profile, {
+    int sides = 18,
+    double square = 2,
+  }) {
+    double bow(double v) => v.sign * math.pow(v.abs(), 2 / square).toDouble();
+    final grid = [
+      for (final (y, w, d, z) in profile)
+        [
+          for (int i = 0; i <= sides; i++)
+            _V(
+              w * bow(math.cos(2 * math.pi * i / sides)),
+              y,
+              z + d * bow(math.sin(2 * math.pi * i / sides)),
+            ),
+        ],
+    ];
+    final start = points.length ~/ 3;
+    for (int r = 0; r < grid.length; r++) {
+      final up = grid[math.max(0, r - 1)],
+          down = grid[math.min(grid.length - 1, r + 1)];
+      for (int i = 0; i <= sides; i++) {
+        final around =
+            grid[r][(i + 1) % sides] - grid[r][(i + sides - 1) % sides];
+        final n = around.cross(up[i] - down[i]);
+        // At a tip every direction meets.
+        if (n.length < 1e-7) n.setValues(0, r == 0 ? 1 : -1, 0);
+        n.normalize();
+        // Outwards, whichever way the ring runs.
+        final out = grid[r][i] - _V(0, grid[r][i].y, profile[r].$4);
+        if (n.dot(out) < -1e-6) n.negate();
+        _add(grid[r][i], n);
+      }
+    }
+    final w = sides + 1;
+    for (int r = 0; r < grid.length - 1; r++) {
+      for (int i = 0; i < sides; i++) {
+        final a = start + r * w + i;
+        indices.addAll([a, a + 1, a + w, a + 1, a + w + 1, a + w]);
+      }
+    }
+  }
+
+  /// A bone from the origin downwards, round at both ends.
+  void bone(double length, double top, double bottom, {int sides = 14}) {
+    rings([
+      for (int i = 0; i <= 5; i++)
+        (
+          top * math.cos(math.pi / 2 * i / 5),
+          top * math.sin(math.pi / 2 * i / 5),
+          top * math.sin(math.pi / 2 * i / 5),
+          0,
+        ),
+      (-length * .35, _swell(top, bottom), _swell(top, bottom), 0),
+      for (int i = 5; i >= 0; i--)
+        (
+          -length - bottom * math.cos(math.pi / 2 * i / 5),
+          bottom * math.sin(math.pi / 2 * i / 5),
+          bottom * math.sin(math.pi / 2 * i / 5),
+          0,
+        ),
+    ], sides: sides);
+  }
+
+  static double _swell(double a, double b) => a * .72 + b * .34;
+
+  void sphere(double r, [_V? at, double tall = 1, int sides = 20]) {
+    final from = points.length;
+    rings([
+      for (int i = 0; i <= sides ~/ 2; i++)
+        (
+          r * tall * math.cos(2 * math.pi * i / sides),
+          r * math.sin(2 * math.pi * i / sides),
+          r * math.sin(2 * math.pi * i / sides),
+          0,
+        ),
+    ], sides: sides);
+    if (at != null) _move(from, at);
+  }
+
+  void _move(int from, _V by) {
+    for (int i = from; i < points.length; i++) {
+      points[i] += by.storage[(i - from) % 3];
+    }
+  }
+
+  void tube(_V a, _V b, double r, {int sides = 8}) {
+    final d = (b - a)..normalize();
+    final u = d.cross(d.y.abs() > .9 ? _V(1, 0, 0) : _V(0, 1, 0))..normalize();
+    final v = d.cross(u);
+    final i0 = points.length ~/ 3;
+    for (final end in [a, b]) {
+      for (int i = 0; i <= sides; i++) {
+        final t = 2 * math.pi * i / sides;
+        final n = u * math.cos(t) + v * math.sin(t);
+        _add(end + n * r, n);
+      }
+    }
+    for (int i = 0; i < sides; i++) {
+      final p = i0 + i, q = p + sides + 1;
+      indices.addAll([p, p + 1, q, p + 1, q + 1, q]);
+    }
+  }
+
+  /// A ring lying flat, or upright when [axis] says so.
+  void torus(double r, double thick, {_V? at, int axis = 1, int sides = 32}) {
+    final c = at ?? _V.zero(), i0 = points.length ~/ 3;
+    _V turn(double a, double b, double up) => switch (axis) {
+      0 => _V(up, a, b),
+      1 => _V(b, up, a),
+      _ => _V(a, b, up),
+    };
+    for (int i = 0; i <= sides; i++) {
+      final t = 2 * math.pi * i / sides;
+      for (int j = 0; j <= 8; j++) {
+        final s = 2 * math.pi * j / 8;
+        final n = turn(
+          math.cos(t) * math.cos(s),
+          math.sin(t) * math.cos(s),
+          math.sin(s),
+        );
+        _add(c + turn(math.cos(t) * r, math.sin(t) * r, 0) + n * thick, n);
+      }
+    }
+    for (int i = 0; i < sides; i++) {
+      for (int j = 0; j < 8; j++) {
+        final a = i0 + i * 9 + j, b = a + 9;
+        indices.addAll([a, b, a + 1, b, b + 1, a + 1]);
+      }
+    }
+  }
+
+  /// A flat ring on the floor.
+  void washer(double inner, double outer, {int sides = 36}) {
+    for (int i = 0; i < sides; i++) {
+      _V at(double r, int k) => _V(
+        r * math.cos(2 * math.pi * k / sides),
+        0,
+        r * math.sin(2 * math.pi * k / sides),
+      );
+      quad(at(inner, i), at(inner, i + 1), at(outer, i + 1), at(outer, i));
+    }
+  }
+
+  MeshGeometry build() => MeshGeometry.fromArrays(
+    positions: Float32List.fromList(points),
+    normals: Float32List.fromList(normals),
+    colors: Float32List.fromList(colors),
+    indices: indices,
+  );
+}
+
+vm.Vector4 _linear(ui.Color c, [double k = 1]) {
+  double f(double v) =>
+      (v <= .04045 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble()) *
+      k;
+  return vm.Vector4(f(c.r), f(c.g), f(c.b), 1);
+}
+
+/// Every copy of one body part, with the shadow it throws on the floor.
+class _Part {
+  final InstancedMesh solid;
+  final InstancedMesh? shadow;
+  int _next = 0;
+  _Part(Scene scene, _Shape shape, Material pen, [Material? dark])
+    : this._(scene, shape.build(), pen, dark);
+  _Part._(Scene scene, Geometry g, Material pen, Material? dark)
+    : solid = InstancedMesh(geometry: g, material: pen),
+      shadow = dark == null
+          ? null
+          : InstancedMesh(geometry: g, material: dark) {
+    for (final m in [solid, ?shadow]) {
+      // The empty part must not be hidden for lying outside the picture.
+      scene.add(
+        Node()
+          ..frustumCulled = false
+          ..addComponent(InstancedMeshComponent(m)),
+      );
+    }
+  }
+  static final _none = vm.Matrix4.diagonal3Values(0, 0, 0)
+    ..setTranslationRaw(7.5, -5, 7);
+  void begin() => _next = 0;
+  void put(vm.Matrix4 at, vm.Vector4 color, [bool shade = true]) {
+    if (_next == solid.instanceCount) {
+      solid.addInstance(at, color: color);
+      shadow?.addInstance(at);
+    } else {
+      solid.setInstanceTransform(_next, at);
+      solid.setInstanceColor(_next, color);
+    }
+    shadow?.setInstanceTransform(_next, shade ? _flat * at : _none);
+    _next++;
+  }
+
+  void end() {
+    for (; _next < solid.instanceCount; _next++) {
+      solid.setInstanceTransform(_next, _none);
+      shadow?.setInstanceTransform(_next, _none);
+    }
+  }
+
+  // Onto the floor, away from the sun.
+  static final _flat = vm.Matrix4.identity()
+    ..setEntry(1, 1, 0)
+    ..setEntry(0, 1, -.36 / .85)
+    ..setEntry(2, 1, -.39 / .85)
+    ..setEntry(1, 3, .008);
+}
+
+vm.Matrix4 _place(_V at, [double yaw = 0]) {
+  final c = math.cos(yaw), s = math.sin(yaw);
+  return vm.Matrix4(c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, at.x, at.y, at.z, 1);
+}
+
+/// Hangs a bone from [a] towards [b], its front to [front].
+vm.Matrix4 _along(_V a, _V b, _V front) {
+  final y = (a - b)..normalize();
+  final x = y.cross(front);
+  if (x.length < 1e-4) x.setValues(1, 0, 0);
+  x.normalize();
+  final z = x.cross(y);
+  return vm.Matrix4(
+    x.x,
+    x.y,
+    x.z,
+    0, //
+    y.x,
+    y.y,
+    y.z,
+    0, //
+    z.x,
+    z.y,
+    z.z,
+    0, //
+    a.x,
+    a.y,
+    a.z,
+    1,
+  );
+}
+
+const _skin = ui.Color(0xffe9e2d8), _dark = ui.Color(0xff3a4147);
+const _grey = ui.Color(0xffa9b0b0), _wall = ui.Color(0xff5b6a70);
+
+/// A play on a 3D court. Draws any moment from any side.
+class Arena {
+  final Play play;
+  final Acting acting;
+  final Scene _scene = Scene();
+  final ui.Color backdrop;
+  late final _Part _torso, _pelvis, _head, _upper, _fore, _thigh, _shin;
+  late final _Part _short, _shoe, _ring, _ball, _cone, _disc;
+  final _numbers = <Actor, Node>{};
+  final _stands = <(Node, double)>[];
+  final _seen = <_V>[];
+  double? _posed;
+
+  Arena._(this.play, this.backdrop) : acting = Acting(play);
+
+  /// Throws when this device cannot show 3D.
+  static Future<Arena> open(
+    Play play, {
+    required bool dark,
+    bool film = false,
+  }) async {
+    // Work on a copy, so that later edits cannot disturb a running animation.
+    final arena = Arena._(
+      Play.parse(play.toJson()),
+      dark ? const ui.Color(0xff0e1412) : const ui.Color(0xfff3f6f3),
+    );
+    await Scene.initializeStaticResources();
+    // A film needs every frame, a screen may skip one when the GPU is behind.
+    arena._scene.maxGpuFramesInFlight = film ? 0 : 2;
+    await arena._build();
+    return arena;
+  }
+
+  /// Asks for another paint after a skipped frame.
+  Listenable get wake => _scene.repaintRequested.listenable;
+
+  void dispose() => _scene.dispose();
+
+  Future<void> _build() async {
+    _scene.toneMapping = ToneMappingMode.linear;
+    // Left to itself the engine skips smoothing on phones.
+    _scene.antiAliasingMode = AntiAliasingMode.msaa;
+    final solid = await loadFmatMaterial('assets/figure.fmat');
+    final shade = await loadFmatMaterial('assets/shade.fmat');
+    await _floor(shade, solid);
+    _hoops(solid);
+    _Part part(void Function(_Shape s) draw, [bool shadow = true]) {
+      final s = _Shape();
+      draw(s);
+      return _Part(_scene, s, solid, shadow ? shade : null);
+    }
+
+    _torso = part(
+      (s) => s.rings(
+        const [
+          (.585, .001, .001, 0),
+          (.58, .06, .05, 0),
+          (.555, .13, .075, 0),
+          (.52, .185, .095, 0),
+          (.46, .205, .112, 0),
+          (.36, .2, .122, 0),
+          (.22, .168, .112, 0),
+          (.08, .155, .108, 0),
+          (-.02, .162, .112, 0),
+          (-.04, .001, .001, 0),
+        ],
+        sides: 24,
+        square: 2.5,
+      ),
+    );
+    _pelvis = part(
+      (s) => s.rings(
+        const [
+          (.08, .001, .001, 0),
+          (.075, .15, .1, 0),
+          (.0, .17, .122, 0),
+          (-.07, .172, .125, 0),
+          (-.12, .13, .1, 0),
+          (-.13, .001, .001, 0),
+        ],
+        sides: 24,
+        square: 2.4,
+      ),
+    );
+    _head = part((s) {
+      s.rings([(.02, .052, .052, 0.0), (-.13, .062, .062, 0.0)]);
+      s.rings([
+        for (int i = 0; i <= 12; i++)
+          (
+            .135 + .135 * math.cos(math.pi * i / 12),
+            (.098 - (i > 7 ? .004 * (i - 7) : 0)) * math.sin(math.pi * i / 12),
+            (.113 - (i > 7 ? .003 * (i - 7) : 0)) * math.sin(math.pi * i / 12),
+            -.006,
+          ),
+      ], sides: 22);
+    });
+    _upper = part((s) => s.bone(.3, .058, .044));
+    _fore = part((s) {
+      s.bone(.25, .045, .031);
+      s.rings([
+        for (int i = 0; i <= 8; i++)
+          (
+            -.31 + .068 * math.cos(math.pi * i / 8),
+            .042 * math.sin(math.pi * i / 8),
+            .03 * math.sin(math.pi * i / 8),
+            0,
+          ),
+      ], sides: 12);
+    });
+    _thigh = part((s) => s.bone(.45, .06, .056));
+    _shin = part((s) => s.bone(.45, .06, .038));
+    _short = part(
+      (s) => s.rings(const [
+        (.05, .001, .001, 0),
+        (.04, .06, .07, 0),
+        (.0, .096, .106, 0),
+        (-.15, .103, .11, 0),
+        (-.3, .108, .112, 0),
+        (-.3, .08, .08, 0),
+      ]),
+    );
+    _shoe = part(
+      (s) => s.rings(
+        const [
+          (.115, .001, .001, .05),
+          (.112, .036, .042, .055),
+          (.085, .042, .062, .05),
+          (.06, .048, .118, .0),
+          (.03, .052, .145, -.005),
+          (.0, .052, .147, -.005),
+          (.0, .001, .001, 0),
+        ],
+        sides: 20,
+        square: 2.4,
+      ),
+    );
+    _ring = part((s) => s.washer(.4, .485), false);
+    _ball = part((s) {
+      s.color = const ui.Color(0xffe8772a);
+      s.sphere(ballSize, null, 1, 24);
+      s.color = const ui.Color(0xff3a2413);
+      for (int axis = 0; axis < 3; axis++) {
+        s.torus(ballSize * .985, .0045, axis: axis);
+      }
+    });
+    _cone = part((s) {
+      s.color = const ui.Color(0xfffc8b2f);
+      s.box(_V(-.2, 0, -.2), _V(.2, .03, .2));
+      s.rings(const [
+        (.55, .001, .001, 0),
+        (.545, .03, .03, 0),
+        (.4, .065, .065, 0),
+      ]);
+      s.color = const ui.Color(0xffffffff);
+      s.rings(const [(.4, .065, .065, 0), (.25, .1, .1, 0)]);
+      s.color = const ui.Color(0xfffc8b2f);
+      s.rings(const [(.25, .1, .1, 0), (.03, .15, .15, 0)]);
+    });
+    _disc = part((s) {
+      s.color = const ui.Color(0xffffc34f);
+      s.rings(const [
+        (.05, .001, .001, 0),
+        (.05, .07, .07, 0),
+        (.045, .09, .09, 0),
+        (.0, .17, .17, 0),
+      ], sides: 28);
+    });
+    await _numerals();
+    _look();
+    _pose(0);
+  }
+
+  // The same painting as in 2D, on a floor with a darker rim around it.
+  double get _deep => play.full ? 28 : 14;
+  Rect get _area => Rect.fromLTRB(-1.6, -2.6, 16.6, play.full ? 30.6 : 15.2);
+  Future<void> _floor(FmatMaterial shade, Material solid) async {
+    final ground = await Floors.all.load(play.look.floor);
+    final area = _area;
+    final k = math.min(125.0, 4096 / area.longestSide);
+    final w = (area.width * k).round(), h = (area.height * k).round();
+    final r = ui.PictureRecorder(), c = ui.Canvas(r);
+    c.scale(w / area.width, h / area.height);
+    c.translate(-area.left, -area.top);
+    final base = ground?.average ?? Color(surfaces[play.look.tone][1]);
+    final rim = Color.lerp(base, navy, ground == null ? .1 : .3)!;
+    c.drawPaint(fill(rim));
+    c.save();
+    c.clipRect(Rect.fromLTRB(-.7, -.7, 15.7, _deep + .7));
+    floor(c, play.look, play.full, false, hoops: false);
+    c.restore();
+    final picture = r.endRecording(), image = await picture.toImage(w, h);
+    picture.dispose();
+    final texture = await Texture2D.fromImage(image);
+    image.dispose();
+    shade.parameters.setTextureSource('ground', texture);
+    shade.parameters.setVec4(
+      'area',
+      vm.Vector4(area.left, area.top, area.width, area.height),
+    );
+    _scene.add(
+      Node(
+        mesh: Mesh(
+          PlaneGeometry(width: area.width, depth: area.height),
+          UnlitMaterial(colorTexture: texture),
+        ),
+      )..position = _V(area.center.dx, 0, area.center.dy),
+    );
+    final slab = _Shape()..color = Color.lerp(rim, navy, .35)!;
+    slab.box(_V(area.left, -.35, area.top), _V(area.right, -.003, area.bottom));
+    _scene.add(Node(mesh: Mesh(slab.build(), solid)));
+  }
+
+  void _hoops(Material solid) {
+    for (final far in [false, if (play.full) true]) {
+      // The court repeats itself, turned around its centre.
+      final turn = far
+          ? (_place(_V(15, 0, 28), math.pi))
+          : vm.Matrix4.identity();
+      final stand = _Shape()..color = _wall;
+      stand.box(_V(7.25, 0, -2.45), _V(7.75, .32, -1.35));
+      stand.box(_V(7.39, .3, -2.1), _V(7.61, 2.95, -1.88));
+      stand.tube(_V(7.5, 2.85, -2), _V(7.5, 3.3, 1.1), .06);
+      stand.tube(_V(7.5, 2, -2), _V(7.5, 3, .95), .035);
+      stand.color = const ui.Color(0xff1b6a4d);
+      stand.box(_V(7.32, .3, -1.9), _V(7.68, 2.1, -1.76));
+      final board = _Shape()..color = const ui.Color(0xfff7faf9);
+      // FIBA: 1.80 by 1.05 m, its lower edge 2.90 m up, 1.20 m inside.
+      const front = 1.2, back = 1.17;
+      void bar(double x, double y, double x2, double y2) =>
+          board.box(_V(x, y, back - .004), _V(x2, y2, front + .004));
+      bar(6.6, 2.9, 8.4, 2.95);
+      bar(6.6, 3.9, 8.4, 3.95);
+      bar(6.6, 2.95, 6.65, 3.9);
+      bar(8.35, 2.95, 8.4, 3.9);
+      final square = _Shape()..color = const ui.Color(0xffc33e37);
+      void mark(double x, double y, double x2, double y2) =>
+          square.box(_V(x, y, back - .004), _V(x2, y2, front + .004));
+      mark(7.205, 3.05, 7.795, 3.1);
+      mark(7.205, 3.45, 7.795, 3.5);
+      mark(7.205, 3.1, 7.255, 3.45);
+      mark(7.745, 3.1, 7.795, 3.45);
+      board.color = const ui.Color(0xffd86821);
+      const centre = 1.575;
+      board.torus(.235, .01, at: _V(7.5, rimHeight, centre));
+      board.box(_V(7.42, 3.0, 1.19), _V(7.58, 3.06, 1.34));
+      board.color = const ui.Color(0xfff2f4f2);
+      const strands = 12;
+      _V knot(int k, int row) {
+        final a = 2 * math.pi * (k + row / 2) / strands;
+        final r = const [.228, .185, .15, .13][row];
+        return _V(
+          7.5 + r * math.cos(a),
+          rimHeight - .01 - .14 * row,
+          centre + r * math.sin(a),
+        );
+      }
+
+      for (int k = 0; k < strands; k++) {
+        for (int row = 0; row < 3; row++) {
+          board.tube(knot(k, row), knot(k, row + 1), .005, sides: 4);
+          board.tube(knot(k, row), knot(k - 1, row + 1), .005, sides: 4);
+        }
+      }
+      final glass = _Shape();
+      glass.quad(
+        _V(6.65, 2.95, front),
+        _V(8.35, 2.95, front),
+        _V(8.35, 3.9, front),
+        _V(6.65, 3.9, front),
+      );
+      Node add(Mesh mesh) {
+        final n = Node(mesh: mesh)..localTransform = turn;
+        _scene.add(n);
+        return n;
+      }
+
+      add(Mesh(board.build(), solid));
+      final pane = UnlitMaterial()
+        ..baseColorFactor = vm.Vector4(.85, .92, .95, .3)
+        ..alphaMode = AlphaMode.blend
+        ..doubleSided = true;
+      for (final mesh in [
+        Mesh(stand.build(), solid),
+        Mesh(square.build(), solid),
+        Mesh(glass.build(), pane),
+      ]) {
+        _stands.add((add(mesh), far ? 1.0 : -1.0));
+      }
+    }
+  }
+
+  // Numbers for the front and back of every shirt, on one picture.
+  Future<void> _numerals() async {
+    final people = acting.actors.where((a) => a.person).toList();
+    if (people.isEmpty) return;
+    const cell = 128;
+    final columns = math.min(8, people.length);
+    final rows = (people.length / columns).ceil();
+    final w = columns * cell, h = rows * cell;
+    final r = ui.PictureRecorder(), c = ui.Canvas(r);
+    for (final (i, a) in people.indexed) {
+      final p = a.piece;
+      final text = TextPainter(
+        text: TextSpan(
+          text: p.kind == 'Coach'
+              ? 'C'
+              : '${p.kind == 'Defense' ? 'x' : ''}${p.number}',
+          style: TextStyle(
+            fontFamily: 'Figtree',
+            fontSize: 100,
+            fontWeight: p.style == 'Regular'
+                ? FontWeight.w500
+                : FontWeight.w800,
+            fontStyle: p.style == 'Italic'
+                ? FontStyle.italic
+                : FontStyle.normal,
+            color: p.ink == null ? white : Color(p.ink!),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      c.save();
+      c.translate((i % columns + .5) * cell, (i ~/ columns + .5) * cell);
+      c.scale(math.min(1, (cell - 12) / text.width));
+      text.paint(c, Offset(-text.width / 2, -text.height / 2));
+      text.dispose();
+      c.restore();
+    }
+    final picture = r.endRecording(), image = await picture.toImage(w, h);
+    picture.dispose();
+    final sheet = UnlitMaterial(colorTexture: await Texture2D.fromImage(image))
+      ..alphaMode = AlphaMode.blend;
+    image.dispose();
+    for (final (i, a) in people.indexed) {
+      final u = (i % columns) / columns, v = (i ~/ columns) / rows;
+      final du = 1 / columns, dv = 1 / rows;
+      const size = .125, y = .33, z = .128;
+      final node = Node(
+        mesh: Mesh(
+          MeshGeometry.fromArrays(
+            positions: Float32List.fromList([
+              // The front is seen from ahead, where right is left.
+              size, y - size, -z, -size, y - size, -z, //
+              -size, y + size, -z, size, y + size, -z,
+              -size, y - size, z, size, y - size, z,
+              size, y + size, z, -size, y + size, z,
+            ]),
+            texCoords: Float32List.fromList([
+              for (int side = 0; side < 2; side++) ...[
+                u, v + dv, u + du, v + dv, u + du, v, u, v, //
+              ],
+            ]),
+            indices: const [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+          ),
+          sheet,
+        ),
+      )..frustumCulled = false;
+      _scene.add(node);
+      _numbers[a] = node;
+    }
+  }
+
+  void _pose(double t) {
+    if (_posed == t) return;
+    _posed = t;
+    final parts = [
+      _torso, _pelvis, _head, _upper, _fore, _thigh, _shin, //
+      _short, _shoe, _ring, _ball, _cone, _disc,
+    ];
+    for (final p in parts) {
+      p.begin();
+    }
+    final white = vm.Vector4(1, 1, 1, 1);
+    for (final a in acting.actors) {
+      final here = a.here(t);
+      _numbers[a]?.visible = here;
+      if (!here) continue;
+      final at = a.place(t), piece = a.piece;
+      if (!a.person) {
+        (piece.kind == 'Cone' ? _cone : _disc).put(
+          _place(_V(at.dx, 0, at.dy)),
+          white,
+        );
+        continue;
+      }
+      final defense = piece.kind == 'Defense', coach = piece.kind == 'Coach';
+      final team = piece.fill == null
+          ? (defense ? red : blue)
+          : Color(piece.fill!);
+      final shirt = _linear(team), pants = _linear(team, .62);
+      // Defenders are dark mannequins and attackers light ones, whatever
+      // color the coach gave them.
+      final body = _linear(
+        coach
+            ? _grey
+            : defense
+            ? _dark
+            : _skin,
+      );
+      final cloth = coach ? _linear(_dark) : pants;
+      final p = a.pose(t);
+      final front = _V(math.sin(p.yaw), 0, -math.cos(p.yaw));
+      final chestFront = _V(math.sin(p.chestYaw), 0, -math.cos(p.chestYaw));
+      final chest = _along(p.hips + p.spine * .53, p.hips, -chestFront)
+        ..setTranslation(p.hips);
+      _torso.put(chest, shirt);
+      _numbers[a]!.localTransform = chest;
+      _pelvis.put(_along(p.hips, p.hips - p.spine, -front), cloth);
+      _head.put(
+        _along(
+          p.neck + p.spine * .075,
+          p.neck,
+          -_V(math.sin(p.headYaw), 0, -math.cos(p.headYaw)),
+        ),
+        body,
+      );
+      _ring.put(_place(_V(at.dx, .016, at.dy)), shirt);
+      for (int s = 0; s < 2; s++) {
+        final out = -chestFront;
+        _upper.put(_along(p.shoulder[s], p.elbow[s], out), body);
+        _fore.put(_along(p.elbow[s], p.hand[s], out), body);
+        final f = p.foot[s];
+        final knee = -_V(math.sin(f.yaw), 0, -math.cos(f.yaw));
+        _thigh.put(_along(p.hip[s], p.knee[s], -front), coach ? cloth : body);
+        _short.put(_along(p.hip[s], p.knee[s], -front), cloth);
+        _shin.put(_along(p.knee[s], f.ankle, knee), coach ? cloth : body);
+        _shoe.put(
+          _place(f.sole, f.yaw)
+            ..translateByDouble(0, 0, -.1, 1)
+            ..rotateX(-f.pitch)
+            ..translateByDouble(0, 0, .1, 1),
+          defense ? _linear(const ui.Color(0xff14181b)) : white,
+        );
+      }
+    }
+    if (acting.ball(t) case final ball?) {
+      final spin = acting.spin(t);
+      _ball.put(
+        _place(ball)
+          ..rotateY(.4)
+          ..rotateX(.5 - spin),
+        white,
+      );
+    }
+    for (final p in parts) {
+      p.end();
+    }
+  }
+
+  // Everything that must stay in the picture: all players at all times, the
+  // ball, and the hoops it goes to.
+  void _look() {
+    var low = const Offset(99, 99), high = const Offset(-99, -99);
+    void floor(double x, double z) {
+      low = Offset(math.min(low.dx, x), math.min(low.dy, z));
+      high = Offset(math.max(high.dx, x), math.max(high.dy, z));
+    }
+
+    final near = hoops(play.full);
+    final used = <Offset>{if (!play.full) near.first};
+    for (double t = 0; t <= acting.total + .05; t += .1) {
+      for (final a in acting.actors) {
+        if (!a.here(t)) continue;
+        final p = a.place(t);
+        for (final (x, z) in const [
+          (-.6, 0.0),
+          (.6, 0.0),
+          (0.0, -.6),
+          (0.0, .6),
+        ]) {
+          _seen.add(_V(p.dx + x, 0, p.dy + z));
+          _seen.add(_V(p.dx + x, a.person ? 2.1 : .5, p.dy + z));
+        }
+        floor(p.dx, p.dy);
+      }
+      if (acting.ball(t) case final b?) {
+        _seen.add(b);
+        for (final h in near) {
+          if (b.y > 2.4 && (h - Offset(b.x, b.z)).distance < 3) used.add(h);
+        }
+      }
+    }
+    if (low.dx > high.dx) {
+      floor(7.5, 1.6);
+      floor(7.5, 9);
+    }
+    for (final h in used) {
+      _seen.add(_V(h.dx - .9, 4, h.dy));
+      _seen.add(_V(h.dx + .9, 4, h.dy));
+      floor(h.dx, h.dy);
+    }
+    // A single player still gets a good piece of court around them.
+    final centre = Offset.lerp(low, high, .5)!,
+        area = Rect.fromLTRB(0, 0, 15, _deep);
+    final around = Rect.fromCenter(center: centre, width: 9, height: 9);
+    final shown = around.intersect(area);
+    for (final p in [
+      shown.topLeft,
+      shown.topRight,
+      shown.bottomLeft,
+      shown.bottomRight,
+    ]) {
+      _seen.add(_V(p.dx, 0, p.dy));
+    }
+    // Only the outermost points matter. Sorting out the rest once keeps the
+    // camera cheap while it moves.
+    final keep = <_V>{};
+    for (int i = 0; i < 48; i++) {
+      for (int j = -4; j <= 4; j++) {
+        final a = i * math.pi / 24, e = j * math.pi / 9;
+        final d = _V(
+          math.cos(a) * math.cos(e),
+          math.sin(e),
+          math.sin(a) * math.cos(e),
+        );
+        keep.add(_seen.reduce((x, y) => x.dot(d) >= y.dot(d) ? x : y));
+      }
+    }
+    _seen
+      ..clear()
+      ..addAll(keep);
+  }
+
+  /// The closest camera on that side which still shows the whole play.
+  PerspectiveCamera camera((double, double) angles, double aspect) {
+    final (turn, tilt) = angles;
+    final back = _V(
+      math.sin(turn) * math.cos(tilt),
+      math.sin(tilt),
+      -math.cos(turn) * math.cos(tilt),
+    );
+    // Tall pictures open up further, or everyone would be tiny.
+    final fov = aspect >= 1.2 ? .62 : (aspect > .75 ? .75 : .95);
+    final v = math.tan(fov / 2) * .94, h = math.tan(fov / 2) * aspect * .94;
+    final right = _V(0, 1, 0).cross(back)..normalize();
+    final up = back.cross(right);
+    double a = -1e9, b = -1e9, c = -1e9, d = -1e9;
+    for (final p in _seen) {
+      final x = p.dot(right), y = p.dot(up), z = p.dot(back);
+      a = math.max(a, x + h * z);
+      b = math.max(b, -x + h * z);
+      c = math.max(c, y + v * z);
+      d = math.max(d, -y + v * z);
+    }
+    final away = math.max((a + b) / (2 * h), (c + d) / (2 * v));
+    final eye = right * ((a - b) / 2) + up * ((c - d) / 2) + back * away;
+    return PerspectiveCamera(
+      position: eye,
+      target: eye - back,
+      fovRadiansY: fov,
+      fovNear: math.max(.3, away * .06),
+      fovFar: 160,
+    );
+  }
+
+  void paint(
+    ui.Canvas c,
+    Size size,
+    double seconds,
+    (double, double) angles, {
+    double? pixelRatio,
+  }) {
+    c.drawRect(Offset.zero & size, fill(backdrop));
+    if (size.isEmpty) return;
+    _pose(seconds);
+    final (turn, tilt) = angles;
+    // From right behind a hoop, only its frame, rim and net stay in the way.
+    for (final (node, end) in _stands) {
+      node.visible = -math.cos(turn) * end < .93;
+    }
+    _scene.render(
+      camera(angles, size.aspectRatio),
+      c,
+      viewport: Offset.zero & size,
+      pixelRatio: pixelRatio,
+    );
+  }
+}
+
+/// The 3D animation as a video, from one place.
+class Stadium extends Scenes {
+  final Play play;
+  final Seat view;
+  Arena? _arena;
+  double _seconds = 0;
+  bool get ready => _arena != null;
+  Stadium(this.play, this.view);
+  @override
+  Future<void> prepare() async {
+    _arena = await Arena.open(play, dark: false, film: true);
+    _seconds = _arena!.acting.total / play.rate;
+  }
+
+  @override
+  ui.Size get size => const ui.Size(1920, 1080);
+  @override
+  double get seconds => _seconds;
+  @override
+  Future<ui.Image> draw(double t, int width, int height) async {
+    final arena = _arena!, r = ui.PictureRecorder();
+    arena.paint(
+      ui.Canvas(r),
+      ui.Size(width.toDouble(), height.toDouble()),
+      arena.acting.total * t,
+      view.angles(play.full),
+      pixelRatio: 1,
+    );
+    final p = r.endRecording(), image = await p.toImage(width, height);
+    p.dispose();
+    return image;
+  }
+
+  @override
+  void dispose() => _arena?.dispose();
+}

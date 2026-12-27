@@ -92,7 +92,7 @@ void lay(Canvas c, Ground g, String name, bool full) {
   );
 }
 
-void floor(Canvas c, Look look, bool full, bool dark) {
+void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
   final colors = surfaces[look.tone], ground = Floors.all[look.floor];
   Color shade(int n) => dark
       ? Color.alphaBlend(
@@ -150,6 +150,7 @@ void floor(Canvas c, Look look, bool full, bool dark) {
     line(10.025, 2.625, 10.025, 3.025);
     line(-.2, 8.3, 0, 8.3);
     line(15, 8.3, 15.2, 8.3);
+    if (!hoops) return;
     final board = stroke(
       ground == null ? (dark ? white : navy) : (ground.pale ? navy : white),
       .085,
@@ -292,6 +293,7 @@ void token(
   bool wide = false,
   bool selected = false,
   bool arms = true,
+  double? bearing,
 }) {
   c.save();
   c.translate(pos.dx, pos.dy);
@@ -332,7 +334,7 @@ void token(
     c.drawPath(shape, stroke(white, .05));
     if (arms && p.kind != 'Coach') {
       c.save();
-      c.rotate(p.angle * math.pi / 180);
+      c.rotate(bearing ?? p.bearing);
       for (final x in [-1.0, 1.0]) {
         c.drawPath(
           Path()
@@ -368,8 +370,7 @@ void token(
 // Where someone faces: the handle that turns them sits here.
 bool turns(Piece p) => p.kind == 'Attack' || p.kind == 'Defense';
 Offset facing(Piece p, [double reach = 1.2]) {
-  final a = p.angle * math.pi / 180;
-  return p.pos + Offset(math.sin(a), -math.cos(a)) * reach;
+  return p.pos + ahead(p.bearing) * reach;
 }
 
 // The floor only changes with the play's look, so it keeps its own layer.
@@ -463,6 +464,10 @@ class Board extends CustomPainter {
         wide: v.wide,
         selected: selection == p,
         arms: play.look.arms(p.kind),
+        // Attackers' arms follow their run. Defenders face as the coach set.
+        bearing: playing && p.kind == 'Attack'
+            ? plan.bearing(p.id, time)
+            : null,
       );
     }
     final b = plan.ball(time);

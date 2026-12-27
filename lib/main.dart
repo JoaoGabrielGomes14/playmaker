@@ -7,10 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'model.dart';
+import 'arena.dart';
 import 'court.dart';
 import 'floors.dart';
 import 'storage.dart';
 import 'video.dart';
+part 'animate.dart';
 part 'editor.dart';
 part 'share.dart';
 

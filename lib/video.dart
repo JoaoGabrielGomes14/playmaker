@@ -15,6 +15,8 @@ const _fps = 30;
 
 /// One moving picture: its shape, its length and what it shows at any time.
 abstract class Scenes {
+  /// Loads what the pictures need, before anything else is asked.
+  Future<void> prepare() async {}
   ui.Size get size;
   double get seconds;
 
@@ -67,6 +69,7 @@ class Cancelled implements Exception {}
 /// Draws every frame at its exact time, however long that takes, and returns
 /// the finished file. [progress] gives false to stop.
 Future<File> film(Scenes scenes, bool Function(double done) progress) async {
+  await scenes.prepare();
   final folder = Directory('${(await getTemporaryDirectory()).path}/film');
   await folder.create(recursive: true);
   final file = File('${folder.path}/animation-$pid.mp4');

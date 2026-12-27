@@ -27,5 +27,11 @@ Next — once billing is fixed, run the Windows workflow (gh workflow run build.
 - [x] Part 1: attacker arms, rotation, on/off per kind, app default and per play
 - [x] Part 2: wooden floor, own image, app default and per play, travels with a shared play
 - [x] Part 3: Share menu, MP4 of the 2D animation made and checked on Fedora and the Android emulator
-- [ ] Part 4: engine test, then the 3D animation, cameras, controls and 3D MP4
+- [x] Part 4 engine test: flutter_scene in release mode on Fedora and the Android emulator, all cameras, frames read back
+- [x] 3D court, characters, ball, eight cameras and controls, viewed on Fedora. 2D and 3D positions match (automated, 46 plays)
+- [x] Animate button at every window size, and a clear message where 3D cannot start
+- [ ] Run Animate and its speed in the finished app on Android (the APK builds, not yet run)
+- [ ] 3D MP4 through the app: dialogs work, but the one scripted try on Fedora saved no file. Cause unknown (script or app), look here first
+- [ ] Cancel button, full court and other speeds in videos, picture floors in 3D, light theme in 3D
+- [ ] Version bump, new RPM and APK in dist/native, old features rechecked
 - [ ] Windows: one script for the user's PC (untested there)

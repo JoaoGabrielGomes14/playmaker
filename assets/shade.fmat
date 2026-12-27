@@ -1,0 +1,14 @@
+material {
+  name: "Shade", shading_model: unlit, blending: opaque, culling: none,
+  parameters: [
+    { name: "ground", type: sampler2D, hint: default_white },
+    { name: "area", type: vec4, default: [0.0, 0.0, 1.0, 1.0] }
+  ]
+}
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec2 uv = (GetWorldPosition().xz - material_params.area.xy) / material_params.area.zw;
+    // The picture is stored for the screen, and light adds up linearly.
+    material.base_color = vec4(pow(texture(ground, uv).rgb, vec3(2.2)) * 0.58, 1.0);
+  }
+}

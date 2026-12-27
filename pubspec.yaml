@@ -15,6 +15,9 @@ dependencies:
   lucide_icons_flutter: ^3.1.9
   image: ^4.15.1
   ffi: ^2.2.0
+  flutter_scene: ^0.25.1
+  vector_math: ^2.4.4
+  hooks: ^2.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -22,6 +25,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - flutter_scene_generated/
+    - path: flutter_scene_generated/opengl_es_vulkan/
+      platforms:
+        - android
+        - linux
+        - windows
   fonts:
     - family: Figtree
       fonts:

@@ -20,9 +20,15 @@ Future<void> share(BuildContext c, Library library, Play play) async {
   if (what == 'play') return sharePlays(c, library, [play]);
   final kind = await _ask(c, 'Which animation?', const [
     ('2D', I.panelTop, '2D animation', 'The court from above, as you drew it'),
+    ('3D', I.box, '3D animation', 'Players acting it out, seen from any side'),
   ]);
   if (kind == null || !c.mounted) return;
-  await shareFilm(c, library, play.name, () => Diagram(play));
+  if (kind == '2D') {
+    return shareFilm(c, library, play.name, () => Diagram(play));
+  }
+  final view = await askSeat(c, play.full);
+  if (view == null || !c.mounted) return;
+  await shareFilm(c, library, play.name, () => Stadium(play, view));
 }
 
 Future<String?> _ask(
@@ -162,7 +168,9 @@ Future<void> shareFilm(
     path = null;
   } catch (e) {
     path = null;
-    problem = e is FileSystemException && e.osError == null
+    problem = scenes is Stadium && !scenes.ready
+        ? 'This device cannot show 3D. The 2D animation can still be shared.'
+        : e is FileSystemException && e.osError == null
         ? 'The video could not be made. ${e.message}'
         : 'The video could not be made.';
   }

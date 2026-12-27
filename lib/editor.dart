@@ -319,7 +319,16 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           while (used.contains('$n')) {
             n++;
           }
-          p.place(index, Piece(tool, q, number: '$n'));
+          // Defenders start with their back to the basket.
+          p.place(
+            index,
+            Piece(
+              tool,
+              q,
+              number: '$n',
+              angle: tool == 'Defense' && q.dy <= 14 ? 180 : 0,
+            ),
+          );
         }
       }, sync: true);
       return;
@@ -699,7 +708,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           s.owner == obj.id ? 'Drop ball' : 'Give ball',
           () => edit(() {
             s.owner = s.owner == obj.id ? null : obj.id;
-            s.loose = s.owner == null ? grip(obj.pos) : null;
+            s.loose = s.owner == null ? grip(obj.pos, obj.bearing) : null;
             s.manualBall = true;
           }, sync: true),
           color: s.owner == obj.id ? orange : null,
@@ -999,13 +1008,31 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   }
 
   Widget timeline(bool narrow, bool side) {
+    final small = narrow && MediaQuery.sizeOf(context).width < 400;
+    final tight = small
+        ? const ButtonStyle(
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10),
+            ),
+          )
+        : null;
     final controls = [
       FilledButton.icon(
         onPressed: () => showMovie(context, p, widget.library),
-        icon: const Icon(I.play, size: 16),
+        icon: small ? null : const Icon(I.play, size: 16),
         label: const Text('Play'),
+        style: tight,
       ),
-      rates(p.rate, (v) => edit(() => p.rate = v)),
+      const SizedBox(width: 6),
+      OutlinedButton.icon(
+        onPressed: () => showMovie(context, p, widget.library, solid: true),
+        icon: small ? null : const Icon(I.box, size: 16),
+        label: const Text('Animate'),
+        style: tight,
+      ),
+      // The smallest phones set the speed while watching instead.
+      if (!narrow || MediaQuery.sizeOf(context).width >= 350)
+        rates(p.rate, (v) => edit(() => p.rate = v)),
       if (!side) const Spacer(),
       if (!narrow) quiet(context, 'Slide ${index + 1} of ${p.slides.length}'),
       icon(I.stickyNote, 'Slide notes', () => changeDetails(true)),
@@ -1244,13 +1271,18 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   }
 }
 
-void showMovie(BuildContext c, Play p, Library lib) =>
-    Navigator.push(c, MaterialPageRoute(builder: (_) => Playback(p, lib)));
+void showMovie(BuildContext c, Play p, Library lib, {bool solid = false}) =>
+    Navigator.push(
+      c,
+      MaterialPageRoute(builder: (_) => Playback(p, lib, solid: solid)),
+    );
 
 class Playback extends StatefulWidget {
   final Play play;
   final Library library;
-  const Playback(this.play, this.library, {super.key});
+  // Acted out in 3D instead of drawn from above.
+  final bool solid;
+  const Playback(this.play, this.library, {this.solid = false, super.key});
   @override
   State<Playback> createState() => _Playback();
 }
@@ -1260,16 +1292,36 @@ class _Playback extends State<Playback>
   late final Movie movie = Movie(widget.play);
   late final AnimationController clock = AnimationController(vsync: this);
   final keys = FocusNode(debugLabel: 'playback');
+  Arena? arena;
+  bool failed = false, seats = true, closed = false;
+  late Seat view = Seat.first(widget.play.full);
+  // Milliseconds. In 3D a last shot also drops through the net.
+  double get length => (arena?.acting.total ?? movie.total / 1000) * 1000;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    start();
+    widget.solid ? enter() : start();
+  }
+
+  Future<void> enter() async {
+    // Let the page slide in first, since loading takes a moment.
+    await Future.delayed(const Duration(milliseconds: 320));
+    if (!mounted) return;
+    try {
+      final ready = await Arena.open(widget.play, dark: context.dark);
+      if (closed) return ready.dispose();
+      setState(() => arena = ready);
+      start();
+    } catch (e) {
+      debugPrint('3D could not start: $e');
+      if (mounted) setState(() => failed = true);
+    }
   }
 
   void start() {
     clock.duration = Duration(
-      microseconds: (movie.total * 1000 / widget.play.rate).round(),
+      microseconds: (length * 1000 / widget.play.rate).round(),
     );
     if (clock.isCompleted) clock.reset();
     clock.forward();
@@ -1284,6 +1336,7 @@ class _Playback extends State<Playback>
   }
 
   void toggle() => setState(() {
+    if (widget.solid && arena == null) return;
     if (clock.isAnimating) {
       clock.stop();
     } else {
@@ -1295,13 +1348,74 @@ class _Playback extends State<Playback>
     WidgetsBinding.instance.removeObserver(this);
     clock.dispose();
     keys.dispose();
+    closed = true;
+    arena?.dispose();
     super.dispose();
+  }
+
+  Widget stadium(BuildContext c) {
+    final ready = arena;
+    if (failed) {
+      return Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(I.box, size: 34, color: c.colors.onSurfaceVariant),
+              const SizedBox(height: 14),
+              label('This device cannot show 3D'),
+              const SizedBox(height: 4),
+              quiet(c, 'Everything else in the app still works.'),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => Navigator.pushReplacement(
+                  c,
+                  MaterialPageRoute(
+                    builder: (_) => Playback(widget.play, widget.library),
+                  ),
+                ),
+                icon: const Icon(I.play, size: 16),
+                label: const Text('Play in 2D'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (ready == null) return const Center(child: CircularProgressIndicator());
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: ArenaView(ready, clock, view),
+          ),
+        ),
+        if (seats)
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Material(
+              color: c.colors.surface.withValues(alpha: .86),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: c.colors.outlineVariant),
+              ),
+              child: Seats(
+                widget.play.full,
+                view,
+                (v) => setState(() => view = v),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.play;
-    (int, double) now() => movie.sample(movie.total * clock.value);
+    (int, double) now() => movie.sample(length * clock.value);
     final c = context;
     return Shortcut(
       node: keys,
@@ -1324,31 +1438,33 @@ class _Playback extends State<Playback>
                 ),
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, box) => Center(
-                      child: AspectRatio(
-                        aspectRatio: p.full
-                            ? (box.maxWidth > box.maxHeight
-                                  ? 29.4 / 16.4
-                                  : 16.4 / 29.4)
-                            : 16.4 / 15.4,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: diagram(
-                            Board(
-                              p,
-                              movie.plans.first,
-                              playing: true,
-                              dark: c.dark,
-                              live: () {
-                                final (i, t) = now();
-                                return (movie.plans[i], t);
-                              },
-                              repaint: clock,
+                    builder: (_, box) => widget.solid
+                        ? stadium(c)
+                        : Center(
+                            child: AspectRatio(
+                              aspectRatio: p.full
+                                  ? (box.maxWidth > box.maxHeight
+                                        ? 29.4 / 16.4
+                                        : 16.4 / 29.4)
+                                  : 16.4 / 15.4,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: diagram(
+                                  Board(
+                                    p,
+                                    movie.plans.first,
+                                    playing: true,
+                                    dark: c.dark,
+                                    live: () {
+                                      final (i, t) = now();
+                                      return (movie.plans[i], t);
+                                    },
+                                    repaint: clock,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                    ),
                   ),
                 ),
                 AnimatedBuilder(
@@ -1382,6 +1498,13 @@ class _Playback extends State<Playback>
                               toggle,
                               color: c.colors.primary,
                             ),
+                            if (widget.solid)
+                              icon(
+                                I.video,
+                                'Camera',
+                                () => setState(() => seats = !seats),
+                                color: seats ? c.colors.primary : null,
+                              ),
                             Text('${i + 1}/${p.slides.length}'),
                             Expanded(
                               child: Slider(

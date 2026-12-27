@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/main.dart';
+import 'package:playmaker/arena.dart';
 import 'package:playmaker/court.dart';
 import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart';
@@ -142,7 +143,8 @@ void main() {
       final d = s.items[12];
       expect(d.pos.dx, closeTo(8, .01));
       await button('Rotate defender');
-      expect(d.angle, 30);
+      // Defenders start with their back to the basket.
+      expect(d.angle, 210);
       await field('20');
       expect(d.number, '20');
       await button('Player style');
@@ -151,8 +153,8 @@ void main() {
       await text('Apply');
       expect(d.shape, 'Diamond');
       expect(d.style, 'Italic');
-      // Turn the defender by its handle, from facing 30° to facing right.
-      final a = 30 * math.pi / 180;
+      // Turn the defender by its handle, from facing 210° to facing right.
+      final a = 210 * math.pi / 180;
       await drag(8 + 1.2 * math.sin(a), 7 - 1.2 * math.cos(a), 10, 7);
       expect(d.angle, 90);
       expect(d.pos.dx, closeTo(8, .01));
@@ -403,4 +405,46 @@ void main() {
     await t.pumpAndSettle();
     expect(who.angle, 120);
   });
+
+  testWidgets('without 3D the app says so and offers 2D', (t) async {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Horns Flare').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Animate'));
+    // The test machine has no GPU, just like a device that cannot show 3D.
+    for (int i = 0; i < 40 && find.text('Play in 2D').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('This device cannot show 3D'), findsOneWidget);
+    await t.tap(find.text('Play in 2D'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Restart'), findsOneWidget);
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.text('Animate'), findsOneWidget);
+  });
+  for (final full in [false, true]) {
+    testWidgets('a camera on every side, full court $full', (t) async {
+      final picked = <String>[];
+      await t.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: Center(
+              child: Seats(full, Seat.first(full), (s) => picked.add(s.name)),
+            ),
+          ),
+        ),
+      );
+      for (final s in Seat.all(full)) {
+        await t.tap(find.byTooltip(s.name));
+      }
+      expect(picked.toSet().length, 8);
+      expect(picked, [for (final s in Seat.all(full)) s.name]);
+    });
+  }
 }

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,8 +44,11 @@ void main() {
     expect(Track.line(pts, true).length, pts.last.distance);
   });
   test('dribble then moving catch', () {
-    expect(plan.ball(.5), grip(const Offset(2, 0)));
-    expect(plan.ball(1), grip(const Offset(8, 5)));
+    expect(plan.ball(0), grip(Offset.zero));
+    // The runner has turned to the right, and the ball went along.
+    expect(plan.bearing(a.id, .5), closeTo(math.pi / 2, .01));
+    expect(plan.ball(.5), grip(const Offset(2, 0), plan.bearing(a.id, .5)));
+    expect(plan.ball(1), grip(const Offset(8, 5), plan.bearing(b.id, 1)));
     expect(plan.advance().owner, b.id);
     for (int i = 1; i <= 1000; i++) {
       expect(
@@ -107,11 +111,54 @@ void main() {
     final n = plan.advance()..owner = a.id;
     n.items.first.pos = const Offset(6, 0);
     final tr = TransitionPlan(s, n);
-    expect(tr.ball(1), grip(n.items.first.pos));
+    expect(tr.ball(1), grip(n.items.first.pos, tr.bearing(a.id, 1)));
     for (int i = 1; i <= 1000; i++)
       expect(
         (tr.ball(i / 1000)! - tr.ball((i - 1) / 1000)!).distance,
         lessThan(.06),
       );
+  });
+
+  test('everyone turns smoothly, also from one slide to the next', () {
+    for (final play in examples()) {
+      final movie = Movie(play), before = <String, double>{};
+      for (double ms = 0; ms <= movie.total + 5; ms += 5) {
+        final (i, t) = movie.sample(ms);
+        for (final p in play.slides[i].items) {
+          final now = movie.plans[i].bearing(p.id, t);
+          if (before[p.id] case final old?)
+            expect(wrap(now - old).abs(), lessThan(.2));
+          before[p.id] = now;
+        }
+      }
+    }
+  });
+  test('a moving player faces the way they go', () {
+    for (final play in examples()) {
+      final movie = Movie(play);
+      for (final (i, plan) in movie.plans.indexed) {
+        for (final p in play.slides[i].items) {
+          final track = plan.tracks[p.id]!;
+          if (track.length < 2) continue;
+          final d = track.at(.6) - track.at(.58);
+          expect(
+            wrap(plan.bearing(p.id, .6) - bearingOf(d)).abs(),
+            lessThan(.5),
+          );
+        }
+      }
+    }
+  });
+  test('an attacker from version 2.0 faces the basket', () {
+    final old = Play('Old');
+    old.slides.first.items = [
+      Piece('Attack', const Offset(7, 9), angle: 180),
+      Piece('Defense', const Offset(7, 7), angle: 180),
+    ];
+    final j = old.toJson();
+    expect(Play.parse(j).slides.first.items.first.angle, 180);
+    j.remove('attackArms');
+    final items = Play.parse(j).slides.first.items;
+    expect((items.first.angle, items.last.angle), (0, 180));
   });
 }
