@@ -148,3 +148,7 @@ The environment is ready. Flutter is in ~/development/flutter, Java 21 is in ~/d
 Verify this first. Then install the Android command-line tools, SDK and an emulator in ~/Android/Sdk, without Android Studio. Set JAVA_HOME to ~/development/jdk-21 when running the Android tools. When the Android licenses need accepting, give me the command to run myself. For .git writes, request my approval.
 
 Then continue with the full native rebuild exactly as I described, starting with the SPEC.md updates. Do not stop again unless you are truly blocked.
+
+PRIMARY PHONE TARGET
+
+The phone you should be targetting at bes t is the Redmi Note 12 Pro+ 5G

@@ -1,0 +1,368 @@
+import 'dart:math' as math;
+import 'package:flutter/widgets.dart';
+import 'model.dart';
+
+const surfaces = [
+  [0xffe1eee5, 0xffc7dfd1, 0xff7fa18f],
+  [0xfff8ead6, 0xffefd7b5, 0xffb9966d],
+  [0xffe2ecf6, 0xffcadcf0, 0xff849fbb],
+  [0xffeee8f5, 0xffdfd1ed, 0xffa993c3],
+  [0xfff6e5e4, 0xfff0cccb, 0xffc78d8c],
+  [0xffdceff0, 0xffc3e1e3, 0xff74a3a6],
+];
+const navy = Color(0xff192e32),
+    blue = Color(0xff2059bc),
+    red = Color(0xffc33e37),
+    orange = Color(0xfffc8b2f),
+    white = Color(0xffffffff);
+const zero = Offset.zero;
+
+class CourtView {
+  final Size size;
+  final bool full, preview;
+  CourtView(this.size, this.full, {this.preview = false});
+  bool get wide => full && size.width > size.height;
+  double get h => full
+      ? 29.4
+      : preview
+      ? 11.2
+      : 15.4;
+  double get scale =>
+      math.min(size.width / (wide ? h : 16.4), size.height / (wide ? 16.4 : h));
+  Offset get center => Offset(7.5, h / 2 - .7);
+  void apply(Canvas c) {
+    c.translate(size.width / 2, size.height / 2);
+    c.scale(scale);
+    if (wide) c.rotate(-math.pi / 2);
+    c.translate(-center.dx, -center.dy);
+  }
+
+  Offset local(Offset p) {
+    final q = (p - size.center(zero)) / scale;
+    return center + (wide ? Offset(-q.dy, q.dx) : q);
+  }
+}
+
+Paint stroke(Color color, double w) => Paint()
+  ..color = color
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = w
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round;
+Paint fill(Color color) => Paint()..color = color;
+void floor(Canvas c, int tone, bool full, bool dark) {
+  final colors = surfaces[tone];
+  Color shade(int n) => dark
+      ? Color.alphaBlend(
+          Color(colors[n]).withValues(alpha: [.19, .32, .88][n]),
+          const Color(0xff0d1914),
+        )
+      : Color(colors[n]);
+  c.drawPaint(fill(shade(0)));
+  final pen = stroke(shade(2), .05)..strokeCap = StrokeCap.butt;
+  void line(double x, double y, double x2, double y2) =>
+      c.drawLine(Offset(x, y), Offset(x2, y2), pen);
+  void arc(double y, double r, bool top) => c.drawArc(
+    Rect.fromCircle(center: Offset(7.5, y), radius: r),
+    top ? math.pi : 0,
+    math.pi,
+    false,
+    pen,
+  );
+  void half() {
+    line(-.025, -.025, 15.025, -.025);
+    line(-.025, -.05, -.025, 14);
+    line(15.025, -.05, 15.025, 14);
+    const key = Rect.fromLTRB(5.075, 0, 9.925, 5.775);
+    c.drawRect(key, fill(shade(1)));
+    c.drawRect(key, pen);
+    line(.925, 0, .925, 2.988);
+    line(14.075, 0, 14.075, 2.988);
+    final angle = math.acos(6.575 / 6.725);
+    c.drawArc(
+      Rect.fromCircle(center: const Offset(7.5, 1.575), radius: 6.725),
+      angle,
+      math.pi - 2 * angle,
+      false,
+      pen,
+    );
+    arc(5.775, 1.775, false);
+    arc(1.575, 1.275, false);
+    for (final x in [6.225, 8.775]) {
+      line(x, 1.2, x, 1.575);
+    }
+    for (final y in [1.775, 2.625, 3.025, 3.875, 4.725]) {
+      line(4.95, y, 5.075, y);
+      line(9.925, y, 10.05, y);
+    }
+    line(4.975, 2.625, 4.975, 3.025);
+    line(10.025, 2.625, 10.025, 3.025);
+    line(-.2, 8.3, 0, 8.3);
+    line(15, 8.3, 15.2, 8.3);
+    final board = stroke(dark ? white : navy, .085);
+    c.drawLine(const Offset(6.6, 1.175), const Offset(8.4, 1.175), board);
+    c.drawLine(const Offset(7.5, 1.2), const Offset(7.5, 1.35), board);
+    c.drawCircle(
+      const Offset(7.5, 1.575),
+      .23,
+      stroke(const Color(0xffd86821), .074),
+    );
+  }
+
+  half();
+  if (full) {
+    c.save();
+    c.translate(15, 28);
+    c.rotate(math.pi);
+    half();
+    c.restore();
+  }
+  for (final y in [
+    0.0,
+    9.0,
+    if (full) ...[19.0, 28.0],
+  ]) {
+    line(-.05, y, -.7, y);
+  }
+  line(-.2, 14, 15.2, 14);
+  arc(14, 1.775, true);
+  if (full) arc(14, 1.775, false);
+}
+
+void drawAction(
+  Canvas c,
+  String kind,
+  Track r,
+  Color color, {
+  double trim = 0,
+}) {
+  if (r.length < .01) return;
+  final end = math.max(.02, r.length - trim);
+  Offset at(double s) => r.at(s / r.length);
+  final pen = stroke(color, .092);
+  if (kind == 'Pass' || kind == 'Shot') {
+    for (double s = 0; s < end; s += .26) {
+      c.drawLine(at(s), at(math.min(end, s + .07)), pen);
+    }
+  } else {
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    final zig = kind == 'Dribble';
+    final n = math.max(2, (end / (zig ? 0.235 : 0.065)).round());
+    for (int i = 1; i <= n; i++) {
+      final s = end * i / n;
+      var p = at(s);
+      if (zig && i < n) {
+        final d = at(s + .02) - at(s - .02);
+        p += Offset.fromDirection(
+          d.direction + math.pi / 2,
+          i.isEven ? 0.094 : -.094,
+        );
+      }
+      path.lineTo(p.dx, p.dy);
+    }
+    c.drawPath(path, pen);
+  }
+  final b = at(end);
+  c.save();
+  c.translate(b.dx, b.dy);
+  c.rotate((b - at(end - .09)).direction);
+  pen.strokeWidth = .125;
+  if (kind == 'Screen') {
+    c.drawLine(
+      const Offset(0, -.4),
+      const Offset(0, .4),
+      pen..strokeWidth = .18,
+    );
+  } else if (kind == 'Handoff') {
+    for (final x in [-.24, .24]) {
+      c.drawLine(Offset(x, -.24), Offset(-x, .24), pen);
+    }
+  } else {
+    c.drawPath(
+      Path()
+        ..moveTo(-.34, -.21)
+        ..lineTo(0, 0)
+        ..lineTo(-.34, .21),
+      pen,
+    );
+  }
+  c.restore();
+}
+
+void ball(Canvas c, Offset p) {
+  c.save();
+  c.translate(p.dx, p.dy);
+  final pen = stroke(const Color(0xff5e300c), .03);
+  c.drawCircle(zero, .26, fill(orange));
+  c.drawCircle(zero, .26, pen);
+  for (int i = 0; i < 2; i++) {
+    c.drawLine(const Offset(-.26, 0), const Offset(.26, 0), pen);
+    c.drawPath(
+      Path()
+        ..moveTo(-.19, -.18)
+        ..quadraticBezierTo(0, 0, -.19, .18),
+      pen,
+    );
+    c.rotate(math.pi);
+  }
+  c.drawLine(const Offset(0, -.26), const Offset(0, .26), pen);
+  c.restore();
+}
+
+void token(
+  Canvas c,
+  Piece p,
+  Offset pos, {
+  bool wide = false,
+  bool selected = false,
+}) {
+  c.save();
+  c.translate(pos.dx, pos.dy);
+  final defense = p.kind == 'Defense',
+      color = p.fill == null ? (defense ? red : blue) : Color(p.fill!);
+  if (selected) c.drawCircle(zero, .78, stroke(const Color(0xff0b9a79), .09));
+  if (p.kind == 'Cone') {
+    final path = Path()
+      ..moveTo(-.4, .4)
+      ..lineTo(0, -.48)
+      ..lineTo(.4, .4)
+      ..close();
+    c.drawPath(path, fill(orange));
+    c.drawPath(path, stroke(navy, .045));
+    c.drawLine(const Offset(-.16, 0), const Offset(.16, 0), stroke(white, .13));
+  } else if (p.kind == 'Marker') {
+    c.drawCircle(zero, .35, fill(const Color(0xffffc34f)));
+    c.drawCircle(zero, .35, stroke(navy, .05));
+  } else {
+    final shape = Path();
+    if (p.shape == 'Square') {
+      shape.addRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(-.47, -.47, .47, .47),
+          const Radius.circular(.12),
+        ),
+      );
+    } else if (p.shape == 'Diamond') {
+      shape.moveTo(0, -.64);
+      shape.lineTo(.64, 0);
+      shape.lineTo(0, .64);
+      shape.lineTo(-.64, 0);
+      shape.close();
+    } else {
+      shape.addOval(Rect.fromCircle(center: zero, radius: .49));
+    }
+    c.drawPath(shape, fill(color));
+    c.drawPath(shape, stroke(white, .05));
+    if (defense) {
+      c.save();
+      c.rotate(p.angle * math.pi / 180);
+      for (final x in [-1.0, 1.0]) {
+        c.drawPath(
+          Path()
+            ..moveTo(x * .74, -.45)
+            ..quadraticBezierTo(x * .8, .15, x * .45, .18),
+          stroke(color, .105),
+        );
+      }
+      c.restore();
+    }
+    if (wide) c.rotate(math.pi / 2);
+    final label = p.kind == 'Coach' ? 'C' : '${defense ? 'x' : ''}${p.number}';
+    final text = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 55,
+          fontWeight: p.style == 'Regular' ? FontWeight.w400 : FontWeight.w800,
+          fontStyle: p.style == 'Italic' ? FontStyle.italic : FontStyle.normal,
+          color: p.ink == null ? white : Color(p.ink!),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    c.scale(math.min(.01, .78 / text.width));
+    text.paint(c, Offset(-text.width / 2, -text.height / 2));
+    text.dispose();
+  }
+  c.restore();
+}
+
+class Board extends CustomPainter {
+  final Play play;
+  final TransitionPlan plan;
+  final double time;
+  final bool preview, dark, playing;
+  final Object? selection;
+  Board(
+    this.play,
+    this.plan, {
+    this.time = 0,
+    this.preview = false,
+    this.dark = false,
+    this.playing = false,
+    this.selection,
+  });
+  @override
+  void paint(Canvas c, Size size) {
+    final v = CourtView(size, play.full, preview: preview), s = plan.stage;
+    c.save();
+    c.clipRect(zero & size);
+    v.apply(c);
+    floor(c, play.tone, play.full, dark);
+    if (!playing) {
+      for (final l in s.lines) {
+        drawAction(
+          c,
+          l.kind,
+          plan.paths[l]!,
+          selection == l
+              ? blue
+              : dark
+              ? white
+              : navy,
+          trim: l.to != null
+              ? 0.67
+              : l.kind == 'Shot'
+              ? 0.33
+              : 0,
+        );
+      }
+    }
+    for (final p in s.items) {
+      token(
+        c,
+        p,
+        plan.tracks[p.id]!.at(time),
+        wide: v.wide,
+        selected: selection == p,
+      );
+    }
+    final b = plan.ball(time);
+    if (b != null) {
+      if (selection == 'ball') c.drawCircle(b, .42, stroke(blue, .07));
+      ball(c, b);
+    }
+    if (!playing && !preview) {
+      final l = s.draft ?? (selection is Line ? selection as Line : null);
+      if (l != null) {
+        final r = plan.paths[l] ?? Track.line(l.points, l.straight);
+        if (l == s.draft) drawAction(c, l.kind, r, blue);
+        for (int i = 0; i < l.points.length; i++) {
+          if (l.straight && i != 0 && i != l.points.length - 1) continue;
+          final p = i == 0
+              ? r.at(0)
+              : i == l.points.length - 1
+              ? r.at(1)
+              : l.points[i];
+          c.drawCircle(p, .19, fill(white));
+          c.drawCircle(p, .19, stroke(blue, .07));
+        }
+      }
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(Board old) => true;
+}

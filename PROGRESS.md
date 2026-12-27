@@ -5,7 +5,7 @@
 - [ ] Scaled FIBA full/half court, every marking, boards and hoops
 - [ ] Unlimited numbered attackers and directional defenders, drag, remove, renumber, rotate
 - [ ] Colors, number styles, shapes, equipment, loose and owned ball
-- [ ] Move, dribble, pass, screen, handoff and shot with standard symbols
+- [x] Move, dribble, pass, screen, handoff and shot with standard symbols
 - [ ] Tap-through splines, two-point straight, straight/curve toggle and control-point editing
 - [ ] Inherited slide positions, add, duplicate, delete, reorder, optional names and notes
 - [ ] Whole play, simultaneous timing, proportional and uniform arc speed automated tests
@@ -15,12 +15,12 @@
 - [ ] Undo/redo, automatic durable save and reopen including unfinished lines
 - [ ] Android process death recovery, native cross-device transfer with identical motion
 - [ ] Mouse, keyboard and touch, tablet and phone layouts, themes, dialogs and controls
-- [ ] Startup, smooth dragging, drawing and animation on mid-range Android hardware
+- [ ] Startup, smooth dragging, drawing and animation on Redmi Note 12 Pro+ 5G hardware
 - [ ] Build Fedora RPM, install, launch through desktop entry and exercise
 - [ ] Signed Android release APK, phone and tablet checks
 - [ ] Windows installer via GitHub Actions, check actual build and output
 - [ ] Final desktop/tablet/phone screenshots, requirements review, install guidance and limitations
 
-Current — five native motion tests pass including all example plays, curve speed, simultaneous arrival, moving catch and possession edits.
+Current — eight Flutter tests pass including motion, 24 symbol and court combinations, coordinates, draft recovery and export format.
 Problems — emulator needs elevated KVM access. Private origin configured.
-Next — native court painter, local storage and responsive UI.
+Next — implement the playbook and editor and compare to Alcove.
