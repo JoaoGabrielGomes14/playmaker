@@ -4,7 +4,7 @@ Finish one piece, test, update PROGRESS.md and commit immediately. Tick only tes
 Keep these files concise and current. No other documentation. Change SPEC only for user changes.
 In this sandbox export GIT_DIR="$PWD/.history" GIT_WORK_TREE="$PWD" before git commands if .history exists.
 In normal clones use standard git.
-Run python3 -m http.server 8080 --directory app then open http://localhost:8080
+Run by opening app/index.html directly. On Fedora run python3 tests/firefox.py for offline UI tests and screenshots (Firefox and ImageMagick).
 Install browser tests with npm install --no-save playwright@1.56.1 and npx playwright install chromium.
 Test with node --test tests/*.test.js and node tests/ui.cjs (Playwright).
 Build with python3 build.py (Python 3 and OpenSSL), then python3 tests/packages.py.

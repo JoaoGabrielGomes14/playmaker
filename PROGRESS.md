@@ -16,10 +16,11 @@
 - [ ] Native cross-device transfer
 - [x] Responsive desktop, tablet and phone screenshots and usability fixes
 - [x] Real 5v5 play, four slides, all actions and multiple times inspected
-- [ ] Fedora and GitHub builds for Windows installer and Android APK
+- [x] Fedora builds both packages. ZIP contents, Android signature and structural checks pass.
+- [ ] Execute GitHub builds and verify with Android SDK
 - [ ] Native installation and runtime on Windows, Android phone and tablet
-- [ ] Final spec review, install guidance, decisions, limitations
+- [x] Reviewed SPEC against tests and implementation. Unverified platform checks remain open.
 
-Current — Firefox scenarios passed via synthetic touch and mouse events on phone and desktop. Screens inspected at 1440, 1360, 812, 800, 768, 375 and 320 px.
-Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — repeat Firefox checks on final assets and rebuild. Straight and curve mode regression passed.
+Current — 11 Node tests, synthetic Firefox touch and mouse scenarios, desktop, tablet and phone screenshots and package checks passed.
+Problems — read-only .git (use .history), offline shell, no remote, Windows host or Android SDK. Playwright launch denied by socket sandbox.
+Next — run .github/workflows/build.yml in a connected repository. Verify native launch, Android process kill and document transfer on the target devices. Keep .signing for updates.
