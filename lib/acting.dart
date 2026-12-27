@@ -308,9 +308,9 @@ class Foot {
   Foot(this.sole, this.yaw, this.pitch, this.planted);
   Vector3 get ankle {
     // Turn about the ball of the foot.
-    const back = .15, up = .09;
+    const back = .20, up = .09;
     final c = cos(pitch), s = sin(pitch);
-    final z = back * c - up * s - .1, y = up * c + back * s;
+    final z = back * c - up * s - .15, y = up * c + back * s;
     return sole + Vector3(-sin(yaw) * z, y, cos(yaw) * z);
   }
 }
@@ -551,13 +551,13 @@ class Actor {
         start ??= a;
         if (steps.isEmpty) steps.add(a);
         final v = length / (b - a);
-        final stride = (.42 + .25 * v).clamp(.45, 2.4);
+        final stride = (.385 + .226 * v).clamp(.43, 2.15);
         final count = max(1, (length / stride).round());
         for (int k = 1; k <= count; k++) {
           steps.add(a + (b - a) * k / count);
           // How much of a step a foot stays down either side of the body.
           gaps.add(
-            min(_mix(.6, .36, smooth((v - 1.2) / 2.4)), .46 * count / length),
+            min(_mix(.56, .31, smooth((v - 1.15) / 2.6)), .37 * count / length),
           );
         }
         i++;
@@ -651,15 +651,23 @@ class Actor {
     }
     final q = list[lo + 1], u = (t - p.off) / (q.on - p.off), e = smooth(u);
     final far = sqrt(pow(q.x - p.x, 2) + pow(q.z - p.z, 2));
-    final up = min(.05 + far * .085, .26);
+    final drive = smooth((far - 1.0) / 1.8);
+    final up = .056 + .045 * min(far, 2) + .174 * drive;
+    final lift = sin(pi * u);
+    final pitch =
+        raise(p, p.off) * (1 - e) + lift * (.52 * drive * (1 - u) - .21 * u);
     // The foot swings past the body, which moves on meanwhile.
     final a = Offset(p.x, p.z) - place(p.off),
         b = Offset(q.x, q.z) - place(q.on);
-    final now = place(t) + Offset.lerp(a, b, e)!;
+    // Fold the heel early, then carry the knee through before foot strike.
+    final now =
+        place(t) +
+        Offset.lerp(a, b, e)! -
+        ahead(p.yaw) * (.17 * drive * lift * (1 - u));
     return Foot(
-      Vector3(now.dx, up * sin(pi * u), now.dy),
+      Vector3(now.dx, up * lift * (1.34 - .68 * u), now.dy),
       p.yaw + wrap(q.yaw - p.yaw) * e,
-      raise(p, p.off) * (1 - e) - .2 * sin(pi * u) * u,
+      pitch,
       false,
     );
   }
@@ -751,7 +759,12 @@ class Actor {
 
   Pose pose(double t) {
     final p = Pose(), at = place(t);
-    final run = _read(_running, t), v = _read(_speed, t);
+    final v = _read(_speed, t);
+    final start = _read(_running, t - .16) * smooth(t / .19);
+    final stop = _read(_running, t + .16) * smooth((acting.total - t) / .19);
+    final run = _read(_running, t) * (.5 + .25 * (start + stop));
+    final curve = sin(bearing(t + .1) - bearing(t - .1)) * run;
+    final drive = smooth((v - 1) / 2.9) * run;
     final guard = _read(_guard, t) * (1 - run * .85);
     final screen = _read(_screen, t) * (1 - run);
     final reach = _reach(t), dribble = _dribbling(t);
@@ -770,17 +783,25 @@ class Actor {
     final (i, u) = _when(t);
     final pass = acting.movie.plans[i].exchangePose(id, u);
     final passWeight = pass?.weight ?? 0;
-    final swing = _swing(t) * run * (1 - set) * (1 - passWeight);
+    final swing =
+        _swing(t) *
+        min(1.0, 12 / max(1.0, v)) *
+        run *
+        (1 - set) *
+        (1 - passWeight);
     p.yaw = bearing(t);
     p.lean =
-        min(.26, .045 * v) * run +
+        min(.29, .052 * v) * run +
+        .12 * run * (stop - start) +
         .3 * guard +
         .19 * screen +
         .1 * dribble +
         .05 * reach * (1 - run);
     final crouch =
         .02 +
-        .05 * run +
+        .046 * run +
+        .038 * curve.abs() +
+        .035 * run * (1 - stop) +
         .17 * guard +
         .15 * screen +
         .05 * dribble +
@@ -790,7 +811,7 @@ class Actor {
     final breath = sin(t * 2.1 + (id.hashCode & 7)) * .006 * (1 - run);
     final front = _front(p.yaw), right = _right(p.yaw);
     final middle = Vector3(at.dx, 0, at.dy) - front * (.35 * crouch);
-    double height = .955 - crouch + breath;
+    double height = .955 - crouch + breath + .035 * drive * swing * swing;
     for (int side = 0; side < 2; side++) {
       var foot = this.foot(side, t);
       if (finish != null)
@@ -824,7 +845,7 @@ class Actor {
     }
     // The chest turns with the arms, and towards a ball held at the side.
     p.chestYaw =
-        p.yaw - swing * .22 + .5 * reach * (1 - dribble * .8) * (1 - set);
+        p.yaw + swing * .18 + .5 * reach * (1 - dribble * .8) * (1 - set);
     if (pass != null) {
       p.chestYaw = _mix(p.chestYaw, p.yaw + pass.turn, pass.weight);
       p.lean +=
@@ -837,7 +858,11 @@ class Actor {
               ? .09
               : .04);
     }
-    p.spine = (Vector3(0, cos(p.lean), 0) + front * sin(p.lean));
+    p.spine =
+        (Vector3(0, cos(p.lean), 0) +
+              front * sin(p.lean) +
+              right * (curve * .16))
+          ..normalize();
     p.neck = p.hips + p.spine * .53;
     final across = _right(p.chestYaw), ahead = _front(p.chestYaw);
     final watch = ball == null
@@ -854,12 +879,12 @@ class Actor {
       Vector3 point(double x, double y, double z) =>
           shoulder + across * (x * s) + ahead * z + Vector3(0, y, 0);
       // The arm goes forward with the opposite leg.
-      final sway = side == 0 ? swing : -swing;
+      final sway = (side == 0 ? swing : -swing) * (.5 + .5 * drive);
       var hand = point(.07, -.57, .07 + breath * 2);
       final pump = point(
         .04 - .09 * max(0, sway),
-        -.33 + .17 * sway.abs() + .06 * sway,
-        .1 + .3 * sway,
+        -.35 + .19 * sway + .13 * sway * sway,
+        .198 + .296 * sway,
       );
       hand = _blend(hand, pump, run);
       hand = _blend(hand, point(.33, -.12, .3), guard);
@@ -893,6 +918,11 @@ class Actor {
       }
       final up = Vector3(0, 1, 0);
       var pole = across * ((.55 - .5 * screen) * s) - ahead * .8 - up * .7;
+      pole = _blend(
+        pole,
+        -ahead - up * .24 + across * (s * .14),
+        run * (1 - reach),
+      );
       if (pass != null && ball != null && pass.offer != null) {
         // Leave the sides clear. The cutter closes from the sides as
         // the giver peels the top and bottom hands away.

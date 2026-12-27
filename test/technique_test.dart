@@ -117,4 +117,19 @@ void main() {
       }
     }
   });
+  test('running through a cut keeps each stance fixed', () {
+    final a = Acting(drill('run')).actors.first;
+    var contact = 0;
+    for (int k = 1; k <= 480; k++) {
+      final t = k / 200, now = a.pose(t), before = a.pose(t - .005);
+      for (int side = 0; side < 2; side++) {
+        final foot = now.foot[side], last = before.foot[side];
+        if (foot.planted && last.planted) {
+          expect((foot.sole - last.sole).length, lessThan(.0001));
+          contact++;
+        }
+      }
+    }
+    expect(contact, greaterThan(140));
+  });
 }

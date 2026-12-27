@@ -75,6 +75,16 @@ Play drill(String name) {
       s.owner = 'p0';
       line('Move', 1, 7.98, 5);
       line('Handoff', 0, 7.98, 9, to: 1);
+    case 'run':
+      add(6, 12);
+      s.lines.add(
+        Line('Move', [
+          s.items.first.pos,
+          const Offset(6, 6),
+          const Offset(8, 4.2),
+          const Offset(11, 5),
+        ], from: 'p0'),
+      );
     case 'five':
       return Play.parse(
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
@@ -103,6 +113,7 @@ Future<void> main(List<String> args) async {
         a = name == "catch" ? acting.actors.last : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
+      'run' => .79,
       'handoff' => .8,
       'bounce' => .864,
       'pass' => .464,
@@ -123,7 +134,14 @@ Future<void> main(List<String> args) async {
                 : [-.45, 1.58])
             .indexed) {
       for (int i = 0; i < 9; i++) {
-        final t = start + i * (name == 'layup' || name == 'left' ? .125 : .1),
+        final t =
+                start +
+                i *
+                    (name == 'run'
+                        ? .079
+                        : name == 'layup' || name == 'left'
+                        ? .125
+                        : .1),
             at = a.place(t);
         final target = name == 'handoff'
             ? Vector3(7.49, 1.08, 7)

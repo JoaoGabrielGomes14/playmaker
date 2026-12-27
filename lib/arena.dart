@@ -780,9 +780,9 @@ class Arena {
         _shin.put(_along(p.knee[s], f.ankle, knee), coach ? cloth : body);
         _shoe.put(
           _place(f.sole, f.yaw)
-            ..translateByDouble(0, 0, -.1, 1)
+            ..translateByDouble(0, 0, -.15, 1)
             ..rotateX(-f.pitch)
-            ..translateByDouble(0, 0, .1, 1),
+            ..translateByDouble(0, 0, .15, 1),
           defense ? _linear(const ui.Color(0xff14181b)) : white,
         );
       }
