@@ -49,6 +49,13 @@ Ticked means exercised in the native app, by test or by hand.
 - [ ] Continuous transitions and contact under every possible path combination
 - [x] Mouse and touch menus, file and share round trips, legacy defaults, 2D and 3D
 - [x] 18 combined plays, both baskets, 4/10/14 players, varying speeds, high release after a moving catch, 53 tests and analyzer
-- [ ] MP4 samples including 5v5, RPM, APK, review notes
+- [x] 15 MP4s decoded, including 5v5. RPM run unpacked. Signed APK installed and run on Playmaker_pixel_4
 - [ ] Current build on mid-range Android hardware
-Next: verify final exports and release packages.
+
+## For review
+- Local ChatGPT only. Review lib/model.dart for shared routes, contacts and timing, lib/acting.dart for footwork and poses, lib/arena.dart for shapes. lib/editor.dart and lib/court.dart handle options and diagrams.
+- In Select, right-click or long-press a pass, inside shot or defender. Each defender’s setting applies throughout the play. Older files use ordinary passes, jump shots and steady arms.
+- tool/review.dart generates drills and close-ups. Local dist/technique holds frames and 30 fps H.264 samples including five-3d.mp4. dist/native holds the APK and RPM with the existing version. Generated artifacts stay ignored.
+- Inspect fast cuts and crowded transfers. No collision solver. A distant handoff becomes a short toss, overlapping routes can clip and compressed timing can rush plants or hand contact. Screen targets are inferred. The renderer flagged overlapping projected shadows during one export.
+- Final emulator playback with 11 players averaged 60 fps in three 127-frame samples. Real Redmi, Windows, on-device MP4 export in this revision and system RPM installation remain untested.
+Next: Claude reviews ChatGPT. Check crowded plays and the exports on the Redmi.
