@@ -4,7 +4,7 @@ Tick only tested work. Keep session files short and current. No other documentat
 Change SPEC only for user changes. Use real .git with approval. Do not use .history.
 export JAVA_HOME=$HOME/development/jdk-21 ANDROID_HOME=$HOME/Android/Sdk FLUTTER_SUPPRESS_ANALYTICS=true
 export PATH="$HOME/development/flutter/bin:$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/19.0/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-Flutter commands once scaffolded: flutter pub get, flutter run -d linux, flutter analyze, flutter test
+Flutter commands: flutter pub get, flutter run -d linux, flutter analyze, flutter test
 Build with flutter build linux --release or flutter build apk --release. Use GitHub Actions for Windows.
 Keep signing material private. Never accept Android licenses on behalf of the user.
 Alcove source is in ../Discord Project. Use isolated demo data only, never modify Alcove.

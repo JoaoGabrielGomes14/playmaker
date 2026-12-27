@@ -21,6 +21,6 @@
 - [ ] Windows installer via GitHub Actions, check actual build and output
 - [ ] Final desktop/tablet/phone screenshots, requirements review, install guidance and limitations
 
-Current — native migration begins. All previous results apply only to the reference.
-Problems — Android license review pending. No configured remote.
-Next — study Alcove in an isolated demo and implement native model tests.
+Current — Flutter scaffold compiled for Linux release. SDK packages installed. Two Android virtual devices created.
+Problems — emulator needs elevated KVM access. Private origin configured.
+Next — native motion and play format tests.

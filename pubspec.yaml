@@ -1,0 +1,27 @@
+name: playmaker
+description: Offline basketball play designer
+publish_to: none
+version: 2.0.0+2
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  path_provider: ^2.1.5
+  file_picker: ^10.3.10
+  lucide_icons_flutter: ^3.1.9
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+  fonts:
+    - family: Figtree
+      fonts:
+        - asset: assets/figtree.ttf
+    - family: Bricolage
+      fonts:
+        - asset: assets/bricolagegrotesque.ttf
