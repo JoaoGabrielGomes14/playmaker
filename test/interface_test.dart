@@ -312,4 +312,39 @@ void main() {
     await t.pumpAndSettle();
     expect(lib.plays.first.name, 'Sideways');
   });
+  testWidgets('a tap on the turning handle picks who stands there', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    final p = Play('Crowded');
+    p.place(0, Piece('Defense', const Offset(7, 7), number: '4', angle: 180));
+    p.place(0, Piece('Attack', const Offset(7, 8.2), number: '9'));
+    lib.add(p);
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Crowded'));
+    await t.pumpAndSettle();
+    final box = t.getRect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter is Board &&
+            !(w.painter as Board).preview,
+      ),
+    );
+    Future<void> tap(double y) async {
+      await t.tapAt(box.center + Offset(-.5, y - 7) * (box.width / 16.4));
+      await t.pumpAndSettle();
+    }
+
+    await tap(7);
+    expect(find.byTooltip('Rotate defender'), findsOneWidget);
+    await tap(8.2);
+    expect(find.byTooltip('Rotate defender'), findsNothing);
+    expect(find.widgetWithText(TextFormField, '9'), findsOneWidget);
+    expect(p.slides.first.items.first.angle, 180);
+  });
 }

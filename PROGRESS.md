@@ -1,27 +1,24 @@
 # Native verification
-Ticked means exercised in the native app, by test or by hand, by the current session.
-- [x] Real Git history, session files, SDK, Linux tools, Android licenses and emulator
+Ticked means exercised in the native app, by test or by hand.
+- [x] Real Git history, session files, SDK, Linux tools, Android licenses and emulators
+- [x] Flutter AOT, offline (APK has no internet permission), no web technology or Python in the APK, RPM or repository
 - [x] FIBA half/full court to scale, markings, boards and hoops
+- [x] Unlimited numbered attackers and defenders: place, drag, remove, renumber, turn by handle, carried to later slides
+- [x] Colors, number styles, shapes, cones, markers, coach, loose and owned ball
 - [x] Move, dribble, pass, screen, handoff and shot with standard symbols
-- [x] Whole play timing: simultaneous, proportional, uniform arc speed (automated)
-- [x] Moving catches, dribble then pass, possession continuity, both speed controls
-- [x] Fedora RPM builds from native/fedora.sh
-- [ ] Place, drag, remove, renumber players (works, but new players are missing from later slides)
-- [ ] Rotate defenders (only a 30° button, no direct handle)
-- [ ] Splines, straight/curve toggle, control-point editing (works, needs start-on-player guard)
-- [ ] Colors, number styles, shapes, equipment, loose and owned ball
-- [ ] Slides: inherit, add, duplicate, delete, reorder, optional names and notes
-- [ ] Six example plays, inspect 5v5 play with every action and four or more slides
-- [ ] Library first, create/open/rename/describe/delete/switch, favorites and search
-- [ ] Undo/redo, durable save, reopen including unfinished lines
-- [ ] Cross-device transfer (file export/import only: no Android share, no opening a file by tapping it)
-- [ ] Mouse, keyboard and touch, all layouts, themes and dialogs, compared with Alcove's real library
-- [ ] Smooth drawing, dragging and playback (whole editor rebuilds on every drag event)
-- [ ] Android process death recovery, signed release APK, phone and tablet checks
-- [ ] Fedora RPM installed and opened from the launcher
+- [x] Tap-through splines, straight/curve toggle, control-point editing, lines start on a player
+- [x] Slides: inherit, add, duplicate, delete, drag to reorder, optional names and notes
+- [x] Timing: simultaneous, proportional, even arc speed, on synthetic paths and all six examples (automated)
+- [x] Moving catches, dribble then pass, possession continuity, whole-play and per-slide speed
+- [x] 5v5 example with every action and five slides, viewed at six moments
+- [x] Library first: create, open, rename, describe, delete, star, search, sort
+- [x] Undo/redo, flushed save on every edit, unfinished lines survive a kill, damaged files never hide others
+- [x] Transfer: KDE save dialog, file opened on Android by tapping, update or keep both
+- [x] Alcove styling compared with its real library, light and dark, desktop, tablet, phone, landscape
+- [x] Signed release APK on phone and tablet emulators, process death and reopen
+- [x] RPM built, unpacked and run through its launcher entry in an isolated session
+- [ ] RPM installed system-wide (needs the user's sudo)
 - [ ] Windows installer: NEVER BUILT. GitHub refuses the job over account billing
-- [ ] Web reference implementation retired, packages free of web technology and Python
-- [ ] Final screenshots, requirements review, install guidance and limitations
+- [ ] Smoothness on a real Redmi Note 12 Pro+ 5G. Emulator: about 0.6 ms to build a playback frame, 0.3 ms while dragging; GPU time not measurable there
 
-Known faults — one damaged play file blocks the whole library. Delete, space and Ctrl+Z fire while typing a player number. A second finger disturbs a drag. The star button covers players on play cards.
-Next — fix the faults above, then transfer, then retire the web version.
+Next — once billing is fixed, run the Windows workflow (gh workflow run build.yml), fix what it finds, then try the installer on a PC. Try the APK on the phone.

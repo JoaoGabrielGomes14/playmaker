@@ -1,5 +1,5 @@
 # Design
-- Flutter AOT for Linux, Windows and Android replaces the browser shells by user request. Use Dart models, CustomPainter, one animation clock and native local files. Keep the web app only until feature parity.
+- Flutter AOT for Linux, Windows and Android replaces the browser shells by user request. Use Dart models, CustomPainter, one animation clock and native local files. The web app is retired and remains in git history.
 - Store versioned JSON with ordered slides, stable object IDs, positions in metres, ball owner, action anchors, target IDs and speed. Export one play per file instead of requiring a server or login.
 - Interpolate cubic Hermite splines through taps and resample by accumulated distance for zigzags and playback. Equal time per segment causes speed changes.
 - Use one normalized transition clock and build all player routes before resolving ball flights. A moving passer releases partway through and a receiver is sampled at catch time, avoiding stale coordinates.
@@ -16,3 +16,9 @@
 - [Xiaomi Redmi Note 12 Pro+ 5G](https://www.mi.com/uk/product/redmi-note-12-pro-plus-5g/specs/) is the phone target. Test 1080 × 2400 on Android with an assumed 440 dpi and an additional narrow logical width. Emulation cannot validate the physical 120 Hz display or GPU.
 - Save each play with a synchronous flushed temporary file and atomic rename on completed edits. Keep the older Android signing identity in a local PKCS12 keystore for updates.
 - The emulator crashed under software and SwiftShader rendering. Use -gpu host -feature -Vulkan with KVM. Widget tests must load bundled fonts, since Ahem distorts layout. Fixed the remaining 320 px toolbar overflow.
+- Players keep one ID across slides. Adding someone puts them on this and every later slide, and deleting removes them from there on, so nobody pops in or out mid-animation.
+- Move plays as .playmaker files: a share sheet on Android, a save dialog on computers, and a file association everywhere. No server, account or camera is needed. A play keeps its ID, so receiving it again offers to update it.
+- Draw dribbles as a smooth wave. The zigzag looked ragged along curves. Splines use chord-scaled tangents with natural ends, and passes stop at the receiver's edge.
+- Dragging and playback repaint only the pieces layer. The floor has its own cached layer and thumbnails refresh when a drag ends.
+- path_provider_android stays at 2.2.23 because 2.3 adds a Java library to desktop builds.
+- To test file dialogs, keep the DBUS_SESSION_BUS_ADDRESS set by dbus-run-session. Unsetting it reaches the user's real desktop.

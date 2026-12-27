@@ -326,6 +326,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             (facing(d) - q).distance < radius * .7 &&
             (d.pos - q).distance > .6) {
       turning = true;
+      grab = q;
       beforeDrag = snapshot();
       return;
     }
@@ -408,7 +409,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     if (before == null) return;
     beforeDrag = null;
     finger = null;
-    if (snapshot() == before) return;
+    if (snapshot() == before) {
+      // A tap on the turning handle means whoever stands beneath it.
+      if (turning) setState(() => selected = near(grab!) ?? selected);
+      return;
+    }
     if (selected == 'ball') {
       final hit = near(s.loose!, playersOnly: true);
       if (hit != null) {
@@ -582,18 +587,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             List<String> labels,
             String value,
             ValueChanged<String> fn,
-          ) => Wrap(
-            spacing: 5,
-            children: [
-              for (final label in labels)
-                ChoiceChip(
-                  label: Text(label),
-                  selected: value == label,
-                  showCheckmark: false,
-                  onSelected: (_) => update(() => fn(label)),
-                ),
-            ],
-          );
+          ) => steps(c, labels, value, (v) => update(() => fn(v)));
           return AlertDialog(
             title: heading('Player style', 20),
             insetPadding: const EdgeInsets.all(14),
@@ -604,11 +598,18 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Marker'),
+                    const Text(
+                      'Marker',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     gap,
                     colors(false),
                     gap,
-                    const Text('Number'),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Number',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     gap,
                     colors(true),
                     gap,
