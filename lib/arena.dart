@@ -512,7 +512,9 @@ class Arena {
     c.scale(w / area.width, h / area.height);
     c.translate(-area.left, -area.top);
     final base = ground?.average ?? Color(surfaces[play.look.tone][1]);
-    final rim = Color.lerp(base, navy, ground == null ? .1 : .3)!;
+    final rim = play.look.floor == Floors.fiba
+        ? surround
+        : Color.lerp(base, navy, ground == null ? .1 : .3)!;
     c.drawPaint(fill(rim));
     c.save();
     c.clipRect(Rect.fromLTRB(-.7, -.7, 15.7, _deep + .7));
@@ -853,7 +855,8 @@ class Arena {
 
   /// The closest camera on that side which still shows the whole play.
   PerspectiveCamera camera((double, double) angles, double aspect) {
-    final (turn, tilt) = angles;
+    // Tall screens have room to look from higher up.
+    final turn = angles.$1, tilt = angles.$2 + (aspect < .85 ? .24 : 0);
     final back = _V(
       math.sin(turn) * math.cos(tilt),
       math.sin(tilt),

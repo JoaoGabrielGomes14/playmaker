@@ -51,6 +51,8 @@ class Acting {
   Acting(this.play) : movie = Movie(play) {
     _follow();
     // Let the last shot drop through the net.
+    if (_spells.length > 1 && _spells.last.loose && _spells.last.length == 0)
+      _spells.removeLast();
     if (_spells.lastOrNull case final last? when last.kind == 'Shot')
       _tail = 1.1;
     if (_tail > 0) {

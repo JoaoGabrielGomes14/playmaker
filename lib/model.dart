@@ -156,7 +156,7 @@ class Stage {
 class Look {
   bool attackArms, defenseArms;
   int tone;
-  // Empty for the plain court color, 'wood', or the name of a stored picture.
+  // Empty for the plain court color, 'wood', 'fiba', or a stored picture's name.
   String floor;
   Look({
     this.attackArms = true,

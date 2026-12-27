@@ -16,6 +16,7 @@ const navy = Color(0xff192e32),
     red = Color(0xffc33e37),
     orange = Color(0xfffc8b2f),
     white = Color(0xffffffff);
+const surround = Color(0xff72bde8);
 const zero = Offset.zero;
 
 class CourtView {
@@ -61,7 +62,8 @@ void lay(Canvas c, Ground g, String name, bool full) {
   c.save();
   c.clipRect(area.inflate(30));
   final pen = Paint()..filterQuality = FilterQuality.medium;
-  if (name == Floors.wood) {
+  final ours = Floors.boards.containsKey(name);
+  if (ours) {
     c.drawImageRect(
       image,
       zero & size,
@@ -87,13 +89,13 @@ void lay(Canvas c, Ground g, String name, bool full) {
   }
   c.restore();
   // Pull busy pictures towards their own average, so the diagram stands out.
-  c.drawPaint(
-    fill(g.average.withValues(alpha: name == Floors.wood ? .18 : .38)),
-  );
+  c.drawPaint(fill(g.average.withValues(alpha: ours ? .18 : .38)));
 }
 
 void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
   final colors = surfaces[look.tone], ground = Floors.all[look.floor];
+  // Championship colors: maple, blue lanes and surround, white lines.
+  final fiba = ground != null && look.floor == Floors.fiba;
   Color shade(int n) => dark
       ? Color.alphaBlend(
           Color(colors[n]).withValues(alpha: [.19, .32, .88][n]),
@@ -102,13 +104,27 @@ void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
       : Color(colors[n]);
   c.drawPaint(fill(ground?.average ?? shade(0)));
   if (ground != null) lay(c, ground, look.floor, full);
+  if (fiba) {
+    final inside = Rect.fromLTRB(0, 0, 15, full ? 28 : 60);
+    c.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(inside.inflate(40))
+        ..addRect(inside),
+      fill(surround),
+    );
+  }
   final tape = ground == null
       ? shade(2)
+      : fiba
+      ? white
       : ground.pale
       ? navy.withValues(alpha: .6)
       : white.withValues(alpha: ground.deep ? .7 : .92);
   final paint = ground == null
       ? shade(1)
+      : fiba
+      ? const Color(0xff0a86cf)
       : (ground.deep ? white : navy).withValues(alpha: .16);
   final pen = stroke(tape, .05)..strokeCap = StrokeCap.butt;
   void line(double x, double y, double x2, double y2) =>
@@ -146,13 +162,17 @@ void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
       line(4.95, y, 5.075, y);
       line(9.925, y, 10.05, y);
     }
-    line(4.975, 2.625, 4.975, 3.025);
-    line(10.025, 2.625, 10.025, 3.025);
+    // The neutral zones are solid blocks.
+    for (final x in [4.95, 9.95]) {
+      c.drawRect(Rect.fromLTRB(x, 2.6, x + .1, 3.05), fill(tape));
+    }
     line(-.2, 8.3, 0, 8.3);
     line(15, 8.3, 15.2, 8.3);
     if (!hoops) return;
     final board = stroke(
-      ground == null ? (dark ? white : navy) : (ground.pale ? navy : white),
+      ground == null
+          ? (dark ? white : navy)
+          : (ground.pale && !fiba ? navy : white),
       .085,
     );
     c.drawLine(const Offset(6.6, 1.175), const Offset(8.4, 1.175), board);

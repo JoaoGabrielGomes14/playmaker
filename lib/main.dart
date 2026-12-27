@@ -433,7 +433,7 @@ class Looks extends StatefulWidget {
 class _Looks extends State<Looks> {
   Look get look => widget.look;
   // A picture stays on offer after another floor is tried.
-  late String own = look.floor == Floors.wood ? '' : look.floor;
+  late String own = Floors.boards.containsKey(look.floor) ? '' : look.floor;
   bool busy = false;
   Future<void> pick() async {
     setState(() => busy = true);
@@ -526,6 +526,11 @@ class _Looks extends State<Looks> {
               'Wood',
               Floors.wood,
               () => setState(() => look.floor = Floors.wood),
+            ),
+            choice(
+              'FIBA',
+              Floors.fiba,
+              () => setState(() => look.floor = Floors.fiba),
             ),
             choice(
               'Your picture',

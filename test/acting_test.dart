@@ -219,4 +219,19 @@ void main() {
       }
     }
   });
+
+  test('a last shot drops through the net to the floor', () {
+    for (final a in all.take(6)) {
+      final shot = a.movie.plans.expand((p) => p.transfers).last;
+      expect(shot.kind, 'Shot');
+      final end = a.movie.total / 1000;
+      expect(a.total, greaterThan(end + 1));
+      expect(a.ball(end)!.y, closeTo(rimHeight, .01));
+      final heights = [
+        for (double t = end; t < a.total; t += .01) a.ball(t)!.y,
+      ];
+      expect(heights.reduce(min), lessThan(.2));
+      expect(a.ball(a.total)!.x, a.ball(end)!.x);
+    }
+  });
 }

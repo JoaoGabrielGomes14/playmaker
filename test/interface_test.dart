@@ -366,6 +366,7 @@ void main() {
 
     await tap(find.text('Options'));
     await tap(find.text('Defaults for new plays'));
+    await tap(find.text('FIBA'));
     await tap(find.text('Wood'));
     await tap(find.byType(Switch).first);
     await tap(find.text('Save'));

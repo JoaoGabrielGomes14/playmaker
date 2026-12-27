@@ -20,7 +20,9 @@ class Ground {
 class Floors extends ChangeNotifier {
   Floors._();
   static final all = Floors._();
-  static const wood = 'wood';
+  static const wood = 'wood', fiba = 'fiba';
+  // The floors that come with the app, and their boards.
+  static const boards = {wood: 'assets/wood.jpg', fiba: 'assets/maple.jpg'};
   static final valid = RegExp(r'^[a-zA-Z0-9_-]{1,64}$');
   Directory? directory;
   final _ready = <String, Ground>{}, _waiting = <String, Future<Ground?>>{};
@@ -35,8 +37,9 @@ class Floors extends ChangeNotifier {
   Future<Ground?> load(String name) => _waiting[name] ??= _load(name);
   Future<Ground?> _load(String name) async {
     try {
-      final bytes = name == wood
-          ? (await rootBundle.load('assets/wood.jpg')).buffer.asUint8List()
+      final asset = boards[name];
+      final bytes = asset != null
+          ? (await rootBundle.load(asset)).buffer.asUint8List()
           : await file(name).readAsBytes();
       final image = await _decode(bytes);
       _ready[name] = Ground(image, await _average(image));
@@ -61,7 +64,7 @@ class Floors extends ChangeNotifier {
 
   /// Keeps a picture that arrived with a shared play.
   void store(String name, Uint8List jpeg) {
-    if (!valid.hasMatch(name) || name == wood)
+    if (!valid.hasMatch(name) || boards.containsKey(name))
       throw const FormatException('Bad floor');
     if (file(name).existsSync()) return;
     directory!.createSync(recursive: true);
@@ -72,7 +75,8 @@ class Floors extends ChangeNotifier {
   }
 
   Uint8List? bytes(String name) {
-    if (name.isEmpty || name == wood || !valid.hasMatch(name)) return null;
+    if (name.isEmpty || boards.containsKey(name) || !valid.hasMatch(name))
+      return null;
     final f = file(name);
     return f.existsSync() ? f.readAsBytesSync() : null;
   }
