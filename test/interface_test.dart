@@ -347,4 +347,57 @@ void main() {
     expect(find.widgetWithText(TextFormField, '9'), findsOneWidget);
     expect(p.slides.first.items.first.angle, 180);
   });
+  testWidgets('arms turn and switch off, by default and per play', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    Future<void> tap(Finder f) async {
+      await t.ensureVisible(f);
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.text('Options'));
+    await tap(find.text('Defaults for new plays'));
+    await tap(find.byType(Switch).first);
+    await tap(find.text('Save'));
+    expect(lib.look.attackArms, isFalse);
+    expect(lib.plays.every((p) => p.look.attackArms), isTrue);
+    await tap(find.text('New play'));
+    await t.enterText(find.byType(TextFormField).first, 'Armless');
+    await t.pump();
+    await tap(find.text('Create play'));
+    final p = lib.plays.first;
+    expect(p.look.attackArms, isFalse);
+    expect(p.look.defenseArms, isTrue);
+    await tap(find.byTooltip('Playbook'));
+    await tap(find.text('Horns Flare'));
+    final play = lib.plays.firstWhere((p) => p.name == 'Horns Flare');
+    final who = play.slides.first.items.firstWhere((p) => p.kind == 'Attack');
+    final box = t.getRect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter is Board &&
+            !(w.painter as Board).preview,
+      ),
+    );
+    Offset at(Offset p) =>
+        box.center + (p - const Offset(7.5, 7)) * (box.width / 16.4);
+    await t.tapAt(at(who.pos));
+    await t.pumpAndSettle();
+    final g = await t.startGesture(at(facing(who)));
+    await g.moveTo(at(who.pos + const Offset(1.2, 0)));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(who.angle, 90);
+    await t.tap(find.byTooltip('Rotate attacker'));
+    await t.pumpAndSettle();
+    expect(who.angle, 120);
+  });
 }

@@ -27,7 +27,8 @@ Widget rates(
 class Glyph extends CustomPainter {
   final String kind;
   final Color color;
-  Glyph(this.kind, this.color);
+  final bool arms;
+  Glyph(this.kind, this.color, this.arms);
   @override
   void paint(Canvas c, Size size) {
     c.translate(size.width / 2, size.height / 2);
@@ -45,13 +46,19 @@ class Glyph extends CustomPainter {
         c.scale(1.85);
         ball(c, Offset.zero);
       } else {
-        token(c, Piece(kind, Offset.zero, key: 'icon'), Offset.zero);
+        token(
+          c,
+          Piece(kind, Offset.zero, key: 'icon'),
+          Offset.zero,
+          arms: arms,
+        );
       }
     }
   }
 
   @override
-  bool shouldRepaint(Glyph old) => old.color != color || old.kind != kind;
+  bool shouldRepaint(Glyph old) =>
+      old.color != color || old.kind != kind || old.arms != arms;
 }
 
 class Editor extends StatefulWidget {
@@ -322,7 +329,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     turning = dragging = false;
     origin = null;
     if (selected case final Piece d
-        when d.kind == 'Defense' &&
+        when turns(d) &&
             (facing(d) - q).distance < radius * .7 &&
             (d.pos - q).distance > .6) {
       turning = true;
@@ -446,7 +453,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       } else {
         p.name = data.name;
         p.description = data.notes;
-        p.tone = data.tone;
+        p.look = data.look;
       }
     });
   }
@@ -697,11 +704,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           color: s.owner == obj.id ? orange : null,
         ),
       );
-      if (obj.kind == 'Defense')
+      if (turns(obj))
         controls.add(
           icon(
             I.rotateCw,
-            'Rotate defender',
+            obj.kind == 'Defense' ? 'Rotate defender' : 'Rotate attacker',
             () => edit(() => obj.angle = (obj.angle + 30) % 360),
           ),
         );
@@ -844,7 +851,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                       ? const Icon(I.mousePointer2, size: 21)
                       : CustomPaint(
                           size: const Size(36, 21),
-                          painter: Glyph(k, context.colors.onSurface),
+                          painter: Glyph(
+                            k,
+                            context.colors.onSurface,
+                            p.look.arms(k),
+                          ),
                         ),
                   FittedBox(
                     child: Text(

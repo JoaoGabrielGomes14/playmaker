@@ -115,4 +115,34 @@ void main() {
       }
     }
   });
+
+  test('looks: new plays copy the default, old plays never follow it', () {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read('[]');
+    expect(lib.look.attackArms && lib.look.defenseArms, isTrue);
+    final first = Play('First', look: lib.look.copy());
+    lib.add(first);
+    lib.prefer(Look(attackArms: false, tone: 3));
+    final second = Play('Second', look: lib.look.copy());
+    lib.add(second);
+    second.look.defenseArms = false;
+    lib.save(second);
+    final again = Library(dir)..read('[]');
+    expect(again.look.attackArms, isFalse);
+    expect(again.look.defenseArms, isTrue);
+    final a = again.twin(first)!, b = again.twin(second)!;
+    expect(a.look.arms('Attack') && a.look.arms('Defense'), isTrue);
+    expect(a.tone, 0);
+    expect(b.look.arms('Attack') || b.look.arms('Defense'), isFalse);
+    expect(b.tone, 3);
+    // Version 2.0 wrote no arm settings at all.
+    final old = Play('Old').toJson()
+      ..remove('attackArms')
+      ..remove('defenseArms');
+    expect(Play.parse(old).look.arms('Attack'), isTrue);
+    expect(Play.parse(old).look.arms('Defense'), isTrue);
+    File('${dir.path}/defaults').writeAsStringSync('{broken');
+    expect((Library(dir)..read('[]')).look.attackArms, isTrue);
+  });
 }

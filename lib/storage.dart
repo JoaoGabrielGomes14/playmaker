@@ -12,6 +12,8 @@ class Library {
   final Directory directory;
   final List<Play> plays = [];
   int theme = 0;
+  // What a new play starts with.
+  Look look = Look();
   // Files that could not be read. They stay on disk and never hide the rest.
   int damaged = 0;
   Library(this.directory);
@@ -37,10 +39,20 @@ class Library {
       }
       write('initialized', '2');
     }
-    final look = file('appearance');
-    if (look.existsSync())
-      theme = (int.tryParse(look.readAsStringSync()) ?? 0).clamp(0, 2);
+    final shade = file('appearance');
+    if (shade.existsSync())
+      theme = (int.tryParse(shade.readAsStringSync()) ?? 0).clamp(0, 2);
+    try {
+      look = Look.parse(jsonDecode(file('defaults').readAsStringSync()));
+    } catch (_) {
+      look = Look();
+    }
     load();
+  }
+
+  void prefer(Look value) {
+    write('defaults', jsonEncode(value));
+    look = value;
   }
 
   void load() {

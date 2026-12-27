@@ -231,6 +231,7 @@ void token(
   Offset pos, {
   bool wide = false,
   bool selected = false,
+  bool arms = true,
 }) {
   c.save();
   c.translate(pos.dx, pos.dy);
@@ -269,7 +270,7 @@ void token(
     }
     c.drawPath(shape, fill(color));
     c.drawPath(shape, stroke(white, .05));
-    if (defense) {
+    if (arms && p.kind != 'Coach') {
       c.save();
       c.rotate(p.angle * math.pi / 180);
       for (final x in [-1.0, 1.0]) {
@@ -304,7 +305,8 @@ void token(
   c.restore();
 }
 
-// Where a defender faces: the handle that turns them sits here.
+// Where someone faces: the handle that turns them sits here.
+bool turns(Piece p) => p.kind == 'Attack' || p.kind == 'Defense';
 Offset facing(Piece p, [double reach = 1.2]) {
   final a = p.angle * math.pi / 180;
   return p.pos + Offset(math.sin(a), -math.cos(a)) * reach;
@@ -392,6 +394,7 @@ class Board extends CustomPainter {
         plan.tracks[p.id]!.at(time),
         wide: v.wide,
         selected: selection == p,
+        arms: play.look.arms(p.kind),
       );
     }
     final b = plan.ball(time);
@@ -400,7 +403,7 @@ class Board extends CustomPainter {
       ball(c, b);
     }
     if (!playing && !preview) {
-      if (selection case final Piece p when p.kind == 'Defense') {
+      if (selection case final Piece p when turns(p)) {
         final h = facing(p);
         c.drawLine(facing(p, .8), h, stroke(blue, .05));
         c.drawCircle(h, .2, fill(white));

@@ -140,20 +140,47 @@ class Stage {
   };
 }
 
+// How a play is drawn. New plays copy the app's own defaults.
+class Look {
+  bool attackArms, defenseArms;
+  int tone;
+  Look({this.attackArms = true, this.defenseArms = true, this.tone = 0});
+  factory Look.parse(Json j) {
+    final tone = j['tone'] ?? 0;
+    if (tone is! int || tone < 0 || tone >= 6)
+      throw const FormatException('Unknown court color');
+    return Look(
+      attackArms: j['attackArms'] != false,
+      defenseArms: j['defenseArms'] != false,
+      tone: tone,
+    );
+  }
+  Look copy() => Look.parse(toJson());
+  bool arms(String kind) =>
+      kind == 'Attack' && attackArms || kind == 'Defense' && defenseArms;
+  Json toJson() => {
+    'tone': tone,
+    'attackArms': attackArms,
+    'defenseArms': defenseArms,
+  };
+}
+
 class Play {
   String name, description, id = uid();
-  int tone, changed = 0;
+  int changed = 0;
+  Look look;
+  int get tone => look.tone;
   bool full = false, star = false;
   double rate = 1;
   List<Stage> slides = [Stage()];
-  Play(this.name, {this.description = '', this.tone = 0});
+  Play(this.name, {this.description = '', Look? look}) : look = look ?? Look();
   factory Play.parse(Json j) {
     if (j['version'] != 1)
       throw const FormatException('Unsupported play format');
     final p = Play(
       j['name'],
       description: j['description'] ?? '',
-      tone: j['tone'] ?? 0,
+      look: Look.parse(j),
     );
     p.id = j['id'] ?? uid();
     p.full = j['full'] == true;
@@ -161,7 +188,7 @@ class Play {
     p.rate = speed(j);
     p.changed = j['changed'] ?? 0;
     p.slides = (j['slides'] as List).map((s) => Stage.parse(s)).toList();
-    if (p.slides.isEmpty || p.name.trim().isEmpty || p.tone < 0 || p.tone >= 6)
+    if (p.slides.isEmpty || p.name.trim().isEmpty)
       throw const FormatException('Invalid play');
     return p;
   }
@@ -181,7 +208,7 @@ class Play {
     'id': id,
     'full': full,
     'star': star,
-    'tone': tone,
+    ...look.toJson(),
     'speed': rate,
     'changed': changed,
     'slides': slides.map((s) => s.toJson()).toList(),

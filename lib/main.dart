@@ -413,15 +413,108 @@ Future<bool> confirm(BuildContext c, String title, String info) async =>
       ),
     ) ??
     false;
-Future<({String name, String notes, int tone})?> details(
+Widget label(String text) =>
+    Text(text, style: const TextStyle(fontWeight: FontWeight.w600));
+
+/// The look of one play, or of every play still to come.
+Widget looks(BuildContext c, Look look, VoidCallback changed) => Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    label('Court color'),
+    gap,
+    Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (int i = 0; i < surfaces.length; i++)
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              look.tone = i;
+              changed();
+            },
+            child: CircleAvatar(
+              radius: 19,
+              backgroundColor: Color(surfaces[i][0]),
+              child: look.tone == i
+                  ? const Icon(I.check, size: 18, color: pine)
+                  : null,
+            ),
+          ),
+      ],
+    ),
+    const SizedBox(height: 16),
+    label('Arms'),
+    for (final (name, on, set) in [
+      ('Attackers', look.attackArms, (bool v) => look.attackArms = v),
+      ('Defenders', look.defenseArms, (bool v) => look.defenseArms = v),
+    ])
+      MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(child: Text(name)),
+            Switch(
+              value: on,
+              onChanged: (v) {
+                set(v);
+                changed();
+              },
+            ),
+          ],
+        ),
+      ),
+  ],
+);
+
+Future<Look?> defaults(BuildContext c, Look current) {
+  final look = current.copy();
+  return showDialog<Look>(
+    context: c,
+    builder: (d) => StatefulBuilder(
+      builder: (c, update) => AlertDialog(
+        insetPadding: const EdgeInsets.all(16),
+        title: heading('Defaults for new plays', 20),
+        content: SizedBox(
+          width: 380,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Plays you already have keep their own look.',
+                  style: TextStyle(color: c.colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 16),
+                looks(c, look, () => update(() {})),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, look),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<({String name, String notes, Look look})?> details(
   BuildContext c, {
   Play? play,
   Stage? stage,
+  Look? fresh,
 }) {
   String name = stage?.name ?? play?.name ?? '',
       notes = stage?.description ?? play?.description ?? '';
-  int tone = play?.tone ?? 0;
-  return showDialog<({String name, String notes, int tone})>(
+  final look = (play?.look ?? fresh ?? Look()).copy();
+  return showDialog<({String name, String notes, Look look})>(
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (c, update) {
@@ -430,7 +523,7 @@ Future<({String name, String notes, int tone})?> details(
             Navigator.pop(c, (
               name: name.trim(),
               notes: notes.trim(),
-              tone: tone,
+              look: look,
             ));
         }
 
@@ -493,27 +586,7 @@ Future<({String name, String notes, int tone})?> details(
                   ),
                   if (stage == null) ...[
                     const SizedBox(height: 16),
-                    const Text(
-                      'Court color',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    gap,
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (int i = 0; i < surfaces.length; i++)
-                          InkWell(
-                            onTap: () => update(() => tone = i),
-                            child: CircleAvatar(
-                              radius: 19,
-                              backgroundColor: Color(surfaces[i][0]),
-                              child: tone == i
-                                  ? const Icon(I.check, size: 18, color: pine)
-                                  : null,
-                            ),
-                          ),
-                      ],
-                    ),
+                    looks(c, look, () => update(() {})),
                   ],
                 ],
               ),
@@ -758,9 +831,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> create() async {
-    final data = await details(context);
+    final data = await details(context, fresh: lib.look);
     if (data == null || !mounted) return;
-    final p = Play(data.name, description: data.notes, tone: data.tone);
+    final p = Play(data.name, description: data.notes, look: data.look);
     try {
       lib.add(p);
     } catch (_) {
@@ -788,7 +861,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         if (r == null) return;
         p.name = r.name;
         p.description = r.notes;
-        p.tone = r.tone;
+        p.look = r.look;
         store(p);
       case 'Duplicate':
         final copy = Play.decode(jsonEncode(p))..name = '${p.name} copy';
@@ -810,6 +883,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> prefer() async {
+    final look = await defaults(context, lib.look);
+    if (look == null || !mounted) return;
+    try {
+      lib.prefer(look);
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+    }
+  }
+
   Widget settings({Widget? child}) => choiceMenu(
     'Options',
     I.settings,
@@ -818,10 +901,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'System theme': I.monitor,
       'Light': I.sun,
       'Dark': I.moon,
+      'Defaults for new plays': I.slidersHorizontal,
       'How it works': I.circleQuestionMark,
     },
     (v) => v == 'Share all plays'
         ? sharePlays(context, lib, lib.plays)
+        : v == 'Defaults for new plays'
+        ? prefer()
         : v == 'How it works'
         ? help(context)
         : widget.theme(['System theme', 'Light', 'Dark'].indexOf(v)),
