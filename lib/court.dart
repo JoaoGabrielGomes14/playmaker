@@ -129,6 +129,17 @@ void floor(Canvas c, int tone, bool full, bool dark) {
   if (full) arc(14, 1.775, false);
 }
 
+// Stop a pass at the edge of the receiver, so its arrow is never covered.
+double clearance(Track r, Offset? receiver) {
+  if (receiver == null) return 0;
+  double back = 0;
+  while (back < r.length - .3 &&
+      (r.at(1 - back / r.length) - receiver).distance < .66) {
+    back += .03;
+  }
+  return back;
+}
+
 void drawAction(
   Canvas c,
   String kind,
@@ -146,17 +157,22 @@ void drawAction(
     }
   } else {
     final path = Path()..moveTo(at(0).dx, at(0).dy);
-    final zig = kind == 'Dribble';
-    final n = math.max(2, (end / (zig ? 0.235 : 0.065)).round());
+    final n = math.max(2, (end / .04).round());
+    // A whole number of waves that settles into the arrow at either end.
+    final body = math.max(0.0, end - .75), waves = (body / .5).round();
     for (int i = 1; i <= n; i++) {
       final s = end * i / n;
       var p = at(s);
-      if (zig && i < n) {
-        final d = at(s + .02) - at(s - .02);
-        p += Offset.fromDirection(
-          d.direction + math.pi / 2,
-          i.isEven ? 0.094 : -.094,
-        );
+      if (kind == 'Dribble' && waves > 0) {
+        final w = (s - .3) / body;
+        if (w > 0 && w < 1) {
+          final d = at(s + .16) - at(s - .16);
+          final swell = math.min(1.0, math.min(w, 1 - w) * body / .25);
+          p += Offset.fromDirection(
+            d.direction + math.pi / 2,
+            math.sin(w * waves * 2 * math.pi) * .13 * swell,
+          );
+        }
       }
       path.lineTo(p.dx, p.dy);
     }
@@ -363,11 +379,9 @@ class Board extends CustomPainter {
               : dark
               ? white
               : navy,
-          trim: l.to != null
-              ? 0.67
-              : l.kind == 'Shot'
+          trim: l.kind == 'Shot'
               ? 0.33
-              : 0,
+              : clearance(plan.paths[l]!, s.find(l.to)?.pos),
         );
       }
     }

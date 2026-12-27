@@ -108,6 +108,7 @@ ThemeData skin(bool dark) {
   );
   return ThemeData(
     fontFamily: 'Figtree',
+    visualDensity: VisualDensity.standard,
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
     dividerColor: line,
@@ -137,6 +138,10 @@ ThemeData skin(bool dark) {
       style: IconButton.styleFrom(
         shape: round,
         iconSize: 19,
+        padding: EdgeInsets.zero,
+        minimumSize: Size.square(
+          defaultTargetPlatform == TargetPlatform.android ? 42 : 34,
+        ),
         foregroundColor: scheme.onSurfaceVariant,
       ),
     ),
@@ -348,18 +353,38 @@ Widget choiceMenu(
 );
 Color warm(BuildContext c) =>
     c.dark ? const Color(0xffeaac6c) : const Color(0xffb8641b);
+
+// Alcove's arch, with a basketball resting inside.
+class Mark extends CustomPainter {
+  final Color arch, inside;
+  Mark(this.arch, this.inside);
+  @override
+  void paint(Canvas c, Size size) {
+    c.scale(size.width / 32);
+    Path door(double x, double top, double r) => Path()
+      ..moveTo(x, 30)
+      ..lineTo(x, top + r)
+      ..arcToPoint(Offset(32 - x, top + r), radius: Radius.circular(r))
+      ..lineTo(32 - x, 30)
+      ..close();
+    c.drawPath(door(3, 3, 13), fill(arch));
+    c.drawPath(door(7.5, 7.5, 8.5), fill(inside));
+    c.translate(16, 22.6);
+    c.rotate(-.45);
+    c.scale(23);
+    ball(c, Offset.zero);
+  }
+
+  @override
+  bool shouldRepaint(Mark old) => old.arch != arch || old.inside != inside;
+}
+
 Widget brand(BuildContext c) => Row(
   mainAxisSize: MainAxisSize.min,
   children: [
-    Container(
-      width: 26,
-      height: 28,
-      decoration: BoxDecoration(
-        color: c.colors.primary,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-      ),
-      alignment: Alignment.center,
-      child: Icon(I.volleyball, color: c.colors.onPrimary, size: 19),
+    CustomPaint(
+      size: const Size.square(28),
+      painter: Mark(c.colors.primary, Theme.of(c).scaffoldBackgroundColor),
     ),
     gap,
     heading('Playmaker', 21),

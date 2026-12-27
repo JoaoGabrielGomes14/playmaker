@@ -239,15 +239,25 @@ class Track {
   factory Track.line(List<Offset> pts, [bool straight = false]) {
     if (pts.length < 3 || straight) return Track([pts.first, pts.last]);
     final out = [pts.first];
-    Offset unit(Offset d) => d.distance < 1e-8 ? Offset.zero : d / d.distance;
+    // Chord-scaled tangents at the points, natural ones at both ends, so the
+    // line bends like a CAD spline instead of a rounded corner.
+    final chords = [
+      for (int i = 1; i < pts.length; i++) (pts[i] - pts[i - 1]).distance,
+    ];
+    Offset tangent(int i) {
+      if (i <= 0 || i >= pts.length - 1) return Offset.zero;
+      final before = chords[i - 1], after = chords[i];
+      if (before < 1e-8 || after < 1e-8) return Offset.zero;
+      return ((pts[i] - pts[i - 1]) * (after / before) +
+              (pts[i + 1] - pts[i]) * (before / after)) /
+          (before + after);
+    }
+
     for (int i = 1; i < pts.length; i++) {
-      final b = pts[i - 1],
-          c = pts[i],
-          a = pts[max(0, i - 2)],
-          d = pts[min(i + 1, pts.length - 1)];
-      final chord = (c - b).distance;
-      final m = (unit(b - a) + unit(c - b)) * (chord / 2),
-          n = (unit(c - b) + unit(d - c)) * (chord / 2);
+      final b = pts[i - 1], c = pts[i], chord = chords[i - 1];
+      var m = tangent(i - 1) * chord, n = tangent(i) * chord;
+      if (i == 1) m = ((c - b) * 3 - n) / 2;
+      if (i == pts.length - 1) n = ((c - b) * 3 - m) / 2;
       final steps = max(48, (chord * 72).ceil());
       for (int j = 1; j <= steps; j++) {
         final t = j / steps;
