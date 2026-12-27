@@ -441,7 +441,8 @@ class Actor {
       if (moves) {
         screening = false;
         final v = length / (b - a);
-        paint(running, a, b, smooth(v / 1.4));
+        if (!plan.slidesLaterally.contains(id))
+          paint(running, a, b, smooth(v / 1.4));
         paint(speed, a, b, v);
       }
       if (screening) paint(screen, a, b, 1);
@@ -512,7 +513,7 @@ class Actor {
     );
     final wide = set
         ? .204
-        : .13 + .17 * max(_read(_guard, t), _read(_screen, t));
+        : .13 + max(.135 * _read(_guard, t), .17 * _read(_screen, t));
     final step = side == 0 && _steps.any((r) => t >= r - .15 && t < r + .25);
     final fore = step
         ? .255
@@ -525,6 +526,31 @@ class Actor {
       p.dy + sin(yaw) * wide * s - cos(yaw) * fore,
       yaw + s * .16,
     );
+  }
+
+  // Push off the trailing leg. Lead with the foot on the travel side,
+  // then recover the wide base without crossing the ankles.
+  void _shuffle(double a, double b, double length) {
+    final cycles = (length / .37).ceil();
+    final period = (b - a) / cycles;
+    for (int k = 0; k < cycles; k++) {
+      final start = a + k * period, end = start + period;
+      final d = place(end) - place(start),
+          right = ahead(bearing(start) + pi / 2);
+      final lead = d.dx * right.dx + d.dy * right.dy >= 0 ? 1 : 0;
+      for (int side = 0; side < 2; side++) {
+        final first = side == lead;
+        final at = _stand(side, end);
+        final prints = _prints[side];
+        prints.last.off = max(
+          prints.last.on,
+          first ? start : start + period * .48,
+        );
+        prints.add(
+          _Print(first ? start + period * .48 : end, at.x, at.z, at.yaw),
+        );
+      }
+    }
   }
 
   void _walk(double from, double to) {
@@ -546,6 +572,14 @@ class Actor {
         if (b <= a || a < from || a >= to || length <= .05) {
           i++;
           if (start != null && b > a) break;
+          continue;
+        }
+        if (plans[i].slidesLaterally.contains(id)) {
+          if (start != null) break;
+          _settle(now, a);
+          _shuffle(a, b, length);
+          now = b;
+          i++;
           continue;
         }
         start ??= a;
@@ -596,7 +630,11 @@ class Actor {
       // The trailing foot closes up once the body has stopped.
       final side = (last + 1 + next) & 1;
       final step = steps[last] - steps[last - 1];
-      now = min(to, steps[last] + (_read(_screen, steps[last]) > .5 ? 0 : .2));
+      final sliding = i < plans.length && plans[i].slidesLaterally.contains(id);
+      now = min(
+        to,
+        steps[last] + (sliding || _read(_screen, steps[last]) > .5 ? 0 : .2),
+      );
       _prints[side].last.off = max(
         _prints[side].last.on,
         steps[last - 1] + gaps.last * step,
@@ -887,7 +925,15 @@ class Actor {
         .198 + .296 * sway,
       );
       hand = _blend(hand, pump, run);
-      hand = _blend(hand, point(.33, -.12, .3), guard);
+      final active = piece.activeArms
+          ? acting.movie.plans[i].armWave(id, u, s)
+          : 0.0;
+      final raise = max(0.0, active);
+      hand = _blend(
+        hand,
+        point(.41 - .19 * raise, -.082 + .43 * active, .284 + .09 * raise),
+        guard,
+      );
       hand = _blend(
         hand,
         p.neck +
@@ -1002,6 +1048,14 @@ class Actor {
           ? ahead + up * (.28 - 1.88 * snap)
           : up + ahead * .45;
       final tips = _blend(fore, fold, set);
+      if (guard > 0)
+        tips.setFrom(
+          _blend(
+            tips,
+            up * (.26 + raise) + ahead * .78 + across * (s * .28),
+            guard,
+          ),
+        );
       if (pass != null) {
         final flick = pass.sending && pass.offer == null
             ? smooth(pass.dt / .09)

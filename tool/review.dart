@@ -85,6 +85,10 @@ Play drill(String name) {
           const Offset(11, 5),
         ], from: 'p0'),
       );
+    case 'defense':
+      add(10, 6, true);
+      s.items.first.activeArms = true;
+      line('Move', 0, 5, 6);
     case 'five':
       return Play.parse(
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
@@ -114,6 +118,7 @@ Future<void> main(List<String> args) async {
     final start = switch (name) {
       'screen' => 1.96,
       'run' => .79,
+      'defense' => .32,
       'handoff' => .8,
       'bounce' => .864,
       'pass' => .464,
@@ -123,7 +128,9 @@ Future<void> main(List<String> args) async {
       _ => .0,
     };
     for (final (j, turn)
-        in (name == 'handoff'
+        in (name == 'defense'
+                ? [3.13, 1.98]
+                : name == 'handoff'
                 ? [.18, 2.85]
                 : name == 'bounce'
                 ? [1.44, -1.34]

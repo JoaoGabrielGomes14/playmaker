@@ -132,4 +132,27 @@ void main() {
     }
     expect(contact, greaterThan(140));
   });
+  test(
+    'a defender pushes off and recovers without crossing, arms optional',
+    () {
+      final play = drill('defense');
+      final active = Acting(play).actors.first;
+      final copy = Play.parse(play.toJson());
+      copy.slides.first.items.first.activeArms = false;
+      final steady = Acting(copy).actors.first;
+      double height(Actor a, double t) {
+        final pose = a.pose(t);
+        return (pose.hand[0] - pose.shoulder[0]).y;
+      }
+
+      for (int k = 0; k < 240; k++) {
+        final t = k * .01, p = active.pose(t);
+        expect(p.foot[0].sole.x - p.foot[1].sole.x, greaterThan(.48));
+        expect(height(steady, t), closeTo(height(steady, 0), .001));
+      }
+      final heights = [for (int k = 0; k < 240; k++) height(active, k * .01)]
+        ..sort();
+      expect(heights.last - heights.first, greaterThan(.5));
+    },
+  );
 }

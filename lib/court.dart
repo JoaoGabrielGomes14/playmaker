@@ -314,6 +314,7 @@ void token(
   bool selected = false,
   bool arms = true,
   double? bearing,
+  double armWave = 0,
 }) {
   c.save();
   c.translate(pos.dx, pos.dy);
@@ -358,7 +359,7 @@ void token(
       for (final x in [-1.0, 1.0]) {
         c.drawPath(
           Path()
-            ..moveTo(x * .74, -.45)
+            ..moveTo(x * .74 - armWave * .06, -.45 - x * armWave * .19)
             ..quadraticBezierTo(x * .8, .15, x * .45, .18),
           stroke(color, .105),
         );
@@ -508,6 +509,9 @@ class Board extends CustomPainter {
         wide: v.wide,
         selected: selection == p,
         arms: play.look.arms(p.kind),
+        armWave: p.activeArms
+            ? (playing ? plan.armWave(p.id, time, 1) : .8)
+            : 0,
         // Attackers' arms follow their run. Defenders face as the coach set.
         bearing: playing && p.kind == 'Attack'
             ? plan.bearing(p.id, time)

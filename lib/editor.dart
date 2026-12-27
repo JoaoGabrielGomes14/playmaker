@@ -306,9 +306,14 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   Future<void> actionMenu(Offset local, Offset global, CourtView v) async {
     if (tool != 'Select' || (finger != null && (dragging || turning))) return;
     final q = v.local(local), plan = TransitionPlan(s);
+    final hit = near(q);
+    final defender = hit?.kind == 'Defense' ? hit : null;
     final l = lineAt(q, v, plan);
-    if (l == null || (!plan.inside.contains(l) && l.kind != 'Pass')) return;
-    final pass = l.kind == 'Pass', current = pass ? l.bounce : l.layup;
+    if (defender == null &&
+        (l == null || (!plan.inside.contains(l) && l.kind != 'Pass')))
+      return;
+    final pass = l?.kind == 'Pass';
+    final current = defender?.activeArms ?? (pass ? l!.bounce : l!.layup);
     if (finger != null) lift(finger!);
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final chosen = await showMenu<bool>(
@@ -321,23 +326,39 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         CheckedPopupMenuItem(
           value: false,
           checked: !current,
-          child: Text(pass ? 'Normal pass' : 'Jump shot'),
+          child: Text(
+            defender != null
+                ? 'Steady arms'
+                : pass
+                ? 'Normal pass'
+                : 'Jump shot',
+          ),
         ),
         CheckedPopupMenuItem(
           value: true,
           checked: current,
-          child: Text(pass ? 'Bounce pass' : 'Layup'),
+          child: Text(
+            defender != null
+                ? 'Active arms'
+                : pass
+                ? 'Bounce pass'
+                : 'Layup',
+          ),
         ),
       ],
     );
     if (!mounted || chosen == null || chosen == current) return;
     edit(() {
-      if (pass) {
-        l.bounce = chosen;
+      if (defender != null) {
+        for (final slide in p.slides) {
+          slide.find(defender.id)?.activeArms = chosen;
+        }
+      } else if (pass) {
+        l!.bounce = chosen;
       } else {
-        l.layup = chosen;
+        l!.layup = chosen;
       }
-    }, sync: true);
+    }, sync: defender == null);
   }
 
   void down(Offset q, CourtView v) {

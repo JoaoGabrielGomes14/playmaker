@@ -1,3 +1,4 @@
+import '../tool/review.dart' show drill;
 import 'dart:typed_data';
 import 'dart:ui';
 import 'package:playmaker/floors.dart';
@@ -28,6 +29,35 @@ Future<Uint8List> sample(int w, int h) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final seed = File('assets/plays.json').readAsStringSync();
+  test(
+    'technique choices survive disk, bundle and import, old plays use defaults',
+    () {
+      Library device() {
+        final dir = Directory.systemTemp.createTempSync();
+        addTearDown(() => dir.deleteSync(recursive: true));
+        return Library(dir)..read('[]');
+      }
+
+      final pc = device(), phone = device();
+      for (final name in ['layup', 'defense', 'bounce']) {
+        pc.add(drill(name));
+      }
+      pc.load();
+      for (final p in Play.decodeAll(Library.bundle(pc.plays))) {
+        phone.receive(p);
+      }
+      phone.load();
+      Stage stage(String name) =>
+          phone.plays.singleWhere((p) => p.name == name).slides.first;
+      expect(stage('layup').lines.single.layup, true);
+      expect(stage('defense').items.single.activeArms, true);
+      expect(stage('bounce').lines.last.bounce, true);
+      for (final s in Play.decodeAll(seed).expand((p) => p.slides)) {
+        expect(s.items.any((p) => p.activeArms), false);
+        expect(s.lines.any((l) => l.layup || l.bounce), false);
+      }
+    },
+  );
   test('draft recovery, import copy, edit and permanent deletion', () {
     final dir = Directory.systemTemp.createTempSync();
     addTearDown(() => dir.deleteSync(recursive: true));

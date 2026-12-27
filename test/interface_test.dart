@@ -79,6 +79,7 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final p = drill('shot');
       final stage = p.slides.first;
+      stage.items.add(Piece('Defense', const Offset(12, 9)));
       stage.items.add(Piece('Attack', const Offset(2, 7)));
       stage.lines.add(
         Line(
@@ -130,6 +131,10 @@ void main() {
         'Normal pass',
       );
       expect(s.lines.last.bounce, false);
+      await choose(const Offset(12, 9), 'Active arms');
+      expect(s.items[1].activeArms, true);
+      await choose(const Offset(12, 9), 'Steady arms');
+      expect(s.items[1].activeArms, false);
     });
     testWidgets('coach editing scenario with $pointer', (t) async {
       t.view.physicalSize = pointer == PointerDeviceKind.touch

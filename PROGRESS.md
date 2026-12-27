@@ -44,9 +44,9 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Optional bounce pass with late floor contact
 - [x] Handoff posture and horizontal palms
 - [x] Running, cuts, stops and planted feet
-- [ ] Defensive slides, steady or individually active arms
+- [x] Defensive slides, steady or individually active arms
 - [ ] Smooth faceless models, joints, hands, continuous transitions and ball contact
 - [ ] Mouse and touch menus, file and share round trips, legacy defaults, 2D and 3D
 - [ ] Varied complete plays, timing and full suite, MP4 samples including 5v5, RPM, APK, review notes
 - [ ] Current build on mid-range Android hardware
-Next: lateral defensive footwork and arm option.
+Next: character surfaces, transitions and whole-play checks.

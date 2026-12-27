@@ -48,7 +48,7 @@ class Piece {
   Offset pos;
   int? fill, ink;
   double angle;
-  bool manual;
+  bool manual, activeArms;
   double get bearing => angle * pi / 180;
   Piece(
     this.kind,
@@ -61,6 +61,7 @@ class Piece {
     this.fill,
     this.ink,
     this.manual = false,
+    this.activeArms = false,
   }) : id = key ?? uid();
   factory Piece.parse(Json j) => Piece(
     choice(j['kind'], pieces),
@@ -72,6 +73,7 @@ class Piece {
     style: j['style'] ?? 'Bold',
     fill: colorOf(j['color']),
     ink: colorOf(j['text']),
+    activeArms: j['kind'] == 'Defense' && j['activeArms'] == true,
     manual: j['manual'] == true,
   );
   Json toJson() => {
@@ -85,6 +87,7 @@ class Piece {
     'color': colorHex(fill),
     'text': colorHex(ink),
     'manual': manual,
+    if (activeArms) 'activeArms': true,
   };
 }
 
@@ -389,6 +392,7 @@ typedef ExchangePose = ({
 
 class TransitionPlan {
   final Stage stage;
+  final slidesLaterally = <String>{};
   final tracks = <String, Track>{};
   final inside = <Line>{};
   final layups = <Line, int>{};
@@ -398,6 +402,13 @@ class TransitionPlan {
   // How everyone faced when this slide began, and how long it lasts.
   final Map<String, double> facing;
   final double duration;
+  final double elapsed;
+  double armWave(String id, double u, double side) {
+    final t = (elapsed + duration * u) / 1000;
+    final phase = t * 4.8 + (id.isEmpty ? 0 : id.codeUnitAt(0) % 7);
+    return .65 * sin(phase) * side + .35 * sin(t * 7.3 + side);
+  }
+
   final Stage? next;
   // Whoever set a screen on the slide before keeps facing the same way.
   final Set<String> screeners;
@@ -426,6 +437,7 @@ class TransitionPlan {
     this.facing = const {},
     this.duration = 2400,
     this.screeners = const {},
+    this.elapsed = 0,
   ]) {
     for (final p in stage.items) {
       final samples = [p.pos];
@@ -498,6 +510,21 @@ class TransitionPlan {
       initial =
           sends.firstOrNull?.from ??
           stage.lines.where((l) => l.kind == 'Dribble').firstOrNull?.from;
+    for (final p in stage.items) {
+      if (p.kind != 'Defense' ||
+          p.id == initial ||
+          sends.any((l) => l.to == p.id))
+        continue;
+      final r = tracks[p.id]!;
+      if (r.length <= .05 || r.length > duration * .0034) continue;
+      final axis = ahead(p.bearing + pi / 2);
+      double lateral = 0;
+      for (int k = 0; k < 12; k++) {
+        final delta = r.at((k + 1) / 12) - r.at(k / 12);
+        lateral += (delta.dx * axis.dx + delta.dy * axis.dy).abs();
+      }
+      if (lateral > r.length * .72) slidesLaterally.add(p.id);
+    }
     // Who holds the ball at the end, and who should hold it on the next slide.
     final last = sends.lastOrNull, taker = next?.find(next!.owner);
     final keeper = last == null ? initial : last.to;
@@ -621,11 +648,13 @@ class TransitionPlan {
         source: resting,
       );
     // Someone about to pass at the start of the next slide turns there early.
-    final ahead = next?.lines.where((l) => flight(l.kind)).firstOrNull;
-    if (ahead != null && next!.owner != null) {
+    final nextTransfer = next?.lines.where((l) => flight(l.kind)).firstOrNull;
+    if (nextTransfer != null && next!.owner != null) {
       final from = next!.find(next!.owner)!;
       final goes = next!.lines.any((l) => l.from == from.id && !flight(l.kind));
-      final d = (next!.find(ahead.to)?.pos ?? ahead.points.last) - from.pos;
+      final d =
+          (next!.find(nextTransfer.to)?.pos ?? nextTransfer.points.last) -
+          from.pos;
       if (!goes && d.distance > .01)
         (_looks[from.id] ??= []).add((
           (tracks[from.id]?.length ?? 0) > 0 ? .86 : .7,
@@ -725,7 +754,7 @@ class TransitionPlan {
     final track = tracks[id]!;
     var rest = stage.find(id)?.bearing ?? 0;
     final looks = _looks[id] ?? const [];
-    final goes = track.length > .05;
+    final goes = track.length > .05 && !slidesLaterally.contains(id);
     // About a tenth of a second to turn most of the way.
     final ease = 1 - exp(-duration / _steps / 95);
     var now = facing[id] ?? rest;
@@ -840,14 +869,14 @@ class Movie {
     for (int i = 0; i < p.slides.length; i++) {
       final s = p.slides[i], last = i == p.slides.length - 1;
       final next = last ? null : p.slides[i + 1], length = 2400 / s.rate;
-      var plan = TransitionPlan(s, next, facing, length, screeners);
+      var plan = TransitionPlan(s, next, facing, length, screeners, ms);
       if (i == 0) {
         // Whoever passes in the first instant already looks that way.
         final first = plan.transfers.firstOrNull;
         if (first != null && first.start == 0 && first.from != null) {
           final d = first.path.samples.last - plan.tracks[first.from]!.at(0);
           facing = {first.from!: bearingOf(d)};
-          plan = TransitionPlan(s, next, facing, length, screeners);
+          plan = TransitionPlan(s, next, facing, length, screeners, ms);
         }
       }
       plans.add(plan);
