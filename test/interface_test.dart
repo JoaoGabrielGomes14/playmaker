@@ -290,4 +290,26 @@ void main() {
     expect(play.slides.indexOf(first), 1);
     debugDefaultTargetPlatformOverride = null;
   });
+  testWidgets('new play stays usable above a sideways keyboard', (t) async {
+    t.view.physicalSize = const Size(873, 393);
+    t.view.devicePixelRatio = 1;
+    t.view.viewInsets = const FakeViewPadding(bottom: 210);
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    await t.tap(find.text('New play'));
+    await t.pumpAndSettle();
+    final field = t.getRect(find.byType(TextFormField).first);
+    final scroll = t.getRect(find.byType(SingleChildScrollView).last);
+    expect(scroll.contains(field.topLeft), isTrue);
+    expect(field.bottom, lessThanOrEqualTo(scroll.bottom));
+    await t.enterText(find.byType(TextFormField).first, 'Sideways');
+    await t.pump();
+    await t.tap(find.text('Create play'));
+    await t.pumpAndSettle();
+    expect(lib.plays.first.name, 'Sideways');
+  });
 }

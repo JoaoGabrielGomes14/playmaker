@@ -434,47 +434,69 @@ Future<({String name, String notes, int tone})?> details(
             ));
         }
 
+        // A keyboard on a sideways phone leaves little room: drop the title.
+        final media = MediaQuery.of(c);
+        final tight = media.size.height - media.viewInsets.bottom < 330;
+        Widget labelled(String label, Widget field) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            field,
+          ],
+        );
         return AlertDialog(
-          insetPadding: const EdgeInsets.all(16),
-          title: heading(
-            stage != null
-                ? 'Slide notes'
-                : play == null
-                ? 'New play'
-                : 'Edit play',
-            21,
-          ),
+          insetPadding: EdgeInsets.all(tight ? 6 : 16),
+          contentPadding: tight
+              ? const EdgeInsets.fromLTRB(20, 12, 20, 0)
+              : null,
+          actionsPadding: tight
+              ? const EdgeInsets.fromLTRB(20, 4, 20, 8)
+              : null,
+          title: tight
+              ? null
+              : heading(
+                  stage != null
+                      ? 'Slide notes'
+                      : play == null
+                      ? 'New play'
+                      : 'Edit play',
+                  21,
+                ),
           content: SizedBox(
-            width: 380,
+            width: tight ? 520 : 380,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextFormField(
-                    autofocus: true,
-                    initialValue: name,
-                    decoration: InputDecoration(
-                      labelText: stage != null
-                          ? 'Name (optional)'
-                          : 'Play name',
+                  labelled(
+                    stage != null ? 'Name (optional)' : 'Name',
+                    TextFormField(
+                      autofocus: true,
+                      initialValue: name,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (v) => update(() => name = v),
+                      onFieldSubmitted: (_) => submit(),
                     ),
-                    onChanged: (v) => update(() => name = v),
-                    onFieldSubmitted: (_) => submit(),
                   ),
-                  const SizedBox(height: 18),
-                  TextFormField(
-                    initialValue: notes,
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Description (optional)',
+                  const SizedBox(height: 16),
+                  labelled(
+                    'Description (optional)',
+                    TextFormField(
+                      initialValue: notes,
+                      minLines: 2,
+                      maxLines: 4,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (v) => notes = v,
                     ),
-                    onChanged: (v) => notes = v,
                   ),
                   if (stage == null) ...[
                     const SizedBox(height: 16),
-                    const Text('Court color'),
+                    const Text(
+                      'Court color',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     gap,
                     Wrap(
                       spacing: 6,
@@ -1043,7 +1065,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         focusedBorder: rim(c.colors.primary, 2),
         prefixIcon: const Icon(I.search, size: 18),
         suffixIcon: query.isEmpty
-            ? rail
+            ? rail && !c.touch
                   ? Padding(
                       padding: const EdgeInsets.only(right: 13),
                       child: Center(widthFactor: 1, child: quiet(c, 'Ctrl F')),
@@ -1254,7 +1276,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                         SliverGridDelegateWithFixedCrossAxisCount(
                                           crossAxisCount: count,
                                           mainAxisExtent: height,
-                                          mainAxisSpacing: 16,
+                                          mainAxisSpacing: 8,
                                           crossAxisSpacing: 16,
                                         ),
                                     itemCount: data.length,

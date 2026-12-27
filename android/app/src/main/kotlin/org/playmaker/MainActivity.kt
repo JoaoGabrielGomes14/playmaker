@@ -69,6 +69,9 @@ class MainActivity : FlutterActivity() {
             clipData = ClipData.newRawUri(name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(send, name))
+        startActivity(
+            Intent.createChooser(send, name)
+                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(componentName)),
+        )
     }
 }

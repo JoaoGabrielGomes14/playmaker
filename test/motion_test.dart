@@ -74,6 +74,35 @@ void main() {
       prior = pos;
     }
   });
+  test(
+    'every example moves everyone together at an even, proportional speed',
+    () {
+      for (final play in examples()) {
+        final movie = Movie(play);
+        for (final (i, plan) in movie.plans.indexed) {
+          final next = i + 1 < play.slides.length ? play.slides[i + 1] : null;
+          for (final item in play.slides[i].items) {
+            final r = plan.tracks[item.id]!;
+            expect(r.at(0), item.pos);
+            if (next?.find(item.id) case final Piece end)
+              expect((r.at(1) - end.pos).distance, lessThan(1e-9));
+            if (r.length < .01) continue;
+            // Distance covered in any slice of time is that share of the path.
+            // Chords cut corners, so sum finer steps inside each slice.
+            for (int k = 0; k < 20; k++) {
+              double covered = 0;
+              for (int m = 0; m < 50; m++) {
+                covered +=
+                    (r.at((k + (m + 1) / 50) / 20) - r.at((k + m / 50) / 20))
+                        .distance;
+              }
+              expect(covered / r.length, closeTo(.05, .0008));
+            }
+          }
+        }
+      }
+    },
+  );
   test('manual possession changes across reordered slides', () {
     final n = plan.advance()..owner = a.id;
     n.items.first.pos = const Offset(6, 0);
