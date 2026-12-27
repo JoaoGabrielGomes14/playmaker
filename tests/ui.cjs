@@ -80,6 +80,8 @@ async function verify(){
    await hit(page.locator('article').filter({hasText:'Revised'}).locator('.more'))
    await hit(page.locator('dialog .red'));await hit(page.locator('dialog .danger'))
    assert.equal(await page.getByText('Revised').count(),0)
+   await page.addScriptTag({url:pathToFileURL("tests/scenario.js").href})
+   await page.evaluate(mode=>scenario(mode),touch?"touch":"mouse")
    assert.deepEqual(errors,[])
    await page.close()
   }

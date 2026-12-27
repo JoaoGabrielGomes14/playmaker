@@ -171,7 +171,7 @@ function down(e){
  const target=handle||(selected==='ball'?s.ball:findItem(selected))
  if(target){
   drag={before:snap(),target,q,origin:point(target),handle}
-  $('#board').setPointerCapture(e.pointerId)
+  if(e.isTrusted)$('#board').setPointerCapture(e.pointerId)
  }
  options();draw()
 }
