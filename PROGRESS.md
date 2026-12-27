@@ -18,6 +18,6 @@
 - [ ] Native installation and runtime on Windows, Android phone and tablet
 - [ ] Final spec review, install guidance, decisions, limitations
 
-Current — timing tests pass for simultaneous 1:2 motion, uniform curve speed, release and catch.
+Current — library serialization, malformed input rejection and transfer pass in two isolated JS contexts. Native verification pending.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — implement the playbook and persistence. Verify court visually.
+Next — editor, playback and native packaging.

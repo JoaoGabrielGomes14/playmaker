@@ -93,3 +93,91 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 */
+@font-face{font-family:Figtree;src:url(figtree.woff2);font-weight:300 900;font-display:swap}
+:root{--ink:#17262e;--green:#067763;--line:#dde3e4;--dim:#65717b;--bg:#f7f9f9;color:var(--ink);font:16px Figtree,Arial,sans-serif;background:var(--bg)}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+svg{display:block;flex-shrink:0}
+button,select,input,textarea{font:inherit;color:inherit;min-width:0}
+button,select{cursor:pointer;touch-action:manipulation}
+button,.right,.row,.tabs,.view,strong,.local,.caption span,.filters,.search,.sort,footer,.swatches{display:flex;align-items:center;gap:8px}
+button{border:none;background:none;justify-content:center;min-height:40px;padding:0 12px;border-radius:10px;font-size:15px;font-weight:650;transition:background .15s}
+button:hover,.on{background:#e8efee}
+button:disabled{opacity:.36;cursor:default}
+.primary,.border,.danger{background:white;border:1px solid var(--line);min-height:44px;padding:0 18px;box-shadow:0 1px 2px #12262609}
+.primary,.danger{background:var(--green);border-color:transparent;color:white}
+.primary:hover{background:#045d4e}
+.danger,.danger:hover{background:#c33232}
+.red{color:#c33232}
+.wrap{width:min(1192px,90%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.row{justify-content:space-between}
+header .wrap{height:74px}
+strong{font-size:25px;letter-spacing:-1px;font-weight:820}
+.local{color:var(--dim);font-size:14px;border-right:1px solid var(--line);padding:4px 21px 4px 0}
+.heading{margin:44px 0 30px}
+h1{font-size:38px;letter-spacing:-1.55px;font-weight:780}
+.right{gap:12px}
+.filters{justify-content:space-between;margin-bottom:23px}
+.tabs{gap:6px}
+.tabs button{color:var(--dim);border-radius:24px;padding:0 16px}
+.tabs .active{color:var(--green);background:#dcefe9}
+small{font-size:13px;border-radius:16px;background:#102e3410;padding:2px 7px}
+.search,.sort,.view,select,input,textarea{font-size:14px;background:white;border:1px solid var(--line);border-radius:10px;height:42px}
+.search,.sort{padding:0 12px;color:var(--dim)}
+input,textarea,select{padding:8px 10px}
+.search input,.sort select{border:0;height:36px;border-radius:4px;padding:0;width:165px;color:var(--ink)}
+.sort select{width:auto;font-weight:600}
+.view{padding:3px;gap:2px}
+.view button{min-height:34px;padding:0 9px;border-radius:7px;color:var(--dim)}
+.view .on{background:#e6eeed;color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 24px;padding-bottom:50px}
+article{background:white;position:relative;border-radius:17px;border:1px solid var(--line);box-shadow:0 2px 5px #1a344008;overflow:hidden;transition:.18s}
+article:hover{box-shadow:0 6px 20px #1a344012;border-color:#becaca;transform:translateY(-2px)}
+.card{display:block;text-align:left;width:100%;padding:0}
+.card:hover{background:white}
+.preview{width:100%;aspect-ratio:1.56}
+.caption{padding:18px 58px 19px 21px;min-width:0}
+h3{font-size:21px;font-weight:740;letter-spacing:-.55px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caption span{margin-top:7px;color:var(--dim);font-size:14px;font-weight:500;gap:7px}
+.favorite,.more{position:absolute;right:13px;min-height:36px;width:36px;padding:0}
+.favorite{top:12px;background:#fffffff5;border-radius:50%;box-shadow:0 1px 5px #162b3c18}
+.marked svg{fill:#ffb828;stroke:#e39a09}
+.more{bottom:29px}
+.more svg{width:23px;height:23px}
+.list article{margin-bottom:10px}
+.list .card{display:flex;justify-content:flex-start;padding-right:98px}
+.list .preview{width:150px}
+.list .favorite,.list .more{top:50%;transform:translateY(-50%)}
+.list .favorite{right:60px;box-shadow:none}
+.empty{grid-column:1/-1;text-align:center;padding:80px 0;color:var(--dim)}
+.empty svg{margin:0 auto 15px}
+dialog{color:inherit;width:min(440px,94%);border:none;box-shadow:0 20px 70px #11212130;padding:23px;border-radius:18px}
+dialog::backdrop{background:#13232f66}
+h2{font-size:23px;letter-spacing:-.6px;overflow-wrap:anywhere}
+dialog label{font-size:14px;font-weight:650;display:block;margin:16px 0 6px}
+dialog label input,textarea{display:block;width:100%;margin-top:7px;font-size:16px;font-weight:450}
+textarea{height:90px;resize:vertical}
+p{margin:12px 0;line-height:1.5;color:var(--dim);overflow-wrap:anywhere;white-space:pre-line}
+.menu button{width:100%;justify-content:flex-start;min-height:46px}
+footer{justify-content:flex-end;margin-top:24px}
+.swatches input{appearance:none;cursor:pointer;width:34px;height:34px;border-radius:50%}
+.swatches input:checked{outline:2px solid var(--green);outline-offset:2px}
+[role=status]{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:13px 20px;border-radius:12px;width:max-content;max-width:92vw;z-index:10}
+@media(max-width:980px){
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.wrap{width:93%}.filters .right{gap:6px}.search input{width:110px}
+}
+@media(max-width:760px){
+.filters{flex-wrap:wrap;gap:15px}.filters .right{width:100%}.search,.search input{width:100%}
+h1{font-size:30px}.heading{margin:28px 0 20px}.caption{padding:16px 46px 16px 15px}
+}
+@media(max-width:600px){
+header .wrap{height:59px}strong{font-size:22px}strong svg{width:31px}.local{display:none}
+.grid{grid-template-columns:minmax(0,1fr)}.heading{flex-wrap:wrap;gap:14px}
+.heading .right{gap:6px}.heading button{padding:0 11px;font-size:14px}
+h1{font-size:26px}.filters{margin-bottom:16px}.tabs button{min-height:38px}.view{display:none}
+.list .preview{width:75px}.list .caption{padding:12px 0}.list h3{font-size:16px}
+.list .caption span{font-size:11px;gap:3px}.list .favorite{right:42px}.list .more{right:4px}.list .card{padding-right:79px}
+}
+@media(max-width:425px){.heading .right{width:100%}.heading button{flex:1}.heading{margin-top:20px}}
