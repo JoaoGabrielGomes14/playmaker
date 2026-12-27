@@ -36,7 +36,7 @@ Ticked means exercised in the native app, by test or by hand.
 
 # Technique revision on ChatGPT only (local commits, no merge or PR)
 - [x] Linux app, baseline footage and 38 tests before edits
-- [ ] Research, test and inspect frame sequences from two angles per movement
+- [x] Research, test and inspect frame sequences from two angles per movement
 - [x] Screen approach, angle, stop, wide plant and hold
 - [x] Default jump shot, set, high release, guide hand, wrist, arc and landing
 - [x] Inside-line layup choice, mirrored gather, shared route and inheritance
@@ -45,8 +45,9 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Handoff posture and horizontal palms
 - [x] Running, cuts, stops and planted feet
 - [x] Defensive slides, steady or individually active arms
-- [ ] Smooth faceless models, joints, hands, continuous transitions and ball contact
-- [ ] Mouse and touch menus, file and share round trips, legacy defaults, 2D and 3D
+- [x] Faceless mesh surfaces, joints and hands inspected at close range
+- [ ] Continuous transitions and contact under every possible path combination
+- [x] Mouse and touch menus, file and share round trips, legacy defaults, 2D and 3D
 - [ ] Varied complete plays, timing and full suite, MP4 samples including 5v5, RPM, APK, review notes
 - [ ] Current build on mid-range Android hardware
-Next: character surfaces, transitions and whole-play checks.
+Next: full plays, packaged builds and MP4 checks.

@@ -107,7 +107,7 @@ class _Shape {
       for (int i = 0; i <= sides; i++) {
         final around =
             grid[r][(i + 1) % sides] - grid[r][(i + sides - 1) % sides];
-        final n = around.cross(up[i] - down[i]);
+        final n = (up[i] - down[i]).cross(around);
         // At a tip every direction meets.
         if (n.length < 1e-7) n.setValues(0, r == 0 ? 1 : -1, 0);
         n.normalize();
@@ -127,7 +127,7 @@ class _Shape {
   }
 
   /// A bone from the origin downwards, round at both ends.
-  void bone(double length, double top, double bottom, {int sides = 14}) {
+  void bone(double length, double top, double bottom, {int sides = 18}) {
     rings([
       for (int i = 0; i <= 5; i++)
         (
@@ -136,7 +136,10 @@ class _Shape {
           top * math.sin(math.pi / 2 * i / 5),
           0,
         ),
-      (-length * .35, _swell(top, bottom), _swell(top, bottom), 0),
+      (-length * .18, top * .985, top, 0),
+      (-length * .36, _swell(top, bottom), _swell(top, bottom) * 1.045, 0),
+      (-length * .62, top * .52 + bottom * .51, top * .55 + bottom * .52, 0),
+      (-length * .88, bottom * 1.03, bottom * 1.04, 0),
       for (int i = 5; i >= 0; i--)
         (
           -length - bottom * math.cos(math.pi / 2 * i / 5),
@@ -147,7 +150,7 @@ class _Shape {
     ], sides: sides);
   }
 
-  static double _swell(double a, double b) => a * .72 + b * .34;
+  static double _swell(double a, double b) => a * .82 + b * .3;
 
   void sphere(double r, [_V? at, double tall = 1, int sides = 20]) {
     final from = points.length;
@@ -334,7 +337,15 @@ class Arena {
   final Acting acting;
   final Scene _scene = Scene();
   final ui.Color backdrop;
-  late final _Part _torso, _pelvis, _head, _upper, _fore, _hand, _thigh, _shin;
+  late final _Part _torso,
+      _pelvis,
+      _head,
+      _upper,
+      _fore,
+      _hand,
+      _otherHand,
+      _thigh,
+      _shin;
   late final _Part _short, _shoe, _ring, _ball, _cone, _disc;
   final _numbers = <Actor, Node>{};
   final _stands = <(Node, double)>[];
@@ -397,16 +408,20 @@ class Arena {
         const [
           (.585, .001, .001, 0),
           (.58, .06, .05, 0),
-          (.555, .13, .075, 0),
+          (.559, .113, .071, 0),
+          (.543, .156, .085, 0),
           (.52, .185, .095, 0),
-          (.46, .205, .112, 0),
+          (.49, .202, .105, 0),
+          (.46, .207, .112, 0),
           (.36, .2, .122, 0),
-          (.22, .168, .112, 0),
-          (.08, .155, .108, 0),
+          (.29, .187, .119, 0),
+          (.22, .170, .112, 0),
+          (.14, .16, .11, 0),
+          (.08, .157, .108, 0),
           (-.02, .162, .112, 0),
           (-.04, .001, .001, 0),
         ],
-        sides: 24,
+        sides: 30,
         square: 2.5,
       ),
     );
@@ -425,20 +440,37 @@ class Arena {
       ),
     );
     _head = part((s) {
-      s.rings([(.02, .052, .052, 0.0), (-.13, .062, .062, 0.0)]);
-      s.rings([
-        for (int i = 0; i <= 12; i++)
-          (
-            .135 + .135 * math.cos(math.pi * i / 12),
-            (.098 - (i > 7 ? .004 * (i - 7) : 0)) * math.sin(math.pi * i / 12),
-            (.113 - (i > 7 ? .003 * (i - 7) : 0)) * math.sin(math.pi * i / 12),
-            -.006,
-          ),
-      ], sides: 22);
+      s.rings(const [
+        (.055, .058, .06, 0),
+        (-.035, .051, .056, 0),
+        (-.111, .069, .069, .005),
+      ]);
+      // A soft jaw and a rounded crown, with no facial features.
+      s.rings(
+        const [
+          (.26, .001, .001, 0),
+          (.257, .029, .035, 0),
+          (.246, .055, .064, 0),
+          (.228, .076, .085, 0),
+          (.204, .091, .102, 0),
+          (.175, .098, .111, 0),
+          (.14, .099, .113, 0),
+          (.103, .094, .108, -.004),
+          (.074, .085, .097, -.013),
+          (.045, .074, .081, -.024),
+          (.021, .061, .061, -.036),
+          (.006, .041, .039, -.049),
+          (.001, .02, .02, -.052),
+          (0, .001, .001, -.052),
+        ],
+        sides: 28,
+        square: 2.12,
+      );
     });
-    _upper = part((s) => s.bone(.3, .058, .044));
-    _fore = part((s) => s.bone(.25, .045, .03));
-    _hand = part((s) {
+    _upper = part((s) => s.bone(.3, .064, .045));
+    _fore = part((s) => s.bone(.25, .046, .031));
+    _Part palm(double sign) => part((s) {
+      s.sphere(.02, _V(sign * .04, .008, .013), 1.85, 12);
       s.rings(
         const [
           (.075, .012, .014, 0),
@@ -453,16 +485,20 @@ class Arena {
         square: 2.5,
       );
     });
-    _thigh = part((s) => s.bone(.45, .06, .056));
-    _shin = part((s) => s.bone(.45, .06, .038));
+    _hand = palm(1);
+    _otherHand = palm(-1);
+    _thigh = part((s) => s.bone(.29, .08, .063));
+    _shin = part((s) => s.bone(.45, .064, .039));
     _short = part(
       (s) => s.rings(const [
         (.05, .001, .001, 0),
         (.04, .06, .07, 0),
         (.0, .096, .106, 0),
         (-.15, .103, .11, 0),
-        (-.3, .108, .112, 0),
-        (-.3, .08, .08, 0),
+        (-.24, .104, .11, 0),
+        (-.277, .105, .111, 0),
+        (-.286, .103, .109, 0),
+        (-.287, .08, .08, 0),
       ]),
     );
     _shoe = part(
@@ -470,10 +506,14 @@ class Arena {
         const [
           (.115, .001, .001, .05),
           (.112, .036, .042, .055),
-          (.085, .042, .062, .05),
+          (.094, .043, .051, .055),
+          (.082, .045, .073, .037),
           (.06, .048, .118, .0),
-          (.03, .052, .145, -.005),
-          (.0, .052, .147, -.005),
+          (.049, .052, .137, -.003),
+          (.036, .055, .146, -.005),
+          (.019, .056, .146, -.004),
+          (.006, .055, .144, -.003),
+          (.0, .05, .133, 0),
           (.0, .001, .001, 0),
         ],
         sides: 20,
@@ -483,7 +523,7 @@ class Arena {
     _ring = part((s) => s.washer(.4, .485), false);
     _ball = part((s) {
       s.color = const ui.Color(0xffe8772a);
-      s.sphere(ballSize, null, 1, 24);
+      s.sphere(ballSize, null, 1, 32);
       s.color = const ui.Color(0xff3a2413);
       for (int axis = 0; axis < 3; axis++) {
         s.torus(ballSize * .985, .0045, axis: axis);
@@ -712,7 +752,15 @@ class Arena {
     if (_posed == t) return;
     _posed = t;
     final parts = [
-      _torso, _pelvis, _head, _upper, _fore, _hand, _thigh, _shin, //
+      _torso,
+      _pelvis,
+      _head,
+      _upper,
+      _fore,
+      _hand,
+      _otherHand,
+      _thigh,
+      _shin, //
       _short, _shoe, _ring, _ball, _cone, _disc,
     ];
     for (final p in parts) {
@@ -772,10 +820,18 @@ class Arena {
             ..scaleByDouble(1, (p.elbow[s] - wrist).length / .25, 1, 1),
           body,
         );
-        _hand.put(_along(p.hand[s], p.hand[s] + p.fingers[s], p.palm[s]), body);
+        (s == 0 ? _hand : _otherHand).put(
+          _along(p.hand[s], p.hand[s] + p.fingers[s], p.palm[s]),
+          body,
+        );
         final f = p.foot[s];
         final knee = -_V(math.sin(f.yaw), 0, -math.cos(f.yaw));
-        _thigh.put(_along(p.hip[s], p.knee[s], -front), coach ? cloth : body);
+        // Start inside the short leg so the round cap cannot poke through
+        // the waistband when the knee drives up.
+        _thigh.put(
+          _along(p.hip[s], p.knee[s], -front)..translateByDouble(0, -.16, 0, 1),
+          coach ? cloth : body,
+        );
         _short.put(_along(p.hip[s], p.knee[s], -front), cloth);
         _shin.put(_along(p.knee[s], f.ankle, knee), coach ? cloth : body);
         _shoe.put(
