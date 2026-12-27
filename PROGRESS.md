@@ -13,11 +13,11 @@
 - [ ] Autosave and reopen, including Android process kill
 - [ ] Transfer between devices with identical rendering and timing
 - [ ] Responsive desktop, tablet and phone screenshots and usability fixes
-- [ ] Real 5v5 play, four slides, all actions and multiple times inspected
+- [x] Real 5v5 play, four slides, all actions and multiple times inspected
 - [ ] Fedora and GitHub builds for Windows installer and Android APK
 - [ ] Native installation and runtime on Windows, Android phone and tablet
 - [ ] Final spec review, install guidance, decisions, limitations
 
 Current — timing tests pass for simultaneous 1:2 motion, uniform curve speed, release and catch.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — draw courts, actions and example plays.
+Next — implement the playbook and persistence. Verify court visually.

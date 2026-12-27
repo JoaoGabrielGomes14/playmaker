@@ -24,3 +24,16 @@ test('dribble then flight to the moving receiver is continuous',()=>{
  assert.deepEqual(compile(next).frame(0).ball,frame(1).ball)
  assert.equal(timeline({slides:[{...slide,speed:2},next]}).total,1200)
 })
+test('Spain 5v5 play covers six actions with continuous stage boundaries',()=>{
+ Object.assign(global,require('../app/engine'))
+ const plays=require('../app/examples')()
+ const play=plays[1],t=timeline(play)
+ assert.equal(play.slides.length,5)
+ assert.equal(new Set(play.slides.flatMap(s=>s.actions.map(a=>a.kind))).size,6)
+ for(let ms=1;ms<=t.total;ms+=17){
+   const f=t.sample(ms)
+   assert.equal(f.items.length,10)
+   assert.ok(dist(f.ball,t.sample(ms-1).ball)<.04)
+ }
+ for(const p of plays)for(const s of p.slides)assert.ok(compile(s).frame(.5).items.every(i=>Number.isFinite(i.x)))
+})
