@@ -8,7 +8,8 @@ import 'package:vector_math/vector_math.dart' show Vector3;
 
 /// Any mix of players, paths, actions, slides and speeds.
 Play invent(int seed) {
-  final r = Random(seed), p = Play('Play $seed')..full = seed.isOdd;
+  final r = Random(seed), extra = Random(seed + 500);
+  final p = Play('Play $seed')..full = seed.isOdd;
   final deep = p.full ? 27.0 : 13.0;
   Offset spot() => Offset(1 + r.nextDouble() * 13, 1 + r.nextDouble() * deep);
   final s = p.slides.first;
@@ -21,6 +22,9 @@ Play invent(int seed) {
         angle: r.nextInt(12) * 30,
       ),
     );
+  }
+  for (final x in s.items.where((x) => x.kind == 'Defense')) {
+    x.activeArms = extra.nextBool();
   }
   if (seed % 5 != 0) s.owner = s.items.first.id;
   if (seed % 5 == 0) s.loose = spot();
@@ -50,6 +54,10 @@ Play invent(int seed) {
             : Line(kind, [from.pos, to.pos], from: holder, to: to.id),
       );
       holder = kind == 'Shot' ? null : to.id;
+    }
+    for (final l in s.lines) {
+      l.layup = l.kind == 'Shot' && extra.nextBool();
+      l.bounce = l.kind == 'Pass' && extra.nextBool();
     }
     final next = TransitionPlan(s).advance();
     // Sometimes the coach simply gives the ball to someone else.
@@ -159,6 +167,10 @@ void main() {
       final (i, u) = a.movie.sample(t * 1000);
       final plan = a.movie.plans[i];
       var holder = plan.initial;
+      // A layup from the left side finishes with the left hand.
+      final left = plan.transfers.any(
+        (f) => f.finishHand == 0 && u <= f.start && f.start - u < .4,
+      );
       for (final f in plan.transfers) {
         if (u > f.start) holder = u >= f.end ? f.to : null;
       }
@@ -167,7 +179,7 @@ void main() {
       if (!actor.person) return;
       final ball = a.ball(t)!, p = actor.pose(t);
       // While it bounces, the hand waits right above.
-      final d = p.hand[1] - ball;
+      final d = p.hand[left && ball.y > 1.2 ? 0 : 1] - ball;
       expect(
         sqrt(d.x * d.x + d.z * d.z),
         lessThan(.3),
@@ -194,6 +206,8 @@ void main() {
             final body = (p.neck - old.neck).length;
             expect(body, lessThan(carried + .07), reason: '${a.play.name} $t');
             for (int side = 0; side < 2; side++) {
+              final knee = (p.knee[side] - old.knee[side]).length;
+              expect(knee, lessThan(carried + .3), reason: '${a.play.name} $t');
               final hand = (p.hand[side] - old.hand[side]).length - carried;
               // A hand may only be quicker to meet a ball that is.
               final flight = (a.floorBall(t)! - a.floorBall(t - .01)!).distance;

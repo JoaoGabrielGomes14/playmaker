@@ -267,4 +267,29 @@ void main() {
       }
     }
   });
+  test('a knee never flips when a player turns round to run', () {
+    final play = drill('defense'), s = play.slides.first;
+    for (final angle in [0.0, 180.0]) {
+      s.items.first.angle = angle;
+      s.lines.single.points = [const Offset(10, 6), const Offset(10, 9)];
+      final a = Acting(play).actors.first;
+      for (double t = .01; t < 2.4; t += .01) {
+        final now = a.pose(t), old = a.pose(t - .01);
+        for (final side in [0, 1]) {
+          expect((now.knee[side] - old.knee[side]).length, lessThan(.13));
+        }
+      }
+    }
+  });
+  test('a layup out of range leaves a hand-placed player alone', () {
+    final play = drill('layup'), s = play.slides.first;
+    final next = play.slides.last.items.first;
+    s.items.first.pos = const Offset(7.5, 12);
+    s.lines.single.points.first = const Offset(7.5, 12);
+    next
+      ..pos = const Offset(3, 3)
+      ..manual = true;
+    play.propagate(0);
+    expect(next.pos, const Offset(3, 3));
+  });
 }

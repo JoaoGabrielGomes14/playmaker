@@ -898,8 +898,17 @@ class Actor {
       if (finish == null && shot.abs() < .53 && _read(_speed, t - shot) > .05) {
         foot = _pullUp(foot, side, shot, t);
       }
+      final joint = middle + right * (side == 0 ? -.1 : .1);
+      var ankle = foot.ankle;
+      final away = Vector3(ankle.x - joint.x, 0, ankle.z - joint.z);
+      // On paths faster than anyone can run, a foot comes along rather
+      // than pulling the hips to the floor.
+      if (away.length > .64) {
+        final sole = foot.sole - away * (1 - .64 / away.length);
+        foot = Foot(sole, foot.yaw, foot.pitch, false);
+        ankle = foot.ankle;
+      }
       p.foot.add(foot);
-      final joint = middle + right * (side == 0 ? -.1 : .1), ankle = foot.ankle;
       final dx = ankle.x - joint.x, dz = ankle.z - joint.z;
       const leg = (_thigh + _shin) * .99;
       height = min(
@@ -920,7 +929,8 @@ class Actor {
           ankle,
           _thigh,
           _shin,
-          _blend(front, _front(f.yaw), .5) + Vector3(0, .15, 0),
+          // Between body and foot. A foot pointing backwards must not flip it.
+          _front(p.yaw + .5 * sin(f.yaw - p.yaw)) + Vector3(0, .15, 0),
         ),
       );
       f.sole.add(ankle - wanted);
@@ -1030,7 +1040,14 @@ class Actor {
         final open = pass.sending
             ? smooth(pass.dt / .095)
             : smooth(-pass.dt / .18);
-        final contact = ball + across * (.14 * s) - ahead * .037;
+        // The hands wait where the ball arrives, and leave it where it goes.
+        final moment = t - pass.dt, free = pass.sending == (pass.dt > 0);
+        var spot = ball;
+        if (free) {
+          final moved = at - place(moment);
+          spot = acting.ball(moment)! + Vector3(moved.dx, 0, moved.dy);
+        }
+        final contact = spot + across * (.14 * s) - ahead * .037;
         final ready = point(
           -.06 + .086 * open,
           pass.bounce ? -.32 : -.045,
@@ -1040,10 +1057,9 @@ class Actor {
               ? .604
               : .515,
         );
-        final free = pass.sending ? pass.dt > 0 : pass.dt < 0;
         hand = _blend(
           hand,
-          free ? _blend(contact, ready, smooth(pass.dt.abs() / .026)) : contact,
+          free ? _blend(contact, ready, smooth(pass.dt.abs() / .08)) : contact,
           passWeight,
         );
         pole = _blend(pole, across * (s * .38) - up, passWeight);

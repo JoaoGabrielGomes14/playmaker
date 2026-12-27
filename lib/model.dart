@@ -282,13 +282,16 @@ class Play {
   // Carry the consequences of earlier edits through inherited positions.
   void propagate(int index) {
     for (int i = index; i < slides.length - 1; i++) {
-      final s = slides[i], n = slides[i + 1], end = TransitionPlan(s).advance();
+      final s = slides[i], n = slides[i + 1], plan = TransitionPlan(s);
+      final end = plan.advance();
       for (final p in n.items) {
         final source = end.find(p.id);
         if (source != null &&
             (!p.manual ||
                 s.lines.any(
-                  (l) => l.from == p.id && (!flight(l.kind) || l.layup),
+                  (l) =>
+                      l.from == p.id &&
+                      (!flight(l.kind) || plan.layups.containsKey(l)),
                 ))) {
           p.pos = source.pos;
           p.manual = false;
@@ -575,7 +578,7 @@ class TransitionPlan {
           // Choose the closest reachable meeting in this action's slot.
           var best = double.infinity;
           for (int k = 0; k <= 64; k++) {
-            final u = (i + .13 + .74 * k / 64) * span;
+            final u = (i + .22 + .65 * k / 64) * span;
             final gap =
                 ((target?.at(u) ?? send.points.last) - route.at(u)).distance;
             final cost = (gap - .94).abs() + .025 * (k / 64 - .5).abs();

@@ -5,8 +5,9 @@ Change SPEC only for user changes. Use real .git with approval. Do not use .hist
 export JAVA_HOME=$HOME/development/jdk-21 ANDROID_HOME=$HOME/Android/Sdk FLUTTER_SUPPRESS_ANALYTICS=true
 export PATH="$HOME/development/flutter/bin:$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/19.0/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 Flutter commands: flutter pub get, flutter run -d linux, flutter analyze, flutter test
-Build the Fedora RPM with native/fedora.sh (output in dist/native) and the APK with flutter build apk --release. Use GitHub Actions for Windows.
+Build the Fedora RPM with native/fedora.sh (output in dist/native) and the APK with flutter build apk --release. On Windows run Build-Windows.cmd.
 lib/model.dart holds plays and motion, court.dart painting, storage.dart files and sharing, editor.dart the editor and playback, main.dart theme and library.
-floors.dart holds floor pictures, share.dart sharing, video.dart and native/video MP4 export, acting.dart 3D poses, arena.dart the 3D scene, animate.dart its cameras.
+floors.dart holds floor pictures, share.dart sharing, video.dart and native/video MP4 export, acting.dart 3D poses, arena.dart the 3D scene, animate.dart its cameras, language.dart translations.
+tool/review.dart renders one drill per movement for close inspection.
 Keep signing material private. Never accept Android licenses on behalf of the user.
 Alcove source is in ../Discord Project. Use isolated demo data only, never modify Alcove.
