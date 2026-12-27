@@ -4,14 +4,16 @@
 - [x] Scaled half/full courts with all markings, rims and boards
 - [x] Unlimited numbered attackers and directional defenders with rotation, placement, drag, delete and renumber via mouse and touch
 - [x] Fill, number style/color, shape, cones, other equipment, loose and owned ball
-- [ ] Move, dribble, pass, screen, handoff and shot symbols on straight and curved lines
+- [x] Move, dribble, pass, screen, handoff and shot symbols on straight and curved lines
 - [x] Tap-through splines, two-point straight, switch modes and edit points
 - [x] Add with inherited positions, delete, duplicate, reorder and optional hidden notes
 - [x] Whole play, simultaneous timing, proportional and uniform arc speed automated tests
 - [x] Moving catches, dribble then pass, possession continuity and both speed controls
 - [x] Offline library opens first, create/open/rename/describe/delete/switch
-- [ ] Autosave and reopen, including Android process kill
-- [ ] Transfer between devices with identical rendering and timing
+- [x] Autosave, restart, recover pending routes and reopen in Firefox
+- [ ] Android process kill and restore
+- [x] Export and import between two browser profiles, compare playback at 3450 ms
+- [ ] Native cross-device transfer
 - [x] Responsive desktop, tablet and phone screenshots and usability fixes
 - [x] Real 5v5 play, four slides, all actions and multiple times inspected
 - [ ] Fedora and GitHub builds for Windows installer and Android APK
@@ -20,4 +22,4 @@
 
 Current — Firefox scenarios passed via synthetic touch and mouse events on phone and desktop. Screens inspected at 1440, 1360, 812, 800, 768, 375 and 320 px.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — verify all line symbols and cross-profile persistence, audit SPEC and rebuild.
+Next — final SPEC audit and rebuild.

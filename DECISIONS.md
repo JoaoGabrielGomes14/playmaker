@@ -13,3 +13,5 @@
 - Review against the Dalvik instruction table caught primitive iput on two reference fields. Changed both to iput-object and added an opcode walk to the package tests.
 - If a coach reorders or manually changes slides, join paths to the new positions and reserve the last quarter for a possession change only when needed. Abrupt cuts previously risked jumps.
 - Offline Firefox with a disposable HOME and profile and crash reporting disabled successfully produced screenshots. They revealed cut-off actions, rotated full-court numbers and overlap in phone landscape. Use two rows on portrait phones and a fixed controls area on landscape phones.
+- Verified export and restart with a real Firefox download and imported its bytes through a file input in a second profile. Store unfinished point sequences per slide and recover them on open.
+- [2026 line changes](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-rule-changes-v1-1-en.pdf#page=6) allow flexible line colors. Retain one per court. Bench marks start at the baselines and 5 m either side of centre, cropped to the displayed margin.

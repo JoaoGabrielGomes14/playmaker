@@ -5,14 +5,24 @@ const findItem=id=>slide().items.find(i=>i.id===id)
 const selectedLine=()=>slide().actions.find(a=>a.id===selected)
 const snap=()=>JSON.stringify([active,index])
 function reset(){selected='';tool='Select';draft=[];drag=null}
+function saveDraft(){
+ if(draft.length)slide().pending={kind:tool,points:draft,straight}
+ else delete slide().pending
+ save(active)
+}
+function resumeDraft(){
+ reset()
+ const pending=slide().pending
+ if(pending){tool=pending.kind;draft=pending.points;straight=!!pending.straight}
+}
 function openPlay(p){
- active=p;index=0;undo=[];redo=[];reset();editor()
+ active=p;index=Math.max(0,p.slides.findIndex(s=>s.pending));undo=[];redo=[];resumeDraft();editor()
 }
 function restore(from,to){
  if(!from.length)return
  to.push(snap())
  const [p,i]=JSON.parse(from.pop())
- Object.assign(active,p);index=i;reset();save(active);editor()
+ Object.assign(active,p);index=i;resumeDraft();save(active);editor()
 }
 function remember(before){
  undo.push(before);if(undo.length>80)undo.shift()
@@ -106,6 +116,7 @@ function options(){
  $('#options').innerHTML=html
  if(p&&$('#number'))$('#number').oninput=e=>{
   const num=e.target.value.replace(/\D/g,'')
+  e.target.value=num
   if(!num)return
   undo.push(snap());redo=[]
   for(const step of active.slides)for(const i of step.items)if(i.id===p.id)i.num=num
@@ -145,7 +156,7 @@ function down(e){
  if(kinds.includes(tool)){
   draft.push(q)
   if(straight&&draft.length===2)finish()
-  else{draw();options()}
+  else{saveDraft();draw();options()}
   return
  }
  if(tool!=='Select'){
@@ -214,6 +225,7 @@ function finish(){
  }
  edit(()=>{
   if(!s.owner&&!s.ball&&(flight(tool)||tool==='Dribble')){s.owner=from;s.manualBall=true}
+  delete s.pending
   s.actions.push({kind:tool,id:uid(),points:draft,straight,from,to})
   reset();sync()
  })
@@ -234,15 +246,21 @@ function editorCommand(op,id){
  if(op==='notes')return details(s,true)
  if(op==='style')return stylePlayer(p)
  if(op==='finish')return finish()
+ if(op==='add'&&draft.length){
+  if(draft.length<2)return toast('Add an end point or cancel the line first.')
+  finish()
+  if(draft.length)return
+ }
  if(op==='tool'||op==='clear'||op==='slide'){
+  if(op!=='slide'&&draft.length){draft=[];saveDraft()}
   reset()
   if(op==='tool'){tool=id;straight=false}
-  if(op==='slide')index=+id
+  if(op==='slide'){index=+id;resumeDraft()}
   return editor()
  }
- if(op==='pop'){draft.pop();draw();options();return}
- if(!a&&['curve','straight'].includes(op)){straight=op==='straight';options();draw();return}
- if(op==='drop')return dialog('Delete this slide?','',()=>edit(()=>{slides.splice(index,1);index=Math.min(index,slides.length-1);reset()}),'Delete')
+ if(op==='pop'){draft.pop();saveDraft();draw();options();return}
+ if(!a&&['curve','straight'].includes(op)){straight=op==='straight';saveDraft();options();draw();return}
+ if(op==='drop')return dialog('Delete this slide?','',()=>edit(()=>{slides.splice(index,1);index=Math.min(index,slides.length-1);resumeDraft()}),'Delete')
  if(op==='court'&&active.full&&slides.some(s=>s.items.concat(s.actions.flatMap(a=>a.points),s.ball||[]).some(i=>i.y>14)))return toast('Move objects and lines into the top half first.')
  modal.close()
  edit(()=>{
@@ -262,11 +280,11 @@ function editorCommand(op,id){
     case 'duplicate':case 'add':{
      const next=op==='add'?advance(s):structuredClone(s)
      if(op==='add')for(const i of next.items)delete i.manual
-     slides.splice(++index,0,next);reset();break
+     slides.splice(++index,0,next);resumeDraft();break
     }
     case 'earlier':case 'later':{
      const to=index+(op==='earlier'?-1:1)
-     slides.splice(to,0,slides.splice(index,1)[0]);index=to;reset();break
+     slides.splice(to,0,slides.splice(index,1)[0]);index=to;resumeDraft();break
     }
    }
  })
@@ -306,6 +324,10 @@ function pause(){
  }
 }
 function stop(){cancelAnimationFrame(movie.raf);movie=null;editor()}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&drag)up({isPrimary:true})
+ if(document.hidden&&movie&&!movie.paused)pause()
+})
 window.onresize=()=>{if(active)movie?renderFrame():draw()}
 window.onkeydown=e=>{
  if(!active||modal.open||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return

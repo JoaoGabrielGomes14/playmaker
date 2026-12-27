@@ -54,3 +54,24 @@ test('edit curved knots, change line style, move and renumber',()=>{
  assert.equal(run('slide().items[0].x'),6)
  assert.equal(run('active.slides.at(-1).items[0].num'),'56')
 })
+test('a pending curved route survives exit and can be finished',()=>{
+ const run=app()
+ run("openPlay(plays[0]);command('slide:1');command('tool:Move');coord=e=>e.q")
+ run("for(const x of [3,4,5])down({button:0,isPrimary:true,q:{x,y:5}})")
+ run("command('back');start();openPlay(plays[0])")
+ assert.equal(run('index'),1)
+ assert.equal(run('draft.length'),3)
+ run("command('finish')")
+ assert.equal(run('slide().actions.at(-1).kind'),'Move')
+ assert.equal(run('slide().pending'),undefined)
+})
+test('all six symbols produce finite straight and curved geometry',()=>{
+ const run=app()
+ for(const kind of ['Move','Dribble','Pass','Handoff','Screen','Shot']){
+  for(const straight of [true,false]){
+   const markup=run(`action('${kind}',route([{x:0,y:0},{x:3,y:6},{x:7,y:2}],${straight}))`)
+   assert.ok(!markup.includes('NaN')&&markup.includes('rotate('))
+   assert.equal(markup.includes('stroke-dasharray'),['Pass','Shot'].includes(kind))
+  }
+ }
+})

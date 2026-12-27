@@ -18,7 +18,7 @@ function court(tone=0,full=false){
  return `<rect x="-1" y="-1" width="17" height="${full?30:15.5}" fill="${floor}"/>
  <g stroke="${line}" stroke-width=".05" fill="none">
  <path d="M-.025 14V-.025H15.025V14${full?'V28.025H-.025V14':''}"/>
- <path d="M-.2 14H15.2M-.05 5h-.8M-.05 9h-.8${full?'M-.05 19h-.8M-.05 23h-.8':''}"/>
+ <path d="M-.2 14H15.2M-.05 0h-.95M-.05 9h-.95${full?'M-.05 19h-.95M-.05 28h-.95':''}"/>
  <path d="M5.725 14a1.775 1.775 0 0 1 3.55 0${full?'a1.775 1.775 0 0 1 -3.55 0':''}"/>${side}${full?`<g transform="rotate(180 7.5 14)">${side}</g>`:''}</g>`
 }
 function symbol(p){

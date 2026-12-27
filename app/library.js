@@ -92,6 +92,7 @@ function validate(p){
  ok(p.version===1&&typeof p.name==='string'&&text(p.description)&&Number.isInteger(p.tone)&&palettes[p.tone]&&speed(p.speed)&&Array.isArray(p.slides)&&p.slides.length)
  for(const s of p.slides){
   ok(text(s.name)&&text(s.description)&&speed(s.speed)&&Array.isArray(s.items)&&Array.isArray(s.actions)&&(!s.ball||pos(s.ball)))
+  if(s.pending)ok(kinds.includes(s.pending.kind)&&Array.isArray(s.pending.points)&&s.pending.points.every(pos))
   for(const i of s.items){
    ok(id(i.id)&&pos(i)&&(player(i.kind)||['Cone','Marker'].includes(i.kind))&&[i.color,i.text].every(c=>!c||/^#[\da-f]{6}$/i.test(c))&&(!i.angle||Number.isFinite(i.angle)))
    ok(!i.shape||['Circle','Square','Diamond'].includes(i.shape))
