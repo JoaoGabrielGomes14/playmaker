@@ -817,14 +817,15 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     );
   }
 
-  Widget tools(bool dock) {
+  // A sideways phone gets three tight columns, so nothing hides below.
+  Widget tools(bool dock, {bool tight = false}) {
     Widget group(List<String> names, int cols) => GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       crossAxisCount: cols,
       mainAxisSpacing: 2,
       crossAxisSpacing: 2,
-      mainAxisExtent: dock ? 55 : 48,
+      mainAxisExtent: dock && !tight ? 55 : 48,
       children: [
         for (final k in names)
           Material(
@@ -848,7 +849,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                     child: Text(
                       k,
                       style: TextStyle(
-                        fontSize: dock ? 13 : 11,
+                        fontSize: dock && !tight ? 13 : 11,
                         fontWeight: FontWeight.w600,
                         color: tool == k
                             ? context.colors.primary
@@ -865,22 +866,34 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        group([
-          'Select',
-          'Attack',
-          'Defense',
-          'Ball',
-          'Cone',
-          'Coach',
-          'Marker',
-        ], dock ? 2 : 7),
-        Divider(height: dock ? 20 : 5),
-        group(actions, dock ? 2 : 6),
+        group(
+          ['Select', 'Attack', 'Defense', 'Ball', 'Cone', 'Coach', 'Marker'],
+          tight
+              ? 3
+              : dock
+              ? 2
+              : 7,
+        ),
+        Divider(height: dock && !tight ? 20 : 5),
+        group(
+          actions,
+          tight
+              ? 3
+              : dock
+              ? 2
+              : 6,
+        ),
       ],
     );
     return Container(
       color: context.colors.surfaceContainer,
-      padding: EdgeInsets.all(dock ? 12 : 3),
+      padding: EdgeInsets.all(
+        tight
+            ? 6
+            : dock
+            ? 12
+            : 3,
+      ),
       width: dock ? 168 : null,
       height: dock ? double.infinity : null,
       child: dock ? SingleChildScrollView(child: body) : body,
@@ -1200,7 +1213,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
               Expanded(
                 child: Row(
                   children: [
-                    if (dock) tools(true),
+                    if (dock) tools(true, tight: side),
                     if (dock) gap,
                     canvas(),
                     if (dock) gap,
