@@ -60,6 +60,13 @@ Play drill(String name) {
       add(7.5, 7);
       s.owner = 'p0';
       line('Shot', 0, 7.5, 1.575);
+    case 'pullup':
+      add(6, 10);
+      add(11, 7);
+      s.owner = 'p0';
+      line('Move', 1, 8.5, 5);
+      line('Pass', 0, 11, 7, to: 1);
+      line('Shot', 1, 7.5, 1.575);
     case 'bounce':
     case 'pass':
     case 'catch':
@@ -114,7 +121,9 @@ Future<void> main(List<String> args) async {
     }
     final arena = await Arena.open(play, dark: false, film: true);
     final acting = arena.acting,
-        a = name == "catch" ? acting.actors.last : acting.actors.first;
+        a = name == "catch" || name == "pullup"
+            ? acting.actors.last
+            : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
       'run' => .79,
@@ -124,7 +133,8 @@ Future<void> main(List<String> args) async {
       'pass' => .464,
       'catch' => acting.movie.plans.first.transfers.first.end * 2.4 - .4,
       'layup' || 'left' => 1.29,
-      'shot' => acting.movie.plans.first.transfers.first.start * 2.4 - .4,
+      'shot' ||
+      'pullup' => acting.movie.plans.first.transfers.last.start * 2.4 - .4,
       _ => .0,
     };
     for (final (j, turn)

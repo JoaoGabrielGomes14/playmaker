@@ -151,7 +151,7 @@ class Acting {
           _ => _held,
         };
         // A quick touch pass leaves no time to raise the ball.
-        s.high = i == 0 && s.length == 0
+        s.high = s.shooting || i == 0 && s.length == 0
             ? wanted
             : _mix(s.low, wanted, min(1, s.length / .35));
         _bounce(s);
@@ -252,7 +252,11 @@ class Acting {
               (_held - ballSize) * cos(pi * n * (t - a) / (b - a)).abs();
       }
       final half = s.length / 2;
-      if (half > 0) {
+      if (s.shooting && s.length > 0 && s.length < .5) {
+        // A quick catch goes straight into the shot pocket without a
+        // second dip to waist height.
+        y = _mix(s.low, s.high, smooth((t - s.start) / s.length));
+      } else if (half > 0) {
         final settle = min(.22, half),
             raise = min(s.shooting ? .49 : .35, s.length - settle);
         y = _mix(s.low, y, smooth((t - s.start) / settle));
@@ -360,6 +364,7 @@ class Actor {
   late final Float32List _running, _speed, _guard, _screen;
   final _finishes = <double, int>{};
   final _steps = <double>[];
+  final _gathers = <double, double>{};
   final _shots = <double>[];
   // Spells in which this player has a hand on the ball.
   final _touch = <(double, double, double, double)>[];
@@ -474,7 +479,10 @@ class Actor {
           max(.01, share(before, .5)),
           max(.01, after?.kind == 'Shot' ? .5 : share(after, .3)),
         ));
-        if (after?.kind == 'Shot') _shots.add(s.end);
+        if (after?.kind == 'Shot') {
+          _shots.add(s.end);
+          _gathers[s.end] = min(.57, max(.01, s.length));
+        }
         if (after?.kind == 'Pass') _steps.add(s.end);
         if (after?.finishHand case final hand?) _finishes[s.end] = hand;
         paint(guard, s.start - .2, s.end + .1, 0);
@@ -795,6 +803,35 @@ class Actor {
     );
   }
 
+  // A pull-up keeps the shared horizontal momentum. Plant a two-foot
+  // stop around take-off and absorb the landing before resuming the run.
+  Foot _pullUp(Foot base, int side, double dt, double t) {
+    final release = t - dt;
+    final sign = side == 0 ? -1.0 : 1.0;
+    final yaw = bearing(release) + .12 * sign;
+    final offset =
+        ahead(yaw + pi / 2) * (.19 * sign) + ahead(yaw) * (.07 * sign);
+    final planted = dt < -.212 || dt > .258;
+    final anchor = dt < 0 ? -.253 : .296;
+    final w = smooth((dt + .5) / .205) * (1 - smooth((dt - .335) / .195));
+    final load = smooth((dt + .212) / .13);
+    final land = smooth((dt - .135) / .123);
+    final at = place(t) + offset;
+    final delta = place(release + anchor) - place(t);
+    // Shorten the contact window on routes faster than a human sprint.
+    final inReach = delta.distance <= .25;
+    final goal =
+        at +
+        delta * ((1 - load + land) * min(1.0, .25 / max(.001, delta.distance)));
+    final lift = .08 * sin(pi * w);
+    return Foot(
+      _blend(base.sole, Vector3(goal.dx, lift, goal.dy), w),
+      base.yaw + wrap(yaw - base.yaw) * w,
+      _mix(base.pitch, .3 * (load - land), w),
+      w == 1 && planted && inReach,
+    );
+  }
+
   Pose pose(double t) {
     final p = Pose(), at = place(t);
     final v = _read(_speed, t);
@@ -810,13 +847,17 @@ class Actor {
     // Signed time from release, including a held follow-through.
     var shot = 10.0;
     int? finish;
+    var gather = .57;
     for (final release in _shots) {
       if ((t - release).abs() < shot.abs()) {
         shot = t - release;
         finish = _finishes[release];
+        gather = _gathers[release]!;
       }
     }
-    final set = smooth((shot + .57) / .27) * (1 - smooth((shot - .26) / .37));
+    final set =
+        smooth((shot + gather) / (gather * .47)) *
+        (1 - smooth((shot - .26) / .37));
     final snap = smooth((shot + .05) / .145);
     final (i, u) = _when(t);
     final pass = acting.movie.plans[i].exchangePose(id, u);
@@ -837,7 +878,7 @@ class Actor {
         .05 * reach * (1 - run);
     final crouch =
         .02 +
-        .046 * run +
+        .046 * run * (1 - set) +
         .038 * curve.abs() +
         .035 * run * (1 - stop) +
         .17 * guard +
@@ -854,6 +895,9 @@ class Actor {
       var foot = this.foot(side, t);
       if (finish != null)
         foot = _gather(foot, side, side == finish, t - shot, t);
+      if (finish == null && shot.abs() < .53 && _read(_speed, t - shot) > .05) {
+        foot = _pullUp(foot, side, shot, t);
+      }
       p.foot.add(foot);
       final joint = middle + right * (side == 0 ? -.1 : .1), ankle = foot.ankle;
       final dx = ankle.x - joint.x, dz = ankle.z - joint.z;

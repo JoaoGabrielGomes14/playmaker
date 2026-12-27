@@ -48,6 +48,7 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Faceless mesh surfaces, joints and hands inspected at close range
 - [ ] Continuous transitions and contact under every possible path combination
 - [x] Mouse and touch menus, file and share round trips, legacy defaults, 2D and 3D
-- [ ] Varied complete plays, timing and full suite, MP4 samples including 5v5, RPM, APK, review notes
+- [x] 18 combined plays, both baskets, 4/10/14 players, varying speeds, high release after a moving catch, 53 tests and analyzer
+- [ ] MP4 samples including 5v5, RPM, APK, review notes
 - [ ] Current build on mid-range Android hardware
-Next: full plays, packaged builds and MP4 checks.
+Next: verify final exports and release packages.

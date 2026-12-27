@@ -155,4 +155,116 @@ void main() {
       expect(heights.last - heights.first, greaterThan(.5));
     },
   );
+  test(
+    'complete drills on either basket with simultaneous cutters and transfers',
+    () {
+      for (final full in [false, true]) {
+        for (final count in [4, 10, 14]) {
+          for (final rate in [.55, 1.0, 1.7]) {
+            final p = Play('Pressure')..full = full;
+            final s = p.slides.first..rate = rate;
+            Offset spot(double x, double y) =>
+                full ? Offset(15 - x, 28 - y) : Offset(x, y);
+            void add(String kind, double x, double y) {
+              s.items.add(
+                Piece(
+                  kind,
+                  spot(x, y),
+                  key: 'p${s.items.length}',
+                  angle: full ? 0 : 180,
+                  activeArms: kind == 'Defense',
+                ),
+              );
+            }
+
+            add('Attack', 6, 10);
+            add('Attack', 7, 9);
+            add('Attack', 12, 6);
+            add('Defense', 11, 5);
+            for (int k = 4; k < count; k++) {
+              add(
+                k.isEven ? 'Attack' : 'Defense',
+                1 + (k % 4) * 1.3,
+                1 + (k ~/ 4) * 1.8,
+              );
+            }
+            s.owner = 'p0';
+            s.lines = [
+              Line('Dribble', [
+                spot(6, 10),
+                spot(5, 9),
+                spot(6, 7),
+              ], from: 'p0'),
+              Line('Move', [spot(7, 9), spot(7, 7), spot(9, 4)], from: 'p1'),
+              Line('Screen', [spot(12, 6), spot(9, 5.3)], from: 'p2'),
+              Line('Move', [spot(11, 5), spot(9.8, 5)], from: 'p3'),
+              Line('Handoff', [spot(6, 10), spot(7, 9)], from: 'p0', to: 'p1'),
+              Line(
+                'Pass',
+                [spot(7, 9), spot(6, 10)],
+                from: 'p1',
+                to: 'p0',
+                bounce: true,
+              ),
+            ];
+            final cut = TransitionPlan(s).advance()..rate = rate;
+            cut.lines = [
+              Line('Pass', [spot(6, 7), spot(9, 5.3)], from: 'p0', to: 'p2'),
+              Line('Move', [
+                spot(9, 5.3),
+                spot(count == 4 ? 11 : 10, 6),
+              ], from: 'p2'),
+            ];
+            final shot = TransitionPlan(cut).advance()..rate = rate;
+            shot.lines = [
+              Line(
+                'Shot',
+                [shot.find('p2')!.pos, spot(7.5, 1.575)],
+                from: 'p2',
+                layup: count != 10,
+              ),
+            ];
+            p.slides.addAll([cut, shot, TransitionPlan(shot).advance()]);
+            final a = Acting(Play.parse(p.toJson()));
+            for (double t = 0; t < a.total; t += .03) {
+              final (i, u) = a.movie.sample(t * 1000);
+              final plan = a.movie.plans[i], b = a.ball(t)!;
+              expect(
+                (Offset(b.x, b.z) - plan.ball(u)!).distance,
+                lessThan(2e-6),
+              );
+              expect(b.y, greaterThanOrEqualTo(ballSize - 1e-6));
+              for (final actor in a.actors) {
+                final pose = actor.pose(t);
+                expect(actor.place(t), plan.tracks[actor.id]!.at(u));
+                expect(pose.hand.every((x) => x.length.isFinite), true);
+                expect(pose.foot.every((x) => x.sole.y > -.002), true);
+              }
+            }
+            for (final end in a.movie.ends) {
+              final t = end / 1000;
+              expect((a.ball(t - .0001)! - a.ball(t)!).length, lessThan(.02));
+            }
+          }
+        }
+      }
+    },
+  );
+  test('a moving catch into a shot keeps the high release on fast slides', () {
+    for (final speed in [.75, 1.0, 2.0, 3.0]) {
+      final play = drill('pullup');
+      play.slides.first.rate = speed;
+      final a = Acting(play);
+      final release = a.movie.plans.first.transfers.last.start * 2.4 / speed;
+      final actor = a.actors.last;
+      expect(a.ball(release)!.y, greaterThan(2.2));
+      expect(
+        (actor.pose(release).hand[1] - a.ball(release)!).length,
+        lessThan(.2),
+      );
+      for (final foot in actor.pose(release - .24).foot) {
+        expect(foot.planted, true);
+      }
+    }
+  });
 }
