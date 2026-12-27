@@ -20,4 +20,4 @@
 
 Current — editor command tests pass for placement, possession, drawing, slide edits, undo and reopen. Browser launch blocked by socket sandbox.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — add GitHub verification workflow, render remaining diagrams and review SPEC.
+Next — inspect full-court and playback renders and audit the spec. GitHub CI is written but not executed.
