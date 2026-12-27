@@ -235,3 +235,7 @@ At the end, show me screenshots and the location of the sample MP4 files, tell m
 WINDOWS FOLLOW-UP
 
 The GitHub allowance is used up. The user will build the Windows installer on their own Windows machine, so make that quick and easy to pick up. Do not spend a GitHub run on it.
+
+FIBA COURT REFERENCE
+
+The user supplied a picture of how the FIBA court looks: light maple boards, solid blue lanes, light blue surround, white lines, filled lane blocks. Offer it as a floor. The default floor stays unchanged.

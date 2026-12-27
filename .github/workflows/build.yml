@@ -1,9 +1,6 @@
 name: Windows release
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['lib/**', 'pubspec.*', 'assets/**', 'windows/**', 'native/windows.iss', '.github/workflows/build.yml']
 permissions:
   contents: read
 jobs:

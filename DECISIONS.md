@@ -34,3 +34,5 @@
 - Everyone's facing is part of the transition plan, because the held ball sits beside the right hand. In 2D attackers' arms follow it, while defenders keep the angle the coach set. New defenders start with their back to the basket. Version 2.0 attackers start facing it.
 - Defenders are dark mannequins and attackers light ones, whatever their colors. The 3D version runs 1.1 s longer after a final shot, so the ball can drop.
 - The camera moves in only as far as the whole play stays visible. Right behind a hoop its stand and glass are hidden.
+- The FIBA floor recolors our own generated boards (assets/maple.jpg) and paints blue lanes and surround over them. The reference picture itself is not used in the app.
+- Build-Windows.cmd runs native/windows.ps1, which installs the free tools, copies the project to C:\playmaker-build (short path, no OneDrive), builds, installs and opens the app. The GitHub workflow now starts only by hand, so merging cannot spend the allowance.

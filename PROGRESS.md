@@ -18,10 +18,7 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Signed release APK on phone and tablet emulators, process death and reopen
 - [x] RPM built, unpacked and run through its launcher entry in an isolated session
 - [ ] RPM installed system-wide (needs the user's sudo)
-- [ ] Windows installer: NEVER BUILT. GitHub refuses the job over account billing
 - [ ] Smoothness on a real Redmi Note 12 Pro+ 5G. Emulator: about 0.6 ms to build a playback frame, 0.3 ms while dragging; GPU time not measurable there
-
-Next — once billing is fixed, run the Windows workflow (gh workflow run build.yml), fix what it finds, then try the installer on a PC. Try the APK on the phone.
 
 # Arms, floors, video and 3D (branch animate-3d)
 - [x] Part 1: attacker arms, rotation, on/off per kind, app default and per play
@@ -30,8 +27,11 @@ Next — once billing is fixed, run the Windows workflow (gh workflow run build.
 - [x] Part 4 engine test: flutter_scene in release mode on Fedora and the Android emulator, all cameras, frames read back
 - [x] 3D court, characters, ball, eight cameras and controls, viewed on Fedora. 2D and 3D positions match (automated, 46 plays)
 - [x] Animate button at every window size, and a clear message where 3D cannot start
-- [ ] Run Animate and its speed in the finished app on Android (the APK builds, not yet run)
-- [ ] 3D MP4 through the app: dialogs work, but the one scripted try on Fedora saved no file. Cause unknown (script or app), look here first
-- [ ] Cancel button, full court and other speeds in videos, picture floors in 3D, light theme in 3D
-- [ ] Version bump, new RPM and APK in dist/native, old features rechecked
-- [ ] Windows: one script for the user's PC (untested there)
+- [x] Animate in the finished app on the Android emulator, 60 fps with 11 players
+- [x] 3D MP4 on Fedora and Android, 2D and 3D full court at 1.5x, cancel leaves no file, frames viewed
+- [x] FIBA floor from the user's reference picture, in 2D, 3D and video. Lane blocks filled on every floor
+- [x] Picture floors in 3D, light and dark theme
+- [x] Version 2.1.0 RPM (run unpacked) and APK in dist/native. Data written by the real 2.0 app opens unchanged
+- [ ] Windows: Build-Windows.cmd checked for syntax only. NOTHING has run on Windows yet
+
+Next: the user runs Build-Windows.cmd on a Windows PC, then fix what it finds and test video and 3D there. Try the APK on the Redmi.
