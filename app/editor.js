@@ -73,8 +73,13 @@ function draw(frame){
  const s=slide(),board=$('#board'),plane=$('#plane')
  const wide=active.full&&board.clientWidth>board.clientHeight
  board.setAttribute('viewBox',wide?'-.6 -.6 29.2 16.2':active.full?'-.6 -.6 16.2 29.2':'-.6 -.6 16.2 15.2')
+ plane.setAttribute('class',wide?'wide':'')
  plane.setAttribute('transform',wide?'translate(28 0) rotate(90)':'')
- const pts=draft.length?draft:selectedLine()?.points||[]
+ let pts=draft.length?draft:selectedLine()?.points||[]
+ if(selectedLine()&&!draft.length){
+   const line=compile(s).lines.get(selected)
+   pts=[line.at(0),...pts.slice(1,-1),line.at(1)]
+ }
  plane.innerHTML=court(active.tone,active.full)+(frame?pieces(frame):diagram(s,selected)+
  (draft.length>=2?action(tool,route(draft,straight),blue):'')+
  pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r=".18" stroke="${blue}" stroke-width=".08" fill="white"/>`).join(''))
@@ -155,7 +160,13 @@ function down(e){
    sync()
   })
  }
- const handle=a&&near(q,a.points,.5)
+ let handle
+ if(a){
+  const line=compile(s).lines.get(a.id)
+  const pts=[line.at(0),...a.points.slice(1,-1),line.at(1)]
+  handle=a.points[pts.indexOf(near(q,pts,.5))]
+  if(handle)Object.assign(handle,pts[a.points.indexOf(handle)])
+ }
  if(!handle)selected=s.ball&&dist(q,s.ball)<.43?'ball':p?.id||nearestLine(q)||''
  const target=handle||(selected==='ball'?s.ball:findItem(selected))
  if(target){

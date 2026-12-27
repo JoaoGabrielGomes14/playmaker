@@ -240,3 +240,20 @@ aside button{width:50px;font-size:11px}
 .timeline{display:flex;flex-direction:column;min-height:0}.controls{flex-wrap:wrap;justify-content:center}.spacer,.counter{display:none}
 .strip{flex-direction:column;align-items:center}.strip button{width:100px;height:65px}
 }
+.wide text{transform:rotate(-90deg)}
+@media(max-width:840px) and (min-width:680px) and (min-height:521px){
+aside>div{flex:7}
+aside>div+div{flex:6}
+aside button{flex:1;padding:0;width:auto}
+}
+@media(max-width:679px) and (min-height:521px){
+aside{flex-direction:column;gap:4px;padding:4px 3px}
+aside>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+aside>div+div{grid-template-columns:repeat(6,minmax(0,1fr));border:0;border-top:1px solid var(--line);margin:0;padding:3px 0 0}
+aside button{height:47px;font-size:clamp(10px,2.95vw,12px);padding:0;width:auto;gap:1px}
+}
+@media(max-height:520px) and (orientation:landscape){
+.timeline .controls{flex:none;padding:3px 0}
+.controls .primary{padding:0 6px}
+.timeline .strip{min-height:0}
+}

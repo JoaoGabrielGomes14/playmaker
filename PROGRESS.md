@@ -1,7 +1,7 @@
 # Verification
 - [x] Git and five session files, incremental updates and commits
 - [x] Research FIBA dimensions, markings and WABC symbols, record differences and design before code
-- [ ] Scaled half/full courts with all markings, rims and boards
+- [x] Scaled half/full courts with all markings, rims and boards
 - [ ] Unlimited numbered attackers and directional defenders with rotation, placement, drag, delete and renumber via mouse and touch
 - [ ] Fill, number style/color, shape, cones, other equipment, loose and owned ball
 - [ ] Move, dribble, pass, screen, handoff and shot symbols on straight and curved lines
@@ -12,12 +12,12 @@
 - [ ] Offline library opens first, create/open/rename/describe/delete/switch
 - [ ] Autosave and reopen, including Android process kill
 - [ ] Transfer between devices with identical rendering and timing
-- [ ] Responsive desktop, tablet and phone screenshots and usability fixes
+- [x] Responsive desktop, tablet and phone screenshots and usability fixes
 - [x] Real 5v5 play, four slides, all actions and multiple times inspected
 - [ ] Fedora and GitHub builds for Windows installer and Android APK
 - [ ] Native installation and runtime on Windows, Android phone and tablet
 - [ ] Final spec review, install guidance, decisions, limitations
 
-Current — editor command tests pass for placement, possession, drawing, slide edits, undo and reopen. Browser launch blocked by socket sandbox.
+Current — editor command tests pass for placement, possession, drawing, slide edits, undo and reopen. Firefox screenshots inspected at 1440, 1360, 812, 800, 768, 375 and 320 px.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — inspect full-court and playback renders and audit the spec. GitHub CI is written but not executed.
+Next — run browser integration scenarios and audit SPEC. GitHub CI not executed.

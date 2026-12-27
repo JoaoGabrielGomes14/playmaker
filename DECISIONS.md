@@ -12,3 +12,4 @@
 - Android uses an offline WebView activity, synchronous private preferences and the system document picker. The SDK was unavailable so a narrow DEX and binary manifest writer packages it locally. Verify on an emulator before release. Preserve .signing outside Git for upgrades.
 - Review against the Dalvik instruction table caught primitive iput on two reference fields. Changed both to iput-object and added an opcode walk to the package tests.
 - If a coach reorders or manually changes slides, join paths to the new positions and reserve the last quarter for a possession change only when needed. Abrupt cuts previously risked jumps.
+- Offline Firefox with a disposable HOME and profile and crash reporting disabled successfully produced screenshots. They revealed cut-off actions, rotated full-court numbers and overlap in phone landscape. Use two rows on portrait phones and a fixed controls area on landscape phones.

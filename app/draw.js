@@ -15,11 +15,11 @@ function court(tone=0,full=false){
  <path d="M4.98 2.625v.4M10.02 2.625v.4" stroke-width=".08"/>
  <path d="M6.6 1.17h1.8M7.5 1.2v.15" stroke="${ink}" stroke-width=".09"/>
  <circle cx="7.5" cy="1.575" r=".23" stroke="#e86522" stroke-width=".08"/>`
- return `<rect x="-1" y="-1" width="17" height="30" fill="${floor}"/>
+ return `<rect x="-1" y="-1" width="17" height="${full?30:15.5}" fill="${floor}"/>
  <g stroke="${line}" stroke-width=".05" fill="none">
- <rect x="-.025" y="-.025" width="15.05" height="28.05"/>
- <path d="M-.2 14H15.2M-.05 5h-.8M-.05 9h-.8M-.05 19h-.8M-.05 23h-.8"/>
- <circle cx="7.5" cy="14" r="1.775"/>${side}${full?`<g transform="rotate(180 7.5 14)">${side}</g>`:''}</g>`
+ <path d="M-.025 14V-.025H15.025V14${full?'V28.025H-.025V14':''}"/>
+ <path d="M-.2 14H15.2M-.05 5h-.8M-.05 9h-.8${full?'M-.05 19h-.8M-.05 23h-.8':''}"/>
+ <path d="M5.725 14a1.775 1.775 0 0 1 3.55 0${full?'a1.775 1.775 0 0 1 -3.55 0':''}"/>${side}${full?`<g transform="rotate(180 7.5 14)">${side}</g>`:''}</g>`
 }
 function symbol(p){
  const defense=p.kind==='Defense',color=p.color||(defense?red:blue)
