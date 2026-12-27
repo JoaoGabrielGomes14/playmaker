@@ -474,6 +474,24 @@ class Board extends CustomPainter {
               ? 0.33
               : clearance(plan.paths[l]!, s.find(l.to)?.pos),
         );
+        if (plan.layups.containsKey(l)) {
+          final path = plan.paths[l]!;
+          for (final u in [.48, .63]) {
+            final d = path.at(u + .02) - path.at(u - .02);
+            c.save();
+            c.translate(path.at(u).dx, path.at(u).dy);
+            c.rotate(d.direction);
+            c.drawOval(
+              Rect.fromCenter(
+                center: Offset(0, u < .5 ? -.14 : .14),
+                width: .27,
+                height: .12,
+              ),
+              fill(bright ? white : navy),
+            );
+            c.restore();
+          }
+        }
       }
     }
     for (final p in s.items) {

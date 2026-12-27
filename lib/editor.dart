@@ -286,6 +286,53 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     return true;
   }
 
+  Line? lineAt(Offset q, CourtView v, TransitionPlan plan) {
+    Line? result;
+    double best = math.max(.25, 10 / v.scale);
+    for (final entry in plan.paths.entries) {
+      final path = entry.value;
+      final count = math.max(1, (path.length * 10).ceil());
+      for (int i = 0; i <= count; i++) {
+        final d = (q - path.at(i / count)).distance;
+        if (d < best) {
+          best = d;
+          result = entry.key;
+        }
+      }
+    }
+    return result;
+  }
+
+  Future<void> actionMenu(Offset local, Offset global, CourtView v) async {
+    if (tool != 'Select' || (finger != null && (dragging || turning))) return;
+    final q = v.local(local), plan = TransitionPlan(s);
+    final l = lineAt(q, v, plan);
+    if (l == null || !plan.inside.contains(l)) return;
+    if (finger != null) lift(finger!);
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final chosen = await showMenu<bool>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(global.dx, global.dy, 1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        CheckedPopupMenuItem(
+          value: false,
+          checked: !l.layup,
+          child: const Text('Jump shot'),
+        ),
+        CheckedPopupMenuItem(
+          value: true,
+          checked: l.layup,
+          child: const Text('Layup'),
+        ),
+      ],
+    );
+    if (!mounted || chosen == null || chosen == l.layup) return;
+    edit(() => l.layup = chosen, sync: true);
+  }
+
   void down(Offset q, CourtView v) {
     keys.requestFocus();
     q = clamp(q);
@@ -367,18 +414,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       selected = s.loose != null && (s.loose! - q).distance < .5 ? 'ball' : hit;
       origin = selected == 'ball' ? s.loose : hit?.pos;
       if (selected == null) {
-        double best = math.max(.25, 10 / v.scale);
-        for (final entry in plan.paths.entries) {
-          final path = entry.value;
-          final count = math.max(1, (path.length * 10).ceil());
-          for (int i = 0; i <= count; i++) {
-            final d = (q - path.at(i / count)).distance;
-            if (d < best) {
-              best = d;
-              selected = entry.key;
-            }
-          }
-        }
+        selected = lineAt(q, v, plan);
       }
     }
     if (origin != null) {
@@ -959,36 +995,50 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                           cursor: tool == 'Select'
                               ? SystemMouseCursors.basic
                               : SystemMouseCursors.precise,
-                          child: Listener(
-                            onPointerDown: (e) {
-                              // One finger or the main button draws.
-                              if (finger != null ||
-                                  e.kind == PointerDeviceKind.mouse &&
-                                      e.buttons != kPrimaryButton)
-                                return;
-                              finger = e.pointer;
-                              down(v.local(e.localPosition), v);
-                            },
-                            onPointerMove: (e) {
-                              if (e.pointer == finger)
-                                move(
-                                  v.local(e.localPosition),
-                                  (e.kind == PointerDeviceKind.touch ? 7 : 3) /
-                                      v.scale,
-                                );
-                            },
-                            onPointerUp: (e) => lift(e.pointer),
-                            onPointerCancel: (e) => lift(e.pointer),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: diagram(
-                                Board(
-                                  p,
-                                  TransitionPlan(s),
-                                  selection: selected,
-                                  dark: c.dark,
-                                  live: () => (TransitionPlan(s), 0),
-                                  repaint: moved,
+                          child: GestureDetector(
+                            onSecondaryTapUp: (e) => actionMenu(
+                              e.localPosition,
+                              e.globalPosition,
+                              v,
+                            ),
+                            onLongPressStart: (e) => actionMenu(
+                              e.localPosition,
+                              e.globalPosition,
+                              v,
+                            ),
+                            child: Listener(
+                              onPointerDown: (e) {
+                                // One finger or the main button draws.
+                                if (finger != null ||
+                                    e.kind == PointerDeviceKind.mouse &&
+                                        e.buttons != kPrimaryButton)
+                                  return;
+                                finger = e.pointer;
+                                down(v.local(e.localPosition), v);
+                              },
+                              onPointerMove: (e) {
+                                if (e.pointer == finger)
+                                  move(
+                                    v.local(e.localPosition),
+                                    (e.kind == PointerDeviceKind.touch
+                                            ? 7
+                                            : 3) /
+                                        v.scale,
+                                  );
+                              },
+                              onPointerUp: (e) => lift(e.pointer),
+                              onPointerCancel: (e) => lift(e.pointer),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: diagram(
+                                  Board(
+                                    p,
+                                    TransitionPlan(s),
+                                    selection: selected,
+                                    dark: c.dark,
+                                    live: () => (TransitionPlan(s), 0),
+                                    repaint: moved,
+                                  ),
                                 ),
                               ),
                             ),

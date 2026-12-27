@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show ChangeNotifier, Listenable;
+import 'package:flutter/foundation.dart' show ValueNotifier, Listenable;
 import 'package:flutter/painting.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
@@ -364,12 +364,12 @@ class Arena {
   }
 
   /// Asks for another paint after a skipped frame.
-  final _redraw = ChangeNotifier();
+  final _redraw = ValueNotifier(0);
   Listenable get wake => _redraw;
   bool _painting = false;
   void _wake() {
     // Node mutations during this paint are already visible in this frame.
-    if (!_painting) _redraw.notifyListeners();
+    if (!_painting) _redraw.value++;
   }
 
   void dispose() {

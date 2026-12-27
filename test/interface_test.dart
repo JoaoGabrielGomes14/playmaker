@@ -1,3 +1,4 @@
+import '../tool/review.dart' show drill;
 import 'dart:ui' show PointerDeviceKind;
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -69,6 +70,47 @@ void main() {
     });
   }
   for (final pointer in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+    testWidgets('technique menus with $pointer', (t) async {
+      t.view.physicalSize = pointer == PointerDeviceKind.touch
+          ? const Size(393, 873)
+          : const Size(1280, 800);
+      t.view.devicePixelRatio = 1;
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final p = drill('shot');
+      final lib = Library(dir)
+        ..read('[]')
+        ..add(p);
+      await t.pumpWidget(Playmaker(lib));
+      await t.pumpAndSettle();
+      await t.tap(find.text('shot'));
+      await t.pumpAndSettle();
+      final board = find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter is Board &&
+            !(w.painter as Board).preview,
+      );
+      Future<void> choose(Offset pos, String option) async {
+        final rect = t.getRect(board);
+        final where =
+            rect.center + (pos - const Offset(7.5, 7)) * (rect.width / 16.4);
+        if (pointer == PointerDeviceKind.touch) {
+          await t.longPressAt(where);
+        } else {
+          await t.tapAt(where, kind: pointer, buttons: 2);
+        }
+        await t.pumpAndSettle();
+        await t.tapAt(t.getCenter(find.text(option)));
+        await t.pumpAndSettle();
+      }
+
+      final s = p.slides.first;
+      await choose(TransitionPlan(s).paths[s.lines.first]!.at(.5), 'Layup');
+      expect(s.lines.first.layup, true);
+      await choose(TransitionPlan(s).paths[s.lines.first]!.at(.5), 'Jump shot');
+      expect(s.lines.first.layup, false);
+    });
     testWidgets('coach editing scenario with $pointer', (t) async {
       t.view.physicalSize = pointer == PointerDeviceKind.touch
           ? const Size(393, 873)

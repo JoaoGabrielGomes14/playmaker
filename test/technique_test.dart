@@ -32,4 +32,47 @@ void main() {
       expect(a.pose(t + .4).foot[i].sole.y, closeTo(0, .001));
     }
   });
+  for (final name in ['layup', 'left']) {
+    test(
+      '$name uses the opposite foot, shared approach and inherited finish',
+      () {
+        final play = drill(name), s = play.slides.first;
+        final a = Acting(play), actor = a.actors.first;
+        final transfer = a.movie.plans.first.transfers.single;
+        final release = transfer.start * 2.4, hand = transfer.finishHand!;
+        expect(hand, name == 'left' ? 0 : 1);
+        expect(actor.pose(release - .29).foot[1 - hand].planted, true);
+        final pose = actor.pose(release);
+        expect(pose.knee[hand].y, greaterThan(pose.knee[1 - hand].y + .2));
+        expect((pose.hand[hand] - a.ball(release)!).length, lessThan(.19));
+        final end = play.slides.last.items.first.pos;
+        expect((end - s.lines.single.points.last).distance, closeTo(.58, .01));
+        for (int i = 0; i < 100; i++) {
+          expect(
+            (actor.place(i * .024) -
+                    Offset.lerp(s.items.first.pos, end, i / 100)!)
+                .distance,
+            lessThan(1e-5),
+          );
+        }
+        s.lines.single.layup = false;
+        play.propagate(0);
+        expect(play.slides.last.items.single.pos, s.items.single.pos);
+      },
+    );
+  }
+  test('three point corners, arc and opposite basket', () {
+    final s = drill('layup').slides.first;
+    bool eligible(double x, double y) {
+      s.items.first.pos = Offset(x, y);
+      return TransitionPlan(s).layups.isNotEmpty;
+    }
+
+    expect(eligible(.84, 1), false);
+    expect(eligible(.94, 1), true);
+    expect(eligible(7.5, 8.4), false);
+    s.lines.first.points.last = const Offset(7.5, 26.425);
+    expect(eligible(7.5, 20), true);
+    expect(eligible(7.5, 19), false);
+  });
 }

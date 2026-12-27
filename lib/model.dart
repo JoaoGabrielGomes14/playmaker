@@ -92,8 +92,15 @@ class Line {
   String kind;
   String? from, to;
   List<Offset> points;
-  bool straight;
-  Line(this.kind, this.points, {this.from, this.to, this.straight = false});
+  bool straight, layup;
+  Line(
+    this.kind,
+    this.points, {
+    this.from,
+    this.to,
+    this.layup = false,
+    this.straight = false,
+  });
   factory Line.parse(Json j, {int min = 2}) {
     final points = (j['points'] as List).map((p) => position(p)).toList();
     if (points.length < min) throw const FormatException('Missing endpoint');
@@ -102,6 +109,7 @@ class Line {
       points,
       from: j['from'],
       to: j['to'],
+      layup: j['kind'] == 'Shot' && j['layup'] == true,
       straight: j['straight'] == true,
     );
   }
@@ -111,6 +119,7 @@ class Line {
     'from': from,
     'to': to,
     'straight': straight,
+    if (layup) 'layup': true,
   };
 }
 
@@ -272,7 +281,9 @@ class Play {
         final source = end.find(p.id);
         if (source != null &&
             (!p.manual ||
-                s.lines.any((l) => l.from == p.id && !flight(l.kind)))) {
+                s.lines.any(
+                  (l) => l.from == p.id && (!flight(l.kind) || l.layup),
+                ))) {
           p.pos = source.pos;
           p.manual = false;
         }
@@ -357,11 +368,14 @@ typedef Flight = ({
   String? from,
   String? to,
   String kind,
+  int? finishHand,
 });
 
 class TransitionPlan {
   final Stage stage;
   final tracks = <String, Track>{};
+  final inside = <Line>{};
+  final layups = <Line, int>{};
   final paths = <Line, Track>{};
   final transfers = <Flight>[];
   String? initial;
@@ -390,6 +404,40 @@ class TransitionPlan {
         final r = Track.line([samples.last, ...l.points.skip(1)], l.straight);
         paths[l] = r;
         samples.addAll(r.samples.skip(1));
+      }
+      for (final l in stage.lines.where(
+        (l) => l.from == p.id && l.kind == 'Shot',
+      )) {
+        final rim = l.points.last, d = samples.last - rim;
+        final bottom = rim.dy > 14;
+        // The FIBA arc meets the two straight corner lines.
+        if ((rim - Offset(7.5, bottom ? 26.425 : 1.575)).distance > .01 ||
+            d.dx.abs() >= 6.6 ||
+            (bottom ? -d.dy : d.dy) > sqrt(6.75 * 6.75 - d.dx * d.dx))
+          continue;
+        inside.add(l);
+        if (!l.layup) continue;
+        final approach = Track.line([
+          samples.last,
+          ...l.points.skip(1),
+        ], l.straight);
+        paths[l] = approach;
+        final stop = max(
+          0.0,
+          approach.length - min(.58, approach.length * .45),
+        );
+        final finish = approach.at(
+          approach.length == 0 ? 1 : stop / approach.length,
+        );
+        layups[l] = (finish.dx - rim.dx) * (bottom ? -1 : 1) < 0 ? 0 : 1;
+        for (
+          int i = 1;
+          i < approach.samples.length && approach.lengths[i] < stop;
+          i++
+        ) {
+          samples.add(approach.samples[i]);
+        }
+        samples.add(finish);
       }
       final end = next?.find(p.id);
       if (end != null && end.pos != samples.last) samples.add(end.pos);
@@ -438,12 +486,19 @@ class TransitionPlan {
       var start = (i + ((route?.length ?? 0) > 0 ? .55 : 0)) * span;
       if (send.kind == 'Shot' && holder != null && route != null) {
         final distance = (send.points.last - route.at(start)).distance;
-        final air = sqrt(8 * (.65 + .13 * distance) / 9.81);
-        start = (i + 1) * span - min(span * .52, air * 1000 / duration);
+        final hand = layups[send];
+        final air = hand != null
+            ? .41
+            : sqrt(8 * (.65 + .13 * distance) / 9.81);
+        start =
+            (i + 1) * span -
+            min(span * (hand == null ? .52 : .24), air * 1000 / duration);
         (_contacts[holder] ??= []).add((
           start,
           min(start - i * span, 550 / duration),
-          const Offset(.165, .29),
+          hand == null
+              ? const Offset(.165, .29)
+              : Offset(hand == 0 ? -.2 : .2, .31),
         ));
       }
       times.add((start, (i + 1) * span));
@@ -489,7 +544,8 @@ class TransitionPlan {
       final dest = location(l.to, end, l.points.last)!;
       final r = Track.line([
         source,
-        ...l.points.skip(1).take(l.points.length - 2),
+        if (!layups.containsKey(l))
+          ...l.points.skip(1).take(l.points.length - 2),
         dest,
       ], l.straight);
       transfers.add((
@@ -499,8 +555,9 @@ class TransitionPlan {
         from: holder,
         to: l.to,
         kind: l.kind,
+        finishHand: layups[l],
       ));
-      paths[l] = r;
+      if (!layups.containsKey(l)) paths[l] = r;
       holder = l.to;
       loose = dest;
     }
@@ -517,6 +574,7 @@ class TransitionPlan {
         from: holder,
         to: taker?.id,
         kind: 'Pass',
+        finishHand: null,
       ));
     }
   }

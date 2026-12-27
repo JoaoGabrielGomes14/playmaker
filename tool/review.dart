@@ -49,6 +49,13 @@ Play drill(String name) {
           )
           ..rate = 2,
       );
+    case 'left':
+    case 'layup':
+      add(name == 'left' ? 4.5 : 10.5, 5.5);
+      s.owner = 'p0';
+      line('Shot', 0, 7.5, 1.575);
+      s.lines.last.layup = true;
+      play.slides.add(TransitionPlan(s).advance());
     case 'shot':
       add(7.5, 7);
       s.owner = 'p0';
@@ -80,13 +87,15 @@ Future<void> main(List<String> args) async {
     final acting = arena.acting, a = acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
+      'layup' || 'left' => 1.29,
       'shot' => acting.movie.plans.first.transfers.first.start * 2.4 - .4,
       _ => .0,
     };
     for (final (j, turn)
         in (name == 'screen' ? [.18, 2.12] : [-.45, 1.58]).indexed) {
       for (int i = 0; i < 9; i++) {
-        final t = start + i * .1, at = a.place(t);
+        final t = start + i * (name == 'layup' || name == 'left' ? .125 : .1),
+            at = a.place(t);
         final target = Vector3(at.dx, 1.23, at.dy);
         final r = PictureRecorder();
         arena.paint(
