@@ -1,5 +1,5 @@
 # Native verification
-- [ ] Real Git history, session files, SDK and Linux tools, Android licenses and emulator
+- [x] Real Git history, session files, SDK and Linux tools, Android licenses and emulator
 - [ ] Read and run Alcove, summarize, compare real menu/editor, review screenshots
 - [ ] Native Flutter AOT, offline and free of web components and Python, retire reference implementation
 - [ ] Scaled FIBA full/half court, every marking, boards and hoops
@@ -21,6 +21,6 @@
 - [ ] Windows installer via GitHub Actions, check actual build and output
 - [ ] Final desktop/tablet/phone screenshots, requirements review, install guidance and limitations
 
-Current — Flutter scaffold compiled for Linux release. SDK packages installed. Two Android virtual devices created.
+Current — five native motion tests pass including all example plays, curve speed, simultaneous arrival, moving catch and possession edits.
 Problems — emulator needs elevated KVM access. Private origin configured.
-Next — native motion and play format tests.
+Next — native court painter, local storage and responsive UI.
