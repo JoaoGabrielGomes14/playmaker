@@ -181,8 +181,16 @@ class Acting {
   // time, so that a dribble begins and ends in the hand.
   void _bounce(_Spell s) {
     for (final (i, plan) in movie.plans.indexed) {
-      final a = max(startOf(i), s.start + .1),
-          b = min(endOf(i), s.end - (s.shooting ? .54 : .15));
+      final a = max(startOf(i), s.start + (s.low == _chest ? .32 : .1)),
+          b = min(
+            endOf(i),
+            s.end -
+                (s.shooting
+                    ? .54
+                    : s.high == _chest
+                    ? .37
+                    : .15),
+          );
       if (b - a < .4 || (plan.tracks[s.to]?.length ?? 0) < .4) continue;
       s.dribbles.add((a, b, max(1, ((b - a) / .58).round())));
     }
@@ -332,6 +340,7 @@ class Actor {
   final _runs = <(List<double>, int)>[];
   late final Float32List _running, _speed, _guard, _screen;
   final _finishes = <double, int>{};
+  final _steps = <double>[];
   final _shots = <double>[];
   // Spells in which this player has a hand on the ball.
   final _touch = <(double, double, double, double)>[];
@@ -446,6 +455,7 @@ class Actor {
           max(.01, after?.kind == 'Shot' ? .5 : share(after, .3)),
         ));
         if (after?.kind == 'Shot') _shots.add(s.end);
+        if (after?.kind == 'Pass') _steps.add(s.end);
         if (after?.finishHand case final hand?) _finishes[s.end] = hand;
         paint(guard, s.start - .2, s.end + .1, 0);
         paint(screen, s.start - .2, s.end, 0);
@@ -484,7 +494,12 @@ class Actor {
     final wide = set
         ? .204
         : .13 + .17 * max(_read(_guard, t), _read(_screen, t));
-    final fore = set ? .05 * s : -.05 * s * _read(_guard, t);
+    final step = side == 0 && _steps.any((r) => t >= r - .15 && t < r + .25);
+    final fore = step
+        ? .255
+        : set
+        ? .05 * s
+        : -.05 * s * _read(_guard, t);
     return _Print(
       t,
       p.dx + cos(yaw) * wide * s + sin(yaw) * fore,
@@ -733,7 +748,10 @@ class Actor {
     }
     final set = smooth((shot + .57) / .27) * (1 - smooth((shot - .26) / .37));
     final snap = smooth((shot + .05) / .145);
-    final swing = _swing(t) * run * (1 - set);
+    final (i, u) = _when(t);
+    final pass = acting.movie.plans[i].exchangePose(id, u);
+    final passWeight = pass?.weight ?? 0;
+    final swing = _swing(t) * run * (1 - set) * (1 - passWeight);
     p.yaw = bearing(t);
     p.lean =
         min(.26, .045 * v) * run +
@@ -788,6 +806,10 @@ class Actor {
     // The chest turns with the arms, and towards a ball held at the side.
     p.chestYaw =
         p.yaw - swing * .22 + .5 * reach * (1 - dribble * .8) * (1 - set);
+    if (pass != null) {
+      p.chestYaw = _mix(p.chestYaw, p.yaw + pass.turn, pass.weight);
+      p.lean += pass.weight * (pass.sending ? .09 : .04);
+    }
     p.spine = (Vector3(0, cos(p.lean), 0) + front * sin(p.lean));
     p.neck = p.hips + p.spine * .53;
     final across = _right(p.chestYaw), ahead = _front(p.chestYaw);
@@ -798,6 +820,7 @@ class Actor {
         ? 0.0
         : smooth((Offset(ball.x, ball.z) - at).distance - .5);
     p.headYaw = p.yaw + .75 * sin(watch) * far * (1 - run * .4);
+    if (pass != null) p.headYaw = _mix(p.headYaw, p.chestYaw, pass.weight);
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0;
       final shoulder = p.neck - p.spine * .06 + across * (.2 * s);
@@ -843,6 +866,24 @@ class Actor {
       }
       final up = Vector3(0, 1, 0);
       var pole = across * ((.55 - .5 * screen) * s) - ahead * .8 - up * .7;
+      if (pass != null && ball != null) {
+        final open = pass.sending
+            ? smooth(pass.dt / .095)
+            : smooth(-pass.dt / .18);
+        final contact = ball + across * (.14 * s) - ahead * .037;
+        final ready = point(
+          -.06 + .086 * open,
+          -.045,
+          pass.sending ? .604 : .515,
+        );
+        final free = pass.sending ? pass.dt > 0 : pass.dt < 0;
+        hand = _blend(
+          hand,
+          free ? _blend(contact, ready, smooth(pass.dt.abs() / .026)) : contact,
+          passWeight,
+        );
+        pole = _blend(pole, across * (s * .38) - up, passWeight);
+      }
       if (set > 0 && ball != null) {
         // The shooting palm rolls from behind to underneath. The guide
         // hand brakes at the side while the shooting wrist folds forward.
@@ -877,7 +918,18 @@ class Actor {
       final fold = side == (finish ?? 1)
           ? ahead + up * (.28 - 1.88 * snap)
           : up + ahead * .45;
-      p.fingers.add(_blend(fore, fold, set)..normalize());
+      final tips = _blend(fore, fold, set);
+      if (pass != null) {
+        final flick = pass.sending ? smooth(pass.dt / .09) : 0.0;
+        tips.setFrom(
+          _blend(
+            tips,
+            ahead + across * (s * flick) - up * (.44 * flick),
+            passWeight,
+          ),
+        );
+      }
+      p.fingers.add(tips..normalize());
       p.palm.add(
         _blend(
           across * (-s),

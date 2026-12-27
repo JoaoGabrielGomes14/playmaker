@@ -75,4 +75,21 @@ void main() {
     expect(eligible(7.5, 20), true);
     expect(eligible(7.5, 19), false);
   });
+  test('step through a chest pass to hands on a moving cut', () {
+    final a = Acting(drill('pass'));
+    final f = a.movie.plans.first.transfers.single;
+    final start = f.start * 2.4, end = f.end * 2.4;
+    final p = a.actors.first.pose(start);
+    expect((p.foot[0].sole - p.foot[1].sole).length, greaterThan(.31));
+    for (final (actor, t) in [(a.actors.first, start), (a.actors.last, end)]) {
+      final pose = actor.pose(t);
+      for (final hand in pose.hand) {
+        expect((hand - a.ball(t)!).length, closeTo(.145, .042));
+      }
+    }
+    expect(
+      (a.actors.last.place(end + .1) - a.actors.last.place(end)).distance,
+      greaterThan(.1),
+    );
+  });
 }

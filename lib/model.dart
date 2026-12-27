@@ -371,6 +371,14 @@ typedef Flight = ({
   int? finishHand,
 });
 
+typedef ExchangePose = ({
+  double turn,
+  double weight,
+  double extension,
+  double dt,
+  bool sending,
+});
+
 class TransitionPlan {
   final Stage stage;
   final tracks = <String, Track>{};
@@ -388,6 +396,19 @@ class TransitionPlan {
   final _bearings = <String, List<double>>{};
   // Local (right, forward) ball targets. Ease into these before release.
   final _contacts = <String, List<(double, double, Offset)>>{};
+  final _passes =
+      <
+        String,
+        List<
+          ({
+            double time,
+            double angle,
+            double before,
+            double after,
+            bool sending,
+          })
+        >
+      >{};
   final _looks = <String, List<(double, double, double)>>{};
   TransitionPlan(
     this.stage, [
@@ -501,13 +522,42 @@ class TransitionPlan {
               : Offset(hand == 0 ? -.2 : .2, .31),
         ));
       }
-      times.add((start, (i + 1) * span));
+      var end = (i + 1) * span;
+      if (send.kind == 'Pass' && route != null && holder != null) {
+        final moving = route.length > .05;
+        start = (i + (moving ? .67 : .36)) * span;
+        final target = tracks[send.to];
+        final distance =
+            ((target?.at(end) ?? send.points.last) - route.at(start)).distance;
+        final air = (.22 + distance / 11) * 1000 / duration;
+        end = min(end - span * .085, start + air);
+        final d = (target?.at(end) ?? send.points.last) - route.at(start);
+        if (d.distance > .05) {
+          (_passes[holder] ??= []).add((
+            time: start,
+            angle: bearingOf(d),
+            before: min(520 / duration, span * (moving ? .17 : .35)),
+            after: min(355 / duration, end - start),
+            sending: true,
+          ));
+          if (send.to != null && target != null) {
+            (_passes[send.to!] ??= []).add((
+              time: end,
+              angle: bearingOf(-d),
+              before: min(510 / duration, end - start),
+              after: min(360 / duration, (i + 1) * span - end),
+              sending: false,
+            ));
+          }
+        }
+      }
+      times.add((start, end));
       _look(
         holder,
         sends[i].to,
         sends[i].points.last,
         start,
-        (i + 1) * span,
+        end,
         close: sends[i].kind == 'Handoff',
         shot: send.kind == 'Shot',
       );
@@ -652,11 +702,45 @@ class TransitionPlan {
     return out;
   }
 
+  // Turn the trunk separately so a cutter can show both hands without
+  // changing stride. Pick the turning direction once, even on a bend.
+  ExchangePose? exchangePose(String id, double t) {
+    final list = _passes[id];
+    if (list == null) return null;
+    for (final x in list) {
+      final dt = t - x.time;
+      if (dt <= -x.before || dt >= x.after) continue;
+      double ease(double u) => u * u * (3 - 2 * u);
+      final weight = ease(1 - dt.abs() / (dt < 0 ? x.before : x.after));
+      final seconds = dt * duration / 1000;
+      final reach = (1 - seconds.abs() / (x.sending ? .185 : .21))
+          .clamp(0, 1)
+          .toDouble();
+      final at = bearing(id, x.time);
+      final turn = (at + wrap(x.angle - at) - bearing(id, t))
+          .clamp(-1.68, 1.68)
+          .toDouble();
+      return (
+        turn: turn,
+        weight: weight,
+        extension: ease(reach),
+        dt: seconds,
+        sending: x.sending,
+      );
+    }
+    return null;
+  }
+
   Offset? location(String? id, double t, Offset? fallback) {
     final track = tracks[id];
     if (track == null || id == null) return fallback;
     final p = track.at(t), angle = bearing(id, t);
     var result = grip(p, angle);
+    if (exchangePose(id, t) case final x?) {
+      final forward = .32 + (x.sending ? .33 : .218) * x.extension;
+      final yaw = angle + x.turn * x.weight;
+      result = Offset.lerp(grip(p, yaw), p + ahead(yaw) * forward, x.weight)!;
+    }
     for (final (moment, lead, target)
         in _contacts[id] ?? const <(double, double, Offset)>[]) {
       if (t > moment || t < moment - lead || lead <= 0) continue;
