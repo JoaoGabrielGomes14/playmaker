@@ -382,6 +382,7 @@ typedef ExchangePose = ({
   double weight,
   double extension,
   double dt,
+  double? offer,
   bool sending,
   bool bounce,
 });
@@ -412,6 +413,7 @@ class TransitionPlan {
             double angle,
             double before,
             double after,
+            double? offer,
             bool sending,
             bool bounce,
           })
@@ -531,7 +533,9 @@ class TransitionPlan {
         ));
       }
       var end = (i + 1) * span;
-      if (send.kind == 'Pass' && route != null && holder != null) {
+      if ((send.kind == 'Pass' || send.kind == 'Handoff') &&
+          route != null &&
+          holder != null) {
         final moving = route.length > .05;
         start = (i + (moving ? .67 : .36)) * span;
         final target = tracks[send.to];
@@ -539,13 +543,43 @@ class TransitionPlan {
             ((target?.at(end) ?? send.points.last) - route.at(start)).distance;
         final air = (.22 + distance / 11) * 1000 / duration;
         end = min(end - span * .085, start + air);
+        final handoff = send.kind == 'Handoff';
+        if (handoff) {
+          // Choose the closest reachable meeting in this action's slot.
+          var best = double.infinity;
+          for (int k = 0; k <= 64; k++) {
+            final u = (i + .13 + .74 * k / 64) * span;
+            final gap =
+                ((target?.at(u) ?? send.points.last) - route.at(u)).distance;
+            final cost = (gap - .94).abs() + .025 * (k / 64 - .5).abs();
+            if (cost < best) {
+              best = cost;
+              final half = min(
+                .09 * span,
+                (65 + min(160, max(0, gap - 1.1) * 70)) / duration,
+              );
+              start = u - half;
+              end = u + half;
+            }
+          }
+        }
         final d = (target?.at(end) ?? send.points.last) - route.at(start);
+        final offer = handoff
+            ? (d.distance * .47).clamp(.24, .545).toDouble()
+            : null;
         if (d.distance > .05) {
           (_passes[holder] ??= []).add((
             time: start,
             angle: bearingOf(d),
-            before: min(520 / duration, span * (moving ? .17 : .35)),
-            after: min(355 / duration, end - start),
+            before: min(
+              520 / duration,
+              handoff ? start - i * span : span * (moving ? .17 : .35),
+            ),
+            after: min(
+              355 / duration,
+              handoff ? (i + 1) * span - start : end - start,
+            ),
+            offer: offer,
             sending: true,
             bounce: send.bounce,
           ));
@@ -553,7 +587,11 @@ class TransitionPlan {
             (_passes[send.to!] ??= []).add((
               time: end,
               angle: bearingOf(-d),
-              before: min(510 / duration, end - start),
+              before: min(
+                510 / duration,
+                handoff ? end - i * span : end - start,
+              ),
+              offer: offer,
               after: min(360 / duration, (i + 1) * span - end),
               sending: false,
               bounce: send.bounce,
@@ -661,7 +699,7 @@ class TransitionPlan {
         shot
             ? end
             : close
-            ? start + (end - start) * .8
+            ? end + .16
             : start + .12,
         bearingOf(b - a),
       ));
@@ -737,6 +775,7 @@ class TransitionPlan {
         weight: weight,
         extension: ease(reach),
         dt: seconds,
+        offer: x.offer,
         sending: x.sending,
         bounce: x.bounce,
       );
@@ -750,7 +789,7 @@ class TransitionPlan {
     final p = track.at(t), angle = bearing(id, t);
     var result = grip(p, angle);
     if (exchangePose(id, t) case final x?) {
-      final forward = .32 + (x.sending ? .33 : .218) * x.extension;
+      final forward = x.offer ?? .32 + (x.sending ? .33 : .218) * x.extension;
       final yaw = angle + x.turn * x.weight;
       result = Offset.lerp(grip(p, yaw), p + ahead(yaw) * forward, x.weight)!;
     }

@@ -102,4 +102,19 @@ void main() {
     expect(height(.7), greaterThan(ballSize));
     expect(height(1), closeTo(1.04, .01));
   });
+  test('handoff shares top, bottom and side contacts at closest approach', () {
+    final acting = Acting(drill('handoff'));
+    final f = acting.movie.plans.first.transfers.single;
+    final t = (f.start + f.end) * 1.2;
+    final ball = acting.ball(t)!, giver = acting.actors.first.pose(t);
+    expect(giver.hand.first.y, lessThan(ball.y - .11));
+    expect(giver.hand.last.y, greaterThan(ball.y + .11));
+    for (final actor in acting.actors) {
+      final pose = actor.pose(t);
+      for (int i = 0; i < 2; i++) {
+        expect((pose.hand[i] - ball).length, closeTo(.143, .04));
+        expect(pose.fingers[i].y.abs(), lessThan(.16));
+      }
+    }
+  });
 }

@@ -69,6 +69,12 @@ Play drill(String name) {
       line('Move', 1, 5, 4);
       line('Pass', 0, 9, 4, to: 1);
       s.lines.last.bounce = name == 'bounce';
+    case 'handoff':
+      add(7, 7);
+      add(7.98, 9);
+      s.owner = 'p0';
+      line('Move', 1, 7.98, 5);
+      line('Handoff', 0, 7.98, 9, to: 1);
     case 'five':
       return Play.parse(
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
@@ -97,6 +103,7 @@ Future<void> main(List<String> args) async {
         a = name == "catch" ? acting.actors.last : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
+      'handoff' => .8,
       'bounce' => .864,
       'pass' => .464,
       'catch' => acting.movie.plans.first.transfers.first.end * 2.4 - .4,
@@ -105,7 +112,9 @@ Future<void> main(List<String> args) async {
       _ => .0,
     };
     for (final (j, turn)
-        in (name == 'bounce'
+        in (name == 'handoff'
+                ? [.18, 2.85]
+                : name == 'bounce'
                 ? [1.44, -1.34]
                 : name == 'screen'
                 ? [.18, 2.12]
@@ -116,7 +125,9 @@ Future<void> main(List<String> args) async {
       for (int i = 0; i < 9; i++) {
         final t = start + i * (name == 'layup' || name == 'left' ? .125 : .1),
             at = a.place(t);
-        final target = name == 'bounce'
+        final target = name == 'handoff'
+            ? Vector3(7.49, 1.08, 7)
+            : name == 'bounce'
             ? Vector3(6.6, 1, 7)
             : Vector3(at.dx, 1.23, at.dy);
         final range = name == 'bounce' ? 15.5 : 4.6;

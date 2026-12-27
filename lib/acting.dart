@@ -187,13 +187,13 @@ class Acting {
   // time, so that a dribble begins and ends in the hand.
   void _bounce(_Spell s) {
     for (final (i, plan) in movie.plans.indexed) {
-      final a = max(startOf(i), s.start + (s.low == _chest ? .32 : .1)),
+      final a = max(startOf(i), s.start + (s.low != _held ? .32 : .1)),
           b = min(
             endOf(i),
             s.end -
                 (s.shooting
                     ? .54
-                    : s.high == _chest
+                    : s.high != _held
                     ? .37
                     : .15),
           );
@@ -829,7 +829,9 @@ class Actor {
       p.chestYaw = _mix(p.chestYaw, p.yaw + pass.turn, pass.weight);
       p.lean +=
           pass.weight *
-          (pass.bounce
+          (pass.offer != null
+              ? .175
+              : pass.bounce
               ? .19
               : pass.sending
               ? .09
@@ -891,7 +893,20 @@ class Actor {
       }
       final up = Vector3(0, 1, 0);
       var pole = across * ((.55 - .5 * screen) * s) - ahead * .8 - up * .7;
-      if (pass != null && ball != null) {
+      if (pass != null && ball != null && pass.offer != null) {
+        // Leave the sides clear. The cutter closes from the sides as
+        // the giver peels the top and bottom hands away.
+        final away = smooth(((pass.sending ? pass.dt : -pass.dt) - .07) / .135);
+        final seat = pass.sending ? up * s : across * s;
+        final contact = ball + seat * (.143 + .055 * away);
+        final ready = point(-.04, -.23, .29) + seat * .09;
+        hand = _blend(hand, _blend(contact, ready, away), passWeight);
+        pole = _blend(
+          pole,
+          across * (s * .42) - up * .65 - ahead * .53,
+          passWeight,
+        );
+      } else if (pass != null && ball != null) {
         final open = pass.sending
             ? smooth(pass.dt / .095)
             : smooth(-pass.dt / .18);
@@ -939,6 +954,15 @@ class Actor {
           set,
         );
       }
+      // Sliding a palm between grips follows the outside of the ball,
+      // not a chord through its centre.
+      if (ball != null && (reach > 0 || pass != null)) {
+        final normal = hand - ball;
+        final distance = normal.length;
+        if (distance < .139 && distance > .001) {
+          hand = ball + normal * (.139 / distance);
+        }
+      }
       p.shoulder.add(shoulder);
       p.elbow.add(_bend(shoulder, hand, _upperArm, _foreArm, pole));
       p.hand.add(hand);
@@ -949,7 +973,9 @@ class Actor {
           : up + ahead * .45;
       final tips = _blend(fore, fold, set);
       if (pass != null) {
-        final flick = pass.sending ? smooth(pass.dt / .09) : 0.0;
+        final flick = pass.sending && pass.offer == null
+            ? smooth(pass.dt / .09)
+            : 0.0;
         tips.setFrom(
           _blend(
             tips,
@@ -960,10 +986,15 @@ class Actor {
           ),
         );
       }
+      if (pass?.offer != null) {
+        tips.setFrom(_blend(tips, ahead - across * (s * .37), passWeight));
+      }
       p.fingers.add(tips..normalize());
       p.palm.add(
         _blend(
-          across * (-s),
+          pass?.offer != null && pass!.sending
+              ? _blend(across * (-s), up * (-s), passWeight)
+              : across * (-s),
           side == (finish ?? 1)
               ? up * (1 - 2 * snap) - ahead * .35
               : across * (-s),
