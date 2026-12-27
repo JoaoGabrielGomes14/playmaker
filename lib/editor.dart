@@ -1,0 +1,1230 @@
+part of 'main.dart';
+
+Widget rates(
+  double current,
+  ValueChanged<double> change, {
+  String tip = 'Playback speed',
+}) => PopupMenuButton<double>(
+  tooltip: tip,
+  initialValue: current,
+  onSelected: change,
+  itemBuilder: (_) => [
+    for (final speed in [.25, .5, .75, 1.0, 1.25, 1.5, 2.0, 3.0])
+      PopupMenuItem(value: speed, child: Text('$speed×')),
+  ],
+  child: Padding(
+    padding: const EdgeInsets.all(9),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('${current.toString().replaceAll(RegExp(r'\.0$'), '')}×'),
+        const Icon(I.chevronDown, size: 15),
+      ],
+    ),
+  ),
+);
+
+class Glyph extends CustomPainter {
+  final String kind;
+  final Color color;
+  Glyph(this.kind, this.color);
+  @override
+  void paint(Canvas c, Size size) {
+    c.translate(size.width / 2, size.height / 2);
+    if (actions.contains(kind)) {
+      c.scale(13);
+      drawAction(
+        c,
+        kind,
+        Track([const Offset(-1.25, 0), const Offset(1.25, 0)]),
+        color,
+      );
+    } else {
+      c.scale(16);
+      if (kind == 'Ball') {
+        c.scale(1.85);
+        ball(c, Offset.zero);
+      } else {
+        token(c, Piece(kind, Offset.zero, key: 'icon'), Offset.zero);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(Glyph old) => old.color != color || old.kind != kind;
+}
+
+class Editor extends StatefulWidget {
+  final Play play;
+  final Library library;
+  const Editor(this.play, this.library, {super.key});
+  @override
+  State<Editor> createState() => _Editor();
+}
+
+typedef Snapshot = (String, int);
+
+class _Editor extends State<Editor> with WidgetsBindingObserver {
+  late Play p = widget.play;
+  final history = <Snapshot>[], future = <Snapshot>[];
+  final strip = ScrollController();
+  int index = 0, handle = -1;
+  String tool = 'Select';
+  bool straight = false;
+  Object? selected;
+  Snapshot? beforeDrag;
+  Offset? origin, grab;
+  Stage get s => p.slides[index];
+  Snapshot snapshot() => (jsonEncode(p), index);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    index = math.max(p.slides.indexWhere((s) => s.draft != null), 0);
+    resume();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    strip.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && beforeDrag != null) endDrag();
+  }
+
+  void save() {
+    try {
+      widget.library.save(p);
+    } catch (e) {
+      context.message('Save failed. Export your play before leaving.');
+    }
+  }
+
+  void resume() {
+    selected = null;
+    tool = s.draft?.kind ?? 'Select';
+    straight = s.draft?.straight ?? false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (strip.hasClients)
+        strip.animateTo(
+          (index * 100 - strip.position.viewportDimension / 2 + 50)
+              .clamp(0, strip.position.maxScrollExtent)
+              .toDouble(),
+          duration: const Duration(milliseconds: 135),
+          curve: Curves.easeOut,
+        );
+    });
+  }
+
+  void record(Snapshot before) {
+    history.add(before);
+    future.clear();
+    if (history.length > 80) history.removeAt(0);
+    save();
+    setState(() {});
+  }
+
+  void edit(VoidCallback fn, {bool sync = false}) {
+    final before = snapshot();
+    fn();
+    if (sync) p.propagate(index);
+    record(before);
+  }
+
+  void restore(List<Snapshot> from, List<Snapshot> to) {
+    if (from.isEmpty) return;
+    to.add(snapshot());
+    final (data, idx) = from.removeLast();
+    final slot = widget.library.plays.indexOf(p);
+    p = Play.decode(data);
+    widget.library.plays[slot] = p;
+    index = idx;
+    resume();
+    save();
+    setState(() {});
+  }
+
+  void choose(String kind) {
+    if (s.draft != null) {
+      s.draft = null;
+      save();
+    }
+    setState(() {
+      selected = null;
+      tool = kind;
+      straight = false;
+    });
+  }
+
+  void remove() {
+    final obj = selected;
+    if (obj == null) return;
+    edit(() {
+      if (obj is Piece) {
+        s.items.remove(obj);
+        s.lines.removeWhere((l) => l.from == obj.id || l.to == obj.id);
+        if (s.owner == obj.id) s.owner = null;
+      } else if (obj is Line) {
+        s.lines.remove(obj);
+      } else {
+        s.loose = null;
+        s.manualBall = true;
+      }
+      selected = null;
+    }, sync: true);
+  }
+
+  Piece? near(Offset q, {bool playersOnly = false, double radius = .77}) {
+    Piece? best;
+    for (final item in s.items) {
+      if (playersOnly && !player(item.kind)) continue;
+      final d = (q - item.pos).distance;
+      if (d < radius) {
+        best = item;
+        radius = d;
+      }
+    }
+    return best;
+  }
+
+  Offset clamp(Offset q) => Offset(
+    q.dx.clamp(0, 15).toDouble(),
+    q.dy.clamp(0, p.full ? 28 : 14).toDouble(),
+  );
+  void finish() {
+    final l = s.draft;
+    if (l == null || l.points.length < 2) return;
+    final plan = TransitionPlan(s);
+    String? who(Offset q) {
+      final at = near(q, playersOnly: true);
+      if (at != null) return at.id;
+      for (final item in s.items) {
+        if (player(item.kind) &&
+            (plan.tracks[item.id]!.at(1) - q).distance < .78)
+          return item.id;
+      }
+      return null;
+    }
+
+    final source = who(l.points.first);
+    if (flight(l.kind) &&
+        plan.finalOwner != null &&
+        source != null &&
+        plan.finalOwner != source) {
+      context.message('Start from the player with the ball.');
+      return;
+    }
+    edit(() {
+      l.from = source;
+      if (flight(l.kind)) {
+        l.from = plan.finalOwner ?? source;
+        if (l.kind == 'Shot') {
+          l.points.last = Offset(7.5, l.points.last.dy > 14 ? 26.425 : 1.575);
+        } else {
+          l.to = who(l.points.last);
+        }
+      }
+      if ((l.kind == 'Dribble' || flight(l.kind)) &&
+          s.owner == null &&
+          s.loose == null) {
+        s.owner = l.from;
+        s.manualBall = true;
+      }
+      s.lines.add(l);
+      s.draft = null;
+      resume();
+    }, sync: true);
+  }
+
+  void down(Offset q, CourtView v) {
+    if (beforeDrag != null) return;
+    q = clamp(q);
+    final radius = math.max(.68, math.min(1.1, 17 / v.scale));
+    final hit = near(q, radius: radius);
+    if (actions.contains(tool)) {
+      edit(() {
+        (s.draft ??= Line(tool, [], straight: straight)).points.add(q);
+      });
+      if (straight && s.draft!.points.length == 2) finish();
+      return;
+    }
+    if (tool != 'Select') {
+      edit(() {
+        if (tool == 'Ball') {
+          s.owner = hit != null && player(hit.kind) ? hit.id : null;
+          s.loose = s.owner == null ? q : null;
+          s.manualBall = true;
+        } else {
+          final used = s.items
+              .where((p) => p.kind == tool)
+              .map((p) => p.number)
+              .toSet();
+          int n = 1;
+          while (used.contains('$n')) {
+            n++;
+          }
+          s.items.add(Piece(tool, q, number: '$n'));
+        }
+      }, sync: true);
+      return;
+    }
+    final plan = TransitionPlan(s);
+    handle = -1;
+    if (selected case final Line l) {
+      final route = plan.paths[l]!;
+      var best = radius * .83;
+      for (int i = 0; i < l.points.length; i++) {
+        if (l.straight && i != 0 && i != l.points.length - 1) continue;
+        final pt = i == 0
+            ? route.at(0)
+            : i == l.points.length - 1
+            ? route.at(1)
+            : l.points[i];
+        if ((q - pt).distance < best) {
+          best = (q - pt).distance;
+          handle = i;
+          origin = pt;
+        }
+      }
+    }
+    if (handle < 0) {
+      selected = s.loose != null && (s.loose! - q).distance < .5 ? 'ball' : hit;
+      origin = selected == 'ball' ? s.loose : hit?.pos;
+      if (selected == null) {
+        double best = math.max(.25, 10 / v.scale);
+        for (final entry in plan.paths.entries) {
+          final path = entry.value;
+          final count = math.max(1, (path.length * 10).ceil());
+          for (int i = 0; i <= count; i++) {
+            final d = (q - path.at(i / count)).distance;
+            if (d < best) {
+              best = d;
+              selected = entry.key;
+            }
+          }
+        }
+      }
+    }
+    if (origin != null) {
+      beforeDrag = snapshot();
+      grab = q;
+    }
+    setState(() {});
+  }
+
+  void move(Offset q) {
+    if (beforeDrag == null) return;
+    final pos = clamp(origin! + (q - grab!));
+    final obj = selected;
+    if (obj is Piece) {
+      obj.pos = pos;
+      obj.manual = true;
+    }
+    if (obj == 'ball') {
+      s.loose = pos;
+    }
+    if (obj is Line && handle >= 0) {
+      obj.points[handle] = pos;
+      final dest = near(pos, playersOnly: true)?.id;
+      if (handle == 0) obj.from = dest;
+      if (handle == obj.points.length - 1 && flight(obj.kind)) obj.to = dest;
+    }
+    setState(() {});
+  }
+
+  void endDrag() {
+    final before = beforeDrag;
+    if (before == null) return;
+    beforeDrag = null;
+    if (snapshot() == before) return;
+    if (selected == 'ball') {
+      final hit = near(s.loose!, playersOnly: true);
+      if (hit != null) {
+        s.owner = hit.id;
+        s.loose = null;
+        selected = hit;
+      }
+    }
+    p.propagate(index);
+    record(before);
+  }
+
+  Future<void> changeDetails(bool slide) async {
+    final data = await details(
+      context,
+      play: slide ? null : p,
+      stage: slide ? s : null,
+    );
+    if (data == null || !mounted) return;
+    edit(() {
+      if (slide) {
+        s.name = data.name;
+        s.description = data.notes;
+      } else {
+        p.name = data.name;
+        p.description = data.notes;
+        p.tone = data.tone;
+      }
+    });
+  }
+
+  Future<void> slideOp(String op) async {
+    if (op == 'Transition speed') {
+      final value = await showDialog<double>(
+        context: context,
+        builder: (c) => SimpleDialog(
+          title: heading('Transition speed', 20),
+          children: [
+            for (final v in [.25, .5, .75, 1.0, 1.25, 1.5, 2.0, 3.0])
+              ListTile(
+                title: Text('$v×'),
+                trailing: s.rate == v ? const Icon(I.check) : null,
+                onTap: () => Navigator.pop(c, v),
+              ),
+          ],
+        ),
+      );
+      if (mounted && value != null) edit(() => s.rate = value);
+      return;
+    }
+    if (op == 'Slide notes') {
+      await changeDetails(true);
+      return;
+    }
+    if (op == 'Delete slide' &&
+        !await confirm(
+          context,
+          'Delete slide?',
+          'Remove slide ${index + 1} from this play?',
+        ))
+      return;
+    if (op == 'Add slide' && s.draft != null) {
+      finish();
+      if (s.draft != null) {
+        context.message('Finish the line first.');
+        return;
+      }
+    }
+    edit(() {
+      if (op == 'Duplicate' || op == 'Add slide') {
+        final next = op == 'Duplicate' ? s.copy() : TransitionPlan(s).advance();
+        p.slides.insert(++index, next);
+      } else if (op == 'Delete slide') {
+        p.slides.removeAt(index);
+        index = math.min(index, p.slides.length - 1);
+      } else {
+        final old = p.slides.removeAt(index);
+        index += op == 'Move earlier' ? -1 : 1;
+        p.slides.insert(index, old);
+      }
+      resume();
+    });
+  }
+
+  void court() {
+    if (p.full &&
+        p.slides.any(
+          (s) => [
+            ...s.items.map((p) => p.pos),
+            ...s.lines.expand((l) => l.points),
+            ...?s.draft?.points,
+            ?s.loose,
+          ].any((q) => q.dy > 14),
+        )) {
+      context.message('Move all objects and paths into the upper half first.');
+      return;
+    }
+    edit(() => p.full = !p.full);
+  }
+
+  Future<void> appearance(Piece obj) async {
+    final copy = Piece.parse(obj.toJson());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (c, update) {
+          Widget colors(bool ink) {
+            final active = ink
+                ? copy.ink ?? white.toARGB32()
+                : copy.fill ?? (obj.kind == 'Defense' ? red : blue).toARGB32();
+            return Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (final col in [
+                  blue,
+                  red,
+                  pine,
+                  orange,
+                  navy,
+                  white,
+                  const Color(0xff754fbc),
+                  const Color(0xfff5cc47),
+                ])
+                  InkWell(
+                    onTap: () => update(() {
+                      if (ink) {
+                        copy.ink = col.toARGB32();
+                      } else {
+                        copy.fill = col.toARGB32();
+                      }
+                    }),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: col,
+                        border: Border.all(color: c.colors.outlineVariant),
+                        shape: BoxShape.circle,
+                      ),
+                      child: active == col.toARGB32()
+                          ? Icon(
+                              I.check,
+                              color: col.computeLuminance() > .5 ? navy : white,
+                              size: 17,
+                            )
+                          : null,
+                    ),
+                  ),
+              ],
+            );
+          }
+
+          Widget select(
+            List<String> labels,
+            String value,
+            ValueChanged<String> fn,
+          ) => Wrap(
+            spacing: 5,
+            children: [
+              for (final label in labels)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: value == label,
+                  showCheckmark: false,
+                  onSelected: (_) => update(() => fn(label)),
+                ),
+            ],
+          );
+          return AlertDialog(
+            title: heading('Player style', 20),
+            insetPadding: const EdgeInsets.all(14),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: 330,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Marker'),
+                    gap,
+                    colors(false),
+                    gap,
+                    const Text('Number'),
+                    gap,
+                    colors(true),
+                    gap,
+                    select(
+                      ['Regular', 'Bold', 'Italic'],
+                      copy.style,
+                      (v) => copy.style = v,
+                    ),
+                    gap,
+                    select(
+                      ['Circle', 'Square', 'Diamond'],
+                      copy.shape,
+                      (v) => copy.shape = v,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(d),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(d, true),
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok == true)
+      edit(() {
+        for (final stage in p.slides) {
+          stage.find(obj.id)
+            ?..fill = copy.fill
+            ..ink = copy.ink
+            ..shape = copy.shape
+            ..style = copy.style;
+        }
+      });
+  }
+
+  Widget options() {
+    final obj = selected;
+    final controls = <Widget>[];
+    if (obj is Piece && player(obj.kind)) {
+      if (obj.kind != 'Coach') {
+        controls.add(
+          SizedBox(
+            width: 64,
+            child: TextFormField(
+              key: ValueKey(obj.id),
+              initialValue: obj.number,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                prefixText: '# ',
+                contentPadding: EdgeInsets.all(8),
+              ),
+              onChanged: (v) {
+                if (v.isNotEmpty)
+                  edit(() {
+                    for (final st in p.slides) {
+                      st.find(obj.id)?.number = v;
+                    }
+                  });
+              },
+            ),
+          ),
+        );
+      }
+      controls.add(
+        icon(
+          I.circleDot,
+          s.owner == obj.id ? 'Drop ball' : 'Give ball',
+          () => edit(() {
+            s.owner = s.owner == obj.id ? null : obj.id;
+            s.loose = s.owner == null ? grip(obj.pos) : null;
+            s.manualBall = true;
+          }, sync: true),
+          color: s.owner == obj.id ? orange : null,
+        ),
+      );
+      if (obj.kind == 'Defense')
+        controls.add(
+          icon(
+            I.rotateCw,
+            'Rotate defender',
+            () => edit(() => obj.angle = (obj.angle + 30) % 360),
+          ),
+        );
+      controls.add(icon(I.palette, 'Player style', () => appearance(obj)));
+    } else if (actions.contains(tool) || obj is Line) {
+      final l = obj is Line ? obj : s.draft;
+      void toggle(bool direct) => edit(() {
+        straight = direct;
+        if (l != null) l.straight = direct;
+        if (!direct && obj is Line && obj.points.length == 2) {
+          final a = obj.points.first, b = obj.points.last;
+          obj.points.insert(
+            1,
+            clamp(
+              (a + b) / 2 +
+                  Offset.fromDirection(
+                    (b - a).direction + math.pi / 2,
+                    math.min(1, (b - a).distance * .22),
+                  ),
+            ),
+          );
+        }
+      }, sync: true);
+      controls.addAll([
+        icon(
+          I.spline,
+          'Curve',
+          () => toggle(false),
+          color: (l?.straight ?? straight) ? null : context.colors.primary,
+        ),
+        icon(
+          I.moveRight,
+          'Straight',
+          () => toggle(true),
+          color: (l?.straight ?? straight) ? context.colors.primary : null,
+        ),
+      ]);
+      if (obj is Line) {
+        controls.add(
+          icon(
+            I.plus,
+            'Add control point',
+            () => edit(() {
+              obj.straight = false;
+              obj.points.insert(1, (obj.points[0] + obj.points[1]) / 2);
+            }, sync: true),
+          ),
+        );
+        if (obj.points.length > 2)
+          controls.add(
+            icon(
+              I.minus,
+              'Remove control point',
+              () => edit(
+                () => obj.points.removeAt(
+                  handle > 0 && handle < obj.points.length - 1 ? handle : 1,
+                ),
+                sync: true,
+              ),
+            ),
+          );
+      } else {
+        if (l != null)
+          controls.add(
+            icon(
+              I.undo2,
+              'Last point',
+              () => edit(() {
+                l.points.removeLast();
+                if (l.points.isEmpty) s.draft = null;
+              }),
+            ),
+          );
+        if ((l?.points.length ?? 0) >= 2) {
+          controls.add(
+            FilledButton(onPressed: finish, child: const Text('Finish')),
+          );
+        } else {
+          controls.add(
+            quiet(context, l == null ? 'Tap the start' : 'Tap the next point'),
+          );
+        }
+      }
+    } else if (obj == null) {
+      controls.add(
+        quiet(
+          context,
+          tool == 'Select'
+              ? 'Select or drag a player or line'
+              : 'Tap to place ${tool.toLowerCase()}',
+        ),
+      );
+    }
+    if (obj != null)
+      controls.add(
+        icon(I.trash2, 'Delete selection', remove, color: context.colors.error),
+      );
+    if (obj != null || tool != 'Select')
+      controls.add(
+        icon(
+          s.draft == null ? I.check : I.x,
+          s.draft == null ? 'Done' : 'Cancel',
+          () => choose('Select'),
+        ),
+      );
+    return SizedBox(
+      height: 48,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: controls),
+      ),
+    );
+  }
+
+  Widget tools(bool dock) {
+    Widget group(List<String> names, int cols) => GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: cols,
+      mainAxisSpacing: 2,
+      crossAxisSpacing: 2,
+      mainAxisExtent: dock ? 55 : 48,
+      children: [
+        for (final k in names)
+          Material(
+            borderRadius: BorderRadius.circular(9),
+            color: tool == k
+                ? context.colors.primaryContainer
+                : Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(9),
+              onTap: () => choose(k),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  k == 'Select'
+                      ? const Icon(I.mousePointer2, size: 21)
+                      : CustomPaint(
+                          size: const Size(36, 21),
+                          painter: Glyph(k, context.colors.onSurface),
+                        ),
+                  FittedBox(
+                    child: Text(
+                      k,
+                      style: TextStyle(
+                        fontSize: dock ? 13 : 11,
+                        fontWeight: FontWeight.w600,
+                        color: tool == k
+                            ? context.colors.primary
+                            : context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        group([
+          'Select',
+          'Attack',
+          'Defense',
+          'Ball',
+          'Cone',
+          'Coach',
+          'Marker',
+        ], dock ? 2 : 7),
+        Divider(height: dock ? 20 : 5),
+        group(actions, dock ? 2 : 6),
+      ],
+    );
+    return Container(
+      color: context.colors.surfaceContainer,
+      padding: EdgeInsets.all(dock ? 12 : 3),
+      width: dock ? 168 : null,
+      height: dock ? double.infinity : null,
+      child: dock ? SingleChildScrollView(child: body) : body,
+    );
+  }
+
+  Widget canvas() {
+    return Expanded(
+      child: Column(
+        children: [
+          options(),
+          if (s.name.isNotEmpty || s.description.isNotEmpty)
+            InkWell(
+              onTap: () => changeDetails(true),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 58),
+                child: SingleChildScrollView(
+                  child: Text(
+                    [
+                      s.name,
+                      s.description,
+                    ].where((e) => e.isNotEmpty).join('  ·  '),
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (c, box) {
+                final ratio = box.maxWidth / box.maxHeight;
+                final aspect = p.full
+                    ? (ratio > 1 ? 29.4 / 16.4 : 16.4 / 29.4)
+                    : 16.4 / 15.4;
+                return Center(
+                  child: AspectRatio(
+                    aspectRatio: aspect,
+                    child: LayoutBuilder(
+                      builder: (c, b) {
+                        final v = CourtView(b.biggest, p.full);
+                        return MouseRegion(
+                          cursor: tool == 'Select'
+                              ? SystemMouseCursors.basic
+                              : SystemMouseCursors.precise,
+                          child: Listener(
+                            onPointerDown: (e) =>
+                                down(v.local(e.localPosition), v),
+                            onPointerMove: (e) =>
+                                move(v.local(e.localPosition)),
+                            onPointerUp: (_) => endDrag(),
+                            onPointerCancel: (_) => endDrag(),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: CustomPaint(
+                                painter: Board(
+                                  p,
+                                  TransitionPlan(s),
+                                  selection: selected,
+                                  dark: c.dark,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          gap,
+        ],
+      ),
+    );
+  }
+
+  Widget timeline(bool narrow, bool side) {
+    final controls = [
+      FilledButton.icon(
+        onPressed: () => showMovie(context, p, widget.library),
+        icon: const Icon(I.play, size: 16),
+        label: const Text('Play'),
+      ),
+      rates(p.rate, (v) => edit(() => p.rate = v)),
+      if (!side) const Spacer(),
+      if (!narrow) quiet(context, 'Slide ${index + 1} of ${p.slides.length}'),
+      icon(I.stickyNote, 'Slide notes', () => changeDetails(true)),
+      choiceMenu('Slide options', I.ellipsis, {
+        'Transition speed': I.timer,
+        'Duplicate': I.copy,
+        if (index > 0) 'Move earlier': I.arrowLeft,
+        if (index < p.slides.length - 1) 'Move later': I.arrowRight,
+        if (p.slides.length > 1) 'Delete slide': I.trash2,
+      }, slideOp),
+      if (!narrow)
+        OutlinedButton.icon(
+          onPressed: () => slideOp('Add slide'),
+          icon: const Icon(I.plus, size: 17),
+          label: const Text('Add slide'),
+        )
+      else
+        icon(
+          I.plus,
+          'Add slide',
+          () => slideOp('Add slide'),
+          color: context.colors.primary,
+        ),
+    ];
+    final slides = ListView.builder(
+      controller: strip,
+      itemCount: p.slides.length,
+      scrollDirection: side ? Axis.vertical : Axis.horizontal,
+      itemExtent: side ? 74 : 100,
+      itemBuilder: (c, i) {
+        final stage = p.slides[i];
+        return Padding(
+          padding: const EdgeInsets.all(3),
+          child: InkWell(
+            onTap: () => setState(() {
+              index = i;
+              resume();
+            }),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  width: 2,
+                  color: index == i ? c.colors.primary : Colors.transparent,
+                ),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CustomPaint(
+                    painter: Board(
+                      p,
+                      TransitionPlan(stage),
+                      preview: true,
+                      dark: c.dark,
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 2,
+                    left: 2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: navy.withValues(alpha: .77),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        style: const TextStyle(color: white, fontSize: 11),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    return Container(
+      width: side ? 160 : null,
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 5 : 18, vertical: 4),
+      color: context.colors.surfaceContainer,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          side ? Wrap(children: controls) : Row(children: controls),
+          if (side)
+            Expanded(child: slides)
+          else
+            SizedBox(height: narrow ? 56 : 72, child: slides),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final size = MediaQuery.sizeOf(c),
+        side = size.height < 525 && size.width > 590,
+        narrow = side || size.width < 780,
+        dock = side || size.width >= 860;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
+            restore(history, future),
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
+            restore(future, history),
+        const SingleActivator(LogicalKeyboardKey.delete): remove,
+        const SingleActivator(LogicalKeyboardKey.enter): finish,
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            choose('Select'),
+        const SingleActivator(LogicalKeyboardKey.space): () =>
+            showMovie(c, p, widget.library),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Material(
+                  color: c.colors.surfaceContainer,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: narrow ? 2 : 12,
+                      vertical: 5,
+                    ),
+                    child: Row(
+                      children: [
+                        icon(I.arrowLeft, 'Playbook', () => Navigator.pop(c)),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => changeDetails(false),
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: heading(p.name, narrow ? 16 : 20),
+                                ),
+                                gap,
+                                if (!narrow) const Icon(I.pencil, size: 16),
+                              ],
+                            ),
+                          ),
+                        ),
+                        icon(
+                          I.undo2,
+                          'Undo',
+                          history.isEmpty
+                              ? null
+                              : () => restore(history, future),
+                        ),
+                        icon(
+                          I.redo2,
+                          'Redo',
+                          future.isEmpty
+                              ? null
+                              : () => restore(future, history),
+                        ),
+                        TextButton(
+                          onPressed: court,
+                          child: Text(p.full ? 'Full' : 'Half'),
+                        ),
+                        icon(
+                          I.download,
+                          'Export',
+                          () => exportPlay(c, widget.library, p),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(),
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (dock) tools(true),
+                      if (dock) gap,
+                      canvas(),
+                      if (dock) gap,
+                      if (side) timeline(true, true),
+                    ],
+                  ),
+                ),
+                if (!dock) tools(false),
+                if (!side) ...[const Divider(), timeline(narrow, false)],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void showMovie(BuildContext c, Play p, Library lib) =>
+    Navigator.push(c, MaterialPageRoute(builder: (_) => Playback(p, lib)));
+
+class Playback extends StatefulWidget {
+  final Play play;
+  final Library library;
+  const Playback(this.play, this.library, {super.key});
+  @override
+  State<Playback> createState() => _Playback();
+}
+
+class _Playback extends State<Playback>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final Movie movie = Movie(widget.play);
+  late final AnimationController clock = AnimationController(vsync: this);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    start();
+  }
+
+  void start() {
+    clock.duration = Duration(
+      microseconds: (movie.total * 1000 / widget.play.rate).round(),
+    );
+    if (clock.isCompleted) clock.reset();
+    clock.forward();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      clock.stop();
+      setState(() {});
+    }
+  }
+
+  void toggle() => setState(() {
+    if (clock.isAnimating) {
+      clock.stop();
+    } else {
+      start();
+    }
+  });
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.play;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): toggle,
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.pop(context),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          body: SafeArea(
+            child: AnimatedBuilder(
+              animation: clock,
+              builder: (c, _) {
+                final (i, t) = movie.sample(movie.total * clock.value);
+                final s = p.slides[i];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: heading(p.name, 20)),
+                          icon(I.x, 'Close', () => Navigator.pop(c)),
+                        ],
+                      ),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (_, box) => Center(
+                            child: AspectRatio(
+                              aspectRatio: p.full
+                                  ? (box.maxWidth > box.maxHeight
+                                        ? 29.4 / 16.4
+                                        : 16.4 / 29.4)
+                                  : 16.4 / 15.4,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: CustomPaint(
+                                  painter: Board(
+                                    p,
+                                    movie.plans[i],
+                                    playing: true,
+                                    time: t,
+                                    dark: c.dark,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (s.name.isNotEmpty || s.description.isNotEmpty)
+                        Text(
+                          [
+                            s.name,
+                            s.description,
+                          ].where((v) => v.isNotEmpty).join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      Row(
+                        children: [
+                          icon(I.skipBack, 'Restart', () {
+                            clock.reset();
+                            start();
+                          }),
+                          icon(
+                            clock.isAnimating ? I.pause : I.play,
+                            clock.isAnimating ? 'Pause' : 'Play',
+                            toggle,
+                            color: c.colors.primary,
+                          ),
+                          Text('${i + 1}/${p.slides.length}'),
+                          Expanded(
+                            child: Slider(
+                              value: clock.value,
+                              onChanged: (v) => clock.value = v,
+                            ),
+                          ),
+                          rates(p.rate, (v) {
+                            final running = clock.isAnimating;
+                            p.rate = v;
+                            widget.library.save(p);
+                            setState(() {
+                              if (running) start();
+                            });
+                          }),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

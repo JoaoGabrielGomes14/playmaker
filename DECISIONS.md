@@ -15,3 +15,4 @@
 - Keep the six original plays as versioned data only. Decode into typed Dart objects, precompute route lengths and evaluate all tracks against a single timestamp. Validate JSON imports before saving.
 - [Xiaomi Redmi Note 12 Pro+ 5G](https://www.mi.com/uk/product/redmi-note-12-pro-plus-5g/specs/) is the phone target. Test 1080 × 2400 on Android with an assumed 440 dpi and an additional narrow logical width. Emulation cannot validate the physical 120 Hz display or GPU.
 - Save each play with a synchronous flushed temporary file and atomic rename on completed edits. Keep the older Android signing identity in a local PKCS12 keystore for updates.
+- The emulator crashed under software and SwiftShader rendering. Use -gpu host -feature -Vulkan with KVM. Widget tests must load bundled fonts, since Ahem distorts layout. Fixed the remaining 320 px toolbar overflow.
