@@ -22,3 +22,7 @@
 - Dragging and playback repaint only the pieces layer. The floor has its own cached layer and thumbnails refresh when a drag ends.
 - path_provider_android stays at 2.2.23 because 2.3 adds a Java library to desktop builds.
 - To test file dialogs, keep the DBUS_SESSION_BUS_ADDRESS set by dbus-run-session. Unsetting it reaches the user's real desktop.
+- Attackers and defenders share one arm drawing and one turning handle. Plays without arm settings (version 2.0) get both arms on. A new play copies the app's defaults, so later changes to the defaults never reach it.
+- The wooden floor (assets/wood.jpg) was generated from noise for this app, so it is our own work with no outside source or license. It is drawn at real size, 11 cm strips running along the court.
+- A chosen picture is stored once as a JPEG of at most 2048 px and plays refer to it by name. Shared files embed it, once per file. It covers the court without stretching, and its long side follows a full court. It is pulled towards its average color, and lines take white or dark ink from its brightness, with a rim around actions. Such a floor looks the same in light and dark themes.
+- Pictures are re-encoded with the image package (MIT, pure Dart), because Flutter itself only writes PNG.

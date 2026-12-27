@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui';
+import 'package:playmaker/floors.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +9,24 @@ import 'package:playmaker/storage.dart';
 import 'package:playmaker/court.dart';
 import 'package:flutter/widgets.dart';
 
+// A small picture, twice as wide as tall.
+Future<Uint8List> sample(int w, int h) async {
+  final r = PictureRecorder();
+  Canvas(r)
+    ..drawColor(const Color(0xff204060), BlendMode.src)
+    ..drawCircle(
+      const Offset(20, 20),
+      9,
+      Paint()..color = const Color(0xffff0000),
+    );
+  final image = await r.endRecording().toImage(w, h);
+  return (await image.toByteData(
+    format: ImageByteFormat.png,
+  ))!.buffer.asUint8List();
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final seed = File('assets/plays.json').readAsStringSync();
   test('draft recovery, import copy, edit and permanent deletion', () {
     final dir = Directory.systemTemp.createTempSync();
@@ -144,5 +164,56 @@ void main() {
     expect(Play.parse(old).look.arms('Defense'), isTrue);
     File('${dir.path}/defaults').writeAsStringSync('{broken');
     expect((Library(dir)..read('[]')).look.attackArms, isTrue);
+  });
+
+  test('a floor picture travels with its play', () async {
+    final a = Directory.systemTemp.createTempSync(),
+        b = Directory.systemTemp.createTempSync();
+    addTearDown(() => a.deleteSync(recursive: true));
+    addTearDown(() => b.deleteSync(recursive: true));
+    final here = Library(a)..read('[]');
+    final name = await Floors.all.add(await sample(3000, 1500), uid());
+    final play = Play('Picture', look: Look(floor: name, attackArms: false));
+    final wood = Play('Wood', look: Look(floor: Floors.wood));
+    final twin = Play('Same picture', look: Look(floor: name));
+    [twin, wood, play].forEach(here.add);
+    final jpeg = Floors.all.bytes(name)!;
+    // Kept in shape, only smaller.
+    final image = await decodeImageFromList(jpeg);
+    expect((image.width, image.height), (2048, 1024));
+    final text = Library.bundle([play, wood, twin]);
+    expect('"picture"'.allMatches(text).length, 1);
+    expect(jsonEncode(play), isNot(contains('"picture"')));
+
+    final there = Library(b)..read('[]');
+    expect(Floors.all.bytes(name), isNull);
+    final got = Play.decodeAll(text);
+    got.reversed.forEach(there.receive);
+    expect(Floors.all.bytes(name), jpeg);
+    final again = Library(b)..read('[]');
+    final copy = again.twin(play)!;
+    expect(copy.look.floor, name);
+    expect(copy.look.attackArms, isFalse);
+    expect(again.twin(wood)!.look.floor, Floors.wood);
+    expect(File('${b.path}/floors/$name.jpg').existsSync(), isTrue);
+    final ground = await Floors.all.load(name);
+    expect(ground!.average.b, greaterThan(ground.average.r));
+
+    // The picture goes once nothing uses it, but never while a file is unreadable.
+    again.delete(copy);
+    again.delete(again.twin(twin)!);
+    File('${b.path}/broken.json').writeAsStringSync('{');
+    Library(b).read('[]');
+    expect(File('${b.path}/floors/$name.jpg').existsSync(), isTrue);
+    File('${b.path}/broken.json').deleteSync();
+    Library(b).read('[]');
+    expect(File('${b.path}/floors/$name.jpg').existsSync(), isFalse);
+    // A play whose picture is missing still opens on its plain color.
+    expect(await Floors.all.load('gone'), isNull);
+    // A name cannot leave the folder.
+    expect(
+      () => Floors.all.store('../x', jpeg),
+      throwsA(isA<FormatException>()),
+    );
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
+import 'floors.dart';
 import 'model.dart';
 
 const surfaces = [
@@ -50,16 +51,66 @@ Paint stroke(Color color, double w) => Paint()
   ..strokeCap = StrokeCap.round
   ..strokeJoin = StrokeJoin.round;
 Paint fill(Color color) => Paint()..color = color;
-void floor(Canvas c, int tone, bool full, bool dark) {
-  final colors = surfaces[tone];
+
+/// Lays a picture over the court without stretching it. The wood keeps its real
+/// size, so half a court shows half the boards. A picture covers the shown
+/// court, turned so its long side follows the long side of a full court.
+void lay(Canvas c, Ground g, String name, bool full) {
+  final area = Rect.fromLTWH(-.7, -.7, 16.4, full ? 29.4 : 15.4);
+  final image = g.image, size = Size(image.width * 1.0, image.height * 1.0);
+  c.save();
+  c.clipRect(area.inflate(30));
+  final pen = Paint()..filterQuality = FilterQuality.medium;
+  if (name == Floors.wood) {
+    c.drawImageRect(
+      image,
+      zero & size,
+      const Rect.fromLTWH(-.7, -.7, 16.4, 29.4),
+      pen,
+    );
+  } else {
+    c.translate(area.center.dx, area.center.dy);
+    final turned = full && size.aspectRatio > 1;
+    if (turned) c.rotate(math.pi / 2);
+    final target = turned ? area.size.flipped : area.size;
+    final k = math.max(target.width / size.width, target.height / size.height);
+    c.drawImageRect(
+      image,
+      zero & size,
+      Rect.fromCenter(
+        center: zero,
+        width: size.width * k,
+        height: size.height * k,
+      ),
+      pen,
+    );
+  }
+  c.restore();
+  // Pull busy pictures towards their own average, so the diagram stands out.
+  c.drawPaint(
+    fill(g.average.withValues(alpha: name == Floors.wood ? .18 : .38)),
+  );
+}
+
+void floor(Canvas c, Look look, bool full, bool dark) {
+  final colors = surfaces[look.tone], ground = Floors.all[look.floor];
   Color shade(int n) => dark
       ? Color.alphaBlend(
           Color(colors[n]).withValues(alpha: [.19, .32, .88][n]),
           const Color(0xff0d1914),
         )
       : Color(colors[n]);
-  c.drawPaint(fill(shade(0)));
-  final pen = stroke(shade(2), .05)..strokeCap = StrokeCap.butt;
+  c.drawPaint(fill(ground?.average ?? shade(0)));
+  if (ground != null) lay(c, ground, look.floor, full);
+  final tape = ground == null
+      ? shade(2)
+      : ground.pale
+      ? navy.withValues(alpha: .6)
+      : white.withValues(alpha: ground.deep ? .7 : .92);
+  final paint = ground == null
+      ? shade(1)
+      : (ground.deep ? white : navy).withValues(alpha: .16);
+  final pen = stroke(tape, .05)..strokeCap = StrokeCap.butt;
   void line(double x, double y, double x2, double y2) =>
       c.drawLine(Offset(x, y), Offset(x2, y2), pen);
   void arc(double y, double r, bool top) => c.drawArc(
@@ -74,7 +125,7 @@ void floor(Canvas c, int tone, bool full, bool dark) {
     line(-.025, -.05, -.025, 14);
     line(15.025, -.05, 15.025, 14);
     const key = Rect.fromLTRB(5.075, 0, 9.925, 5.775);
-    c.drawRect(key, fill(shade(1)));
+    c.drawRect(key, fill(paint));
     c.drawRect(key, pen);
     line(.925, 0, .925, 2.988);
     line(14.075, 0, 14.075, 2.988);
@@ -99,7 +150,10 @@ void floor(Canvas c, int tone, bool full, bool dark) {
     line(10.025, 2.625, 10.025, 3.025);
     line(-.2, 8.3, 0, 8.3);
     line(15, 8.3, 15.2, 8.3);
-    final board = stroke(dark ? white : navy, .085);
+    final board = stroke(
+      ground == null ? (dark ? white : navy) : (ground.pale ? navy : white),
+      .085,
+    );
     c.drawLine(const Offset(6.6, 1.175), const Offset(8.4, 1.175), board);
     c.drawLine(const Offset(7.5, 1.2), const Offset(7.5, 1.35), board);
     c.drawCircle(
@@ -146,11 +200,17 @@ void drawAction(
   Track r,
   Color color, {
   double trim = 0,
+  double weight = 0,
+  Color? halo,
 }) {
   if (r.length < .01) return;
   final end = math.max(.02, r.length - trim);
   Offset at(double s) => r.at(s / r.length);
-  final pen = stroke(color, .092);
+  // On a picture, a soft rim keeps the line clear of whatever lies below.
+  if (halo != null) {
+    drawAction(c, kind, r, halo.withValues(alpha: .5), trim: trim, weight: .13);
+  }
+  final pen = stroke(color, .092 + weight);
   if (kind == 'Pass' || kind == 'Shot') {
     for (double s = 0; s < end; s += .26) {
       c.drawLine(at(s), at(math.min(end, s + .07)), pen);
@@ -182,12 +242,12 @@ void drawAction(
   c.save();
   c.translate(b.dx, b.dy);
   c.rotate((b - at(end - .09)).direction);
-  pen.strokeWidth = .125;
+  pen.strokeWidth = .125 + weight;
   if (kind == 'Screen') {
     c.drawLine(
       const Offset(0, -.4),
       const Offset(0, .4),
-      pen..strokeWidth = .18,
+      pen..strokeWidth = .18 + weight,
     );
   } else if (kind == 'Handoff') {
     for (final x in [-.24, .24]) {
@@ -314,19 +374,22 @@ Offset facing(Piece p, [double reach = 1.2]) {
 
 // The floor only changes with the play's look, so it keeps its own layer.
 class Floor extends CustomPainter {
-  final int tone;
+  final Look look;
   final bool full, preview, dark;
-  Floor(this.tone, this.full, this.preview, this.dark);
+  Floor(Look look, this.full, this.preview, this.dark)
+    : look = look.copy(),
+      super(repaint: Floors.all);
   @override
   void paint(Canvas c, Size size) {
     c.clipRect(zero & size);
     CourtView(size, full, preview: preview).apply(c);
-    floor(c, tone, full, dark);
+    floor(c, look, full, dark);
   }
 
   @override
   bool shouldRepaint(Floor old) =>
-      old.tone != tone ||
+      old.look.tone != look.tone ||
+      old.look.floor != look.floor ||
       old.full != full ||
       old.preview != preview ||
       old.dark != dark;
@@ -337,7 +400,7 @@ Widget diagram(Board b) => Stack(
   children: [
     RepaintBoundary(
       child: CustomPaint(
-        painter: Floor(b.play.tone, b.play.full, b.preview, b.dark),
+        painter: Floor(b.play.look, b.play.full, b.preview, b.dark),
       ),
     ),
     RepaintBoundary(child: CustomPaint(painter: b)),
@@ -361,8 +424,8 @@ class Board extends CustomPainter {
     this.playing = false,
     this.selection,
     this.live,
-    super.repaint,
-  });
+    Listenable? repaint,
+  }) : super(repaint: Listenable.merge([repaint, Floors.all]));
   @override
   void paint(Canvas c, Size size) {
     final (plan, time) = live?.call() ?? (this.plan, this.time);
@@ -370,6 +433,10 @@ class Board extends CustomPainter {
     c.save();
     c.clipRect(zero & size);
     v.apply(c);
+    // On a picture the ink follows the floor, elsewhere it follows the theme.
+    final ground = Floors.all[play.look.floor];
+    final bright = ground == null ? dark : ground.deep;
+    final rim = ground == null ? null : (bright ? navy : white);
     if (!playing) {
       for (final l in s.lines) {
         drawAction(
@@ -378,9 +445,10 @@ class Board extends CustomPainter {
           plan.paths[l]!,
           selection == l
               ? blue
-              : dark
+              : bright
               ? white
               : navy,
+          halo: rim,
           trim: l.kind == 'Shot'
               ? 0.33
               : clearance(plan.paths[l]!, s.find(l.to)?.pos),
@@ -412,7 +480,7 @@ class Board extends CustomPainter {
       final l = s.draft ?? (selection is Line ? selection as Line : null);
       if (l != null) {
         final r = plan.paths[l] ?? Track.line(l.points, l.straight);
-        if (l == s.draft) drawAction(c, l.kind, r, blue);
+        if (l == s.draft) drawAction(c, l.kind, r, blue, halo: rim);
         for (int i = 0; i < l.points.length; i++) {
           if (l.straight && i != 0 && i != l.points.length - 1) continue;
           final p = i == 0

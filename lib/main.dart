@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'model.dart';
 import 'court.dart';
+import 'floors.dart';
 import 'storage.dart';
 part 'editor.dart';
 
@@ -417,57 +418,181 @@ Widget label(String text) =>
     Text(text, style: const TextStyle(fontWeight: FontWeight.w600));
 
 /// The look of one play, or of every play still to come.
-Widget looks(BuildContext c, Look look, VoidCallback changed) => Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    label('Court color'),
-    gap,
-    Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (int i = 0; i < surfaces.length; i++)
-          InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () {
-              look.tone = i;
-              changed();
-            },
-            child: CircleAvatar(
-              radius: 19,
-              backgroundColor: Color(surfaces[i][0]),
-              child: look.tone == i
-                  ? const Icon(I.check, size: 18, color: pine)
-                  : null,
+class Looks extends StatefulWidget {
+  final Look look;
+  final Library library;
+  const Looks(this.look, this.library, {super.key});
+  @override
+  State<Looks> createState() => _Looks();
+}
+
+class _Looks extends State<Looks> {
+  Look get look => widget.look;
+  // A picture stays on offer after another floor is tried.
+  late String own = look.floor == Floors.wood ? '' : look.floor;
+  bool busy = false;
+  Future<void> pick() async {
+    setState(() => busy = true);
+    try {
+      final name = await widget.library.picture();
+      if (name != null) own = look.floor = name;
+    } catch (_) {
+      if (mounted) context.message('This picture could not be opened.');
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final sample = look.copy();
+    Widget choice(String name, String floor, VoidCallback? tap) {
+      final on = look.floor == floor && tap != null;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: tap,
+          child: SizedBox(
+            width: 92,
+            child: Column(
+              children: [
+                Container(
+                  height: 60,
+                  clipBehavior: Clip.antiAlias,
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      width: on ? 2.5 : 1,
+                      color: on ? c.colors.primary : c.colors.outlineVariant,
+                    ),
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    color: c.colors.surfaceContainerHigh,
+                  ),
+                  child: floor == own && own.isEmpty && name == 'Your picture'
+                      ? Center(
+                          child: Icon(
+                            busy ? I.hourglass : I.imagePlus,
+                            size: 20,
+                            color: c.colors.onSurfaceVariant,
+                          ),
+                        )
+                      : SizedBox.expand(
+                          child: CustomPaint(
+                            painter: Floor(
+                              sample.copy()..floor = floor,
+                              false,
+                              true,
+                              c.dark,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  name,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                    color: on ? c.colors.primary : c.colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-      ],
-    ),
-    const SizedBox(height: 16),
-    label('Arms'),
-    for (final (name, on, set) in [
-      ('Attackers', look.attackArms, (bool v) => look.attackArms = v),
-      ('Defenders', look.defenseArms, (bool v) => look.defenseArms = v),
-    ])
-      MergeSemantics(
-        child: Row(
+        ),
+      );
+    }
+
+    void changed() => setState(() {});
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        label('Floor'),
+        gap,
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            Expanded(child: Text(name)),
-            Switch(
-              value: on,
-              onChanged: (v) {
-                set(v);
-                changed();
-              },
+            choice('Plain color', '', () => setState(() => look.floor = '')),
+            choice(
+              'Wood',
+              Floors.wood,
+              () => setState(() => look.floor = Floors.wood),
+            ),
+            choice(
+              'Your picture',
+              own,
+              busy
+                  ? null
+                  : own.isEmpty || look.floor == own
+                  ? pick
+                  : () => setState(() => look.floor = own),
             ),
           ],
         ),
-      ),
-  ],
-);
+        if (own.isNotEmpty && look.floor == own)
+          TextButton.icon(
+            onPressed: busy ? null : pick,
+            icon: const Icon(I.imagePlus, size: 16),
+            label: const Text('Choose another picture'),
+          ),
+        if (look.floor.isEmpty) ...[
+          const SizedBox(height: 16),
+          label('Court color'),
+          gap,
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (int i = 0; i < surfaces.length; i++)
+                InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    look.tone = i;
+                    changed();
+                  },
+                  child: CircleAvatar(
+                    radius: 19,
+                    backgroundColor: Color(surfaces[i][0]),
+                    child: look.tone == i
+                        ? const Icon(I.check, size: 18, color: pine)
+                        : null,
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 16),
+        label('Arms'),
+        for (final (name, on, set) in [
+          ('Attackers', look.attackArms, (bool v) => look.attackArms = v),
+          ('Defenders', look.defenseArms, (bool v) => look.defenseArms = v),
+        ])
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(child: Text(name)),
+                Switch(
+                  value: on,
+                  onChanged: (v) {
+                    set(v);
+                    changed();
+                  },
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
 
-Future<Look?> defaults(BuildContext c, Look current) {
-  final look = current.copy();
+Future<Look?> defaults(BuildContext c, Library library) {
+  final look = library.look.copy();
   return showDialog<Look>(
     context: c,
     builder: (d) => StatefulBuilder(
@@ -485,7 +610,7 @@ Future<Look?> defaults(BuildContext c, Look current) {
                   style: TextStyle(color: c.colors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
-                looks(c, look, () => update(() {})),
+                Looks(look, library),
               ],
             ),
           ),
@@ -509,11 +634,11 @@ Future<({String name, String notes, Look look})?> details(
   BuildContext c, {
   Play? play,
   Stage? stage,
-  Look? fresh,
+  Library? library,
 }) {
   String name = stage?.name ?? play?.name ?? '',
       notes = stage?.description ?? play?.description ?? '';
-  final look = (play?.look ?? fresh ?? Look()).copy();
+  final look = (play?.look ?? library?.look ?? Look()).copy();
   return showDialog<({String name, String notes, Look look})>(
     context: c,
     builder: (d) => StatefulBuilder(
@@ -586,7 +711,7 @@ Future<({String name, String notes, Look look})?> details(
                   ),
                   if (stage == null) ...[
                     const SizedBox(height: 16),
-                    looks(c, look, () => update(() {})),
+                    Looks(look, library!),
                   ],
                 ],
               ),
@@ -831,7 +956,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> create() async {
-    final data = await details(context, fresh: lib.look);
+    final data = await details(context, library: lib);
     if (data == null || !mounted) return;
     final p = Play(data.name, description: data.notes, look: data.look);
     try {
@@ -857,14 +982,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> option(Play p, String value) async {
     switch (value) {
       case 'Edit play':
-        final r = await details(context, play: p);
+        final r = await details(context, play: p, library: lib);
         if (r == null) return;
         p.name = r.name;
         p.description = r.notes;
         p.look = r.look;
         store(p);
       case 'Duplicate':
-        final copy = Play.decode(jsonEncode(p))..name = '${p.name} copy';
+        final copy = Play.parse(p.toJson())..name = '${p.name} copy';
         lib.add(copy);
         setState(() {});
       case 'Delete':
@@ -884,7 +1009,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> prefer() async {
-    final look = await defaults(context, lib.look);
+    final look = await defaults(context, lib);
     if (look == null || !mounted) return;
     try {
       lib.prefer(look);

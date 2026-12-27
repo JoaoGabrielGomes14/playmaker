@@ -364,16 +364,19 @@ void main() {
 
     await tap(find.text('Options'));
     await tap(find.text('Defaults for new plays'));
+    await tap(find.text('Wood'));
     await tap(find.byType(Switch).first);
     await tap(find.text('Save'));
     expect(lib.look.attackArms, isFalse);
     expect(lib.plays.every((p) => p.look.attackArms), isTrue);
+    expect(lib.plays.every((p) => p.look.floor.isEmpty), isTrue);
     await tap(find.text('New play'));
     await t.enterText(find.byType(TextFormField).first, 'Armless');
     await t.pump();
     await tap(find.text('Create play'));
     final p = lib.plays.first;
     expect(p.look.attackArms, isFalse);
+    expect(p.look.floor, 'wood');
     expect(p.look.defenseArms, isTrue);
     await tap(find.byTooltip('Playbook'));
     await tap(find.text('Horns Flare'));

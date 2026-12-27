@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'floors.dart';
 import 'model.dart';
 
 const extension = 'playmaker';
@@ -16,7 +17,9 @@ class Library {
   Look look = Look();
   // Files that could not be read. They stay on disk and never hide the rest.
   int damaged = 0;
-  Library(this.directory);
+  Library(this.directory) {
+    Floors.all.directory = Directory('${directory.path}/floors');
+  }
   static Future<Library> open() async {
     final folder = await getApplicationSupportDirectory();
     final lib = Library(Directory('${folder.path}/plays'));
@@ -48,6 +51,9 @@ class Library {
       look = Look();
     }
     load();
+    // An unreadable play may still own a picture.
+    if (damaged == 0)
+      Floors.all.prune({look.floor, for (final p in plays) p.look.floor});
   }
 
   void prefer(Look value) {
@@ -90,6 +96,9 @@ class Library {
   Play? twin(Play p) => plays.where((o) => o.id == p.id).firstOrNull;
   // A play keeps its identity between devices, so a newer copy can update it.
   void receive(Play p, {bool replace = false}) {
+    final picture = p.picture;
+    p.picture = null;
+    if (picture != null) Floors.all.store(p.look.floor, picture);
     final old = twin(p);
     if (old != null && !replace ||
         !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(p.id)) {
@@ -107,6 +116,32 @@ class Library {
     plays.remove(p);
   }
 
+  /// Asks for a picture from this device and keeps it as a floor.
+  Future<String?> picture() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (result == null) return null;
+    final f = result.files.single;
+    return Floors.all.add(f.bytes ?? await File(f.path!).readAsBytes(), uid());
+  }
+
+  /// What another device needs to show these plays the same way.
+  static String bundle(List<Play> list) {
+    final sent = <String>{};
+    final data = [
+      for (final p in list)
+        {
+          ...p.toJson(),
+          if (sent.add(p.look.floor))
+            if (Floors.all.bytes(p.look.floor) case final bytes?)
+              'picture': base64Encode(bytes),
+        },
+    ];
+    return jsonEncode(data.length == 1 ? data.single : data);
+  }
+
   Future<String?> pick() async {
     final result = await FilePicker.platform.pickFiles(withData: true);
     if (result == null) return null;
@@ -122,7 +157,7 @@ class Library {
         .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
         .trim();
     final name = '${clean.isEmpty ? 'Play' : clean}.$extension';
-    final text = jsonEncode(list.length == 1 ? list.single : list);
+    final text = bundle(list);
     if (Platform.isAndroid) {
       await files.invokeMethod('share', {'name': name, 'text': text});
       return null;

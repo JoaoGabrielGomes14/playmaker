@@ -13,6 +13,7 @@ dependencies:
   path_provider_android: 2.2.23
   file_picker: ^10.3.10
   lucide_icons_flutter: ^3.1.9
+  image: ^4.15.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

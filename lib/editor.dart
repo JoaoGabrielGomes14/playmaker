@@ -444,6 +444,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       context,
       play: slide ? null : p,
       stage: slide ? s : null,
+      library: widget.library,
     );
     if (data == null || !mounted) return;
     edit(() {

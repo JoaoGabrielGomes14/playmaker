@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
 typedef Json = Map<String, dynamic>;
@@ -144,7 +145,14 @@ class Stage {
 class Look {
   bool attackArms, defenseArms;
   int tone;
-  Look({this.attackArms = true, this.defenseArms = true, this.tone = 0});
+  // Empty for the plain court color, 'wood', or the name of a stored picture.
+  String floor;
+  Look({
+    this.attackArms = true,
+    this.defenseArms = true,
+    this.tone = 0,
+    this.floor = '',
+  });
   factory Look.parse(Json j) {
     final tone = j['tone'] ?? 0;
     if (tone is! int || tone < 0 || tone >= 6)
@@ -153,6 +161,7 @@ class Look {
       attackArms: j['attackArms'] != false,
       defenseArms: j['defenseArms'] != false,
       tone: tone,
+      floor: j['floor'] is String ? j['floor'] : '',
     );
   }
   Look copy() => Look.parse(toJson());
@@ -160,6 +169,7 @@ class Look {
       kind == 'Attack' && attackArms || kind == 'Defense' && defenseArms;
   Json toJson() => {
     'tone': tone,
+    'floor': floor,
     'attackArms': attackArms,
     'defenseArms': defenseArms,
   };
@@ -173,6 +183,8 @@ class Play {
   bool full = false, star = false;
   double rate = 1;
   List<Stage> slides = [Stage()];
+  // The picture of a custom floor, only while a shared file is read.
+  Uint8List? picture;
   Play(this.name, {this.description = '', Look? look}) : look = look ?? Look();
   factory Play.parse(Json j) {
     if (j['version'] != 1)
@@ -182,6 +194,7 @@ class Play {
       description: j['description'] ?? '',
       look: Look.parse(j),
     );
+    if (j['picture'] is String) p.picture = base64Decode(j['picture']);
     p.id = j['id'] ?? uid();
     p.full = j['full'] == true;
     p.star = j['star'] == true;
