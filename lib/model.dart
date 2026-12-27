@@ -396,6 +396,21 @@ class TransitionPlan {
     for (final l in stage.lines) {
       paths.putIfAbsent(l, () => Track.line(l.points, l.straight));
     }
+    // A screen has no target id. Square up to the nearest defender at
+    // arrival, keeping the drawn angle when nobody is within screening range.
+    for (final l in stage.lines.where((l) => l.kind == 'Screen')) {
+      final id = l.from, track = tracks[id];
+      if (id == null || track == null || track.samples.last != l.points.last)
+        continue;
+      var nearest = 1.65;
+      for (final p in stage.items) {
+        if (p.kind != 'Defense' || p.id == id) continue;
+        final d = tracks[p.id]!.samples.last - track.samples.last;
+        if (d.distance < .02 || d.distance >= nearest) continue;
+        nearest = d.distance;
+        _looks[id] = [(track.length > .05 ? .8 : 0.0, 1, bearingOf(d))];
+      }
+    }
     final sends = stage.lines.where((l) => flight(l.kind)).toList();
     initial = stage.owner;
     if (initial == null && stage.loose == null)
@@ -549,7 +564,7 @@ class TransitionPlan {
       }
       for (final (from, to, way) in looks) {
         // Runners keep running forwards until the pass that opens a slide.
-        if (t >= from && t <= to && (!goes || from >= .86)) goal = way;
+        if (t >= from && t <= to && (!goes || from >= .8)) goal = way;
       }
       now += wrap(goal - now) * ease;
       out.add(now);

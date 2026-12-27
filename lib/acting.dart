@@ -405,7 +405,9 @@ class Actor {
       }
       if (screening) paint(screen, a, b, 1);
       if (slides[i].lines.any((l) => l.kind == 'Screen' && l.from == id)) {
-        paint(screen, a + (b - a) * (moves ? .86 : .15), b, 1);
+        final stop = moves ? b : a + .2;
+        paint(screen, max(a, stop - .16), b, 1);
+        paint(running, max(a, stop - .1), b, 0);
         screening = true;
       }
     }
@@ -438,7 +440,7 @@ class Actor {
     _running = _soften(running, 9);
     _speed = _soften(speed, 14);
     _guard = _soften(guard, 12);
-    _screen = _soften(screen, 12);
+    _screen = _soften(screen, 8);
   }
 
   static Float32List _soften(Float32List from, int reach) {
@@ -462,7 +464,7 @@ class Actor {
   // Where a foot belongs while standing.
   _Print _stand(int side, double t) {
     final p = place(t), yaw = bearing(t), s = side == 0 ? -1.0 : 1.0;
-    final wide = .13 + .15 * max(_read(_guard, t), .8 * _read(_screen, t));
+    final wide = .13 + .17 * max(_read(_guard, t), _read(_screen, t));
     final fore = -.05 * s * _read(_guard, t);
     return _Print(
       t,
@@ -520,6 +522,10 @@ class Actor {
             ? steps[0]
             : steps[k - 1] + gaps[k - 1] * (steps[k] - steps[k - 1]);
         _prints[side].last.off = max(_prints[side].last.on, lift);
+        if (k + 1 == last && _read(_screen, t) > .5) {
+          _prints[side].add(_stand(side, t));
+          continue;
+        }
         final p = place(t);
         final d = place(min(t + .02, steps[last])) - place(t - .02);
         final yaw = d.distance < 1e-6 ? bearing(t) : bearingOf(d);
@@ -537,7 +543,7 @@ class Actor {
       // The trailing foot closes up once the body has stopped.
       final side = (last + 1 + next) & 1;
       final step = steps[last] - steps[last - 1];
-      now = min(to, steps[last] + .2);
+      now = min(to, steps[last] + (_read(_screen, steps[last]) > .5 ? 0 : .2));
       _prints[side].last.off = max(
         _prints[side].last.on,
         steps[last - 1] + gaps.last * step,
@@ -671,14 +677,14 @@ class Actor {
     p.lean =
         min(.26, .045 * v) * run +
         .3 * guard +
-        .1 * screen +
+        .19 * screen +
         .1 * dribble +
         .05 * reach * (1 - run);
     final crouch =
         .02 +
         .05 * run +
         .17 * guard +
-        .07 * screen +
+        .15 * screen +
         .05 * dribble +
         .04 * reach +
         _dip(t);
@@ -746,9 +752,9 @@ class Actor {
       hand = _blend(
         hand,
         p.neck +
-            across * (.09 * s) +
-            ahead * (.27 + .05 * side) +
-            Vector3(0, -.3 - .05 * side, 0),
+            across * (.034 * s) +
+            ahead * (.236 + .025 * side) +
+            Vector3(0, -.39 - .046 * side, 0),
         screen,
       );
       if (ball != null && reach > 0) {
@@ -778,7 +784,7 @@ class Actor {
           hand,
           _upperArm,
           _foreArm,
-          across * (.55 * s) - ahead * .8 - Vector3(0, .7, 0),
+          across * ((.55 - .5 * screen) * s) - ahead * .8 - Vector3(0, .7, 0),
         ),
       );
       p.hand.add(hand);

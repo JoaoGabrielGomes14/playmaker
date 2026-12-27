@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show Listenable;
+import 'package:flutter/foundation.dart' show ChangeNotifier, Listenable;
 import 'package:flutter/painting.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
@@ -358,13 +358,25 @@ class Arena {
     // A film needs every frame, a screen may skip one when the GPU is behind.
     arena._scene.maxGpuFramesInFlight = film ? 0 : 2;
     await arena._build();
+    if (!film)
+      arena._scene.repaintRequested.listenable.addListener(arena._wake);
     return arena;
   }
 
   /// Asks for another paint after a skipped frame.
-  Listenable get wake => _scene.repaintRequested.listenable;
+  final _redraw = ChangeNotifier();
+  Listenable get wake => _redraw;
+  bool _painting = false;
+  void _wake() {
+    // Node mutations during this paint are already visible in this frame.
+    if (!_painting) _redraw.notifyListeners();
+  }
 
-  void dispose() => _scene.dispose();
+  void dispose() {
+    _scene.repaintRequested.listenable.removeListener(_wake);
+    _redraw.dispose();
+    _scene.dispose();
+  }
 
   Future<void> _build() async {
     _scene.toneMapping = ToneMappingMode.linear;
@@ -892,21 +904,27 @@ class Arena {
     double seconds,
     (double, double) angles, {
     double? pixelRatio,
+    PerspectiveCamera? lens,
   }) {
     c.drawRect(Offset.zero & size, fill(backdrop));
     if (size.isEmpty) return;
-    _pose(seconds);
-    final (turn, tilt) = angles;
-    // From right behind a hoop, only its frame, rim and net stay in the way.
-    for (final (node, end) in _stands) {
-      node.visible = -math.cos(turn) * end < .93;
+    _painting = true;
+    try {
+      _pose(seconds);
+      final (turn, tilt) = angles;
+      // From right behind a hoop, only its frame, rim and net stay in the way.
+      for (final (node, end) in _stands) {
+        node.visible = -math.cos(turn) * end < .93;
+      }
+      _scene.render(
+        lens ?? camera(angles, size.aspectRatio),
+        c,
+        viewport: Offset.zero & size,
+        pixelRatio: pixelRatio,
+      );
+    } finally {
+      _painting = false;
     }
-    _scene.render(
-      camera(angles, size.aspectRatio),
-      c,
-      viewport: Offset.zero & size,
-      pixelRatio: pixelRatio,
-    );
   }
 }
 

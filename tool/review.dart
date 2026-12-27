@@ -1,0 +1,117 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
+import 'package:vector_math/vector_math.dart' show Vector3;
+import 'package:playmaker/arena.dart';
+import 'package:playmaker/model.dart';
+import 'package:playmaker/video.dart';
+
+// flutter build linux --debug -t tool/review.dart
+// Run that bundle with an output directory, drill name and optional "film".
+Play drill(String name) {
+  final play = Play(name);
+  final s = play.slides.first;
+  void add(double x, double y, [bool defense = false]) {
+    s.items.add(
+      Piece(
+        defense ? 'Defense' : 'Attack',
+        Offset(x, y),
+        key: 'p${s.items.length}',
+        number: '${s.items.length + 1}',
+        angle: defense ? 180 : 0,
+      ),
+    );
+  }
+
+  void line(String kind, int i, double x, double y, {int? to}) {
+    s.lines.add(
+      Line(
+        kind,
+        [s.items[i].pos, Offset(x, y)],
+        from: 'p$i',
+        to: to == null ? null : 'p$to',
+      ),
+    );
+  }
+
+  switch (name) {
+    case 'screen':
+      add(5, 9);
+      add(8.13, 6.65, true);
+      line('Screen', 0, 7.5, 7);
+      play.slides.add(
+        TransitionPlan(s).advance()
+          ..lines.add(
+            Line('Move', [s.items[1].pos, const Offset(8.8, 7.7)], from: 'p1'),
+          )
+          ..rate = 2,
+      );
+    case 'five':
+      return Play.parse(
+        jsonDecode(File('assets/plays.json').readAsStringSync())[1],
+      )..look.floor = 'fiba';
+    default:
+      throw ArgumentError(name);
+  }
+  return play;
+}
+
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final path = args.first, name = args[1], play = drill(name);
+    if (args.length > 2) {
+      final scenes = args.last == '2d'
+          ? Diagram(play)
+          : Stadium(play, Seat.all(play.full)[7]);
+      final file = await film(scenes, (_) => true);
+      await file.copy('$path/$name-${args.last}.mp4');
+      scenes.dispose();
+      exit(0);
+    }
+    final arena = await Arena.open(play, dark: false, film: true);
+    final acting = arena.acting, a = acting.actors.first;
+    final start = switch (name) {
+      'screen' => 1.96,
+      _ => .0,
+    };
+    for (final (j, turn)
+        in (name == 'screen' ? [.18, 2.12] : [-.45, 1.58]).indexed) {
+      for (int i = 0; i < 9; i++) {
+        final t = start + i * .1, at = a.place(t);
+        final target = Vector3(at.dx, 1.12, at.dy);
+        final r = PictureRecorder();
+        arena.paint(
+          Canvas(r),
+          const Size(320, 400),
+          t,
+          (turn, .15),
+          pixelRatio: 1,
+          lens: PerspectiveCamera(
+            position: target + Vector3(sin(turn) * 4.6, .69, -cos(turn) * 4.6),
+            target: target,
+            fovRadiansY: .58,
+            fovNear: .1,
+            fovFar: 100,
+          ),
+        );
+        final picture = r.endRecording();
+        final image = await picture.toImage(320, 400);
+        final data = await image.toByteData(format: ImageByteFormat.png);
+        File(
+          '$path/$name-$j$i.png',
+        ).writeAsBytesSync(data!.buffer.asUint8List());
+        image.dispose();
+        picture.dispose();
+      }
+    }
+    arena.dispose();
+    exit(0);
+  } catch (e, s) {
+    stderr.writeln('$e\n$s');
+    exit(1);
+  }
+}
