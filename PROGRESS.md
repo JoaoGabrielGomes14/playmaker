@@ -18,6 +18,6 @@
 - [ ] Native installation and runtime on Windows, Android phone and tablet
 - [ ] Final spec review, install guidance, decisions, limitations
 
-Current — library serialization, malformed input rejection and transfer pass in two isolated JS contexts. Native verification pending.
+Current — editor command tests pass for placement, possession, drawing, slide edits, undo and reopen. Browser launch blocked by socket sandbox.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — editor, playback and native packaging.
+Next — package shared app and verify installers.

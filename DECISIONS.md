@@ -7,3 +7,4 @@
 - git init failed on the protected empty .git, so use .history as Git directory here. No prior history existed. DNS failed for npm and Android SDK, JDK compiler and NSIS are absent, so prefer offline packaging.
 - Uniform Catmull–Rom failed the clustered-knot speed test. Switched to chord-scaled Hermite tangents with an arc-length table.
 - Preload six editable examples in a new library to teach diagramming. Save synchronously on completed edits and import into a fresh ID so transfers cannot overwrite existing plays.
+- Pointer events in court coordinates support mouse and touch. Desktop uses a dock and narrow screens a scrolling tool strip. Chromium failed on sandbox socket shutdown, escalation rejected, Firefox crashed and WebKitGTK lacked a display. Use isolated JS contexts and render SVG independently pending browser tests.

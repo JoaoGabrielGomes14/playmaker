@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs')
 function app(){
  const nodes={}
- const ctx=vm.createContext({crypto,clearTimeout,setTimeout:()=>{},console,window:{},document:{addEventListener(){},querySelector:k=>nodes[k]??={}},localStorage:{getItem:k=>ctx.data,setItem:(k,v)=>ctx.data=v}})
+ const ctx=vm.createContext({crypto,structuredClone,clearTimeout,setTimeout:()=>{},console,window:{},document:{addEventListener(){},querySelector:k=>nodes[k]??={setAttribute(){},close(){}}},localStorage:{getItem:k=>ctx.data,setItem:(k,v)=>ctx.data=v}})
  for(const f of ['engine','icons','draw','examples','library','editor','start'])vm.runInContext(fs.readFileSync('app/'+f+'.js','utf8'),ctx)
  return code=>vm.runInContext(code,ctx)
 }
@@ -15,3 +15,28 @@ test('saved, reopened and imported copy produce the same diagram and motion',()=
  assert.equal(phone('plays.length'),7)
 })
 module.exports=app
+test('editor placement, drawing, slide edits, undo and deletion',()=>{
+ const run=app()
+ run("plays.push(blank('Test'));openPlay(plays.at(-1));coord=e=>e.q")
+ const tap=(x,y)=>run(`down({button:0,isPrimary:true,q:{x:${x},y:${y}}})`)
+ const click=c=>run("command('"+c+"')")
+ click('tool:Attack')
+ for(let i=1;i<=12;i++)tap(i,4)
+ assert.equal(run('slide().items.length'),12)
+ click('tool:Defense');tap(4,8)
+ click('tool:Ball');tap(1,4)
+ click('tool:Dribble');tap(1,4);tap(1,6);tap(3,8);click('finish')
+ click('add')
+ assert.equal(run('slide().items[0].x'),3)
+ assert.equal(run('slide().owner'),run('slide().items[0].id'))
+ click('duplicate');click('earlier')
+ assert.equal(run('index'),1)
+ click('undo')
+ assert.equal(run('index'),2)
+ run('selected=slide().items.at(-1).id')
+ click('rotate');assert.equal(run('slide().items.at(-1).angle'),30)
+ click('remove');assert.equal(run('slide().items.length'),12)
+ click('back')
+ run('start()')
+ assert.equal(run('plays.at(-1).slides.length'),3)
+})
