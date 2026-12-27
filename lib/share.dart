@@ -2,7 +2,7 @@ part of 'main.dart';
 
 /// Everything that leaves the app starts here.
 Future<void> share(BuildContext c, Library library, Play play) async {
-  final what = await _ask(c, 'Share “${play.name}”', const [
+  final what = await _ask(c, c.tr('Share “{0}”', play.name), const [
     (
       'play',
       I.fileInput,
@@ -18,7 +18,7 @@ Future<void> share(BuildContext c, Library library, Play play) async {
   ]);
   if (what == null || !c.mounted) return;
   if (what == 'play') return sharePlays(c, library, [play]);
-  final kind = await _ask(c, 'Which animation?', const [
+  final kind = await _ask(c, c.tr('Which animation?'), const [
     ('2D', I.panelTop, '2D animation', 'The court from above, as you drew it'),
     ('3D', I.box, '3D animation', 'Players acting it out, seen from any side'),
   ]);
@@ -38,7 +38,7 @@ Future<String?> _ask(
 ) => showDialog<String>(
   context: c,
   builder: (d) => AlertDialog(
-    title: heading(title, 20),
+    title: heading(title, 20, 3),
     contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
     content: SizedBox(
       width: 380,
@@ -71,7 +71,7 @@ Future<String?> _ask(
                                 label(name),
                                 const SizedBox(height: 2),
                                 Text(
-                                  info,
+                                  d.tr(info),
                                   style: TextStyle(
                                     fontSize: 13,
                                     color: d.colors.onSurfaceVariant,
@@ -93,7 +93,7 @@ Future<String?> _ask(
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(d),
-        child: const Text('Cancel'),
+        child: Text(c.tr('Cancel')),
       ),
     ],
   ),
@@ -126,7 +126,7 @@ Future<void> shareFilm(
       canPop: false,
       onPopInvokedWithResult: (_, _) => stop = true,
       child: AlertDialog(
-        title: heading('Making the video', 20),
+        title: heading(c.tr('Making the video'), 20, 3),
         content: SizedBox(
           width: 340,
           child: ValueListenableBuilder(
@@ -150,7 +150,7 @@ Future<void> shareFilm(
           ),
         ),
         actions: [
-          TextButton(onPressed: () => stop = true, child: const Text('Cancel')),
+          TextButton(onPressed: () => stop = true, child: Text(c.tr('Cancel'))),
         ],
       ),
     ),
@@ -178,5 +178,5 @@ Future<void> shareFilm(
   if (sheet.isActive) navigator.removeRoute(sheet);
   if (!c.mounted) return;
   if (problem != null) c.message(problem);
-  if (path != null) c.message('Video saved as $path');
+  if (path != null) c.message(c.tr('Video saved as {0}', path));
 }

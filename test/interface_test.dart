@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/main.dart';
+import 'package:playmaker/language.dart';
 import 'package:playmaker/arena.dart';
 import 'package:playmaker/court.dart';
 import 'package:playmaker/model.dart';
@@ -29,6 +30,64 @@ void main() {
     }
   });
   final seed = File('assets/plays.json').readAsStringSync();
+
+  test('unknown language and plural forms', () {
+    expect(Language.fromCode('unknown'), Language.english);
+    expect(Language.russian.count(21, slides: true), '21 слайд');
+    expect(Language.russian.count(12, slides: true), '12 слайдов');
+    expect(Language.russian.count(22, slides: true), '22 слайда');
+    expect(
+      Language.german.tr('Share “{0}”', 'Attack {1}'),
+      contains('Attack {1}'),
+    );
+  });
+  for (final lang in Language.values.skip(1)) {
+    testWidgets('language and credits in ${lang.label}', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1280, 800);
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final lib = Library(dir)..read(seed);
+      await t.pumpWidget(Playmaker(lib));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f.first);
+        await t.pumpAndSettle();
+        await t.tap(f.first);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('Options'));
+      await tap(find.text('Language'));
+      for (final v in Language.values) {
+        expect(find.text(v.label), findsOneWidget);
+      }
+      await tap(find.text(lang.label));
+      expect((Library(dir)..read(seed)).language, lang);
+      expect(find.text(lang.tr('All plays')), findsWidgets);
+      await tap(find.text(lang.tr('Options')));
+      await tap(find.text(lang.tr('About')));
+      expect(find.text('João Gabriel Bexiga Gomes'), findsOneWidget);
+      expect(find.text('GitHub: JoaoGabrielGomes14'), findsOneWidget);
+      await tap(find.text(lang.tr('Done')));
+      for (final size in [
+        const Size(320, 640),
+        const Size(393, 873),
+        const Size(800, 1100),
+        const Size(873, 393),
+      ]) {
+        t.view.physicalSize = size;
+        await t.pumpAndSettle();
+        await tap(find.text('Horns Flare'));
+        await tap(find.byTooltip(lang.tr('Slide options')));
+        await tap(find.text(lang.tr('Transition speed')));
+        await tap(find.text('1.5×'));
+        await tap(find.byTooltip(lang.tr('Playbook')));
+        await tap(find.text(lang.tr('New play')));
+        await tap(find.text(lang.tr('Cancel')));
+      }
+    });
+  }
   for (final size in [
     const Size(320, 640),
     const Size(393, 873),

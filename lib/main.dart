@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
+import 'language.dart';
 import 'model.dart';
 import 'arena.dart';
 import 'court.dart';
@@ -172,6 +173,9 @@ ThemeData skin(bool dark) {
 class _Playmaker extends State<Playmaker> {
   @override
   Widget build(BuildContext context) => MaterialApp(
+    locale: widget.library.language.locale,
+    supportedLocales: Language.values.map((l) => l.locale),
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     title: 'Playmaker',
     debugShowCheckedModeBanner: false,
     theme: skin(false),
@@ -179,6 +183,7 @@ class _Playmaker extends State<Playmaker> {
     themeMode: ThemeMode.values[widget.library.theme],
     home: Home(
       widget.library,
+      onLanguage: (value) => setState(() => widget.library.setLanguage(value)),
       incoming: widget.incoming,
       theme: (mode) => setState(() {
         widget.library.theme = mode;
@@ -206,10 +211,10 @@ extension Design on BuildContext {
   }
 }
 
-Widget heading(String s, [double size = 24]) => Text(
+Widget heading(String s, [double size = 24, int lines = 1]) => Text(
   s,
   overflow: TextOverflow.ellipsis,
-  maxLines: 1,
+  maxLines: lines,
   style: TextStyle(
     fontFamily: 'Bricolage',
     fontSize: size,
@@ -224,10 +229,12 @@ Widget quiet(BuildContext c, String text) => Text(
   overflow: TextOverflow.ellipsis,
 );
 Widget icon(IconData data, String tip, VoidCallback? fn, {Color? color}) =>
-    IconButton(
-      tooltip: tip,
-      onPressed: fn,
-      icon: Icon(data, size: 19, color: color),
+    Builder(
+      builder: (c) => IconButton(
+        tooltip: c.tr(tip),
+        onPressed: fn,
+        icon: Icon(data, size: 19, color: color),
+      ),
     );
 // Alcove's choice of one among a few.
 Widget steps(
@@ -261,7 +268,7 @@ Widget steps(
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                label,
+                c.tr(label),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: label == value
@@ -314,47 +321,49 @@ Widget choiceMenu(
   ValueChanged<String> select, {
   Widget? child,
   String? current,
-}) => PopupMenuButton<String>(
-  tooltip: tip,
-  icon: child == null ? Icon(glyph, size: 19) : null,
-  position: PopupMenuPosition.under,
-  onSelected: select,
-  itemBuilder: (context) => [
-    for (final e in items.entries)
-      PopupMenuItem(
-        value: e.key,
-        height: context.touch ? 46 : 36,
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        child: Row(
-          children: [
-            Icon(
-              e.value,
-              size: 16,
-              color: e.key.startsWith('Delete')
-                  ? context.colors.error
-                  : context.colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                e.key,
-                style: TextStyle(
-                  fontFamily: 'Figtree',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: e.key.startsWith('Delete')
-                      ? context.colors.error
-                      : context.colors.onSurface,
+}) => Builder(
+  builder: (c) => PopupMenuButton<String>(
+    tooltip: c.tr(tip),
+    icon: child == null ? Icon(glyph, size: 19) : null,
+    position: PopupMenuPosition.under,
+    onSelected: select,
+    itemBuilder: (context) => [
+      for (final e in items.entries)
+        PopupMenuItem(
+          value: e.key,
+          height: context.touch ? 46 : 36,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          child: Row(
+            children: [
+              Icon(
+                e.value,
+                size: 16,
+                color: e.key.startsWith('Delete')
+                    ? context.colors.error
+                    : context.colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  context.tr(e.key),
+                  style: TextStyle(
+                    fontFamily: 'Figtree',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: e.key.startsWith('Delete')
+                        ? context.colors.error
+                        : context.colors.onSurface,
+                  ),
                 ),
               ),
-            ),
-            if (e.key == current)
-              Icon(I.check, size: 16, color: context.colors.primary),
-          ],
+              if (e.key == current)
+                Icon(I.check, size: 16, color: context.colors.primary),
+            ],
+          ),
         ),
-      ),
-  ],
-  child: child,
+    ],
+    child: child,
+  ),
 );
 Color warm(BuildContext c) =>
     c.dark ? const Color(0xffeaac6c) : const Color(0xffb8641b);
@@ -399,12 +408,12 @@ Future<bool> confirm(BuildContext c, String title, String info) async =>
     await showDialog<bool>(
       context: c,
       builder: (d) => AlertDialog(
-        title: heading(title, 20),
+        title: heading(c.tr(title), 20, 3),
         content: Text(info),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d),
-            child: const Text('Cancel'),
+            child: Text(c.tr('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -412,14 +421,16 @@ Future<bool> confirm(BuildContext c, String title, String info) async =>
               foregroundColor: d.colors.onError,
             ),
             onPressed: () => Navigator.pop(d, true),
-            child: const Text('Delete'),
+            child: Text(c.tr('Delete')),
           ),
         ],
       ),
     ) ??
     false;
-Widget label(String text) =>
-    Text(text, style: const TextStyle(fontWeight: FontWeight.w600));
+Widget label(String text) => Builder(
+  builder: (c) =>
+      Text(c.tr(text), style: const TextStyle(fontWeight: FontWeight.w600)),
+);
 
 /// The look of one play, or of every play still to come.
 class Looks extends StatefulWidget {
@@ -496,7 +507,7 @@ class _Looks extends State<Looks> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  name,
+                  c.tr(name),
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 13,
@@ -547,7 +558,7 @@ class _Looks extends State<Looks> {
           TextButton.icon(
             onPressed: busy ? null : pick,
             icon: const Icon(I.imagePlus, size: 16),
-            label: const Text('Choose another picture'),
+            label: Text(c.tr('Choose another picture')),
           ),
         if (look.floor.isEmpty) ...[
           const SizedBox(height: 16),
@@ -584,7 +595,7 @@ class _Looks extends State<Looks> {
           MergeSemantics(
             child: Row(
               children: [
-                Expanded(child: Text(name)),
+                Expanded(child: Text(c.tr(name))),
                 Switch(
                   value: on,
                   onChanged: (v) {
@@ -607,7 +618,7 @@ Future<Look?> defaults(BuildContext c, Library library) {
     builder: (d) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
         insetPadding: const EdgeInsets.all(16),
-        title: heading('Defaults for new plays', 20),
+        title: heading(c.tr('Defaults for new plays'), 20, 3),
         content: SizedBox(
           width: 380,
           child: SingleChildScrollView(
@@ -615,7 +626,7 @@ Future<Look?> defaults(BuildContext c, Library library) {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Plays you already have keep their own look.',
+                  c.tr('Plays you already have keep their own look.'),
                   style: TextStyle(color: c.colors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
@@ -627,11 +638,11 @@ Future<Look?> defaults(BuildContext c, Library library) {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
+            child: Text(c.tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, look),
-            child: const Text('Save'),
+            child: Text(c.tr('Save')),
           ),
         ],
       ),
@@ -667,7 +678,10 @@ Future<({String name, String notes, Look look})?> details(
         Widget labelled(String label, Widget field) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              c.tr(label),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 6),
             field,
           ],
@@ -684,10 +698,10 @@ Future<({String name, String notes, Look look})?> details(
               ? null
               : heading(
                   stage != null
-                      ? 'Slide notes'
+                      ? c.tr('Slide notes')
                       : play == null
-                      ? 'New play'
-                      : 'Edit play',
+                      ? c.tr('New play')
+                      : c.tr('Edit play'),
                   21,
                 ),
           content: SizedBox(
@@ -729,12 +743,14 @@ Future<({String name, String notes, Look look})?> details(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Cancel'),
+              child: Text(c.tr('Cancel')),
             ),
             FilledButton(
               onPressed: stage == null && name.trim().isEmpty ? null : submit,
               child: Text(
-                stage == null && play == null ? 'Create play' : 'Save',
+                stage == null && play == null
+                    ? c.tr('Create play')
+                    : c.tr('Save'),
               ),
             ),
           ],
@@ -747,7 +763,7 @@ Future<({String name, String notes, Look look})?> details(
 Future<void> help(BuildContext c) => showDialog<void>(
   context: c,
   builder: (d) => AlertDialog(
-    title: heading('How it works', 20),
+    title: heading(c.tr('How it works'), 20, 3),
     content: SizedBox(
       width: 400,
       child: SingleChildScrollView(
@@ -780,10 +796,13 @@ Future<void> help(BuildContext c) => showDialog<void>(
                 'Share, then Share animation, makes an MP4 that anyone can watch.',
               ),
             ]) ...[
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                c.tr(title),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               Padding(
                 padding: const EdgeInsets.only(top: 2, bottom: 14),
-                child: Text(text),
+                child: Text(c.tr(text)),
               ),
             ],
           ],
@@ -793,7 +812,7 @@ Future<void> help(BuildContext c) => showDialog<void>(
     actions: [
       FilledButton(
         onPressed: () => Navigator.pop(d),
-        child: const Text('Done'),
+        child: Text(c.tr('Done')),
       ),
     ],
   ),
@@ -810,18 +829,21 @@ Future<void> sharePlays(
     await showDialog<void>(
       context: c,
       builder: (d) => AlertDialog(
-        title: heading('Ready for your phone', 20),
+        title: heading(c.tr('Ready for your phone'), 20, 3),
         content: SizedBox(
           width: 380,
           child: Text(
-            'Saved as $path\n\nSend this file to your phone by email, chat or '
-            'cable. Tap it there and choose Playmaker.',
+            c.tr('Saved as {0}', path) +
+                '\n\n' +
+                c.tr(
+                  'Send this file to your phone by email, chat or cable. Tap it there and choose Playmaker.',
+                ),
           ),
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(d),
-            child: const Text('Done'),
+            child: Text(c.tr('Done')),
           ),
         ],
       ),
@@ -833,9 +855,16 @@ Future<void> sharePlays(
 
 class Home extends StatefulWidget {
   final Library library;
+  final ValueChanged<Language> onLanguage;
   final ValueChanged<int> theme;
   final String? incoming;
-  const Home(this.library, {required this.theme, this.incoming, super.key});
+  const Home(
+    this.library, {
+    required this.theme,
+    required this.onLanguage,
+    this.incoming,
+    super.key,
+  });
   @override
   State<Home> createState() => _Home();
 }
@@ -892,29 +921,35 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         context: context,
         builder: (d) => AlertDialog(
           title: heading(
-            found.length == 1 ? 'Update this play?' : 'Update your plays?',
+            found.length == 1
+                ? d.tr('Update this play?')
+                : d.tr('Update your plays?'),
             20,
           ),
           content: Text(
             found.length == 1
-                ? '“${found.single.name}” is already on this device. Updating '
-                      'replaces it with the version you just opened.'
-                : '$known of these ${found.length} plays are already on this '
-                      'device. Updating replaces them with the versions you '
-                      'just opened.',
+                ? d.tr(
+                    '“{0}” is already on this device. Updating replaces it with the version you just opened.',
+                    found.single.name,
+                  )
+                : d.tr(
+                    '{0} of these {1} plays are already on this device. Updating replaces them with the versions you just opened.',
+                    known,
+                    found.length,
+                  ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(d),
-              child: const Text('Cancel'),
+              child: Text(context.tr('Cancel')),
             ),
             OutlinedButton(
               onPressed: () => Navigator.pop(d, false),
-              child: const Text('Keep both'),
+              child: Text(context.tr('Keep both')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(d, true),
-              child: const Text('Update'),
+              child: Text(context.tr('Update')),
             ),
           ],
         ),
@@ -936,7 +971,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (found.length == 1) {
       open(found.single);
     } else {
-      context.message('${found.length} plays added.');
+      context.message(context.tr('{0} plays added.', found.length));
     }
   }
 
@@ -1002,14 +1037,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         p.look = r.look;
         store(p);
       case 'Duplicate':
-        final copy = Play.parse(p.toJson())..name = '${p.name} copy';
+        final copy = Play.parse(p.toJson())
+          ..name = '${p.name} ${context.tr('copy')}';
         lib.add(copy);
         setState(() {});
       case 'Delete':
         if (await confirm(
           context,
           'Delete play?',
-          'Remove “${p.name}” from this device?',
+          context.tr('Remove “{0}” from this device?', p.name),
         )) {
           lib.delete(p);
           setState(() {});
@@ -1031,6 +1067,63 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> chooseLanguage() async {
+    final value = await Navigator.push<Language>(
+      context,
+      MaterialPageRoute(
+        builder: (c) => Scaffold(
+          appBar: AppBar(title: Text(c.tr('Language'))),
+          body: SafeArea(
+            child: ListView(
+              children: [
+                for (final option in Language.values)
+                  ListTile(
+                    title: Text(option.label, locale: option.locale),
+                    selected: option == lib.language,
+                    trailing: option == lib.language
+                        ? const Icon(I.check)
+                        : null,
+                    onTap: () => Navigator.pop(c, option),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || value == null || value == lib.language) return;
+    try {
+      widget.onLanguage(value);
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+    }
+  }
+
+  Future<void> about() => showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: heading(c.tr('About'), 20, 3),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          heading('Playmaker'),
+          gap,
+          Text(c.tr('Made by')),
+          const SelectableText('João Gabriel Bexiga Gomes'),
+          gap,
+          const SelectableText('GitHub: JoaoGabrielGomes14'),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: Text(c.tr('Done')),
+        ),
+      ],
+    ),
+  );
   Widget settings({Widget? child}) => choiceMenu(
     'Options',
     I.settings,
@@ -1040,9 +1133,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Light': I.sun,
       'Dark': I.moon,
       'Defaults for new plays': I.slidersHorizontal,
+      'Language': I.languages,
       'How it works': I.circleQuestionMark,
+      'About': I.info,
     },
-    (v) => v == 'Share all plays'
+    (v) => v == 'Language'
+        ? chooseLanguage()
+        : v == 'About'
+        ? about()
+        : v == 'Share all plays'
         ? sharePlays(context, lib, lib.plays)
         : v == 'Defaults for new plays'
         ? prefer()
@@ -1079,7 +1178,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               const SizedBox(height: 1),
               quiet(
                 c,
-                '${p.slides.length} slide${p.slides.length == 1 ? '' : 's'}  ·  ${p.full ? 'Full' : 'Half'} court',
+                '${c.language.count(p.slides.length, slides: true)}  ·  ${c.tr(p.full ? 'Full court' : 'Half court')}',
               ),
               if (list && p.description.isNotEmpty) quiet(c, p.description),
             ],
@@ -1147,7 +1246,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           Icon(glyph, size: 17, color: color),
           const SizedBox(width: 11),
           Text(
-            label,
+            context.tr(label),
             style: TextStyle(
               color: color,
               fontWeight: on ? FontWeight.w700 : FontWeight.w500,
@@ -1212,12 +1311,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Saved on this device',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                Text(
+                  c.tr('Saved on this device'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
-                quiet(c, '${lib.plays.length} plays, $slides slides'),
+                quiet(
+                  c,
+                  '${c.language.count(lib.plays.length)}, ${c.language.count(slides, slides: true)}',
+                ),
               ],
             ),
           ),
@@ -1268,20 +1370,20 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       onPressed: create,
       style: tall,
       icon: const Icon(I.plus, size: 18),
-      label: const Text('New play'),
+      label: Text(c.tr('New play')),
     );
     final load = OutlinedButton.icon(
       onPressed: import,
       style: tall,
       icon: const Icon(I.folderOpen, size: 17),
-      label: const Text('Import'),
+      label: Text(c.tr('Import')),
     );
     final field = TextField(
       controller: search,
       focusNode: focus,
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        hintText: 'Search plays',
+        hintText: c.tr('Search plays'),
         hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
         constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
         contentPadding: EdgeInsets.zero,
@@ -1369,30 +1471,52 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       SizedBox(height: phone ? 8 : 20),
                       Row(
                         children: [
-                          if (rail)
-                            heading(section, 26)
-                          else
-                            PopupMenuButton<String>(
-                              onSelected: (v) => setState(() => section = v),
-                              itemBuilder: (_) => [
-                                for (final t in [
-                                  'All plays',
-                                  'Starred',
-                                  'Half court',
-                                  'Full court',
-                                ])
-                                  PopupMenuItem(value: t, child: Text(t)),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: rail
+                                      ? heading(c.tr(section), 26)
+                                      : PopupMenuButton<String>(
+                                          onSelected: (v) =>
+                                              setState(() => section = v),
+                                          itemBuilder: (_) => [
+                                            for (final t in [
+                                              'All plays',
+                                              'Starred',
+                                              'Half court',
+                                              'Full court',
+                                            ])
+                                              PopupMenuItem(
+                                                value: t,
+                                                child: Text(c.tr(t)),
+                                              ),
+                                          ],
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Flexible(
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: heading(
+                                                    c.tr(section),
+                                                    20,
+                                                  ),
+                                                ),
+                                              ),
+                                              const Icon(
+                                                I.chevronDown,
+                                                size: 17,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                ),
+                                gap,
+                                quiet(c, '${data.length}'),
                               ],
-                              child: Row(
-                                children: [
-                                  heading(section, 20),
-                                  const Icon(I.chevronDown, size: 17),
-                                ],
-                              ),
                             ),
-                          gap,
-                          quiet(c, '${data.length}'),
-                          const Spacer(),
+                          ),
                           choiceMenu(
                             'Sort plays',
                             I.arrowDownWideNarrow,
@@ -1416,7 +1540,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                   if (!phone) ...[
                                     gap,
                                     Text(
-                                      sort,
+                                      c.tr(sort),
                                       style: TextStyle(
                                         color: c.colors.onSurfaceVariant,
                                         fontWeight: FontWeight.w500,
@@ -1433,7 +1557,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                             (I.list, 'List view', list),
                           ])
                             IconButton(
-                              tooltip: label,
+                              tooltip: c.tr(label),
                               isSelected: on,
                               style: IconButton.styleFrom(
                                 backgroundColor: on
@@ -1464,16 +1588,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                     gap,
                                     heading(
                                       query.isNotEmpty
-                                          ? 'No matching plays'
-                                          : 'No plays here yet',
+                                          ? c.tr('No matching plays')
+                                          : c.tr('No plays here yet'),
                                       19,
                                     ),
                                     const SizedBox(height: 4),
                                     quiet(
                                       c,
                                       query.isNotEmpty
-                                          ? 'Try another name'
-                                          : 'New play starts one',
+                                          ? c.tr('Try another name')
+                                          : c.tr('New play starts one'),
                                     ),
                                   ],
                                 ),

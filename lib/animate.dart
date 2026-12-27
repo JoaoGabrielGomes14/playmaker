@@ -33,7 +33,7 @@ class Seats extends StatelessWidget {
               button: true,
               selected: v.name == value.name,
               child: Tooltip(
-                message: v.name,
+                message: c.tr(v.name),
                 child: InkResponse(
                   onTap: () => pick(v),
                   radius: cell / 2,
@@ -121,7 +121,7 @@ Future<Seat?> askSeat(BuildContext c, bool full) {
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
-        title: heading('Watch from where?', 20),
+        title: heading(c.tr('Watch from where?'), 20, 3),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -135,11 +135,11 @@ Future<Seat?> askSeat(BuildContext c, bool full) {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d),
-            child: const Text('Cancel'),
+            child: Text(c.tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(d, view),
-            child: const Text('Make video'),
+            child: Text(c.tr('Make video')),
           ),
         ],
       ),

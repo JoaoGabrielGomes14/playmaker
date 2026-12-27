@@ -59,3 +59,12 @@ Ticked means exercised in the native app, by test or by hand.
 - Inspect fast cuts and crowded transfers. No collision solver. A distant handoff becomes a short toss, overlapping routes can clip and compressed timing can rush plants or hand contact. Screen targets are inferred. The renderer flagged overlapping projected shadows during one export.
 - Final emulator playback with 11 players averaged 60 fps in three 127-frame samples. Real Redmi, Windows, on-device MP4 export in this revision and system RPM installation remain untested.
 Next: Claude reviews ChatGPT. Check crowded plays and the exports on the Redmi.
+
+# Language and About
+- [x] Persistent Language page, European Portuguese, Simplified Chinese, German, Russian
+- [x] Localized library, editor, playback and sharing, About last with author and GitHub
+
+## For review
+- `lib/language.dart` contains the offline translations. `main.dart` sets the locale and adds the two settings entries. `storage.dart` keeps the choice on this device. English remains the default. Error messages and play content stay unchanged.
+- Analyzer clean, 58 tests passed including switching, persistence and phone layouts. Checked all four languages on Linux. RPM and APK built in `dist/native`, screenshots in `dist/native/languages`.
+- Native speakers should review coaching terminology. No physical phone or Windows checks for this change.

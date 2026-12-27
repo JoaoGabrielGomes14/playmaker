@@ -297,3 +297,6 @@ BEFORE YOU FINISH
 - Commit everything to the ChatGPT branch and stop there. Do not merge.
 
 At the end, give me the locations of the sample videos, show me screenshots, and tell me honestly what still does not look good.
+
+LANGUAGE AND ABOUT (same working and branch rules)
+Add a Language page in settings. Support European Portuguese, standard Mandarin in Simplified Chinese, German and Russian for the user-facing interface. Error messages may stay in English. Put About last in settings, with Made by João Gabriel Bexiga Gomes and GitHub JoaoGabrielGomes14.

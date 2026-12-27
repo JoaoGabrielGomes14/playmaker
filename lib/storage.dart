@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'floors.dart';
+import 'language.dart';
 import 'model.dart';
 
 const extension = 'playmaker';
@@ -12,6 +13,12 @@ const files = MethodChannel('playmaker/files');
 class Library {
   final Directory directory;
   final List<Play> plays = [];
+  Language language = Language.english;
+  void setLanguage(Language value) {
+    write('language', value.locale.languageCode);
+    language = value;
+  }
+
   int theme = 0;
   // What a new play starts with.
   Look look = Look();
@@ -41,6 +48,11 @@ class Library {
         save(Play.parse(j), touch: false);
       }
       write('initialized', '2');
+    }
+    try {
+      language = Language.fromCode(file('language').readAsStringSync().trim());
+    } catch (_) {
+      language = Language.english;
     }
     final shade = file('appearance');
     if (shade.existsSync())
@@ -159,7 +171,7 @@ class Library {
   /// Opens Android's share sheet, or saves a file on a computer.
   /// Returns where the file went, or null when there is nothing to report.
   Future<String?> export(List<Play> list) async {
-    final title = list.length == 1 ? list.single.name : 'Playbook';
+    final title = list.length == 1 ? list.single.name : language.tr('Playbook');
     final name = '${fileName(title)}.$extension';
     final text = bundle(list);
     if (Platform.isAndroid) {
@@ -167,7 +179,7 @@ class Library {
       return null;
     }
     var path = await FilePicker.platform.saveFile(
-      dialogTitle: 'Save for another device',
+      dialogTitle: language.tr('Save for another device'),
       fileName: name,
     );
     if (path == null) return null;
@@ -179,7 +191,7 @@ class Library {
   /// Asks a computer where a video should go.
   Future<String?> filmPath(String title) async {
     final path = await FilePicker.platform.saveFile(
-      dialogTitle: 'Save the video',
+      dialogTitle: language.tr('Save the video'),
       fileName: '${fileName(title)}.mp4',
     );
     return path == null || path.endsWith('.mp4') ? path : '$path.mp4';
