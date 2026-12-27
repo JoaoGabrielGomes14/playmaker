@@ -37,3 +37,14 @@ test('Spain 5v5 play covers six actions with continuous stage boundaries',()=>{
  }
  for(const p of plays)for(const s of p.slides)assert.ok(compile(s).frame(.5).items.every(i=>Number.isFinite(i.x)))
 })
+test('reordering and manual possession changes preserve continuity',()=>{
+ const next=advance(slide)
+ next.items[0].x=6;next.items[1].y=7;next.owner=1
+ const t=timeline({slides:[slide,next]})
+ for(let ms=1;ms<=2400;ms++){
+  const a=t.sample(ms-1),b=t.sample(ms)
+  assert.ok(dist(a.ball,b.ball)<.04)
+  assert.ok(dist(a.items[1],b.items[1])<.01)
+ }
+ assert.deepEqual(t.sample(2400).ball,held(next.items[0]))
+})

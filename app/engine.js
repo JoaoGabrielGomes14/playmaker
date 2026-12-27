@@ -1,6 +1,6 @@
 'use strict'
 const Engine = (() => {
-const uid=()=>crypto.randomUUID()
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const point=({x,y})=>({x,y})
 const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})
@@ -42,11 +42,11 @@ function compile(s,next){
     let samples=[p]
     for(const a of s.actions.filter(a=>a.from===p.id&&!flight(a.kind))){
       const path=route([samples.at(-1),...a.points.slice(1)],a.straight)
-      samples.push(...path.samples.slice(1))
+      samples=samples.concat(path.samples.slice(1))
       lines.set(a.id,path)
     }
     const end=next?.items.find(i=>i.id===p.id)
-    if(end&&samples.length===1)samples.push(end)
+    if(end&&dist(samples.at(-1),end)>1e-6)samples.push(end)
     tracks.set(p.id,route(samples,true))
   }
   for(const a of s.actions)if(!lines.has(a.id))lines.set(a.id,route(a.points,a.straight))
@@ -55,7 +55,7 @@ function compile(s,next){
   const location=(id,t,fallback)=>tracks.has(id)?held(tracks.get(id).at(t)):fallback
   let owner=initial, loose=s.ball
   const flights=transfers.map((a,i)=>{
-    const start=(i+(tracks.get(owner)?.length?.55:0))/transfers.length
+    const start=(i+(tracks.get(owner)?.length ? .55 : 0))/transfers.length
     const end=(i+1)/transfers.length
     const source=location(owner,start,loose||a.points[0])
     const target=location(a.to,end,a.points.at(-1))
@@ -64,6 +64,27 @@ function compile(s,next){
     owner=a.to;loose=target
     return {start,end,path,owner}
   })
+  // A reordered or independently edited slide may start with a different
+  // possession. Reserve a final exchange only when the two states disagree.
+  const finalBall=location(owner,1,loose)
+  const nextHolder=next?.items.find(i=>i.id===next.owner)
+  const nextBall=nextHolder?held(nextHolder):next?.ball
+  let exchange
+  if(finalBall&&nextBall&&dist(finalBall,nextBall)>1e-6){
+    for(const f of flights){
+      f.start*=.75;f.end*=.75
+    }
+    const source=location(owner,.75,loose)
+    exchange={source,target:nextBall}
+    if(flights.length){
+      for(const [i,f] of flights.entries()){
+        const a=transfers[i]
+        const start=location(i?flights[i-1].owner:initial,f.start,f.path.at(0))
+        const end=location(f.owner,f.end,f.path.at(1))
+        f.path=route([start,...a.points.slice(1,-1),end],a.straight)
+      }
+    }
+  }
   function frame(t){
     const items=s.items.map(p=>({...p,...tracks.get(p.id).at(t)}))
     let owner=initial, ball=location(owner,t,s.ball)
@@ -74,7 +95,10 @@ function compile(s,next){
       }
       owner=f.owner;ball=location(owner,t,f.path.at(1))
     }
-    if(!flights.length&&!owner&&ball&&next?.ball)ball=mix(ball,next.ball,t)
+    if(exchange&&t>=.75){
+      ball=mix(exchange.source,exchange.target,(t-.75)*4)
+      owner=t===1?next.owner:null
+    }
     return {items,owner,ball}
   }
   return {frame,lines,tracks}

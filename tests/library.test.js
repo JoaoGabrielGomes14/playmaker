@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs')
 function app(){
  const nodes={}
- const ctx=vm.createContext({crypto,structuredClone,clearTimeout,setTimeout:()=>{},console,window:{},document:{addEventListener(){},querySelector:k=>nodes[k]??={setAttribute(){},close(){}}},localStorage:{getItem:k=>ctx.data,setItem:(k,v)=>ctx.data=v}})
+ const ctx=vm.createContext({crypto,structuredClone,clearTimeout,setTimeout:()=>{},console,window:{},document:{addEventListener(){},querySelector:k=>nodes[k]??={setAttribute(){},close(){},setPointerCapture(){}}},localStorage:{getItem:k=>ctx.data,setItem:(k,v)=>ctx.data=v}})
  for(const f of ['engine','icons','draw','examples','library','editor','start'])vm.runInContext(fs.readFileSync('app/'+f+'.js','utf8'),ctx)
  return code=>vm.runInContext(code,ctx)
 }
@@ -39,4 +39,18 @@ test('editor placement, drawing, slide edits, undo and deletion',()=>{
  click('back')
  run('start()')
  assert.equal(run('plays.at(-1).slides.length'),3)
+})
+test('edit curved knots, change line style, move and renumber',()=>{
+ const run=app()
+ run("openPlay(plays[0]);coord=e=>e.q;selected=slide().actions[1].id")
+ run("down({button:0,isPrimary:true,q:selectedLine().points[1]});move({q:{x:10,y:10},isPrimary:true});up({isPrimary:true})")
+ assert.ok(Math.abs(run("selectedLine().points[1].y")-10)<1e-8)
+ run("command('straight')")
+ assert.equal(run("selectedLine().straight"),true)
+ run("command('curve');command('insert')")
+ assert.equal(run("selectedLine().points.length"),4)
+ run("command('clear');down({button:0,isPrimary:true,q:{x:7.5,y:9.3}});move({q:{x:6,y:9},isPrimary:true});up({isPrimary:true})")
+ run("$('#number').oninput({target:{value:'56'}})")
+ assert.equal(run('slide().items[0].x'),6)
+ assert.equal(run('active.slides.at(-1).items[0].num'),'56')
 })
