@@ -22,4 +22,4 @@
 
 Current — Firefox scenarios passed via synthetic touch and mouse events on phone and desktop. Screens inspected at 1440, 1360, 812, 800, 768, 375 and 320 px.
 Problems — read-only .git, offline shell, no Android SDK or Windows host.
-Next — final SPEC audit and rebuild.
+Next — repeat Firefox checks on final assets and rebuild. Straight and curve mode regression passed.

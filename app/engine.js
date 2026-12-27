@@ -36,12 +36,15 @@ function route(points,straight=false){
   }
   return {length,at,samples}
 }
+function actionRoute(points,straight){
+ return straight?route([points[0],points.at(-1)]):route(points)
+}
 function compile(s,next){
   const tracks=new Map(), lines=new Map()
   for(const p of s.items){
     let samples=[p]
     for(const a of s.actions.filter(a=>a.from===p.id&&!flight(a.kind))){
-      const path=route([samples.at(-1),...a.points.slice(1)],a.straight)
+      const path=actionRoute([samples.at(-1),...a.points.slice(1)],a.straight)
       samples=samples.concat(path.samples.slice(1))
       lines.set(a.id,path)
     }
@@ -49,7 +52,7 @@ function compile(s,next){
     if(end&&dist(samples.at(-1),end)>1e-6)samples.push(end)
     tracks.set(p.id,route(samples,true))
   }
-  for(const a of s.actions)if(!lines.has(a.id))lines.set(a.id,route(a.points,a.straight))
+  for(const a of s.actions)if(!lines.has(a.id))lines.set(a.id,actionRoute(a.points,a.straight))
   const transfers=s.actions.filter(a=>flight(a.kind))
   const initial=s.owner || (!s.ball && (transfers[0]?.from||s.actions.find(a=>a.kind==='Dribble')?.from))
   const location=(id,t,fallback)=>tracks.has(id)?held(tracks.get(id).at(t)):fallback
@@ -59,7 +62,7 @@ function compile(s,next){
     const end=(i+1)/transfers.length
     const source=location(owner,start,loose||a.points[0])
     const target=location(a.to,end,a.points.at(-1))
-    const path=route([source,...a.points.slice(1,-1),target],a.straight)
+    const path=actionRoute([source,...a.points.slice(1,-1),target],a.straight)
     lines.set(a.id,path)
     owner=a.to;loose=target
     return {start,end,path,owner}
@@ -81,7 +84,7 @@ function compile(s,next){
         const a=transfers[i]
         const start=location(i?flights[i-1].owner:initial,f.start,f.path.at(0))
         const end=location(f.owner,f.end,f.path.at(1))
-        f.path=route([start,...a.points.slice(1,-1),end],a.straight)
+        f.path=actionRoute([start,...a.points.slice(1,-1),end],a.straight)
       }
     }
   }
@@ -120,6 +123,6 @@ function timeline(play){
   }
   return {total,sample}
 }
-return {compile,advance,timeline,point,route,dist,uid,player,flight,held}
+return {actionRoute,compile,advance,timeline,point,route,dist,uid,player,flight,held}
 })()
 if(typeof module!=='undefined')module.exports=Engine

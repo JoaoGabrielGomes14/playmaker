@@ -91,8 +91,8 @@ function draw(frame){
    pts=[line.at(0),...pts.slice(1,-1),line.at(1)]
  }
  plane.innerHTML=court(active.tone,active.full)+(frame?pieces(frame):diagram(s,selected)+
- (draft.length>=2?action(tool,route(draft,straight),blue):'')+
- pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r=".18" stroke="${blue}" stroke-width=".08" fill="white"/>`).join(''))
+ (draft.length>=2?action(tool,Engine.actionRoute(draft,straight),blue):'')+
+ pts.map((p,i)=>((draft.length?straight:selectedLine()?.straight)&&i&&i<pts.length-1)?'':`<circle cx="${p.x}" cy="${p.y}" r=".18" stroke="${blue}" stroke-width=".08" fill="white"/>`).join(''))
 }
 function options(){
  const p=findItem(selected),a=selectedLine(),s=slide()
@@ -175,7 +175,8 @@ function down(e){
  if(a){
   const line=compile(s).lines.get(a.id)
   const pts=[line.at(0),...a.points.slice(1,-1),line.at(1)]
-  handle=a.points[pts.indexOf(near(q,pts,.5))]
+  const anchors=a.straight?[pts[0],pts.at(-1)]:pts
+  handle=a.points[pts.indexOf(near(q,anchors,.5))]
   if(handle)Object.assign(handle,pts[a.points.indexOf(handle)])
  }
  if(!handle)selected=s.ball&&dist(q,s.ball)<.43?'ball':p?.id||nearestLine(q)||''
@@ -268,9 +269,17 @@ function editorCommand(op,id){
     case 'court':active.full=!active.full;break
     case 'own':s.owner=s.owner===selected?null:selected;s.ball=s.owner?null:Engine.held(p);s.manualBall=true;sync();break
     case 'rotate':p.angle=((p.angle||0)+30)%360;break
-    case 'curve':case 'straight':a.straight=op==='straight';sync();break
-    case 'insert':a.points.splice(1,0,route(a.points.slice(0,2)).at(.5));break
-    case 'reduce':a.points.splice(1,1);sync();break
+    case 'curve':case 'straight':
+     a.straight=op==='straight'
+     if(!a.straight&&a.points.length===2){
+       const r=compile(s).lines.get(a.id)
+       const mid=r.at(.5),u=r.at(0),v=r.at(1)
+       const w=Math.min(r.length/5,1.3)/(r.length||1)
+       a.points.splice(1,0,{x:clamp(mid.x+w*(u.y-v.y),15),y:clamp(mid.y+w*(v.x-u.x),active.full?28:14)})
+     }
+     sync();break
+    case 'insert':a.straight=false;a.points.splice(1,0,route(a.points.slice(0,2)).at(.5));break
+    case 'reduce':a.straight=false;a.points.splice(1,1);sync();break
     case 'remove':
      if(selected==='ball'){s.ball=null;s.manualBall=true}
      if(selected===s.owner)s.owner=null

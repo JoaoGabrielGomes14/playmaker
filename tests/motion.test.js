@@ -48,3 +48,10 @@ test('reordering and manual possession changes preserve continuity',()=>{
  }
  assert.deepEqual(t.sample(2400).ball,held(next.items[0]))
 })
+test('straight mode bypasses knots without discarding them',()=>{
+ const a={id:'a',kind:'Move',points:[p(0),p(2,5),p(4)],straight:true,from:1}
+ const s={items:[{...p(0),id:1}],actions:[a]}
+ assert.equal(compile(s).tracks.get(1).length,4)
+ a.straight=false
+ assert.ok(compile(s).tracks.get(1).length>10)
+})
