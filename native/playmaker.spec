@@ -1,11 +1,13 @@
 Name: playmaker
-Version: 2.0.0
+Version: 2.2.0
 Release: 1%{?dist}
 Summary: Offline basketball play designer
 License: LicenseRef-Proprietary
 ExclusiveArch: x86_64
 Prefix: /usr
 Requires: gtk3, xdg-desktop-portal
+# Cisco's build, from the fedora-cisco-openh264 repository Fedora enables by default.
+Requires: openh264%{?_isa} >= 2.6
 %global debug_package %{nil}
 %global _binary_payload w6T2.zstdio
 %global __provides_exclude_from ^%{_libdir}/playmaker/.*$
@@ -26,5 +28,5 @@ install -Dm644 "%{project}/native/org.playmaker.xml" %{buildroot}%{_datadir}/mim
 %{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
 %{_datadir}/mime/packages/org.playmaker.xml
 %changelog
-* Sun Dec 27 2026 Playmaker <playmaker@localhost> - 2.0.0-1
+* Sun Dec 27 2026 Playmaker <playmaker@localhost> - 2.2.0-1
 - Initial native release

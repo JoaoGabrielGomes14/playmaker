@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
 typedef Json = Map<String, dynamic>;
@@ -12,7 +13,17 @@ String uid() => List.generate(
   4,
   (_) => _rng.nextInt(1 << 32).toRadixString(16).padLeft(8, '0'),
 ).join();
-Offset grip(Offset p) => p + const Offset(.35, -.3);
+// Bearings are in radians, clockwise on the page, and 0 looks up the page.
+Offset ahead(double bearing) => Offset(sin(bearing), -cos(bearing));
+double bearingOf(Offset d) => atan2(d.dx, -d.dy);
+double wrap(double a) => a - 2 * pi * ((a + pi) / (2 * pi)).floor();
+// The ball sits in front of the right hand of whoever holds it.
+Offset grip(Offset p, [double bearing = 0]) {
+  const x = .35, y = -.3;
+  final c = cos(bearing), s = sin(bearing);
+  return p + Offset(x * c - y * s, x * s + y * c);
+}
+
 Json coords(Offset p) => {'x': p.dx, 'y': p.dy};
 Offset position(Json j) {
   final p = Offset((j['x'] as num).toDouble(), (j['y'] as num).toDouble());
@@ -37,7 +48,8 @@ class Piece {
   Offset pos;
   int? fill, ink;
   double angle;
-  bool manual;
+  bool manual, activeArms;
+  double get bearing => angle * pi / 180;
   Piece(
     this.kind,
     this.pos, {
@@ -49,6 +61,7 @@ class Piece {
     this.fill,
     this.ink,
     this.manual = false,
+    this.activeArms = false,
   }) : id = key ?? uid();
   factory Piece.parse(Json j) => Piece(
     choice(j['kind'], pieces),
@@ -60,6 +73,7 @@ class Piece {
     style: j['style'] ?? 'Bold',
     fill: colorOf(j['color']),
     ink: colorOf(j['text']),
+    activeArms: j['kind'] == 'Defense' && j['activeArms'] == true,
     manual: j['manual'] == true,
   );
   Json toJson() => {
@@ -73,6 +87,7 @@ class Piece {
     'color': colorHex(fill),
     'text': colorHex(ink),
     'manual': manual,
+    if (activeArms) 'activeArms': true,
   };
 }
 
@@ -80,8 +95,16 @@ class Line {
   String kind;
   String? from, to;
   List<Offset> points;
-  bool straight;
-  Line(this.kind, this.points, {this.from, this.to, this.straight = false});
+  bool straight, layup, bounce;
+  Line(
+    this.kind,
+    this.points, {
+    this.from,
+    this.to,
+    this.layup = false,
+    this.bounce = false,
+    this.straight = false,
+  });
   factory Line.parse(Json j, {int min = 2}) {
     final points = (j['points'] as List).map((p) => position(p)).toList();
     if (points.length < min) throw const FormatException('Missing endpoint');
@@ -90,6 +113,8 @@ class Line {
       points,
       from: j['from'],
       to: j['to'],
+      bounce: j['kind'] == 'Pass' && j['bounce'] == true,
+      layup: j['kind'] == 'Shot' && j['layup'] == true,
       straight: j['straight'] == true,
     );
   }
@@ -99,6 +124,8 @@ class Line {
     'from': from,
     'to': to,
     'straight': straight,
+    if (layup) 'layup': true,
+    if (bounce) 'bounce': true,
   };
 }
 
@@ -140,28 +167,74 @@ class Stage {
   };
 }
 
+// How a play is drawn. New plays copy the app's own defaults.
+class Look {
+  bool attackArms, defenseArms;
+  int tone;
+  // Empty for the plain court color, 'wood', 'fiba', or a stored picture's name.
+  String floor;
+  Look({
+    this.attackArms = true,
+    this.defenseArms = true,
+    this.tone = 0,
+    this.floor = '',
+  });
+  factory Look.parse(Json j) {
+    final tone = j['tone'] ?? 0;
+    if (tone is! int || tone < 0 || tone >= 6)
+      throw const FormatException('Unknown court color');
+    return Look(
+      attackArms: j['attackArms'] != false,
+      defenseArms: j['defenseArms'] != false,
+      tone: tone,
+      floor: j['floor'] is String ? j['floor'] : '',
+    );
+  }
+  Look copy() => Look.parse(toJson());
+  bool arms(String kind) =>
+      kind == 'Attack' && attackArms || kind == 'Defense' && defenseArms;
+  Json toJson() => {
+    'tone': tone,
+    'floor': floor,
+    'attackArms': attackArms,
+    'defenseArms': defenseArms,
+  };
+}
+
 class Play {
   String name, description, id = uid();
-  int tone, changed = 0;
+  int changed = 0;
+  Look look;
+  int get tone => look.tone;
   bool full = false, star = false;
   double rate = 1;
   List<Stage> slides = [Stage()];
-  Play(this.name, {this.description = '', this.tone = 0});
+  // The picture of a custom floor, only while a shared file is read.
+  Uint8List? picture;
+  Play(this.name, {this.description = '', Look? look}) : look = look ?? Look();
   factory Play.parse(Json j) {
     if (j['version'] != 1)
       throw const FormatException('Unsupported play format');
     final p = Play(
       j['name'],
       description: j['description'] ?? '',
-      tone: j['tone'] ?? 0,
+      look: Look.parse(j),
     );
+    if (j['picture'] is String) p.picture = base64Decode(j['picture']);
     p.id = j['id'] ?? uid();
     p.full = j['full'] == true;
     p.star = j['star'] == true;
     p.rate = speed(j);
     p.changed = j['changed'] ?? 0;
     p.slides = (j['slides'] as List).map((s) => Stage.parse(s)).toList();
-    if (p.slides.isEmpty || p.name.trim().isEmpty || p.tone < 0 || p.tone >= 6)
+    // Version 2.0 never showed which way an attacker faced, so any angle it
+    // saved means nothing. They start out facing the basket.
+    if (j['attackArms'] == null) {
+      for (final a in p.slides.expand((s) => s.items)) {
+        if (a.kind == 'Attack') a.angle = 0;
+      }
+    }
+    if (p.slides.isEmpty || p.name.trim().isEmpty)
       throw const FormatException('Invalid play');
     return p;
   }
@@ -181,7 +254,7 @@ class Play {
     'id': id,
     'full': full,
     'star': star,
-    'tone': tone,
+    ...look.toJson(),
     'speed': rate,
     'changed': changed,
     'slides': slides.map((s) => s.toJson()).toList(),
@@ -201,7 +274,7 @@ class Play {
       s.lines.removeWhere((l) => l.from == id || l.to == id);
       if (s.owner == id) {
         s.owner = null;
-        s.loose = grip(p.pos);
+        s.loose = grip(p.pos, p.bearing);
       }
     }
   }
@@ -209,12 +282,17 @@ class Play {
   // Carry the consequences of earlier edits through inherited positions.
   void propagate(int index) {
     for (int i = index; i < slides.length - 1; i++) {
-      final s = slides[i], n = slides[i + 1], end = TransitionPlan(s).advance();
+      final s = slides[i], n = slides[i + 1], plan = TransitionPlan(s);
+      final end = plan.advance();
       for (final p in n.items) {
         final source = end.find(p.id);
         if (source != null &&
             (!p.manual ||
-                s.lines.any((l) => l.from == p.id && !flight(l.kind)))) {
+                s.lines.any(
+                  (l) =>
+                      l.from == p.id &&
+                      (!flight(l.kind) || plan.layups.containsKey(l)),
+                ))) {
           p.pos = source.pos;
           p.manual = false;
         }
@@ -292,15 +370,78 @@ class Track {
   }
 }
 
-typedef Flight = ({double start, double end, Track path, String? to});
+const bouncePoint = .64;
+
+typedef Flight = ({
+  double start,
+  double end,
+  Track path,
+  String? from,
+  String? to,
+  String kind,
+  int? finishHand,
+  bool bounce,
+});
+
+typedef ExchangePose = ({
+  double turn,
+  double weight,
+  double extension,
+  double dt,
+  double? offer,
+  bool sending,
+  bool bounce,
+});
 
 class TransitionPlan {
   final Stage stage;
+  final slidesLaterally = <String>{};
   final tracks = <String, Track>{};
+  final inside = <Line>{};
+  final layups = <Line, int>{};
   final paths = <Line, Track>{};
   final transfers = <Flight>[];
   String? initial;
-  TransitionPlan(this.stage, [Stage? next]) {
+  // How everyone faced when this slide began, and how long it lasts.
+  final Map<String, double> facing;
+  final double duration;
+  final double elapsed;
+  double armWave(String id, double u, double side) {
+    final t = (elapsed + duration * u) / 1000;
+    final phase = t * 4.8 + (id.isEmpty ? 0 : id.codeUnitAt(0) % 7);
+    return .65 * sin(phase) * side + .35 * sin(t * 7.3 + side);
+  }
+
+  final Stage? next;
+  // Whoever set a screen on the slide before keeps facing the same way.
+  final Set<String> screeners;
+  final _bearings = <String, List<double>>{};
+  // Local (right, forward) ball targets. Ease into these before release.
+  final _contacts = <String, List<(double, double, Offset)>>{};
+  final _passes =
+      <
+        String,
+        List<
+          ({
+            double time,
+            double angle,
+            double before,
+            double after,
+            double? offer,
+            bool sending,
+            bool bounce,
+          })
+        >
+      >{};
+  final _looks = <String, List<(double, double, double)>>{};
+  TransitionPlan(
+    this.stage, [
+    this.next,
+    this.facing = const {},
+    this.duration = 2400,
+    this.screeners = const {},
+    this.elapsed = 0,
+  ]) {
     for (final p in stage.items) {
       final samples = [p.pos];
       for (final l in stage.lines.where(
@@ -310,6 +451,40 @@ class TransitionPlan {
         paths[l] = r;
         samples.addAll(r.samples.skip(1));
       }
+      for (final l in stage.lines.where(
+        (l) => l.from == p.id && l.kind == 'Shot',
+      )) {
+        final rim = l.points.last, d = samples.last - rim;
+        final bottom = rim.dy > 14;
+        // The FIBA arc meets the two straight corner lines.
+        if ((rim - Offset(7.5, bottom ? 26.425 : 1.575)).distance > .01 ||
+            d.dx.abs() >= 6.6 ||
+            (bottom ? -d.dy : d.dy) > sqrt(6.75 * 6.75 - d.dx * d.dx))
+          continue;
+        inside.add(l);
+        if (!l.layup) continue;
+        final approach = Track.line([
+          samples.last,
+          ...l.points.skip(1),
+        ], l.straight);
+        paths[l] = approach;
+        final stop = max(
+          0.0,
+          approach.length - min(.58, approach.length * .45),
+        );
+        final finish = approach.at(
+          approach.length == 0 ? 1 : stop / approach.length,
+        );
+        layups[l] = (finish.dx - rim.dx) * (bottom ? -1 : 1) < 0 ? 0 : 1;
+        for (
+          int i = 1;
+          i < approach.samples.length && approach.lengths[i] < stop;
+          i++
+        ) {
+          samples.add(approach.samples[i]);
+        }
+        samples.add(finish);
+      }
       final end = next?.find(p.id);
       if (end != null && end.pos != samples.last) samples.add(end.pos);
       tracks[p.id] = Track(samples);
@@ -317,37 +492,203 @@ class TransitionPlan {
     for (final l in stage.lines) {
       paths.putIfAbsent(l, () => Track.line(l.points, l.straight));
     }
+    // A screen has no target id. Square up to the nearest defender at
+    // arrival, keeping the drawn angle when nobody is within screening range.
+    for (final l in stage.lines.where((l) => l.kind == 'Screen')) {
+      final id = l.from, track = tracks[id];
+      if (id == null || track == null || track.samples.last != l.points.last)
+        continue;
+      var nearest = 1.65;
+      for (final p in stage.items) {
+        if (p.kind != 'Defense' || p.id == id) continue;
+        final d = tracks[p.id]!.samples.last - track.samples.last;
+        if (d.distance < .02 || d.distance >= nearest) continue;
+        nearest = d.distance;
+        _looks[id] = [(track.length > .05 ? .8 : 0.0, 1, bearingOf(d))];
+      }
+    }
     final sends = stage.lines.where((l) => flight(l.kind)).toList();
     initial = stage.owner;
     if (initial == null && stage.loose == null)
       initial =
           sends.firstOrNull?.from ??
           stage.lines.where((l) => l.kind == 'Dribble').firstOrNull?.from;
-    final last = sends.lastOrNull;
-    final receiver = next?.find(next.owner);
-    final target = receiver == null ? next?.loose : grip(receiver.pos);
-    final finish = location(
-      last == null ? initial : last.to,
-      1,
-      last?.points.last ?? stage.loose,
-    );
-    final exchange =
-        target != null && finish != null && (target - finish).distance > .00001;
+    for (final p in stage.items) {
+      if (p.kind != 'Defense' ||
+          p.id == initial ||
+          sends.any((l) => l.to == p.id))
+        continue;
+      final r = tracks[p.id]!;
+      if (r.length <= .05 || r.length > duration * .0034) continue;
+      final axis = ahead(p.bearing + pi / 2);
+      double lateral = 0;
+      for (int k = 0; k < 12; k++) {
+        final delta = r.at((k + 1) / 12) - r.at(k / 12);
+        lateral += (delta.dx * axis.dx + delta.dy * axis.dy).abs();
+      }
+      if (lateral > r.length * .72) slidesLaterally.add(p.id);
+    }
+    // Who holds the ball at the end, and who should hold it on the next slide.
+    final last = sends.lastOrNull, taker = next?.find(next!.owner);
+    final keeper = last == null ? initial : last.to;
+    final resting = last?.points.last ?? stage.loose;
+    final exchange = taker != null
+        ? keeper != taker.id && (keeper != null || resting != null)
+        : next?.loose != null &&
+              (keeper != null ||
+                  resting != null &&
+                      (resting - next!.loose!).distance > .00001);
+    // Times first, then the directions people look in, then the ball's paths.
+    final times = <(double, double)>[];
     String? holder = initial;
+    for (int i = 0; i < sends.length; i++) {
+      final span = (exchange ? 0.75 : 1) / sends.length;
+      final send = sends[i], route = tracks[holder];
+      var start = (i + ((route?.length ?? 0) > 0 ? .55 : 0)) * span;
+      if (send.kind == 'Shot' && holder != null && route != null) {
+        final distance = (send.points.last - route.at(start)).distance;
+        final hand = layups[send];
+        final air = hand != null
+            ? .41
+            : sqrt(8 * (.65 + .13 * distance) / 9.81);
+        start =
+            (i + 1) * span -
+            min(span * (hand == null ? .52 : .24), air * 1000 / duration);
+        (_contacts[holder] ??= []).add((
+          start,
+          min(start - i * span, 550 / duration),
+          hand == null
+              ? const Offset(.165, .29)
+              : Offset(hand == 0 ? -.2 : .2, .31),
+        ));
+      }
+      var end = (i + 1) * span;
+      if ((send.kind == 'Pass' || send.kind == 'Handoff') &&
+          route != null &&
+          holder != null) {
+        final moving = route.length > .05;
+        start = (i + (moving ? .67 : .36)) * span;
+        final target = tracks[send.to];
+        final distance =
+            ((target?.at(end) ?? send.points.last) - route.at(start)).distance;
+        final air = (.22 + distance / 11) * 1000 / duration;
+        end = min(end - span * .085, start + air);
+        final handoff = send.kind == 'Handoff';
+        if (handoff) {
+          // Choose the closest reachable meeting in this action's slot.
+          var best = double.infinity;
+          for (int k = 0; k <= 64; k++) {
+            final u = (i + .22 + .65 * k / 64) * span;
+            final gap =
+                ((target?.at(u) ?? send.points.last) - route.at(u)).distance;
+            final cost = (gap - .94).abs() + .025 * (k / 64 - .5).abs();
+            if (cost < best) {
+              best = cost;
+              final half = min(
+                .09 * span,
+                (65 + min(160, max(0, gap - 1.1) * 70)) / duration,
+              );
+              start = u - half;
+              end = u + half;
+            }
+          }
+        }
+        final d = (target?.at(end) ?? send.points.last) - route.at(start);
+        final offer = handoff
+            ? (d.distance * .47).clamp(.24, .545).toDouble()
+            : null;
+        if (d.distance > .05) {
+          (_passes[holder] ??= []).add((
+            time: start,
+            angle: bearingOf(d),
+            before: min(
+              520 / duration,
+              handoff ? start - i * span : span * (moving ? .17 : .35),
+            ),
+            after: min(
+              355 / duration,
+              handoff ? (i + 1) * span - start : end - start,
+            ),
+            offer: offer,
+            sending: true,
+            bounce: send.bounce,
+          ));
+          if (send.to != null && target != null) {
+            (_passes[send.to!] ??= []).add((
+              time: end,
+              angle: bearingOf(-d),
+              before: min(
+                510 / duration,
+                handoff ? end - i * span : end - start,
+              ),
+              offer: offer,
+              after: min(360 / duration, (i + 1) * span - end),
+              sending: false,
+              bounce: send.bounce,
+            ));
+          }
+        }
+      }
+      times.add((start, end));
+      _look(
+        holder,
+        sends[i].to,
+        sends[i].points.last,
+        start,
+        end,
+        close: sends[i].kind == 'Handoff',
+        shot: send.kind == 'Shot',
+      );
+      holder = sends[i].to;
+    }
+    if (exchange)
+      _look(
+        holder,
+        taker?.id,
+        taker?.pos ?? next!.loose!,
+        .75,
+        1,
+        source: resting,
+      );
+    // Someone about to pass at the start of the next slide turns there early.
+    final nextTransfer = next?.lines.where((l) => flight(l.kind)).firstOrNull;
+    if (nextTransfer != null && next!.owner != null) {
+      final from = next!.find(next!.owner)!;
+      final goes = next!.lines.any((l) => l.from == from.id && !flight(l.kind));
+      final d =
+          (next!.find(nextTransfer.to)?.pos ?? nextTransfer.points.last) -
+          from.pos;
+      if (!goes && d.distance > .01)
+        (_looks[from.id] ??= []).add((
+          (tracks[from.id]?.length ?? 0) > 0 ? .86 : .7,
+          1,
+          bearingOf(d),
+        ));
+    }
+    holder = initial;
     Offset? loose = stage.loose;
     for (int i = 0; i < sends.length; i++) {
-      final l = sends[i], span = (exchange ? 0.75 : 1) / sends.length;
-      final start = (i + ((tracks[holder]?.length ?? 0) > 0 ? 0.55 : 0)) * span,
-          end = (i + 1) * span;
+      final l = sends[i];
+      final (start, end) = times[i];
       final source = location(holder, start, loose ?? l.points.first)!;
       final dest = location(l.to, end, l.points.last)!;
       final r = Track.line([
         source,
-        ...l.points.skip(1).take(l.points.length - 2),
+        if (!layups.containsKey(l))
+          ...l.points.skip(1).take(l.points.length - 2),
         dest,
       ], l.straight);
-      transfers.add((start: start, end: end, path: r, to: l.to));
-      paths[l] = r;
+      transfers.add((
+        start: start,
+        end: end,
+        path: r,
+        from: holder,
+        to: l.to,
+        kind: l.kind,
+        finishHand: layups[l],
+        bounce: l.bounce,
+      ));
+      if (!layups.containsKey(l)) paths[l] = r;
       holder = l.to;
       loose = dest;
     }
@@ -355,13 +696,148 @@ class TransitionPlan {
       transfers.add((
         start: .75,
         end: 1.0,
-        path: Track([location(holder, .75, loose)!, target]),
-        to: receiver?.id,
+        path: Track([
+          location(holder, .75, loose)!,
+          taker == null
+              ? next!.loose!
+              : location(taker.id, 1, grip(taker.pos, taker.bearing))!,
+        ]),
+        from: holder,
+        to: taker?.id,
+        kind: 'Pass',
+        finishHand: null,
+        bounce: false,
       ));
     }
   }
-  Offset? location(String? id, double t, Offset? fallback) =>
-      tracks[id] == null ? fallback : grip(tracks[id]!.at(t));
+
+  // Passer and receiver turn to each other while the ball is on its way.
+  void _look(
+    String? from,
+    String? to,
+    Offset spot,
+    double start,
+    double end, {
+    Offset? source,
+    bool close = false,
+    bool shot = false,
+  }) {
+    final a = tracks[from]?.at(start) ?? source,
+        b = tracks[to]?.at(end) ?? spot;
+    if (a == null || (b - a).distance < .01) return;
+    if (from != null)
+      (_looks[from] ??= []).add((
+        shot ? start - .35 : start - .2,
+        shot
+            ? end
+            : close
+            ? end + .16
+            : start + .12,
+        bearingOf(b - a),
+      ));
+    if (to != null)
+      (_looks[to] ??= []).add((
+        close ? start - .1 : max(start - .1, end - .5),
+        end + .08,
+        bearingOf(a - b),
+      ));
+  }
+
+  static const _steps = 96;
+
+  /// The way someone faces. They turn smoothly towards where they are going,
+  /// and otherwise face the ball they await, or the way the coach turned them.
+  double bearing(String id, double t) {
+    final table = _bearings[id] ??= _turns(id);
+    final k = t.clamp(0, 1) * _steps, i = min(k.floor(), _steps - 1);
+    return table[i] + (table[i + 1] - table[i]) * (k - i);
+  }
+
+  List<double> _turns(String id) {
+    final track = tracks[id]!;
+    var rest = stage.find(id)?.bearing ?? 0;
+    final looks = _looks[id] ?? const [];
+    final goes = track.length > .05 && !slidesLaterally.contains(id);
+    // About a tenth of a second to turn most of the way.
+    final ease = 1 - exp(-duration / _steps / 95);
+    var now = facing[id] ?? rest;
+    if (screeners.contains(id)) rest = now;
+    final out = [now];
+    for (int i = 1; i <= _steps; i++) {
+      final t = i / _steps;
+      var goal = rest;
+      if (goes) {
+        final near = min(1.0, t + .03);
+        final d = track.at(near) - track.at(near - .03);
+        goal = d.distance > 1e-6 ? bearingOf(d) : now;
+      }
+      for (final (from, to, way) in looks) {
+        // Runners keep running forwards until the pass that opens a slide.
+        if (t >= from &&
+            t <= to &&
+            (!goes || from >= .8 || _contacts.containsKey(id)))
+          goal = way;
+      }
+      now += wrap(goal - now) * ease;
+      out.add(now);
+    }
+    return out;
+  }
+
+  // Turn the trunk separately so a cutter can show both hands without
+  // changing stride. Pick the turning direction once, even on a bend.
+  ExchangePose? exchangePose(String id, double t) {
+    final list = _passes[id];
+    if (list == null) return null;
+    for (final x in list) {
+      final dt = t - x.time;
+      if (dt <= -x.before || dt >= x.after) continue;
+      double ease(double u) => u * u * (3 - 2 * u);
+      final weight = ease(1 - dt.abs() / (dt < 0 ? x.before : x.after));
+      final seconds = dt * duration / 1000;
+      final reach = (1 - seconds.abs() / (x.sending ? .185 : .21))
+          .clamp(0, 1)
+          .toDouble();
+      final at = bearing(id, x.time);
+      final turn = (at + wrap(x.angle - at) - bearing(id, t))
+          .clamp(-1.68, 1.68)
+          .toDouble();
+      return (
+        turn: turn,
+        weight: weight,
+        extension: ease(reach),
+        dt: seconds,
+        offer: x.offer,
+        sending: x.sending,
+        bounce: x.bounce,
+      );
+    }
+    return null;
+  }
+
+  Offset? location(String? id, double t, Offset? fallback) {
+    final track = tracks[id];
+    if (track == null || id == null) return fallback;
+    final p = track.at(t), angle = bearing(id, t);
+    var result = grip(p, angle);
+    if (exchangePose(id, t) case final x?) {
+      final forward = x.offer ?? .32 + (x.sending ? .33 : .218) * x.extension;
+      final yaw = angle + x.turn * x.weight;
+      result = Offset.lerp(grip(p, yaw), p + ahead(yaw) * forward, x.weight)!;
+    }
+    for (final (moment, lead, target)
+        in _contacts[id] ?? const <(double, double, Offset)>[]) {
+      if (t > moment || t < moment - lead || lead <= 0) continue;
+      final u = (1 - (moment - t) / lead).clamp(0, 1).toDouble();
+      result = Offset.lerp(
+        result,
+        p + ahead(angle + pi / 2) * target.dx + ahead(angle) * target.dy,
+        u * u * (3 - 2 * u),
+      )!;
+    }
+    return result;
+  }
+
   Offset? ball(double t) {
     var p = location(initial, t, stage.loose);
     for (final f in transfers) {
@@ -392,9 +868,28 @@ class Movie {
   double get total => ends.last;
   Movie(Play p) {
     double ms = 0;
+    var facing = <String, double>{}, screeners = <String>{};
     for (int i = 0; i < p.slides.length; i++) {
       final s = p.slides[i], last = i == p.slides.length - 1;
-      plans.add(TransitionPlan(s, last ? null : p.slides[i + 1]));
+      final next = last ? null : p.slides[i + 1], length = 2400 / s.rate;
+      var plan = TransitionPlan(s, next, facing, length, screeners, ms);
+      if (i == 0) {
+        // Whoever passes in the first instant already looks that way.
+        final first = plan.transfers.firstOrNull;
+        if (first != null && first.start == 0 && first.from != null) {
+          final d = first.path.samples.last - plan.tracks[first.from]!.at(0);
+          facing = {first.from!: bearingOf(d)};
+          plan = TransitionPlan(s, next, facing, length, screeners, ms);
+        }
+      }
+      plans.add(plan);
+      facing = {for (final id in plan.tracks.keys) id: plan.bearing(id, 1)};
+      screeners = {
+        for (final l in s.lines)
+          if (l.kind == 'Screen') ?l.from,
+        for (final id in screeners)
+          if ((plan.tracks[id]?.length ?? 0) <= .05) id,
+      };
       if (!last || s.lines.isNotEmpty || i == 0) ms += 2400 / s.rate;
       ends.add(ms);
     }
@@ -405,6 +900,8 @@ class Movie {
       if (ms < ends[i])
         return (i, ((ms - start) / (ends[i] - start)).clamp(0, 1).toDouble());
     }
-    return (ends.length - 1, 1);
+    // A last slide without actions only shows where everyone ended.
+    final n = ends.length;
+    return (n - 1, n > 1 && ends[n - 1] == ends[n - 2] ? 0 : 1);
   }
 }

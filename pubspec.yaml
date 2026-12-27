@@ -1,7 +1,7 @@
 name: playmaker
 description: Offline basketball play designer
 publish_to: none
-version: 2.0.0+2
+version: 2.2.0+4
 environment:
   sdk: ^3.10.0
 dependencies:
@@ -13,6 +13,11 @@ dependencies:
   path_provider_android: 2.2.23
   file_picker: ^10.3.10
   lucide_icons_flutter: ^3.1.9
+  image: ^4.15.1
+  ffi: ^2.2.0
+  flutter_scene: ^0.25.1
+  vector_math: ^2.4.4
+  hooks: ^2.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -20,6 +25,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - flutter_scene_generated/
+    - path: flutter_scene_generated/opengl_es_vulkan/
+      platforms:
+        - android
+        - linux
+        - windows
   fonts:
     - family: Figtree
       fonts:

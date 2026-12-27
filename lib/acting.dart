@@ -1,0 +1,1151 @@
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' show Offset;
+import 'package:vector_math/vector_math.dart' show Vector3;
+import 'model.dart';
+
+// Metres, with y up. The court's x and y become x and z.
+const ballSize = .12, rimHeight = 3.05;
+const _upperArm = .3, _foreArm = .31, _thigh = .45, _shin = .45;
+// Where a ball rests in the hands, and where it leaves them.
+const _held = 1.08, _chest = 1.3, _low = 1.1, _above = 2.27;
+
+double smooth(double x) {
+  final t = x.clamp(0, 1).toDouble();
+  return t * t * (3 - 2 * t);
+}
+
+double _mix(double a, double b, double t) => a + (b - a) * t;
+Vector3 _blend(Vector3 a, Vector3 b, double t) => a + (b - a) * t;
+
+/// The hoops of the shown court, seen from above.
+List<Offset> hoops(bool full) => [
+  const Offset(7.5, 1.575),
+  if (full) const Offset(7.5, 26.425),
+];
+
+/// A stretch of time in which the ball is held, in the air or lying loose.
+class _Spell {
+  final double start, end;
+  final String? from, to;
+  final String kind;
+  final Offset? spot;
+  double low = ballSize, high = ballSize, arc = 0;
+  double spun = 0, descent = 0;
+  int? finishHand;
+  bool shooting = false, bounce = false;
+  final dribbles = <(double, double, int)>[];
+  _Spell(this.kind, this.start, this.end, {this.from, this.to, this.spot});
+  bool get held => kind == 'Hold';
+  bool get loose => kind == 'Loose';
+  bool get flies => !held && !loose;
+  double get length => end - start;
+}
+
+/// The whole play acted out: where every joint and the ball are at any moment.
+/// Positions on the court come from the same [Movie] as the 2D animation.
+class Acting {
+  final Play play;
+  final Movie movie;
+  final actors = <Actor>[];
+  final _spells = <_Spell>[];
+  double _tail = 0;
+  Acting(this.play) : movie = Movie(play) {
+    _follow();
+    // Let the last shot drop through the net.
+    if (_spells.length > 1 && _spells.last.loose && _spells.last.length == 0)
+      _spells.removeLast();
+    if (_spells.lastOrNull case final last? when last.kind == 'Shot')
+      _tail = 1.1;
+    if (_tail > 0) {
+      final last = _spells.last;
+      _spells.add(
+        _Spell(
+            'Loose',
+            last.end,
+            last.end + _tail,
+            spot: movie.plans.last.ball(1),
+          )
+          ..low = last.high
+          ..descent = _entry(last),
+      );
+    }
+    final seen = <String>{};
+    for (final s in play.slides) {
+      for (final p in s.items) {
+        if (seen.add(p.id)) actors.add(Actor._(this, p));
+      }
+    }
+  }
+
+  /// Seconds at normal speed.
+  double get total => movie.total / 1000 + _tail;
+  double startOf(int i) => i == 0 ? 0 : movie.ends[i - 1] / 1000;
+  double endOf(int i) => movie.ends[i] / 1000;
+
+  void _follow() {
+    var spin = 0.0;
+    void add(_Spell s) {
+      final last = _spells.lastOrNull;
+      // Holding on through several slides is one long spell.
+      if (last != null &&
+          (s.held && last.held && s.to == last.to ||
+              s.loose &&
+                  last.loose &&
+                  (s.spot! - last.spot!).distance < .00001)) {
+        _spells.removeLast();
+        s = _Spell(s.kind, last.start, s.end, to: s.to, spot: s.spot);
+      }
+      _spells.add(s);
+    }
+
+    for (final (i, plan) in movie.plans.indexed) {
+      final a = startOf(i), d = endOf(i) - a;
+      if (d <= 0) continue;
+      var from = 0.0, holder = plan.initial;
+      void rest(double until) {
+        final spot = plan.ball(from + (until - from) / 2);
+        if (spot == null) return;
+        add(
+          _Spell(
+            holder == null ? 'Loose' : 'Hold',
+            a + from * d,
+            a + until * d,
+            to: holder,
+            spot: spot,
+          ),
+        );
+      }
+
+      for (final f in plan.transfers) {
+        rest(f.start);
+        _spells.add(
+          _Spell(
+              f.kind,
+              a + f.start * d,
+              a + f.end * d,
+              from: f.from,
+              to: f.to,
+              spot: f.path.samples.last,
+            )
+            ..bounce = f.bounce
+            ..finishHand = f.finishHand,
+        );
+        from = f.end;
+        holder = f.to;
+      }
+      rest(1);
+    }
+    // Give each spell its heights, so one always starts where another ended.
+    for (final (i, s) in _spells.indexed) {
+      final before = i == 0 ? null : _spells[i - 1];
+      s.low = before?.high ?? (s.loose ? ballSize : _held);
+      s.spun = spin;
+      if (s.held) {
+        final next = i + 1 < _spells.length ? _spells[i + 1] : null;
+        s.shooting = next?.kind == "Shot";
+        final wanted = switch (next?.kind) {
+          'Shot' => next?.finishHand == null ? _above : 2.39,
+          'Handoff' => _low,
+          'Pass' => next!.bounce ? 1.09 : _chest,
+          _ => _held,
+        };
+        // A quick touch pass leaves no time to raise the ball.
+        s.high = s.shooting || i == 0 && s.length == 0
+            ? wanted
+            : _mix(s.low, wanted, min(1, s.length / .35));
+        _bounce(s);
+      } else if (s.loose) {
+        s.descent = before?.kind == "Shot" ? _entry(before!) : 0;
+        s.high = _fall(s.low, s.length, s.descent);
+      } else {
+        final distance = _run(s);
+        if (s.to != null) {
+          s.high = s.bounce
+              ? 1.04
+              : s.kind == 'Handoff'
+              ? _low
+              : _chest;
+        } else if (s.kind == 'Shot' && hoop(s.spot!)) {
+          s.high = rimHeight;
+        }
+        s.arc = switch (s.kind) {
+          'Shot' => s.finishHand != null ? .35 : .7 + distance * .13,
+          'Handoff' => 0,
+          _ => s.low < .3 && s.high < .3 ? 0 : min(1, .1 + distance * .05),
+        };
+        spin += s.length;
+      }
+    }
+  }
+
+  bool hoop(Offset p) => hoops(play.full).any((h) => (h - p).distance < .8);
+  double _run(_Spell s) => (place(s.end) - place(s.start)).distance;
+  Offset place(double t) => floorBall(t) ?? Offset.zero;
+
+  // Whoever moves with the ball dribbles it, a whole number of bounces each
+  // time, so that a dribble begins and ends in the hand.
+  void _bounce(_Spell s) {
+    for (final (i, plan) in movie.plans.indexed) {
+      final a = max(startOf(i), s.start + (s.low != _held ? .32 : .1)),
+          b = min(
+            endOf(i),
+            s.end -
+                (s.shooting
+                    ? .54
+                    : s.high != _held
+                    ? .37
+                    : .15),
+          );
+      if (b - a < .4 || (plan.tracks[s.to]?.length ?? 0) < .4) continue;
+      s.dribbles.add((a, b, max(1, ((b - a) / .58).round())));
+    }
+  }
+
+  static double _entry(_Spell s) =>
+      min(9, max(0, (4 * s.arc + s.low - s.high) / max(.4, s.length)));
+  static double _fall(double from, double t, double speed) {
+    const g = 9.81;
+    final drop =
+        (sqrt(max(0, speed * speed + 2 * g * (from - ballSize))) - speed) / g;
+    if (t < drop) return from - speed * t - g * t * t / 2;
+    var left = t - drop, v = (speed + g * drop) * .68;
+    while (v > .5) {
+      final airborne = 2 * v / g;
+      if (left < airborne) return ballSize + v * left - g * left * left / 2;
+      left -= airborne;
+      v *= .68;
+    }
+    return ballSize;
+  }
+
+  int _spell(double t) {
+    int lo = 0, hi = _spells.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi) ~/ 2;
+      if (t < _spells[mid].end) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    return lo;
+  }
+
+  /// Where the 2D animation has the ball.
+  Offset? floorBall(double t) {
+    final (i, u) = movie.sample(t * 1000);
+    return movie.plans[i].ball(u);
+  }
+
+  Vector3? ball(double t) {
+    final p = floorBall(t);
+    if (p == null || _spells.isEmpty) return null;
+    final s = _spells[_spell(t)];
+    double y;
+    if (s.held) {
+      y = _held;
+      for (final (a, b, n) in s.dribbles) {
+        if (t > a && t < b)
+          y =
+              ballSize +
+              (_held - ballSize) * cos(pi * n * (t - a) / (b - a)).abs();
+      }
+      final half = s.length / 2;
+      if (s.shooting && s.length > 0 && s.length < .5) {
+        // A quick catch goes straight into the shot pocket without a
+        // second dip to waist height.
+        y = _mix(s.low, s.high, smooth((t - s.start) / s.length));
+      } else if (half > 0) {
+        final settle = min(.22, half),
+            raise = min(s.shooting ? .49 : .35, s.length - settle);
+        y = _mix(s.low, y, smooth((t - s.start) / settle));
+        y = _mix(y, s.high, smooth((t - s.end + raise) / raise));
+      } else {
+        y = s.high;
+      }
+    } else if (s.loose) {
+      y = _fall(s.low, max(0, t - s.start), s.descent);
+    } else {
+      final u = s.length == 0
+          ? 1.0
+          : ((t - s.start) / s.length).clamp(0, 1).toDouble();
+      if (s.bounce) {
+        // Two concave-down arcs meet at the radius, with an instantaneous
+        // change of vertical velocity at contact.
+        final down = u < bouncePoint;
+        final v = down
+            ? u / bouncePoint
+            : (u - bouncePoint) / (1 - bouncePoint);
+        final arc = down ? .17 : .12;
+        y =
+            (down ? _mix(s.low, ballSize, v) : _mix(ballSize, s.high, v)) +
+            4 * arc * v * (1 - v);
+      } else {
+        y = _mix(s.low, s.high, u) + 4 * u * (1 - u) * s.arc;
+      }
+    }
+    return Vector3(p.dx, y, p.dy);
+  }
+
+  /// How far the ball has turned, in radians. It only spins in the air.
+  double spin(double t) {
+    if (_spells.isEmpty) return 0;
+    final s = _spells[_spell(t)];
+    return 9 * (s.spun + (s.flies ? (t - s.start).clamp(0, s.length) : 0));
+  }
+}
+
+/// One foot on the ground, from when it lands to when it lifts.
+class _Print {
+  final double on, x, z, yaw;
+  double off = double.infinity;
+  final bool running;
+  _Print(this.on, this.x, this.z, this.yaw, [this.running = false]);
+}
+
+class Foot {
+  /// The middle of the sole, its heading, and how far the heel is raised.
+  final Vector3 sole;
+  final double yaw, pitch;
+  final bool planted;
+  Foot(this.sole, this.yaw, this.pitch, this.planted);
+  Vector3 get ankle {
+    // Turn about the ball of the foot.
+    const back = .20, up = .09;
+    final c = cos(pitch), s = sin(pitch);
+    final z = back * c - up * s - .15, y = up * c + back * s;
+    return sole + Vector3(-sin(yaw) * z, y, cos(yaw) * z);
+  }
+}
+
+/// Everything needed to draw someone at one moment.
+class Pose {
+  late double yaw, chestYaw, lean, headYaw;
+  late Vector3 hips, neck;
+  late Vector3 spine;
+  final hip = <Vector3>[], knee = <Vector3>[], foot = <Foot>[];
+  final fingers = <Vector3>[], palm = <Vector3>[];
+  final shoulder = <Vector3>[], elbow = <Vector3>[], hand = <Vector3>[];
+}
+
+Vector3 _right(double yaw) => Vector3(cos(yaw), 0, sin(yaw));
+Vector3 _front(double yaw) => Vector3(sin(yaw), 0, -cos(yaw));
+
+/// The joint between two bones, bent towards [pole]. Moves [end] into reach.
+Vector3 _bend(Vector3 start, Vector3 end, double a, double b, Vector3 pole) {
+  final d = end - start;
+  var length = d.length;
+  if (length < 1e-6) {
+    d.setValues(0, -1, 0);
+    length = 1;
+  }
+  d.scale(1 / length);
+  length = length.clamp((a - b).abs() + .02, (a + b) * .998).toDouble();
+  end.setFrom(start + d * length);
+  final along = (a * a - b * b + length * length) / (2 * length);
+  final side = pole - d * pole.dot(d);
+  side.normalize();
+  return start + d * along + side * sqrt(max(0, a * a - along * along));
+}
+
+class Actor {
+  static const _rate = 60;
+  final Acting acting;
+  final Piece piece;
+  final String id;
+  bool get person => player(piece.kind);
+
+  /// When someone who joins or leaves on a later slide is on the court.
+  final _present = <(double, double)>[];
+  final _prints = [<_Print>[], <_Print>[]];
+  // Each run is a list of moments: the step at k passes under the body then.
+  final _runs = <(List<double>, int)>[];
+  late final Float32List _running, _speed, _guard, _screen;
+  final _finishes = <double, int>{};
+  final _steps = <double>[];
+  final _gathers = <double, double>{};
+  final _shots = <double>[];
+  // Spells in which this player has a hand on the ball.
+  final _touch = <(double, double, double, double)>[];
+
+  Actor._(this.acting, this.piece) : id = piece.id {
+    final slides = acting.play.slides;
+    for (int i = 0; i < slides.length; i++) {
+      if (slides[i].find(id) == null) continue;
+      var end = acting.endOf(i);
+      if (i == slides.length - 1) end = double.infinity;
+      if (_present.isNotEmpty && _present.last.$2 == acting.startOf(i)) {
+        _present.last = (_present.last.$1, end);
+      } else {
+        _present.add((acting.startOf(i), end));
+      }
+    }
+    if (person) {
+      _feel();
+      for (final (a, b) in _present) {
+        _walk(a, min(b, acting.total));
+      }
+    }
+  }
+
+  bool here(double t) => _present.any((p) => t >= p.$1 && t < p.$2);
+
+  (int, double) _when(double t) {
+    final (i, u) = acting.movie.sample(t * 1000);
+    if (acting.movie.plans[i].tracks.containsKey(id)) return (i, u);
+    // Just outside their time on court, stay at its edge.
+    var k = i;
+    while (k > 0 && !acting.movie.plans[k].tracks.containsKey(id)) {
+      k--;
+    }
+    if (acting.movie.plans[k].tracks.containsKey(id)) return (k, 1);
+    while (!acting.movie.plans[k].tracks.containsKey(id)) {
+      k++;
+    }
+    return (k, 0);
+  }
+
+  /// Exactly the position of the 2D animation.
+  Offset place(double t) {
+    final (i, u) = _when(t);
+    return acting.movie.plans[i].tracks[id]!.at(u);
+  }
+
+  double bearing(double t) {
+    final (i, u) = _when(t);
+    return acting.movie.plans[i].bearing(id, u);
+  }
+
+  double _read(Float32List list, double t) {
+    final k = (t * _rate).clamp(0, list.length - 1).toDouble(), i = k.floor();
+    return _mix(list[i], list[min(i + 1, list.length - 1)], k - i);
+  }
+
+  // Weights for each way of moving, softened so that one flows into the next.
+  void _feel() {
+    final movie = acting.movie, slides = acting.play.slides;
+    final n = (acting.total * _rate).ceil() + 1;
+    final running = Float32List(n),
+        speed = Float32List(n),
+        guard = Float32List(n),
+        screen = Float32List(n);
+    void paint(Float32List to, double a, double b, double v) {
+      final end = min(n - 1, (b * _rate).round());
+      for (int i = max(0, (a * _rate).round()); i <= end; i++) {
+        to[i] = v;
+      }
+    }
+
+    var screening = false;
+    for (final (i, plan) in movie.plans.indexed) {
+      final a = acting.startOf(i), b = acting.endOf(i);
+      final length = plan.tracks[id]?.length ?? 0;
+      if (b <= a) continue;
+      final moves = length > .05;
+      if (moves) {
+        screening = false;
+        final v = length / (b - a);
+        if (!plan.slidesLaterally.contains(id))
+          paint(running, a, b, smooth(v / 1.4));
+        paint(speed, a, b, v);
+      }
+      if (screening) paint(screen, a, b, 1);
+      if (slides[i].lines.any((l) => l.kind == 'Screen' && l.from == id)) {
+        final stop = moves ? b : a + .2;
+        paint(screen, max(a, stop - .16), b, 1);
+        paint(running, max(a, stop - .1), b, 0);
+        screening = true;
+      }
+    }
+    if (screening) paint(screen, movie.total / 1000, acting.total, 1);
+    if (piece.kind == 'Defense') guard.fillRange(0, n, 1);
+    for (final s in acting._spells) {
+      if (s.held && s.to == id) {
+        // Quick hands: reach for the ball before it comes, and let it go.
+        final i = acting._spells.indexOf(s);
+        final before = i > 0 ? acting._spells[i - 1] : null;
+        final after = i + 1 < acting._spells.length
+            ? acting._spells[i + 1]
+            : null;
+        double share(_Spell? x, double quick) => x == null
+            ? 0
+            : min(quick, x.length * (x.kind == 'Handoff' ? .3 : 1));
+        // In a handoff both have a hand on the ball halfway.
+        double shared(_Spell? x) => x?.kind == 'Handoff' ? x!.length * .55 : 0;
+        _touch.add((
+          s.start - shared(before),
+          s.end + shared(after),
+          max(.01, share(before, .5)),
+          max(.01, after?.kind == 'Shot' ? .5 : share(after, .3)),
+        ));
+        if (after?.kind == 'Shot') {
+          _shots.add(s.end);
+          _gathers[s.end] = min(.57, max(.01, s.length));
+        }
+        if (after?.kind == 'Pass') _steps.add(s.end);
+        if (after?.finishHand case final hand?) _finishes[s.end] = hand;
+        paint(guard, s.start - .2, s.end + .1, 0);
+        paint(screen, s.start - .2, s.end, 0);
+      }
+    }
+    _running = _soften(running, 9);
+    _speed = _soften(speed, 14);
+    _guard = _soften(guard, 12);
+    _screen = _soften(screen, 8);
+  }
+
+  static Float32List _soften(Float32List from, int reach) {
+    var now = from;
+    for (int pass = 0; pass < 2; pass++) {
+      final out = Float32List(now.length);
+      double sum = 0;
+      double at(int i) => now[i.clamp(0, now.length - 1)];
+      for (int i = -reach; i <= reach; i++) {
+        sum += at(i);
+      }
+      for (int i = 0; i < now.length; i++) {
+        out[i] = sum / (2 * reach + 1);
+        sum += at(i + reach + 1) - at(i - reach);
+      }
+      now = out;
+    }
+    return now;
+  }
+
+  // Where a foot belongs while standing.
+  _Print _stand(int side, double t) {
+    final p = place(t), yaw = bearing(t), s = side == 0 ? -1.0 : 1.0;
+    final set = _shots.any(
+      (release) => t >= release - .62 && t < release + .46,
+    );
+    final wide = set
+        ? .204
+        : .13 + max(.135 * _read(_guard, t), .17 * _read(_screen, t));
+    final step = side == 0 && _steps.any((r) => t >= r - .15 && t < r + .25);
+    final fore = step
+        ? .255
+        : set
+        ? .05 * s
+        : -.05 * s * _read(_guard, t);
+    return _Print(
+      t,
+      p.dx + cos(yaw) * wide * s + sin(yaw) * fore,
+      p.dy + sin(yaw) * wide * s - cos(yaw) * fore,
+      yaw + s * .16,
+    );
+  }
+
+  // Push off the trailing leg. Lead with the foot on the travel side,
+  // then recover the wide base without crossing the ankles.
+  void _shuffle(double a, double b, double length) {
+    final cycles = (length / .37).ceil();
+    final period = (b - a) / cycles;
+    for (int k = 0; k < cycles; k++) {
+      final start = a + k * period, end = start + period;
+      final d = place(end) - place(start),
+          right = ahead(bearing(start) + pi / 2);
+      final lead = d.dx * right.dx + d.dy * right.dy >= 0 ? 1 : 0;
+      for (int side = 0; side < 2; side++) {
+        final first = side == lead;
+        final at = _stand(side, end);
+        final prints = _prints[side];
+        prints.last.off = max(
+          prints.last.on,
+          first ? start : start + period * .48,
+        );
+        prints.add(
+          _Print(first ? start + period * .48 : end, at.x, at.z, at.yaw),
+        );
+      }
+    }
+  }
+
+  void _walk(double from, double to) {
+    for (int side = 0; side < 2; side++) {
+      if (_prints[side].isNotEmpty) _prints[side].last.off = from;
+      _prints[side].add(_stand(side, from));
+    }
+    final plans = acting.movie.plans;
+    var now = from, next = 1;
+    int i = 0;
+    while (true) {
+      // The next run, across every slide it lasts.
+      final steps = <double>[];
+      final gaps = <double>[];
+      double? start;
+      while (i < plans.length) {
+        final a = acting.startOf(i), b = acting.endOf(i);
+        final length = plans[i].tracks[id]?.length ?? 0;
+        if (b <= a || a < from || a >= to || length <= .05) {
+          i++;
+          if (start != null && b > a) break;
+          continue;
+        }
+        if (plans[i].slidesLaterally.contains(id)) {
+          if (start != null) break;
+          _settle(now, a);
+          _shuffle(a, b, length);
+          now = b;
+          i++;
+          continue;
+        }
+        start ??= a;
+        if (steps.isEmpty) steps.add(a);
+        final v = length / (b - a);
+        final stride = (.385 + .226 * v).clamp(.43, 2.15);
+        final count = max(1, (length / stride).round());
+        for (int k = 1; k <= count; k++) {
+          steps.add(a + (b - a) * k / count);
+          // How much of a step a foot stays down either side of the body.
+          gaps.add(
+            min(_mix(.56, .31, smooth((v - 1.15) / 2.6)), .37 * count / length),
+          );
+        }
+        i++;
+      }
+      _settle(now, start ?? to);
+      if (start == null) return;
+      _runs.add((steps, next));
+      final last = steps.length - 1;
+      for (int k = 0; k < last; k++) {
+        final side = (k + 1 + next) & 1, gap = gaps[k];
+        final step = steps[k + 1] - steps[k];
+        final t = steps[k + 1];
+        // The other foot is the one that just carried the body.
+        final lift = k == 0
+            ? steps[0]
+            : steps[k - 1] + gaps[k - 1] * (steps[k] - steps[k - 1]);
+        _prints[side].last.off = max(_prints[side].last.on, lift);
+        if (k + 1 == last && _read(_screen, t) > .5) {
+          _prints[side].add(_stand(side, t));
+          continue;
+        }
+        final p = place(t);
+        final d = place(min(t + .02, steps[last])) - place(t - .02);
+        final yaw = d.distance < 1e-6 ? bearing(t) : bearingOf(d);
+        final s = side == 0 ? -.09 : .09;
+        _prints[side].add(
+          _Print(
+            t - gap * step,
+            p.dx + cos(yaw) * s,
+            p.dy + sin(yaw) * s,
+            yaw,
+            k + 1 < last,
+          ),
+        );
+      }
+      // The trailing foot closes up once the body has stopped.
+      final side = (last + 1 + next) & 1;
+      final step = steps[last] - steps[last - 1];
+      final sliding = i < plans.length && plans[i].slidesLaterally.contains(id);
+      now = min(
+        to,
+        steps[last] + (sliding || _read(_screen, steps[last]) > .5 ? 0 : .2),
+      );
+      _prints[side].last.off = max(
+        _prints[side].last.on,
+        steps[last - 1] + gaps.last * step,
+      );
+      _prints[side].add(_stand(side, now));
+      next = (next + last) & 1;
+    }
+  }
+
+  // Small steps while standing, whenever a turn or a new stance needs them.
+  void _settle(double from, double to) {
+    for (double t = from; t + .24 <= to; t += .02) {
+      double worst = .09;
+      int? move;
+      for (int side = 0; side < 2; side++) {
+        final at = _prints[side].last, goal = _stand(side, t + .24);
+        final off =
+            sqrt(pow(at.x - goal.x, 2) + pow(at.z - goal.z, 2)) +
+            .3 * wrap(at.yaw - goal.yaw).abs();
+        if (off > worst) {
+          worst = off;
+          move = side;
+        }
+      }
+      if (move == null) continue;
+      _prints[move].last.off = t;
+      _prints[move].add(_stand(move, t + .24));
+      t += .22;
+    }
+  }
+
+  Foot foot(int side, double t) {
+    final list = _prints[side];
+    int lo = 0, hi = list.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) ~/ 2;
+      if (list[mid].on <= t) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    final p = list[lo];
+    double raise(_Print p, double t) {
+      if (!p.running || p.off == double.infinity) return 0;
+      final from = p.on + (p.off - p.on) * .45;
+      return .75 * smooth((t - from) / (p.off - from + 1e-9));
+    }
+
+    if (t <= p.off || lo == list.length - 1) {
+      return Foot(Vector3(p.x, 0, p.z), p.yaw, raise(p, t), true);
+    }
+    final q = list[lo + 1], u = (t - p.off) / (q.on - p.off), e = smooth(u);
+    final far = sqrt(pow(q.x - p.x, 2) + pow(q.z - p.z, 2));
+    final drive = smooth((far - 1.0) / 1.8);
+    final up = .056 + .045 * min(far, 2) + .174 * drive;
+    final lift = sin(pi * u);
+    final pitch =
+        raise(p, p.off) * (1 - e) + lift * (.52 * drive * (1 - u) - .21 * u);
+    // The foot swings past the body, which moves on meanwhile.
+    final a = Offset(p.x, p.z) - place(p.off),
+        b = Offset(q.x, q.z) - place(q.on);
+    // Fold the heel early, then carry the knee through before foot strike.
+    final now =
+        place(t) +
+        Offset.lerp(a, b, e)! -
+        ahead(p.yaw) * (.17 * drive * lift * (1 - u));
+    return Foot(
+      Vector3(now.dx, up * lift * (1.34 - .68 * u), now.dy),
+      p.yaw + wrap(q.yaw - p.yaw) * e,
+      pitch,
+      false,
+    );
+  }
+
+  // Swings between -1 and 1: how far the right leg is ahead.
+  double _swing(double t) {
+    for (final (steps, first) in _runs) {
+      if (t < steps.first || t > steps.last) continue;
+      int k = 0;
+      while (k < steps.length - 2 && t > steps[k + 1]) {
+        k++;
+      }
+      final phase = k + (t - steps[k]) / (steps[k + 1] - steps[k]);
+      // Step k belongs to side (k + first) & 1, and 1 is right.
+      return sin(pi * (((first & 1) == 1 ? 0 : 1) - phase));
+    }
+    return 0;
+  }
+
+  double _jump(double t) {
+    double up = 0;
+    for (final s in _shots) {
+      final u = (t - s - .023) / .235;
+      if (u.abs() < 1)
+        up = max(up, (_finishes.containsKey(s) ? .405 : .265) * (1 - u * u));
+    }
+    return up;
+  }
+
+  double _dip(double t) {
+    double d = 0;
+    for (final s in _shots) {
+      final u = (t - s + .355) / .17;
+      final land = (t - s - .33) / .105;
+      if (land.abs() < 1) d = max(d, .095 * pow(1 - land * land, 2));
+      if (u.abs() < 1) d = max(d, .12 * pow(1 - u * u, 2));
+    }
+    return d;
+  }
+
+  double _reach(double t) {
+    double w = 0;
+    for (final (a, b, before, after) in _touch) {
+      if (t >= a && t <= b) return 1;
+      if (t < a) w = max(w, smooth(1 - (a - t) / before));
+      if (t > b) w = max(w, smooth(1 - (t - b) / after));
+    }
+    return w;
+  }
+
+  double _dribbling(double t) {
+    double w = 0;
+    for (final s in acting._spells) {
+      if (!s.held || s.to != id) continue;
+      for (final (a, b, _) in s.dribbles) {
+        w = max(w, smooth(min(t - a, b - t) / .12));
+      }
+    }
+    return w;
+  }
+
+  // Gather on the finishing side, then load the opposite leg. Fixed
+  // world contacts let the hips travel over each foot before take-off.
+  Foot _gather(Foot base, int side, bool drive, double release, double t) {
+    final dt = t - release;
+    final plant = drive ? -.65 : -.33;
+    final lift = drive ? -.54 : -.212;
+    if (dt < plant - .27 || dt > .45) return base;
+    final heading = bearing(release + plant);
+    final offset = ahead(heading + pi / 2) * (side == 1 ? .124 : -.124);
+    final anchor = place(release + plant) + offset;
+    final w =
+        smooth((dt - plant + .27) / .17) * (1 - smooth((dt - .105) / .153));
+    final rise = smooth((dt - lift) / (-lift));
+    final pos = Offset.lerp(
+      anchor,
+      place(t) + offset + ahead(heading) * (drive ? .19 : -.25),
+      rise,
+    )!;
+    final up = drive ? .36 * rise * (1 - smooth((dt - .04) / .21)) : 0.0;
+    final swing = sin(pi * smooth((dt - plant + .27) / .17)) * .1;
+    return Foot(
+      _blend(base.sole, Vector3(pos.dx, up + swing, pos.dy), w),
+      base.yaw + wrap(heading - base.yaw) * w,
+      _mix(base.pitch, drive ? .18 * rise : .8 * rise, w),
+      w == 1 && dt <= lift,
+    );
+  }
+
+  // A pull-up keeps the shared horizontal momentum. Plant a two-foot
+  // stop around take-off and absorb the landing before resuming the run.
+  Foot _pullUp(Foot base, int side, double dt, double t) {
+    final release = t - dt;
+    final sign = side == 0 ? -1.0 : 1.0;
+    final yaw = bearing(release) + .12 * sign;
+    final offset =
+        ahead(yaw + pi / 2) * (.19 * sign) + ahead(yaw) * (.07 * sign);
+    final planted = dt < -.212 || dt > .258;
+    final anchor = dt < 0 ? -.253 : .296;
+    final w = smooth((dt + .5) / .205) * (1 - smooth((dt - .335) / .195));
+    final load = smooth((dt + .212) / .13);
+    final land = smooth((dt - .135) / .123);
+    final at = place(t) + offset;
+    final delta = place(release + anchor) - place(t);
+    // Shorten the contact window on routes faster than a human sprint.
+    final inReach = delta.distance <= .25;
+    final goal =
+        at +
+        delta * ((1 - load + land) * min(1.0, .25 / max(.001, delta.distance)));
+    final lift = .08 * sin(pi * w);
+    return Foot(
+      _blend(base.sole, Vector3(goal.dx, lift, goal.dy), w),
+      base.yaw + wrap(yaw - base.yaw) * w,
+      _mix(base.pitch, .3 * (load - land), w),
+      w == 1 && planted && inReach,
+    );
+  }
+
+  Pose pose(double t) {
+    final p = Pose(), at = place(t);
+    final v = _read(_speed, t);
+    final start = _read(_running, t - .16) * smooth(t / .19);
+    final stop = _read(_running, t + .16) * smooth((acting.total - t) / .19);
+    final run = _read(_running, t) * (.5 + .25 * (start + stop));
+    final curve = sin(bearing(t + .1) - bearing(t - .1)) * run;
+    final drive = smooth((v - 1) / 2.9) * run;
+    final guard = _read(_guard, t) * (1 - run * .85);
+    final screen = _read(_screen, t) * (1 - run);
+    final reach = _reach(t), dribble = _dribbling(t);
+    final jump = _jump(t), ball = acting.ball(t);
+    // Signed time from release, including a held follow-through.
+    var shot = 10.0;
+    int? finish;
+    var gather = .57;
+    for (final release in _shots) {
+      if ((t - release).abs() < shot.abs()) {
+        shot = t - release;
+        finish = _finishes[release];
+        gather = _gathers[release]!;
+      }
+    }
+    final set =
+        smooth((shot + gather) / (gather * .47)) *
+        (1 - smooth((shot - .26) / .37));
+    final snap = smooth((shot + .05) / .145);
+    final (i, u) = _when(t);
+    final pass = acting.movie.plans[i].exchangePose(id, u);
+    final passWeight = pass?.weight ?? 0;
+    final swing =
+        _swing(t) *
+        min(1.0, 12 / max(1.0, v)) *
+        run *
+        (1 - set) *
+        (1 - passWeight);
+    p.yaw = bearing(t);
+    p.lean =
+        min(.29, .052 * v) * run +
+        .12 * run * (stop - start) +
+        .3 * guard +
+        .19 * screen +
+        .1 * dribble +
+        .05 * reach * (1 - run);
+    final crouch =
+        .02 +
+        .046 * run * (1 - set) +
+        .038 * curve.abs() +
+        .035 * run * (1 - stop) +
+        .17 * guard +
+        .15 * screen +
+        .05 * dribble +
+        .04 * reach +
+        _dip(t);
+    // Breathing keeps a waiting player alive.
+    final breath = sin(t * 2.1 + (id.hashCode & 7)) * .006 * (1 - run);
+    final front = _front(p.yaw), right = _right(p.yaw);
+    final middle = Vector3(at.dx, 0, at.dy) - front * (.35 * crouch);
+    double height = .955 - crouch + breath + .035 * drive * swing * swing;
+    for (int side = 0; side < 2; side++) {
+      var foot = this.foot(side, t);
+      if (finish != null)
+        foot = _gather(foot, side, side == finish, t - shot, t);
+      if (finish == null && shot.abs() < .53 && _read(_speed, t - shot) > .05) {
+        foot = _pullUp(foot, side, shot, t);
+      }
+      final joint = middle + right * (side == 0 ? -.1 : .1);
+      var ankle = foot.ankle;
+      final away = Vector3(ankle.x - joint.x, 0, ankle.z - joint.z);
+      // On paths faster than anyone can run, a foot comes along rather
+      // than pulling the hips to the floor.
+      if (away.length > .64) {
+        final sole = foot.sole - away * (1 - .64 / away.length);
+        foot = Foot(sole, foot.yaw, foot.pitch, false);
+        ankle = foot.ankle;
+      }
+      p.foot.add(foot);
+      final dx = ankle.x - joint.x, dz = ankle.z - joint.z;
+      const leg = (_thigh + _shin) * .99;
+      height = min(
+        height,
+        ankle.y + sqrt(max(.09, leg * leg - dx * dx - dz * dz)),
+      );
+    }
+    p.hips = middle + Vector3(0, height + jump, 0);
+    for (int side = 0; side < 2; side++) {
+      final joint = p.hips + right * (side == 0 ? -.1 : .1);
+      final f = p.foot[side];
+      if (jump > 0) f.sole.y += jump;
+      final ankle = f.ankle, wanted = ankle.clone();
+      p.hip.add(joint);
+      p.knee.add(
+        _bend(
+          joint,
+          ankle,
+          _thigh,
+          _shin,
+          // Between body and foot. A foot pointing backwards must not flip it.
+          _front(p.yaw + .5 * sin(f.yaw - p.yaw)) + Vector3(0, .15, 0),
+        ),
+      );
+      f.sole.add(ankle - wanted);
+    }
+    // The chest turns with the arms, and towards a ball held at the side.
+    p.chestYaw =
+        p.yaw + swing * .18 + .5 * reach * (1 - dribble * .8) * (1 - set);
+    if (pass != null) {
+      p.chestYaw = _mix(p.chestYaw, p.yaw + pass.turn, pass.weight);
+      p.lean +=
+          pass.weight *
+          (pass.offer != null
+              ? .175
+              : pass.bounce
+              ? .19
+              : pass.sending
+              ? .09
+              : .04);
+    }
+    p.spine =
+        (Vector3(0, cos(p.lean), 0) +
+              front * sin(p.lean) +
+              right * (curve * .16))
+          ..normalize();
+    p.neck = p.hips + p.spine * .53;
+    final across = _right(p.chestYaw), ahead = _front(p.chestYaw);
+    final watch = ball == null
+        ? 0.0
+        : atan2(ball.x - at.dx, -(ball.z - at.dy)) - p.yaw;
+    final far = ball == null
+        ? 0.0
+        : smooth((Offset(ball.x, ball.z) - at).distance - .5);
+    p.headYaw = p.yaw + .75 * sin(watch) * far * (1 - run * .4);
+    if (pass != null) p.headYaw = _mix(p.headYaw, p.chestYaw, pass.weight);
+    for (int side = 0; side < 2; side++) {
+      final s = side == 0 ? -1.0 : 1.0;
+      final shoulder = p.neck - p.spine * .06 + across * (.2 * s);
+      Vector3 point(double x, double y, double z) =>
+          shoulder + across * (x * s) + ahead * z + Vector3(0, y, 0);
+      // The arm goes forward with the opposite leg.
+      final sway = (side == 0 ? swing : -swing) * (.5 + .5 * drive);
+      var hand = point(.07, -.57, .07 + breath * 2);
+      final pump = point(
+        .04 - .09 * max(0, sway),
+        -.35 + .19 * sway + .13 * sway * sway,
+        .198 + .296 * sway,
+      );
+      hand = _blend(hand, pump, run);
+      final active = piece.activeArms
+          ? acting.movie.plans[i].armWave(id, u, s)
+          : 0.0;
+      final raise = max(0.0, active);
+      hand = _blend(
+        hand,
+        point(.41 - .19 * raise, -.082 + .43 * active, .284 + .09 * raise),
+        guard,
+      );
+      hand = _blend(
+        hand,
+        p.neck +
+            across * (.034 * s) +
+            ahead * (.236 + .025 * side) +
+            Vector3(0, -.39 - .046 * side, 0),
+        screen,
+      );
+      if (ball != null && reach > 0) {
+        final grip = ball + across * (.15 * s);
+        if (side == 1) {
+          // On top of the ball while it is near, waiting for it otherwise.
+          final top = Vector3(
+            ball.x,
+            max(ball.y, _held - .27) + ballSize + .035,
+            ball.z,
+          );
+          grip.setFrom(_blend(grip, top, dribble));
+        } else {
+          grip.setFrom(
+            _blend(grip, _blend(point(.02, -.3, .36), pump, run * .6), dribble),
+          );
+        }
+        // Stretch towards a ball that is still far away.
+        final way = grip - shoulder, long = way.length;
+        if (long > .59) grip.setFrom(shoulder + way * (.59 / long));
+        hand = _blend(hand, grip, reach);
+      }
+      final up = Vector3(0, 1, 0);
+      var pole = across * ((.55 - .5 * screen) * s) - ahead * .8 - up * .7;
+      pole = _blend(
+        pole,
+        -ahead - up * .24 + across * (s * .14),
+        run * (1 - reach),
+      );
+      if (pass != null && ball != null && pass.offer != null) {
+        // Leave the sides clear. The cutter closes from the sides as
+        // the giver peels the top and bottom hands away.
+        final away = smooth(((pass.sending ? pass.dt : -pass.dt) - .07) / .135);
+        final seat = pass.sending ? up * s : across * s;
+        final contact = ball + seat * (.143 + .055 * away);
+        final ready = point(-.04, -.23, .29) + seat * .09;
+        hand = _blend(hand, _blend(contact, ready, away), passWeight);
+        pole = _blend(
+          pole,
+          across * (s * .42) - up * .65 - ahead * .53,
+          passWeight,
+        );
+      } else if (pass != null && ball != null) {
+        final open = pass.sending
+            ? smooth(pass.dt / .095)
+            : smooth(-pass.dt / .18);
+        // The hands wait where the ball arrives, and leave it where it goes.
+        final moment = t - pass.dt, free = pass.sending == (pass.dt > 0);
+        var spot = ball;
+        if (free) {
+          final moved = at - place(moment);
+          spot = acting.ball(moment)! + Vector3(moved.dx, 0, moved.dy);
+        }
+        final contact = spot + across * (.14 * s) - ahead * .037;
+        final ready = point(
+          -.06 + .086 * open,
+          pass.bounce ? -.32 : -.045,
+          pass.bounce
+              ? .51
+              : pass.sending
+              ? .604
+              : .515,
+        );
+        hand = _blend(
+          hand,
+          free ? _blend(contact, ready, smooth(pass.dt.abs() / .08)) : contact,
+          passWeight,
+        );
+        pole = _blend(pole, across * (s * .38) - up, passWeight);
+      }
+      if (set > 0 && ball != null) {
+        // The shooting palm rolls from behind to underneath. The guide
+        // hand brakes at the side while the shooting wrist folds forward.
+        final lift = smooth((shot + .42) / .24);
+        final shooting = side == (finish ?? 1);
+        final seat = shooting
+            ? ball - ahead * (.124 - .055 * lift) - up * (.048 + .073 * lift)
+            : ball + across * (.14 * s);
+        final follow = shooting
+            ? point(-.036, .55 - .042 * snap, .24 + .094 * snap)
+            : point(-.15, .38, .31);
+        var goal = shot < 0 ? seat : _blend(seat, follow, smooth(shot / .035));
+        if (finish != null && !shooting) {
+          goal = _blend(
+            goal,
+            point(.05, -.21, .36),
+            smooth((shot + .33) / .24),
+          );
+        }
+        hand = _blend(hand, goal, set);
+        pole = _blend(
+          pole,
+          ahead * .45 - up + across * (side == 1 ? .02 : -.32),
+          set,
+        );
+      }
+      // Sliding a palm between grips follows the outside of the ball,
+      // not a chord through its centre.
+      if (ball != null && (reach > 0 || pass != null)) {
+        final normal = hand - ball;
+        final distance = normal.length;
+        if (distance < .139 && distance > .001) {
+          hand = ball + normal * (.139 / distance);
+        }
+      }
+      p.shoulder.add(shoulder);
+      p.elbow.add(_bend(shoulder, hand, _upperArm, _foreArm, pole));
+      p.hand.add(hand);
+      final fore = hand - p.elbow.last
+        ..normalize();
+      final fold = side == (finish ?? 1)
+          ? ahead + up * (.28 - 1.88 * snap)
+          : up + ahead * .45;
+      final tips = _blend(fore, fold, set);
+      if (guard > 0)
+        tips.setFrom(
+          _blend(
+            tips,
+            up * (.26 + raise) + ahead * .78 + across * (s * .28),
+            guard,
+          ),
+        );
+      if (pass != null) {
+        final flick = pass.sending && pass.offer == null
+            ? smooth(pass.dt / .09)
+            : 0.0;
+        tips.setFrom(
+          _blend(
+            tips,
+            ahead +
+                across * (s * flick) -
+                up * (.44 * flick + (pass.bounce ? .46 : 0)),
+            passWeight,
+          ),
+        );
+      }
+      if (pass?.offer != null) {
+        tips.setFrom(_blend(tips, ahead - across * (s * .37), passWeight));
+      }
+      p.fingers.add(tips..normalize());
+      p.palm.add(
+        _blend(
+          pass?.offer != null && pass!.sending
+              ? _blend(across * (-s), up * (-s), passWeight)
+              : across * (-s),
+          side == (finish ?? 1)
+              ? up * (1 - 2 * snap) - ahead * .35
+              : across * (-s),
+          set,
+        ),
+      );
+    }
+    return p;
+  }
+}

@@ -162,3 +162,141 @@ HANDOVER REQUIREMENTS (restated by the user, all must hold)
 - The interface looks and feels like it belongs to the same family as Alcove, located at "/home/joao/Desktop/Discord Project". Study its code and real screens, but do not modify it. Match its style, not its layout: the court is the center of the editor.
 - Drawing, dragging and animation stay smooth, including on a mid-range Android phone.
 - The phone model to target is the Redmi Note 12 Pro+ 5G.
+
+ARMS, FLOORS, VIDEO AND 3D (added by the user, these win over older requirements and the FIBA standard)
+
+Playmaker works very well and I like the style. Now add the features below. Keep the current look and everything that already works.
+
+Read SPEC.md, PROGRESS.md and DECISIONS.md, then add these requirements to SPEC.md and PROGRESS.md. Where they conflict with older requirements or with the FIBA standard, these win. Work on a new git branch. Think thoroughly, make no mistakes, and only stop if you are truly blocked.
+
+Do the parts in order. Test, update PROGRESS.md and commit after each one.
+
+PART 1: ARMS
+- Attackers also get arms, in the same style as the defenders' arms. They can be rotated in the same way.
+- Arms can be turned on or off, separately for attackers and defenders. Both are on by default.
+- The app settings hold the default for new plays, and each play's own settings can change it for that play.
+
+PART 2: COURT FLOOR
+- The user can change the floor of the court. The default stays exactly as it is now.
+- Include a ready-to-use wooden floor, like the brown wood of real FIBA courts. Find a suitable image that is free to use and redistribute, or create one. Record its source and license in DECISIONS.md. It must be inside the app and work offline.
+- The user can also choose any image from their device as the floor.
+- The app settings hold the default floor for new plays. Each play's own settings can change its floor, including plays that already exist. Changing the default must not alter existing plays.
+- Lines, players and actions must stay easy to read on any floor. Images must not be stretched out of shape.
+- The floor and arm settings travel with a shared play, including a custom image, so it looks the same on the other device. Plays made with the current version must still open correctly.
+
+PART 3: SHARE MENU AND MP4
+- Pressing Share offers two choices: "Share play", the normal .playmaker file exactly as now, and "Share animation", an MP4 video.
+- Share animation then offers a clearly labeled button for each version: the basic 2D animation and the 3D animation. Add the 3D button once Part 4 works, not as a button that does nothing.
+- The video shows the whole play with its own colors, floor, arms and speeds. Render it frame by frame at exact times, not by recording the screen, so it is smooth even on a slow device.
+- The MP4 must be sharp and play in ordinary phone and computer video players and chat apps.
+- Show progress while it is being made and allow cancelling. The app must not freeze.
+- On the phone, open the normal Android share menu. On a computer, let the user save the file.
+- It must work offline on Fedora, Windows and Android, without the user installing anything else. Check which video encoders are really available on each platform, including Fedora's codec limits and the encoder's license, and record the choice in DECISIONS.md.
+
+PART 4: 3D ANIMATION
+The user makes any play, presses an "Animate" button that is easy to find in the editor, and watches it acted out by simple 3D characters, from an angle they choose.
+
+Any play:
+- Generate the 3D animation from the play's own data. Nothing is pre-made or tied to the example plays.
+- It must work with any number of players, slides and objects, any path shape, any combination of actions, and both full and half court. Edits appear the next time Animate is pressed.
+- Use the same timing and path calculations as the 2D animation, not a second version. At any moment, every player and the ball are at the same court position in 2D and 3D. Everyone still starts together and arrives together.
+
+Court and characters:
+- A 3D FIBA court to scale, with all lines, correct hoops, and the floor chosen for the play.
+- Simple stylized mannequins with a head, body, arms and legs, made from basic shapes and animated in code. They use the play's colors and numbers. Attackers and defenders are easy to tell apart. The arms setting only affects the 2D symbols; 3D characters always have arms.
+- Running matches the player's real speed, without sliding feet, and players turn smoothly to face where they are going.
+- Dribbling keeps the bouncing ball in sync with the hand. Passes leave the passer's hands and reach the receiver's hands, even if the receiver is moving. Shots fly in an arc to the hoop. Handoffs go from hand to hand.
+- Screens, defense and standing still each have a clear pose. Changes between movements are smooth. The ball never jumps, disappears or goes through the floor.
+
+Camera and controls:
+- The user can choose any corner of the court, below either hoop, or half court from either side. On a half court, offer only the angles that make sense.
+- The angle can change during playback without restarting. The play stays in view on wide screens and phones.
+- Include play, pause, restart, speed and a clear way back to the editor, in the same style as the rest of the app.
+- When sharing the 3D animation as an MP4, the user chooses the camera angle.
+
+Technology:
+- It must run natively and offline inside the existing Flutter app, with no WebView or separate app. Research the current 3D options before choosing. Consider flutter_scene, but check its real support on all three platforms. Record the reason in DECISIONS.md.
+- First build a small test: the court, one player dribbling along a curve, and every camera angle. Confirm that it renders in release mode on every platform you can run, and show me screenshots. Also confirm that its frames can be exported to MP4. If the engine fails, solve that or change engine before building the rest.
+- Aim for smooth playback with 10 players on a mid-range Android phone. If a device cannot show 3D, say so clearly and keep the rest of the app working.
+
+WINDOWS
+The GitHub Windows build is blocked by a billing problem on my account. Do not make the repository public. Try the build once at the end. If it is still blocked, give me simple, exact steps to build the installer for free on a normal Windows PC, using one script that does as much as possible. Do not claim that anything works on Windows until it has run there.
+
+BEFORE YOU SAY IT IS DONE
+- Test plays you create yourself: one player alone, 5 on 5 with many slides, more than 10 players, half court, full court, sharp curves, every action type, and several actions in one slide.
+- Write automated tests that confirm 2D and 3D positions match at many points in time.
+- Export real 2D and 3D MP4 files on Fedora and Android. Check their length, resolution and format, and look at frames from the beginning, middle and end.
+- Test arms and floors as defaults, per play, in shared plays, and in plays from the previous version.
+- Look at screenshots from every camera angle and fix anything broken, such as players facing the wrong way, the ball away from the hands, or badly bent limbs.
+- Confirm that everything that worked before still works, then build the Fedora package and APK again.
+
+At the end, show me screenshots and the location of the sample MP4 files, tell me how to update the app on each device, and state honestly what you could not test. Android emulators may not support the 3D rendering, so tell me exactly what to check on a real phone.
+
+WINDOWS FOLLOW-UP
+
+The GitHub allowance is used up. The user will build the Windows installer on their own Windows machine, so make that quick and easy to pick up. Do not spend a GitHub run on it.
+
+FIBA COURT REFERENCE
+
+The user supplied a picture of how the FIBA court looks: light maple boards, solid blue lanes, light blue surround, white lines, filled lane blocks. Offer it as a floor. The default floor stays unchanged.
+
+3D TECHNIQUE REVISION (takes precedence)
+
+Improve the 3D animations in Playmaker, a native Flutter basketball play-designer app for coaches. The foundations are done. The goal now is to make the animations look really good: correct basketball technique, smooth movement and better characters.
+
+BRANCH RULES (VERY IMPORTANT)
+- Work only on the existing branch called ChatGPT. Confirm you are on it before changing anything and before every commit.
+- Never change, merge into, rebase, reset, delete or push to any other branch. Never force push. You may push only the ChatGPT branch.
+- Do not merge your work at the end, even if everything passes, and do not open a pull request. Claude leads this project and will review the branch and decide what is merged.
+- Do not change project files anywhere outside this repository. Leave the "basketball app backup" folder and Alcove alone.
+- If .git is read-only, ask for my approval. Do not create a separate history.
+
+START
+Read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md. Run the app and its tests, and watch the current 3D animations closely before changing them. Add the requirements below to SPEC.md and PROGRESS.md. Keep the existing architecture, features and visual style.
+
+RESEARCH
+Before animating each movement, investigate how real basketball players do it, using coaching material and photo or video references. Pay attention to feet, knees, hips, shoulders, elbows, wrists, hand direction, balance, timing and where the ball is. Don't animate from guesswork.
+
+MOVEMENTS
+1. Screens: the player setting the screen must get into a real screening position: arrive, stop, plant a wide stance with bent knees, keep the arms close to the body, face the correct way and hold it. It must be clear who is being screened.
+2. Jump shot: at the moment players throw the ball from below, which is wrong. Make a proper shot: feet set, knees bent, ball raised to the shooting position, elbow under the ball, guide hand on the side, jump, release near the top with a wrist follow-through, and a balanced landing. The ball flies in a natural arc into the hoop. This is the default for every shot, from anywhere.
+3. Layup: for shots from inside the 3-point line, the user can open the shot arrow's menu and change it from a jump shot to a layup. Use the correct two steps, take off from the correct foot, raise the ball and finish at the hoop. The layup moves the player, so handle this in the shared timing and path logic: the 2D view, 3D view and next slide must all agree on where the player is.
+4. Passes and catches: they must make sense. The passer turns to the target, steps and extends the arms, and the ball leaves the hands at the right moment. The receiver turns to the ball, prepares the hands and catches it with a small natural reaction, including while running.
+5. Bounce pass: passes are normal by default. The user can open a pass arrow's menu and change it to a bounce pass. The ball touches the floor at a realistic point, normally closer to the receiver than the passer, and rises to a comfortable catching height.
+6. Handoffs: the hands currently look wrong because they are perpendicular to the floor, when they should be roughly parallel to it. Study real handoffs and make the hand positions, ball position, body angle and exchange correct for both players.
+7. Running: make it look natural, with better strides, arm swing, body lean, acceleration, stopping and changes of direction. Feet must not slide.
+8. Defenders: improve their stance and movement, including defensive slides. By default their arms stay still, as they are now. The user can open a defender's menu and turn on active arms, which makes that defender move their arms naturally during the animation.
+
+These menus open with a right click on a computer and a long press on a phone or tablet.
+
+CHARACTERS AND SMOOTHNESS
+- Keep the faceless, mannequin look, which I really like. Do not add faces or try to be photorealistic.
+- Improve the models themselves: smoother shapes, better proportions, cleaner joints and hands, and less jagged edges.
+- Movements must flow into each other without snapping, freezing, popping or robotic changes. Players should prepare for the next action and recover from the last one.
+- The ball must stay believable at all times and never jump, float, or pass through hands, bodies or the floor.
+- Whole plays should look smooth and connected, not like separate animations placed one after another.
+- You may add basketball details I have forgotten when they make these animations more correct or natural. Keep them within the animations, don't change what the coach drew, and list them in DECISIONS.md.
+
+WHAT MUST NOT BREAK
+- It must still work for any play the user makes, not only the examples.
+- Everyone moving between two slides still starts together and arrives together. Player and ball positions on the court still match between 2D and 3D. Natural movement is added on top of the shared timing, without a second version of it.
+- The new options are saved with the play, included when it is shared, and shown correctly in 2D and 3D and in exported MP4 files. Older plays must still open, using the defaults.
+- The app stays native and offline, and playback stays smooth with 10 players on a mid-range Android phone.
+
+HOW TO WORK
+Think thoroughly and make no mistakes. Do one movement at a time: research it, build it, inspect it, fix it, update PROGRESS.md and commit it to the ChatGPT branch. The session could end at any moment, so never leave much work uncommitted. Only stop if you are truly blocked.
+
+Passing tests is not enough, because this is about how it looks. For every movement, render a sequence of closely spaced frames from at least two camera angles and look at them yourself. Compare them with your references. Fix wrong poses, sliding feet, bent or crossing limbs, sudden jumps and a ball that is away from the hands, then check again.
+
+BEFORE YOU FINISH
+- Test every movement in full plays with different paths, speeds, distances, angles, court sizes and numbers of players, including several actions in one slide.
+- Add tests for the new options, layup positions, saving, sharing and opening older plays. Run all the existing tests.
+- Export sample MP4 files that show every movement, plus one full 5 on 5 play.
+- Build the Fedora package and the APK.
+- In PROGRESS.md, add a short "For review" section: what changed, which files matter most, what you are unsure about, and what is untested or unfinished.
+- Commit everything to the ChatGPT branch and stop there. Do not merge.
+
+At the end, give me the locations of the sample videos, show me screenshots, and tell me honestly what still does not look good.
+
+LANGUAGE AND ABOUT (same working and branch rules)
+Add a Language page in settings. Support European Portuguese, standard Mandarin in Simplified Chinese, German and Russian for the user-facing interface. Error messages may stay in English. Put About last in settings, with Made by João Gabriel Bexiga Gomes and GitHub JoaoGabrielGomes14.

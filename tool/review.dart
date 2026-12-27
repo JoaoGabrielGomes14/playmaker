@@ -1,0 +1,201 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
+import 'package:vector_math/vector_math.dart' show Vector3;
+import 'package:playmaker/arena.dart';
+import 'package:playmaker/model.dart';
+import 'package:playmaker/video.dart';
+
+// flutter build linux --debug -t tool/review.dart
+// Run that bundle with an output directory, drill name and optional "film".
+Play drill(String name) {
+  final play = Play(name);
+  final s = play.slides.first;
+  void add(double x, double y, [bool defense = false]) {
+    s.items.add(
+      Piece(
+        defense ? 'Defense' : 'Attack',
+        Offset(x, y),
+        key: 'p${s.items.length}',
+        number: '${s.items.length + 1}',
+        angle: defense ? 180 : 0,
+      ),
+    );
+  }
+
+  void line(String kind, int i, double x, double y, {int? to}) {
+    s.lines.add(
+      Line(
+        kind,
+        [s.items[i].pos, Offset(x, y)],
+        from: 'p$i',
+        to: to == null ? null : 'p$to',
+      ),
+    );
+  }
+
+  switch (name) {
+    case 'screen':
+      add(5, 9);
+      add(8.13, 6.65, true);
+      line('Screen', 0, 7.5, 7);
+      play.slides.add(
+        TransitionPlan(s).advance()
+          ..lines.add(
+            Line('Move', [s.items[1].pos, const Offset(8.8, 7.7)], from: 'p1'),
+          )
+          ..rate = 2,
+      );
+    case 'left':
+    case 'layup':
+      add(name == 'left' ? 4.5 : 10.5, 5.5);
+      s.owner = 'p0';
+      line('Shot', 0, 7.5, 1.575);
+      s.lines.last.layup = true;
+      play.slides.add(TransitionPlan(s).advance());
+    case 'shot':
+      add(7.5, 7);
+      s.owner = 'p0';
+      line('Shot', 0, 7.5, 1.575);
+    case 'pullup':
+      add(6, 10);
+      add(11, 7);
+      s.owner = 'p0';
+      line('Move', 1, 8.5, 5);
+      line('Pass', 0, 11, 7, to: 1);
+      line('Shot', 1, 7.5, 1.575);
+    case 'bounce':
+    case 'pass':
+    case 'catch':
+      add(6, 10);
+      add(9, 4);
+      s.owner = 'p0';
+      line('Move', 1, 5, 4);
+      line('Pass', 0, 9, 4, to: 1);
+      s.lines.last.bounce = name == 'bounce';
+    case 'handoff':
+      add(7, 7);
+      add(7.98, 9);
+      s.owner = 'p0';
+      line('Move', 1, 7.98, 5);
+      line('Handoff', 0, 7.98, 9, to: 1);
+    case 'run':
+      add(6, 12);
+      s.lines.add(
+        Line('Move', [
+          s.items.first.pos,
+          const Offset(6, 6),
+          const Offset(8, 4.2),
+          const Offset(11, 5),
+        ], from: 'p0'),
+      );
+    case 'defense':
+      add(10, 6, true);
+      s.items.first.activeArms = true;
+      line('Move', 0, 5, 6);
+    case 'five':
+      return Play.parse(
+        jsonDecode(File('assets/plays.json').readAsStringSync())[1],
+      )..look.floor = 'fiba';
+    default:
+      throw ArgumentError(name);
+  }
+  return play;
+}
+
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final path = args.first, name = args[1], play = drill(name);
+    if (args.length > 2) {
+      final scenes = args.last == '2d'
+          ? Diagram(play)
+          : Stadium(play, Seat.all(play.full)[7]);
+      final file = await film(scenes, (_) => true);
+      await file.copy('$path/$name-${args.last}.mp4');
+      scenes.dispose();
+      exit(0);
+    }
+    final arena = await Arena.open(play, dark: false, film: true);
+    final acting = arena.acting,
+        a = name == "catch" || name == "pullup"
+            ? acting.actors.last
+            : acting.actors.first;
+    final start = switch (name) {
+      'screen' => 1.96,
+      'run' => .79,
+      'defense' => .32,
+      'handoff' => .8,
+      'bounce' => .864,
+      'pass' => .464,
+      'catch' => acting.movie.plans.first.transfers.first.end * 2.4 - .4,
+      'layup' || 'left' => 1.29,
+      'shot' ||
+      'pullup' => acting.movie.plans.first.transfers.last.start * 2.4 - .4,
+      _ => .0,
+    };
+    for (final (j, turn)
+        in (name == 'defense'
+                ? [3.13, 1.98]
+                : name == 'handoff'
+                ? [.18, 2.85]
+                : name == 'bounce'
+                ? [1.44, -1.34]
+                : name == 'screen'
+                ? [.18, 2.12]
+                : name == 'catch'
+                ? [2.78, 1.3]
+                : [-.45, 1.58])
+            .indexed) {
+      for (int i = 0; i < 9; i++) {
+        final t =
+                start +
+                i *
+                    (name == 'run'
+                        ? .079
+                        : name == 'layup' || name == 'left'
+                        ? .125
+                        : .1),
+            at = a.place(t);
+        final target = name == 'handoff'
+            ? Vector3(7.49, 1.08, 7)
+            : name == 'bounce'
+            ? Vector3(6.6, 1, 7)
+            : Vector3(at.dx, 1.23, at.dy);
+        final range = name == 'bounce' ? 15.5 : 4.6;
+        final r = PictureRecorder();
+        arena.paint(
+          Canvas(r),
+          const Size(320, 400),
+          t,
+          (turn, .15),
+          pixelRatio: 1,
+          lens: PerspectiveCamera(
+            position:
+                target + Vector3(sin(turn) * range, .69, -cos(turn) * range),
+            target: target,
+            fovRadiansY: .58,
+            fovNear: .1,
+            fovFar: 100,
+          ),
+        );
+        final picture = r.endRecording();
+        final image = await picture.toImage(320, 400);
+        final data = await image.toByteData(format: ImageByteFormat.png);
+        File(
+          '$path/$name-$j$i.png',
+        ).writeAsBytesSync(data!.buffer.asUint8List());
+        image.dispose();
+        picture.dispose();
+      }
+    }
+    arena.dispose();
+    exit(0);
+  } catch (e, s) {
+    stderr.writeln('$e\n$s');
+    exit(1);
+  }
+}

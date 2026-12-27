@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
+import 'floors.dart';
 import 'model.dart';
 
 const surfaces = [
@@ -15,6 +16,7 @@ const navy = Color(0xff192e32),
     red = Color(0xffc33e37),
     orange = Color(0xfffc8b2f),
     white = Color(0xffffffff);
+const surround = Color(0xff72bde8);
 const zero = Offset.zero;
 
 class CourtView {
@@ -50,16 +52,81 @@ Paint stroke(Color color, double w) => Paint()
   ..strokeCap = StrokeCap.round
   ..strokeJoin = StrokeJoin.round;
 Paint fill(Color color) => Paint()..color = color;
-void floor(Canvas c, int tone, bool full, bool dark) {
-  final colors = surfaces[tone];
+
+/// Lays a picture over the court without stretching it. The wood keeps its real
+/// size, so half a court shows half the boards. A picture covers the shown
+/// court, turned so its long side follows the long side of a full court.
+void lay(Canvas c, Ground g, String name, bool full) {
+  final area = Rect.fromLTWH(-.7, -.7, 16.4, full ? 29.4 : 15.4);
+  final image = g.image, size = Size(image.width * 1.0, image.height * 1.0);
+  c.save();
+  c.clipRect(area.inflate(30));
+  final pen = Paint()..filterQuality = FilterQuality.medium;
+  final ours = Floors.boards.containsKey(name);
+  if (ours) {
+    c.drawImageRect(
+      image,
+      zero & size,
+      const Rect.fromLTWH(-.7, -.7, 16.4, 29.4),
+      pen,
+    );
+  } else {
+    c.translate(area.center.dx, area.center.dy);
+    final turned = full && size.aspectRatio > 1;
+    if (turned) c.rotate(math.pi / 2);
+    final target = turned ? area.size.flipped : area.size;
+    final k = math.max(target.width / size.width, target.height / size.height);
+    c.drawImageRect(
+      image,
+      zero & size,
+      Rect.fromCenter(
+        center: zero,
+        width: size.width * k,
+        height: size.height * k,
+      ),
+      pen,
+    );
+  }
+  c.restore();
+  // Pull busy pictures towards their own average, so the diagram stands out.
+  c.drawPaint(fill(g.average.withValues(alpha: ours ? .18 : .38)));
+}
+
+void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
+  final colors = surfaces[look.tone], ground = Floors.all[look.floor];
+  // Championship colors: maple, blue lanes and surround, white lines.
+  final fiba = ground != null && look.floor == Floors.fiba;
   Color shade(int n) => dark
       ? Color.alphaBlend(
           Color(colors[n]).withValues(alpha: [.19, .32, .88][n]),
           const Color(0xff0d1914),
         )
       : Color(colors[n]);
-  c.drawPaint(fill(shade(0)));
-  final pen = stroke(shade(2), .05)..strokeCap = StrokeCap.butt;
+  c.drawPaint(fill(ground?.average ?? shade(0)));
+  if (ground != null) lay(c, ground, look.floor, full);
+  if (fiba) {
+    final inside = Rect.fromLTRB(0, 0, 15, full ? 28 : 60);
+    c.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(inside.inflate(40))
+        ..addRect(inside),
+      fill(surround),
+    );
+  }
+  final tape = ground == null
+      ? shade(2)
+      : fiba
+      ? white
+      : ground.pale
+      ? navy.withValues(alpha: .6)
+      : white.withValues(alpha: ground.deep ? .7 : .92);
+  final paint = ground == null
+      ? shade(1)
+      : fiba
+      ? const Color(0xff0a86cf)
+      : (ground.deep ? white : navy).withValues(alpha: .16);
+  final pen = stroke(tape, .05)..strokeCap = StrokeCap.butt;
   void line(double x, double y, double x2, double y2) =>
       c.drawLine(Offset(x, y), Offset(x2, y2), pen);
   void arc(double y, double r, bool top) => c.drawArc(
@@ -74,7 +141,7 @@ void floor(Canvas c, int tone, bool full, bool dark) {
     line(-.025, -.05, -.025, 14);
     line(15.025, -.05, 15.025, 14);
     const key = Rect.fromLTRB(5.075, 0, 9.925, 5.775);
-    c.drawRect(key, fill(shade(1)));
+    c.drawRect(key, fill(paint));
     c.drawRect(key, pen);
     line(.925, 0, .925, 2.988);
     line(14.075, 0, 14.075, 2.988);
@@ -95,11 +162,19 @@ void floor(Canvas c, int tone, bool full, bool dark) {
       line(4.95, y, 5.075, y);
       line(9.925, y, 10.05, y);
     }
-    line(4.975, 2.625, 4.975, 3.025);
-    line(10.025, 2.625, 10.025, 3.025);
+    // The neutral zones are solid blocks.
+    for (final x in [4.95, 9.95]) {
+      c.drawRect(Rect.fromLTRB(x, 2.6, x + .1, 3.05), fill(tape));
+    }
     line(-.2, 8.3, 0, 8.3);
     line(15, 8.3, 15.2, 8.3);
-    final board = stroke(dark ? white : navy, .085);
+    if (!hoops) return;
+    final board = stroke(
+      ground == null
+          ? (dark ? white : navy)
+          : (ground.pale && !fiba ? navy : white),
+      .085,
+    );
     c.drawLine(const Offset(6.6, 1.175), const Offset(8.4, 1.175), board);
     c.drawLine(const Offset(7.5, 1.2), const Offset(7.5, 1.35), board);
     c.drawCircle(
@@ -146,11 +221,17 @@ void drawAction(
   Track r,
   Color color, {
   double trim = 0,
+  double weight = 0,
+  Color? halo,
 }) {
   if (r.length < .01) return;
   final end = math.max(.02, r.length - trim);
   Offset at(double s) => r.at(s / r.length);
-  final pen = stroke(color, .092);
+  // On a picture, a soft rim keeps the line clear of whatever lies below.
+  if (halo != null) {
+    drawAction(c, kind, r, halo.withValues(alpha: .5), trim: trim, weight: .13);
+  }
+  final pen = stroke(color, .092 + weight);
   if (kind == 'Pass' || kind == 'Shot') {
     for (double s = 0; s < end; s += .26) {
       c.drawLine(at(s), at(math.min(end, s + .07)), pen);
@@ -182,12 +263,12 @@ void drawAction(
   c.save();
   c.translate(b.dx, b.dy);
   c.rotate((b - at(end - .09)).direction);
-  pen.strokeWidth = .125;
+  pen.strokeWidth = .125 + weight;
   if (kind == 'Screen') {
     c.drawLine(
       const Offset(0, -.4),
       const Offset(0, .4),
-      pen..strokeWidth = .18,
+      pen..strokeWidth = .18 + weight,
     );
   } else if (kind == 'Handoff') {
     for (final x in [-.24, .24]) {
@@ -231,6 +312,9 @@ void token(
   Offset pos, {
   bool wide = false,
   bool selected = false,
+  bool arms = true,
+  double? bearing,
+  double armWave = 0,
 }) {
   c.save();
   c.translate(pos.dx, pos.dy);
@@ -269,13 +353,13 @@ void token(
     }
     c.drawPath(shape, fill(color));
     c.drawPath(shape, stroke(white, .05));
-    if (defense) {
+    if (arms && p.kind != 'Coach') {
       c.save();
-      c.rotate(p.angle * math.pi / 180);
+      c.rotate(bearing ?? p.bearing);
       for (final x in [-1.0, 1.0]) {
         c.drawPath(
           Path()
-            ..moveTo(x * .74, -.45)
+            ..moveTo(x * .74 - armWave * .06, -.45 - x * armWave * .19)
             ..quadraticBezierTo(x * .8, .15, x * .45, .18),
           stroke(color, .105),
         );
@@ -304,27 +388,30 @@ void token(
   c.restore();
 }
 
-// Where a defender faces: the handle that turns them sits here.
+// Where someone faces: the handle that turns them sits here.
+bool turns(Piece p) => p.kind == 'Attack' || p.kind == 'Defense';
 Offset facing(Piece p, [double reach = 1.2]) {
-  final a = p.angle * math.pi / 180;
-  return p.pos + Offset(math.sin(a), -math.cos(a)) * reach;
+  return p.pos + ahead(p.bearing) * reach;
 }
 
 // The floor only changes with the play's look, so it keeps its own layer.
 class Floor extends CustomPainter {
-  final int tone;
+  final Look look;
   final bool full, preview, dark;
-  Floor(this.tone, this.full, this.preview, this.dark);
+  Floor(Look look, this.full, this.preview, this.dark)
+    : look = look.copy(),
+      super(repaint: Floors.all);
   @override
   void paint(Canvas c, Size size) {
     c.clipRect(zero & size);
     CourtView(size, full, preview: preview).apply(c);
-    floor(c, tone, full, dark);
+    floor(c, look, full, dark);
   }
 
   @override
   bool shouldRepaint(Floor old) =>
-      old.tone != tone ||
+      old.look.tone != look.tone ||
+      old.look.floor != look.floor ||
       old.full != full ||
       old.preview != preview ||
       old.dark != dark;
@@ -335,7 +422,7 @@ Widget diagram(Board b) => Stack(
   children: [
     RepaintBoundary(
       child: CustomPaint(
-        painter: Floor(b.play.tone, b.play.full, b.preview, b.dark),
+        painter: Floor(b.play.look, b.play.full, b.preview, b.dark),
       ),
     ),
     RepaintBoundary(child: CustomPaint(painter: b)),
@@ -359,8 +446,8 @@ class Board extends CustomPainter {
     this.playing = false,
     this.selection,
     this.live,
-    super.repaint,
-  });
+    Listenable? repaint,
+  }) : super(repaint: Listenable.merge([repaint, Floors.all]));
   @override
   void paint(Canvas c, Size size) {
     final (plan, time) = live?.call() ?? (this.plan, this.time);
@@ -368,6 +455,10 @@ class Board extends CustomPainter {
     c.save();
     c.clipRect(zero & size);
     v.apply(c);
+    // On a picture the ink follows the floor, elsewhere it follows the theme.
+    final ground = Floors.all[play.look.floor];
+    final bright = ground == null ? dark : ground.deep;
+    final rim = ground == null ? null : (bright ? navy : white);
     if (!playing) {
       for (final l in s.lines) {
         drawAction(
@@ -376,13 +467,38 @@ class Board extends CustomPainter {
           plan.paths[l]!,
           selection == l
               ? blue
-              : dark
+              : bright
               ? white
               : navy,
+          halo: rim,
           trim: l.kind == 'Shot'
               ? 0.33
               : clearance(plan.paths[l]!, s.find(l.to)?.pos),
         );
+        if (l.bounce)
+          c.drawCircle(
+            plan.paths[l]!.at(bouncePoint),
+            .18,
+            stroke(bright ? white : navy, .068),
+          );
+        if (plan.layups.containsKey(l)) {
+          final path = plan.paths[l]!;
+          for (final u in [.48, .63]) {
+            final d = path.at(u + .02) - path.at(u - .02);
+            c.save();
+            c.translate(path.at(u).dx, path.at(u).dy);
+            c.rotate(d.direction);
+            c.drawOval(
+              Rect.fromCenter(
+                center: Offset(0, u < .5 ? -.14 : .14),
+                width: .27,
+                height: .12,
+              ),
+              fill(bright ? white : navy),
+            );
+            c.restore();
+          }
+        }
       }
     }
     for (final p in s.items) {
@@ -392,15 +508,33 @@ class Board extends CustomPainter {
         plan.tracks[p.id]!.at(time),
         wide: v.wide,
         selected: selection == p,
+        arms: play.look.arms(p.kind),
+        armWave: p.activeArms
+            ? (playing ? plan.armWave(p.id, time, 1) : .8)
+            : 0,
+        // Attackers' arms follow their run. Defenders face as the coach set.
+        bearing: playing && p.kind == 'Attack'
+            ? plan.bearing(p.id, time)
+            : null,
       );
     }
     final b = plan.ball(time);
     if (b != null) {
+      for (final f in plan.transfers) {
+        if (!playing || !f.bounce || time < f.start || time > f.end) continue;
+        final d = ((time - f.start) / (f.end - f.start) - bouncePoint).abs();
+        if (d < .13)
+          c.drawCircle(
+            f.path.at(bouncePoint),
+            .31 + d * 2,
+            stroke((bright ? white : navy).withValues(alpha: 1 - d / .13), .06),
+          );
+      }
       if (selection == 'ball') c.drawCircle(b, .42, stroke(blue, .07));
       ball(c, b);
     }
     if (!playing && !preview) {
-      if (selection case final Piece p when p.kind == 'Defense') {
+      if (selection case final Piece p when turns(p)) {
         final h = facing(p);
         c.drawLine(facing(p, .8), h, stroke(blue, .05));
         c.drawCircle(h, .2, fill(white));
@@ -409,7 +543,7 @@ class Board extends CustomPainter {
       final l = s.draft ?? (selection is Line ? selection as Line : null);
       if (l != null) {
         final r = plan.paths[l] ?? Track.line(l.points, l.straight);
-        if (l == s.draft) drawAction(c, l.kind, r, blue);
+        if (l == s.draft) drawAction(c, l.kind, r, blue, halo: rim);
         for (int i = 0; i < l.points.length; i++) {
           if (l.straight && i != 0 && i != l.points.length - 1) continue;
           final p = i == 0

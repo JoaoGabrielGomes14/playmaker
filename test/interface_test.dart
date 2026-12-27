@@ -1,3 +1,4 @@
+import '../tool/review.dart' show drill;
 import 'dart:ui' show PointerDeviceKind;
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,8 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/main.dart';
+import 'package:playmaker/language.dart';
+import 'package:playmaker/arena.dart';
 import 'package:playmaker/court.dart';
 import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart';
@@ -27,6 +30,64 @@ void main() {
     }
   });
   final seed = File('assets/plays.json').readAsStringSync();
+
+  test('unknown language and plural forms', () {
+    expect(Language.fromCode('unknown'), Language.english);
+    expect(Language.russian.count(21, slides: true), '21 слайд');
+    expect(Language.russian.count(12, slides: true), '12 слайдов');
+    expect(Language.russian.count(22, slides: true), '22 слайда');
+    expect(
+      Language.german.tr('Share “{0}”', 'Attack {1}'),
+      contains('Attack {1}'),
+    );
+  });
+  for (final lang in Language.values.skip(1)) {
+    testWidgets('language and credits in ${lang.label}', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1280, 800);
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final lib = Library(dir)..read(seed);
+      await t.pumpWidget(Playmaker(lib));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f.first);
+        await t.pumpAndSettle();
+        await t.tap(f.first);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('Options'));
+      await tap(find.text('Language'));
+      for (final v in Language.values) {
+        expect(find.text(v.label), findsOneWidget);
+      }
+      await tap(find.text(lang.label));
+      expect((Library(dir)..read(seed)).language, lang);
+      expect(find.text(lang.tr('All plays')), findsWidgets);
+      await tap(find.text(lang.tr('Options')));
+      await tap(find.text(lang.tr('About')));
+      expect(find.text('João Gabriel Bexiga Gomes'), findsOneWidget);
+      expect(find.text('GitHub: JoaoGabrielGomes14'), findsOneWidget);
+      await tap(find.text(lang.tr('Done')));
+      for (final size in [
+        const Size(320, 640),
+        const Size(393, 873),
+        const Size(800, 1100),
+        const Size(873, 393),
+      ]) {
+        t.view.physicalSize = size;
+        await t.pumpAndSettle();
+        await tap(find.text('Horns Flare'));
+        await tap(find.byTooltip(lang.tr('Slide options')));
+        await tap(find.text(lang.tr('Transition speed')));
+        await tap(find.text('1.5×'));
+        await tap(find.byTooltip(lang.tr('Playbook')));
+        await tap(find.text(lang.tr('New play')));
+        await tap(find.text(lang.tr('Cancel')));
+      }
+    });
+  }
   for (final size in [
     const Size(320, 640),
     const Size(393, 873),
@@ -68,6 +129,72 @@ void main() {
     });
   }
   for (final pointer in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+    testWidgets('technique menus with $pointer', (t) async {
+      t.view.physicalSize = pointer == PointerDeviceKind.touch
+          ? const Size(393, 873)
+          : const Size(1280, 800);
+      t.view.devicePixelRatio = 1;
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final p = drill('shot');
+      final stage = p.slides.first;
+      stage.items.add(Piece('Defense', const Offset(12, 9)));
+      stage.items.add(Piece('Attack', const Offset(2, 7)));
+      stage.lines.add(
+        Line(
+          'Pass',
+          [stage.items.first.pos, stage.items.last.pos],
+          from: 'p0',
+          to: stage.items.last.id,
+        ),
+      );
+      final lib = Library(dir)
+        ..read('[]')
+        ..add(p);
+      await t.pumpWidget(Playmaker(lib));
+      await t.pumpAndSettle();
+      await t.tap(find.text('shot'));
+      await t.pumpAndSettle();
+      final board = find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter is Board &&
+            !(w.painter as Board).preview,
+      );
+      Future<void> choose(Offset pos, String option) async {
+        final rect = t.getRect(board);
+        final where =
+            rect.center + (pos - const Offset(7.5, 7)) * (rect.width / 16.4);
+        if (pointer == PointerDeviceKind.touch) {
+          await t.longPressAt(where);
+        } else {
+          await t.tapAt(where, kind: pointer, buttons: 2);
+        }
+        await t.pumpAndSettle();
+        await t.tapAt(t.getCenter(find.text(option)));
+        await t.pumpAndSettle();
+      }
+
+      final s = p.slides.first;
+      await choose(TransitionPlan(s).paths[s.lines.first]!.at(.5), 'Layup');
+      expect(s.lines.first.layup, true);
+      await choose(TransitionPlan(s).paths[s.lines.first]!.at(.5), 'Jump shot');
+      expect(s.lines.first.layup, false);
+      await choose(
+        TransitionPlan(s).paths[s.lines.last]!.at(.5),
+        'Bounce pass',
+      );
+      expect(s.lines.last.bounce, true);
+      await choose(
+        TransitionPlan(s).paths[s.lines.last]!.at(.5),
+        'Normal pass',
+      );
+      expect(s.lines.last.bounce, false);
+      await choose(const Offset(12, 9), 'Active arms');
+      expect(s.items[1].activeArms, true);
+      await choose(const Offset(12, 9), 'Steady arms');
+      expect(s.items[1].activeArms, false);
+    });
     testWidgets('coach editing scenario with $pointer', (t) async {
       t.view.physicalSize = pointer == PointerDeviceKind.touch
           ? const Size(393, 873)
@@ -142,7 +269,8 @@ void main() {
       final d = s.items[12];
       expect(d.pos.dx, closeTo(8, .01));
       await button('Rotate defender');
-      expect(d.angle, 30);
+      // Defenders start with their back to the basket.
+      expect(d.angle, 210);
       await field('20');
       expect(d.number, '20');
       await button('Player style');
@@ -151,8 +279,8 @@ void main() {
       await text('Apply');
       expect(d.shape, 'Diamond');
       expect(d.style, 'Italic');
-      // Turn the defender by its handle, from facing 30° to facing right.
-      final a = 30 * math.pi / 180;
+      // Turn the defender by its handle, from facing 210° to facing right.
+      final a = 210 * math.pi / 180;
       await drag(8 + 1.2 * math.sin(a), 7 - 1.2 * math.cos(a), 10, 7);
       expect(d.angle, 90);
       expect(d.pos.dx, closeTo(8, .01));
@@ -347,4 +475,103 @@ void main() {
     expect(find.widgetWithText(TextFormField, '9'), findsOneWidget);
     expect(p.slides.first.items.first.angle, 180);
   });
+  testWidgets('arms turn and switch off, by default and per play', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    Future<void> tap(Finder f) async {
+      await t.ensureVisible(f);
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.text('Options'));
+    await tap(find.text('Defaults for new plays'));
+    await tap(find.text('FIBA'));
+    await tap(find.text('Wood'));
+    await tap(find.byType(Switch).first);
+    await tap(find.text('Save'));
+    expect(lib.look.attackArms, isFalse);
+    expect(lib.plays.every((p) => p.look.attackArms), isTrue);
+    expect(lib.plays.every((p) => p.look.floor.isEmpty), isTrue);
+    await tap(find.text('New play'));
+    await t.enterText(find.byType(TextFormField).first, 'Armless');
+    await t.pump();
+    await tap(find.text('Create play'));
+    final p = lib.plays.first;
+    expect(p.look.attackArms, isFalse);
+    expect(p.look.floor, 'wood');
+    expect(p.look.defenseArms, isTrue);
+    await tap(find.byTooltip('Playbook'));
+    await tap(find.text('Horns Flare'));
+    final play = lib.plays.firstWhere((p) => p.name == 'Horns Flare');
+    final who = play.slides.first.items.firstWhere((p) => p.kind == 'Attack');
+    final box = t.getRect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter is Board &&
+            !(w.painter as Board).preview,
+      ),
+    );
+    Offset at(Offset p) =>
+        box.center + (p - const Offset(7.5, 7)) * (box.width / 16.4);
+    await t.tapAt(at(who.pos));
+    await t.pumpAndSettle();
+    final g = await t.startGesture(at(facing(who)));
+    await g.moveTo(at(who.pos + const Offset(1.2, 0)));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(who.angle, 90);
+    await t.tap(find.byTooltip('Rotate attacker'));
+    await t.pumpAndSettle();
+    expect(who.angle, 120);
+  });
+
+  testWidgets('without 3D the app says so and offers 2D', (t) async {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read(seed);
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Horns Flare').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Animate'));
+    // The test machine has no GPU, just like a device that cannot show 3D.
+    for (int i = 0; i < 40 && find.text('Play in 2D').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('This device cannot show 3D'), findsOneWidget);
+    await t.tap(find.text('Play in 2D'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Restart'), findsOneWidget);
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.text('Animate'), findsOneWidget);
+  });
+  for (final full in [false, true]) {
+    testWidgets('a camera on every side, full court $full', (t) async {
+      final picked = <String>[];
+      await t.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: Center(
+              child: Seats(full, Seat.first(full), (s) => picked.add(s.name)),
+            ),
+          ),
+        ),
+      );
+      for (final s in Seat.all(full)) {
+        await t.tap(find.byTooltip(s.name));
+      }
+      expect(picked.toSet().length, 8);
+      expect(picked, [for (final s in Seat.all(full)) s.name]);
+    });
+  }
 }

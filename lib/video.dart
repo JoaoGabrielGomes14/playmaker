@@ -1,0 +1,234 @@
+import 'dart:async';
+import 'dart:ffi';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:ffi/ffi.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'court.dart';
+import 'floors.dart';
+import 'model.dart';
+
+const _fps = 30;
+
+/// One moving picture: its shape, its length and what it shows at any time.
+abstract class Scenes {
+  /// Loads what the pictures need, before anything else is asked.
+  Future<void> prepare() async {}
+  ui.Size get size;
+  double get seconds;
+
+  /// The picture at [t], from 0 at the start to 1 at the end.
+  Future<ui.Image> draw(double t, int width, int height);
+  void dispose() {}
+}
+
+/// The ordinary animation, painted by the same board as on screen.
+class Diagram extends Scenes {
+  final Play play;
+  final Movie movie;
+  ui.Image? _floor;
+  Diagram(this.play) : movie = Movie(play);
+  @override
+  ui.Size get size =>
+      play.full ? const ui.Size(1920, 1080) : const ui.Size(1152, 1080);
+  @override
+  double get seconds => movie.total / play.rate / 1000;
+  @override
+  Future<ui.Image> draw(double t, int width, int height) async {
+    final area = ui.Size(width.toDouble(), height.toDouble());
+    ui.Image still(void Function(ui.Canvas) paint) {
+      final r = ui.PictureRecorder();
+      paint(ui.Canvas(r));
+      final p = r.endRecording(), image = p.toImageSync(width, height);
+      p.dispose();
+      return image;
+    }
+
+    await Floors.all.load(play.look.floor);
+    _floor ??= still(
+      (c) => Floor(play.look, play.full, false, false).paint(c, area),
+    );
+    final (i, now) = movie.sample(movie.total * t);
+    final r = ui.PictureRecorder();
+    final c = ui.Canvas(r)..drawImage(_floor!, ui.Offset.zero, ui.Paint());
+    Board(play, movie.plans[i], time: now, playing: true).paint(c, area);
+    final p = r.endRecording(), image = await p.toImage(width, height);
+    p.dispose();
+    return image;
+  }
+
+  @override
+  void dispose() => _floor?.dispose();
+}
+
+class Cancelled implements Exception {}
+
+/// Draws every frame at its exact time, however long that takes, and returns
+/// the finished file. [progress] gives false to stop.
+Future<File> film(Scenes scenes, bool Function(double done) progress) async {
+  await scenes.prepare();
+  final folder = Directory('${(await getTemporaryDirectory()).path}/film');
+  await folder.create(recursive: true);
+  final file = File('${folder.path}/animation-$pid.mp4');
+  var width = scenes.size.width.round(), height = scenes.size.height.round();
+  final writer = Platform.isAndroid ? _Phone() : _Desk();
+  try {
+    await writer.open(file.path, width, height);
+  } catch (_) {
+    // Some older phones only encode smaller pictures.
+    if (!Platform.isAndroid) rethrow;
+    width = (width / 24).round() * 16;
+    height = (height / 24).round() * 16;
+    await writer.open(file.path, width, height);
+  }
+  Future<void> busy = Future.value();
+  try {
+    // The last frame shows where everyone ends.
+    final count = math.max(1, (scenes.seconds * _fps).round());
+    // Encoding one frame overlaps with drawing the next.
+    for (int i = 0; i <= count; i++) {
+      if (!progress(i / (count + 1))) throw Cancelled();
+      final image = await scenes.draw(i / count, width, height);
+      final data = await image.toByteData();
+      image.dispose();
+      await busy;
+      busy = writer.add(data!.buffer.asUint8List());
+      // Reported through the await above, never as a stray error.
+      busy.ignore();
+    }
+    await busy;
+    await writer.close(true);
+    progress(1);
+    return file;
+  } catch (_) {
+    await busy.catchError((_) {});
+    await writer.close(false).catchError((_) {});
+    if (await file.exists()) await file.delete();
+    rethrow;
+  }
+}
+
+abstract class _Writer {
+  Future<void> open(String path, int width, int height);
+  Future<void> add(Uint8List rgba);
+  Future<void> close(bool keep);
+}
+
+/// Android's own encoder, through MediaCodec.
+class _Phone extends _Writer {
+  static const channel = MethodChannel('playmaker/video');
+  @override
+  Future<void> open(String path, int width, int height) => channel.invokeMethod(
+    'open',
+    {'path': path, 'width': width, 'height': height, 'fps': _fps},
+  );
+  @override
+  Future<void> add(Uint8List rgba) => channel.invokeMethod('add', rgba);
+  @override
+  Future<void> close(bool keep) => channel.invokeMethod('close', keep);
+}
+
+/// OpenH264 on Linux and Media Foundation on Windows, on their own isolate.
+class _Desk extends _Writer {
+  late final SendPort _to;
+  final _from = ReceivePort();
+  late final _answers = StreamIterator(_from);
+  bool _open = false;
+  Future<Object?> _next() async {
+    await _answers.moveNext();
+    final answer = _answers.current;
+    if (answer is String) throw FileSystemException(answer);
+    return answer;
+  }
+
+  @override
+  Future<void> open(String path, int width, int height) async {
+    final home = File(Platform.resolvedExecutable).parent.path;
+    final library = Platform.isWindows
+        ? '$home\\playmaker_video.dll'
+        : '$home/lib/libplaymaker_video.so';
+    await Isolate.spawn(_work, (_from.sendPort, library, path, width, height));
+    try {
+      _to = await _next() as SendPort;
+      _open = true;
+    } catch (_) {
+      _from.close();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> add(Uint8List rgba) async {
+    _to.send(TransferableTypedData.fromList([rgba]));
+    await _next();
+  }
+
+  @override
+  Future<void> close(bool keep) async {
+    if (!_open) return;
+    _open = false;
+    _to.send(keep);
+    try {
+      await _next();
+    } finally {
+      _from.close();
+    }
+  }
+}
+
+typedef _Open = Pointer<Void> Function(Pointer<Utf8>, int, int, int);
+Future<void> _work((SendPort, String, String, int, int) job) async {
+  final (out, library, path, width, height) = job;
+  try {
+    final api = DynamicLibrary.open(library);
+    final open = api
+        .lookupFunction<
+          Pointer<Void> Function(Pointer<Utf8>, Int32, Int32, Int32),
+          _Open
+        >('playmaker_video_open');
+    final add = api
+        .lookupFunction<
+          Int32 Function(Pointer<Void>, Pointer<Uint8>),
+          int Function(Pointer<Void>, Pointer<Uint8>)
+        >('playmaker_video_add');
+    final close = api
+        .lookupFunction<
+          Int32 Function(Pointer<Void>, Int32),
+          int Function(Pointer<Void>, int)
+        >('playmaker_video_close');
+    final error = api
+        .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
+          'playmaker_video_error',
+        );
+    final name = path.toNativeUtf8();
+    final handle = open(name, width, height, _fps);
+    malloc.free(name);
+    if (handle == nullptr) {
+      out.send(error().toDartString());
+      return;
+    }
+    final inbox = ReceivePort(), size = width * height * 4;
+    final frame = malloc<Uint8>(size), view = frame.asTypedList(size);
+    out.send(inbox.sendPort);
+    await for (final message in inbox) {
+      if (message is bool) {
+        out.send(
+          close(handle, message ? 1 : 0) == 1 ? true : error().toDartString(),
+        );
+        inbox.close();
+      } else {
+        view.setAll(
+          0,
+          (message as TransferableTypedData).materialize().asUint8List(),
+        );
+        out.send(add(handle, frame) == 1 ? true : error().toDartString());
+      }
+    }
+    malloc.free(frame);
+  } catch (e) {
+    out.send('$e');
+  }
+}

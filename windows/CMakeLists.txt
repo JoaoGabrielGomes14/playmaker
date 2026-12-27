@@ -52,6 +52,12 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+# Writes animations as MP4 through Windows' own Media Foundation.
+add_library(playmaker_video SHARED "../native/video/windows.cc")
+apply_standard_settings(playmaker_video)
+target_link_libraries(playmaker_video PRIVATE mfplat mfreadwrite mfuuid ole32)
+add_dependencies(${BINARY_NAME} playmaker_video)
+
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
@@ -76,6 +82,9 @@ install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  COMPONENT Runtime)
+
+install(TARGETS playmaker_video RUNTIME DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

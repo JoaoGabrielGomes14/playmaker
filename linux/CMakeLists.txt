@@ -57,6 +57,13 @@ pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+# Writes animations as MP4 through the system's OpenH264.
+add_library(playmaker_video SHARED "../native/video/linux.cc")
+apply_standard_settings(playmaker_video)
+target_link_libraries(playmaker_video PRIVATE ${CMAKE_DL_LIBS})
+set_target_properties(playmaker_video PROPERTIES CXX_VISIBILITY_PRESET hidden)
+add_dependencies(${BINARY_NAME} playmaker_video)
+
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
 
@@ -98,6 +105,9 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
+install(TARGETS playmaker_video LIBRARY DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})

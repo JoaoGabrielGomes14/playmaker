@@ -4,22 +4,24 @@ Widget rates(
   double current,
   ValueChanged<double> change, {
   String tip = 'Playback speed',
-}) => PopupMenuButton<double>(
-  tooltip: tip,
-  initialValue: current,
-  onSelected: change,
-  itemBuilder: (_) => [
-    for (final speed in [.25, .5, .75, 1.0, 1.25, 1.5, 2.0, 3.0])
-      PopupMenuItem(value: speed, child: Text('$speed×')),
-  ],
-  child: Padding(
-    padding: const EdgeInsets.all(9),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('${current.toString().replaceAll(RegExp(r'\.0$'), '')}×'),
-        const Icon(I.chevronDown, size: 15),
-      ],
+}) => Builder(
+  builder: (c) => PopupMenuButton<double>(
+    tooltip: c.tr(tip),
+    initialValue: current,
+    onSelected: change,
+    itemBuilder: (_) => [
+      for (final speed in [.25, .5, .75, 1.0, 1.25, 1.5, 2.0, 3.0])
+        PopupMenuItem(value: speed, child: Text('$speed×')),
+    ],
+    child: Padding(
+      padding: const EdgeInsets.all(9),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${current.toString().replaceAll(RegExp(r'\.0$'), '')}×'),
+          const Icon(I.chevronDown, size: 15),
+        ],
+      ),
     ),
   ),
 );
@@ -27,7 +29,8 @@ Widget rates(
 class Glyph extends CustomPainter {
   final String kind;
   final Color color;
-  Glyph(this.kind, this.color);
+  final bool arms;
+  Glyph(this.kind, this.color, this.arms);
   @override
   void paint(Canvas c, Size size) {
     c.translate(size.width / 2, size.height / 2);
@@ -45,13 +48,19 @@ class Glyph extends CustomPainter {
         c.scale(1.85);
         ball(c, Offset.zero);
       } else {
-        token(c, Piece(kind, Offset.zero, key: 'icon'), Offset.zero);
+        token(
+          c,
+          Piece(kind, Offset.zero, key: 'icon'),
+          Offset.zero,
+          arms: arms,
+        );
       }
     }
   }
 
   @override
-  bool shouldRepaint(Glyph old) => old.color != color || old.kind != kind;
+  bool shouldRepaint(Glyph old) =>
+      old.color != color || old.kind != kind || old.arms != arms;
 }
 
 class Editor extends StatefulWidget {
@@ -263,11 +272,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       }
     }
     if (id == null) {
-      context.message('Start on a player.');
+      context.message(context.tr('Start on a player.'));
       return false;
     }
     if (needsBall && (free || (plan.finalOwner ?? id) != id)) {
-      context.message('Start from the player with the ball.');
+      context.message(context.tr('Start from the player with the ball.'));
       return false;
     }
     s.draft = Line(
@@ -277,6 +286,81 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       straight: straight,
     );
     return true;
+  }
+
+  Line? lineAt(Offset q, CourtView v, TransitionPlan plan) {
+    Line? result;
+    double best = math.max(.25, 10 / v.scale);
+    for (final entry in plan.paths.entries) {
+      final path = entry.value;
+      final count = math.max(1, (path.length * 10).ceil());
+      for (int i = 0; i <= count; i++) {
+        final d = (q - path.at(i / count)).distance;
+        if (d < best) {
+          best = d;
+          result = entry.key;
+        }
+      }
+    }
+    return result;
+  }
+
+  Future<void> actionMenu(Offset local, Offset global, CourtView v) async {
+    if (tool != 'Select' || (finger != null && (dragging || turning))) return;
+    final q = v.local(local), plan = TransitionPlan(s);
+    final hit = near(q);
+    final defender = hit?.kind == 'Defense' ? hit : null;
+    final l = lineAt(q, v, plan);
+    if (defender == null &&
+        (l == null || (!plan.inside.contains(l) && l.kind != 'Pass')))
+      return;
+    final pass = l?.kind == 'Pass';
+    final current = defender?.activeArms ?? (pass ? l!.bounce : l!.layup);
+    if (finger != null) lift(finger!);
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final chosen = await showMenu<bool>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(global.dx, global.dy, 1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        CheckedPopupMenuItem(
+          value: false,
+          checked: !current,
+          child: Text(
+            defender != null
+                ? context.tr('Steady arms')
+                : pass
+                ? context.tr('Normal pass')
+                : context.tr('Jump shot'),
+          ),
+        ),
+        CheckedPopupMenuItem(
+          value: true,
+          checked: current,
+          child: Text(
+            defender != null
+                ? context.tr('Active arms')
+                : pass
+                ? context.tr('Bounce pass')
+                : context.tr('Layup'),
+          ),
+        ),
+      ],
+    );
+    if (!mounted || chosen == null || chosen == current) return;
+    edit(() {
+      if (defender != null) {
+        for (final slide in p.slides) {
+          slide.find(defender.id)?.activeArms = chosen;
+        }
+      } else if (pass) {
+        l!.bounce = chosen;
+      } else {
+        l!.layup = chosen;
+      }
+    }, sync: defender == null);
   }
 
   void down(Offset q, CourtView v) {
@@ -312,7 +396,16 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           while (used.contains('$n')) {
             n++;
           }
-          p.place(index, Piece(tool, q, number: '$n'));
+          // Defenders start with their back to the basket.
+          p.place(
+            index,
+            Piece(
+              tool,
+              q,
+              number: '$n',
+              angle: tool == 'Defense' && q.dy <= 14 ? 180 : 0,
+            ),
+          );
         }
       }, sync: true);
       return;
@@ -322,7 +415,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     turning = dragging = false;
     origin = null;
     if (selected case final Piece d
-        when d.kind == 'Defense' &&
+        when turns(d) &&
             (facing(d) - q).distance < radius * .7 &&
             (d.pos - q).distance > .6) {
       turning = true;
@@ -351,18 +444,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       selected = s.loose != null && (s.loose! - q).distance < .5 ? 'ball' : hit;
       origin = selected == 'ball' ? s.loose : hit?.pos;
       if (selected == null) {
-        double best = math.max(.25, 10 / v.scale);
-        for (final entry in plan.paths.entries) {
-          final path = entry.value;
-          final count = math.max(1, (path.length * 10).ceil());
-          for (int i = 0; i <= count; i++) {
-            final d = (q - path.at(i / count)).distance;
-            if (d < best) {
-              best = d;
-              selected = entry.key;
-            }
-          }
-        }
+        selected = lineAt(q, v, plan);
       }
     }
     if (origin != null) {
@@ -437,6 +519,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       context,
       play: slide ? null : p,
       stage: slide ? s : null,
+      library: widget.library,
     );
     if (data == null || !mounted) return;
     edit(() {
@@ -446,7 +529,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       } else {
         p.name = data.name;
         p.description = data.notes;
-        p.tone = data.tone;
+        p.look = data.look;
       }
     });
   }
@@ -456,7 +539,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       final value = await showDialog<double>(
         context: context,
         builder: (c) => SimpleDialog(
-          title: heading('Transition speed', 20),
+          title: heading(context.tr('Transition speed'), 20, 3),
           children: [
             for (final v in [.25, .5, .75, 1.0, 1.25, 1.5, 2.0, 3.0])
               ListTile(
@@ -478,13 +561,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         !await confirm(
           context,
           'Delete slide?',
-          'Remove slide ${index + 1} from this play?',
+          context.tr('Remove slide {0} from this play?', index + 1),
         ))
       return;
     if (op == 'Add slide' && s.draft != null) {
       finish();
       if (s.draft != null) {
-        context.message('Finish the line first.');
+        context.message(context.tr('Finish the line first.'));
         return;
       }
     }
@@ -524,7 +607,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             ?s.loose,
           ].any((q) => q.dy > 14),
         )) {
-      context.message('Move everyone into the upper half first.');
+      context.message(context.tr('Move everyone into the upper half first.'));
       return;
     }
     edit(() => p.full = !p.full);
@@ -587,9 +670,12 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             List<String> labels,
             String value,
             ValueChanged<String> fn,
-          ) => steps(c, labels, value, (v) => update(() => fn(v)));
+          ) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: steps(c, labels, value, (v) => update(() => fn(v))),
+          );
           return AlertDialog(
-            title: heading('Player style', 20),
+            title: heading(context.tr('Player style'), 20, 3),
             insetPadding: const EdgeInsets.all(14),
             content: SingleChildScrollView(
               child: SizedBox(
@@ -598,17 +684,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Marker',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                    Text(
+                      context.tr('Marker'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     gap,
                     colors(false),
                     gap,
                     const SizedBox(height: 8),
-                    const Text(
-                      'Number',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                    Text(
+                      context.tr('Number'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     gap,
                     colors(true),
@@ -631,11 +717,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(d),
-                child: const Text('Cancel'),
+                child: Text(context.tr('Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(d, true),
-                child: const Text('Apply'),
+                child: Text(context.tr('Apply')),
               ),
             ],
           );
@@ -691,17 +777,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           s.owner == obj.id ? 'Drop ball' : 'Give ball',
           () => edit(() {
             s.owner = s.owner == obj.id ? null : obj.id;
-            s.loose = s.owner == null ? grip(obj.pos) : null;
+            s.loose = s.owner == null ? grip(obj.pos, obj.bearing) : null;
             s.manualBall = true;
           }, sync: true),
           color: s.owner == obj.id ? orange : null,
         ),
       );
-      if (obj.kind == 'Defense')
+      if (turns(obj))
         controls.add(
           icon(
             I.rotateCw,
-            'Rotate defender',
+            obj.kind == 'Defense' ? 'Rotate defender' : 'Rotate attacker',
             () => edit(() => obj.angle = (obj.angle + 30) % 360),
           ),
         );
@@ -772,17 +858,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           );
         if ((l?.points.length ?? 0) >= 2) {
           controls.add(
-            FilledButton(onPressed: finish, child: const Text('Finish')),
+            FilledButton(onPressed: finish, child: Text(context.tr('Finish'))),
           );
         } else {
           controls.add(
             quiet(
               context,
               l != null
-                  ? 'Tap the next point'
+                  ? context.tr('Tap the next point')
                   : tool == 'Dribble' || flight(tool)
-                  ? 'Tap the player with the ball'
-                  : 'Tap the player who moves',
+                  ? context.tr('Tap the player with the ball')
+                  : context.tr('Tap the player who moves'),
             ),
           );
         }
@@ -792,8 +878,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         quiet(
           context,
           tool == 'Select'
-              ? 'Drag players, or tap a line to edit it'
-              : 'Tap to place ${tool.toLowerCase()}',
+              ? context.tr('Drag players, or tap a line to edit it')
+              : context.tr(
+                  'Tap to place {0}',
+                  context.language == Language.english
+                      ? tool.toLowerCase()
+                      : context.tr(tool),
+                ),
         ),
       );
     }
@@ -844,11 +935,15 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                       ? const Icon(I.mousePointer2, size: 21)
                       : CustomPaint(
                           size: const Size(36, 21),
-                          painter: Glyph(k, context.colors.onSurface),
+                          painter: Glyph(
+                            k,
+                            context.colors.onSurface,
+                            p.look.arms(k),
+                          ),
                         ),
                   FittedBox(
                     child: Text(
-                      k,
+                      context.tr(k),
                       style: TextStyle(
                         fontSize: dock && !tight ? 13 : 11,
                         fontWeight: FontWeight.w600,
@@ -938,36 +1033,50 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                           cursor: tool == 'Select'
                               ? SystemMouseCursors.basic
                               : SystemMouseCursors.precise,
-                          child: Listener(
-                            onPointerDown: (e) {
-                              // One finger or the main button draws.
-                              if (finger != null ||
-                                  e.kind == PointerDeviceKind.mouse &&
-                                      e.buttons != kPrimaryButton)
-                                return;
-                              finger = e.pointer;
-                              down(v.local(e.localPosition), v);
-                            },
-                            onPointerMove: (e) {
-                              if (e.pointer == finger)
-                                move(
-                                  v.local(e.localPosition),
-                                  (e.kind == PointerDeviceKind.touch ? 7 : 3) /
-                                      v.scale,
-                                );
-                            },
-                            onPointerUp: (e) => lift(e.pointer),
-                            onPointerCancel: (e) => lift(e.pointer),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: diagram(
-                                Board(
-                                  p,
-                                  TransitionPlan(s),
-                                  selection: selected,
-                                  dark: c.dark,
-                                  live: () => (TransitionPlan(s), 0),
-                                  repaint: moved,
+                          child: GestureDetector(
+                            onSecondaryTapUp: (e) => actionMenu(
+                              e.localPosition,
+                              e.globalPosition,
+                              v,
+                            ),
+                            onLongPressStart: (e) => actionMenu(
+                              e.localPosition,
+                              e.globalPosition,
+                              v,
+                            ),
+                            child: Listener(
+                              onPointerDown: (e) {
+                                // One finger or the main button draws.
+                                if (finger != null ||
+                                    e.kind == PointerDeviceKind.mouse &&
+                                        e.buttons != kPrimaryButton)
+                                  return;
+                                finger = e.pointer;
+                                down(v.local(e.localPosition), v);
+                              },
+                              onPointerMove: (e) {
+                                if (e.pointer == finger)
+                                  move(
+                                    v.local(e.localPosition),
+                                    (e.kind == PointerDeviceKind.touch
+                                            ? 7
+                                            : 3) /
+                                        v.scale,
+                                  );
+                              },
+                              onPointerUp: (e) => lift(e.pointer),
+                              onPointerCancel: (e) => lift(e.pointer),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: diagram(
+                                  Board(
+                                    p,
+                                    TransitionPlan(s),
+                                    selection: selected,
+                                    dark: c.dark,
+                                    live: () => (TransitionPlan(s), 0),
+                                    repaint: moved,
+                                  ),
                                 ),
                               ),
                             ),
@@ -987,15 +1096,37 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   }
 
   Widget timeline(bool narrow, bool side) {
+    final small = narrow && MediaQuery.sizeOf(context).width < 400;
+    final tight = small
+        ? const ButtonStyle(
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10),
+            ),
+          )
+        : null;
     final controls = [
       FilledButton.icon(
         onPressed: () => showMovie(context, p, widget.library),
-        icon: const Icon(I.play, size: 16),
-        label: const Text('Play'),
+        icon: small ? null : const Icon(I.play, size: 16),
+        label: Text(context.tr('Play')),
+        style: tight,
       ),
-      rates(p.rate, (v) => edit(() => p.rate = v)),
+      const SizedBox(width: 6),
+      OutlinedButton.icon(
+        onPressed: () => showMovie(context, p, widget.library, solid: true),
+        icon: small ? null : const Icon(I.box, size: 16),
+        label: Text(context.tr('Animate')),
+        style: tight,
+      ),
+      // The smallest phones set the speed while watching instead.
+      if (!narrow || MediaQuery.sizeOf(context).width >= 350)
+        rates(p.rate, (v) => edit(() => p.rate = v)),
       if (!side) const Spacer(),
-      if (!narrow) quiet(context, 'Slide ${index + 1} of ${p.slides.length}'),
+      if (!narrow)
+        quiet(
+          context,
+          context.tr('Slide {0} of {1}', index + 1, p.slides.length),
+        ),
       icon(I.stickyNote, 'Slide notes', () => changeDetails(true)),
       choiceMenu('Slide options', I.ellipsis, {
         'Transition speed': I.timer,
@@ -1008,7 +1139,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         OutlinedButton.icon(
           onPressed: () => slideOp('Add slide'),
           icon: const Icon(I.plus, size: 17),
-          label: const Text('Add slide'),
+          label: Text(context.tr('Add slide')),
         )
       else
         icon(
@@ -1179,13 +1310,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                                 ? I.panelTop
                                 : I.columns2,
                             'Edit play': I.pencil,
-                            'Share play': I.share2,
+                            'Share': I.share2,
                           },
                           (v) {
                             if (v == 'Edit play') {
                               changeDetails(false);
-                            } else if (v == 'Share play') {
-                              sharePlays(c, widget.library, [p]);
+                            } else if (v == 'Share') {
+                              share(c, widget.library, p);
                             } else {
                               court();
                             }
@@ -1201,9 +1332,9 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                         ),
                         gap,
                         OutlinedButton.icon(
-                          onPressed: () => sharePlays(c, widget.library, [p]),
+                          onPressed: () => share(c, widget.library, p),
                           icon: const Icon(I.share2, size: 16),
-                          label: const Text('Share'),
+                          label: Text(context.tr('Share')),
                         ),
                       ],
                     ],
@@ -1232,13 +1363,18 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   }
 }
 
-void showMovie(BuildContext c, Play p, Library lib) =>
-    Navigator.push(c, MaterialPageRoute(builder: (_) => Playback(p, lib)));
+void showMovie(BuildContext c, Play p, Library lib, {bool solid = false}) =>
+    Navigator.push(
+      c,
+      MaterialPageRoute(builder: (_) => Playback(p, lib, solid: solid)),
+    );
 
 class Playback extends StatefulWidget {
   final Play play;
   final Library library;
-  const Playback(this.play, this.library, {super.key});
+  // Acted out in 3D instead of drawn from above.
+  final bool solid;
+  const Playback(this.play, this.library, {this.solid = false, super.key});
   @override
   State<Playback> createState() => _Playback();
 }
@@ -1248,16 +1384,36 @@ class _Playback extends State<Playback>
   late final Movie movie = Movie(widget.play);
   late final AnimationController clock = AnimationController(vsync: this);
   final keys = FocusNode(debugLabel: 'playback');
+  Arena? arena;
+  bool failed = false, seats = true, closed = false;
+  late Seat view = Seat.first(widget.play.full);
+  // Milliseconds. In 3D a last shot also drops through the net.
+  double get length => (arena?.acting.total ?? movie.total / 1000) * 1000;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    start();
+    widget.solid ? enter() : start();
+  }
+
+  Future<void> enter() async {
+    // Let the page slide in first, since loading takes a moment.
+    await Future.delayed(const Duration(milliseconds: 320));
+    if (!mounted) return;
+    try {
+      final ready = await Arena.open(widget.play, dark: context.dark);
+      if (closed) return ready.dispose();
+      setState(() => arena = ready);
+      start();
+    } catch (e) {
+      debugPrint('3D could not start: $e');
+      if (mounted) setState(() => failed = true);
+    }
   }
 
   void start() {
     clock.duration = Duration(
-      microseconds: (movie.total * 1000 / widget.play.rate).round(),
+      microseconds: (length * 1000 / widget.play.rate).round(),
     );
     if (clock.isCompleted) clock.reset();
     clock.forward();
@@ -1272,6 +1428,7 @@ class _Playback extends State<Playback>
   }
 
   void toggle() => setState(() {
+    if (widget.solid && arena == null) return;
     if (clock.isAnimating) {
       clock.stop();
     } else {
@@ -1283,13 +1440,74 @@ class _Playback extends State<Playback>
     WidgetsBinding.instance.removeObserver(this);
     clock.dispose();
     keys.dispose();
+    closed = true;
+    arena?.dispose();
     super.dispose();
+  }
+
+  Widget stadium(BuildContext c) {
+    final ready = arena;
+    if (failed) {
+      return Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(I.box, size: 34, color: c.colors.onSurfaceVariant),
+              const SizedBox(height: 14),
+              label('This device cannot show 3D'),
+              const SizedBox(height: 4),
+              quiet(c, c.tr('Everything else in the app still works.')),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => Navigator.pushReplacement(
+                  c,
+                  MaterialPageRoute(
+                    builder: (_) => Playback(widget.play, widget.library),
+                  ),
+                ),
+                icon: const Icon(I.play, size: 16),
+                label: Text(c.tr('Play in 2D')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (ready == null) return const Center(child: CircularProgressIndicator());
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: ArenaView(ready, clock, view),
+          ),
+        ),
+        if (seats)
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Material(
+              color: c.colors.surface.withValues(alpha: .86),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: c.colors.outlineVariant),
+              ),
+              child: Seats(
+                widget.play.full,
+                view,
+                (v) => setState(() => view = v),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.play;
-    (int, double) now() => movie.sample(movie.total * clock.value);
+    (int, double) now() => movie.sample(length * clock.value);
     final c = context;
     return Shortcut(
       node: keys,
@@ -1312,31 +1530,33 @@ class _Playback extends State<Playback>
                 ),
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, box) => Center(
-                      child: AspectRatio(
-                        aspectRatio: p.full
-                            ? (box.maxWidth > box.maxHeight
-                                  ? 29.4 / 16.4
-                                  : 16.4 / 29.4)
-                            : 16.4 / 15.4,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: diagram(
-                            Board(
-                              p,
-                              movie.plans.first,
-                              playing: true,
-                              dark: c.dark,
-                              live: () {
-                                final (i, t) = now();
-                                return (movie.plans[i], t);
-                              },
-                              repaint: clock,
+                    builder: (_, box) => widget.solid
+                        ? stadium(c)
+                        : Center(
+                            child: AspectRatio(
+                              aspectRatio: p.full
+                                  ? (box.maxWidth > box.maxHeight
+                                        ? 29.4 / 16.4
+                                        : 16.4 / 29.4)
+                                  : 16.4 / 15.4,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: diagram(
+                                  Board(
+                                    p,
+                                    movie.plans.first,
+                                    playing: true,
+                                    dark: c.dark,
+                                    live: () {
+                                      final (i, t) = now();
+                                      return (movie.plans[i], t);
+                                    },
+                                    repaint: clock,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                    ),
                   ),
                 ),
                 AnimatedBuilder(
@@ -1370,6 +1590,13 @@ class _Playback extends State<Playback>
                               toggle,
                               color: c.colors.primary,
                             ),
+                            if (widget.solid)
+                              icon(
+                                I.video,
+                                'Camera',
+                                () => setState(() => seats = !seats),
+                                color: seats ? c.colors.primary : null,
+                              ),
                             Text('${i + 1}/${p.slides.length}'),
                             Expanded(
                               child: Slider(

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'floors.dart';
+import 'language.dart';
 import 'model.dart';
 
 const extension = 'playmaker';
@@ -11,10 +13,20 @@ const files = MethodChannel('playmaker/files');
 class Library {
   final Directory directory;
   final List<Play> plays = [];
+  Language language = Language.english;
+  void setLanguage(Language value) {
+    write('language', value.locale.languageCode);
+    language = value;
+  }
+
   int theme = 0;
+  // What a new play starts with.
+  Look look = Look();
   // Files that could not be read. They stay on disk and never hide the rest.
   int damaged = 0;
-  Library(this.directory);
+  Library(this.directory) {
+    Floors.all.directory = Directory('${directory.path}/floors');
+  }
   static Future<Library> open() async {
     final folder = await getApplicationSupportDirectory();
     final lib = Library(Directory('${folder.path}/plays'));
@@ -37,10 +49,28 @@ class Library {
       }
       write('initialized', '2');
     }
-    final look = file('appearance');
-    if (look.existsSync())
-      theme = (int.tryParse(look.readAsStringSync()) ?? 0).clamp(0, 2);
+    try {
+      language = Language.fromCode(file('language').readAsStringSync().trim());
+    } catch (_) {
+      language = Language.english;
+    }
+    final shade = file('appearance');
+    if (shade.existsSync())
+      theme = (int.tryParse(shade.readAsStringSync()) ?? 0).clamp(0, 2);
+    try {
+      look = Look.parse(jsonDecode(file('defaults').readAsStringSync()));
+    } catch (_) {
+      look = Look();
+    }
     load();
+    // An unreadable play may still own a picture.
+    if (damaged == 0)
+      Floors.all.prune({look.floor, for (final p in plays) p.look.floor});
+  }
+
+  void prefer(Look value) {
+    write('defaults', jsonEncode(value));
+    look = value;
   }
 
   void load() {
@@ -78,6 +108,9 @@ class Library {
   Play? twin(Play p) => plays.where((o) => o.id == p.id).firstOrNull;
   // A play keeps its identity between devices, so a newer copy can update it.
   void receive(Play p, {bool replace = false}) {
+    final picture = p.picture;
+    p.picture = null;
+    if (picture != null) Floors.all.store(p.look.floor, picture);
     final old = twin(p);
     if (old != null && !replace ||
         !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(p.id)) {
@@ -95,6 +128,32 @@ class Library {
     plays.remove(p);
   }
 
+  /// Asks for a picture from this device and keeps it as a floor.
+  Future<String?> picture() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (result == null) return null;
+    final f = result.files.single;
+    return Floors.all.add(f.bytes ?? await File(f.path!).readAsBytes(), uid());
+  }
+
+  /// What another device needs to show these plays the same way.
+  static String bundle(List<Play> list) {
+    final sent = <String>{};
+    final data = [
+      for (final p in list)
+        {
+          ...p.toJson(),
+          if (sent.add(p.look.floor))
+            if (Floors.all.bytes(p.look.floor) case final bytes?)
+              'picture': base64Encode(bytes),
+        },
+    ];
+    return jsonEncode(data.length == 1 ? data.single : data);
+  }
+
   Future<String?> pick() async {
     final result = await FilePicker.platform.pickFiles(withData: true);
     if (result == null) return null;
@@ -102,26 +161,52 @@ class Library {
     return utf8.decode(f.bytes ?? await File(f.path!).readAsBytes());
   }
 
-  /// Opens Android's share sheet, or saves a file on a computer.
-  /// Returns where the file went, or null when there is nothing to report.
-  Future<String?> export(List<Play> list) async {
-    final title = list.length == 1 ? list.single.name : 'Playbook';
+  static String fileName(String title) {
     final clean = title
         .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
         .trim();
-    final name = '${clean.isEmpty ? 'Play' : clean}.$extension';
-    final text = jsonEncode(list.length == 1 ? list.single : list);
+    return clean.isEmpty ? 'Play' : clean;
+  }
+
+  /// Opens Android's share sheet, or saves a file on a computer.
+  /// Returns where the file went, or null when there is nothing to report.
+  Future<String?> export(List<Play> list) async {
+    final title = list.length == 1 ? list.single.name : language.tr('Playbook');
+    final name = '${fileName(title)}.$extension';
+    final text = bundle(list);
     if (Platform.isAndroid) {
       await files.invokeMethod('share', {'name': name, 'text': text});
       return null;
     }
     var path = await FilePicker.platform.saveFile(
-      dialogTitle: 'Save for another device',
+      dialogTitle: language.tr('Save for another device'),
       fileName: name,
     );
     if (path == null) return null;
     if (!path.endsWith('.$extension')) path += '.$extension';
     await File(path).writeAsString(text, flush: true);
     return path;
+  }
+
+  /// Asks a computer where a video should go.
+  Future<String?> filmPath(String title) async {
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: language.tr('Save the video'),
+      fileName: '${fileName(title)}.mp4',
+    );
+    return path == null || path.endsWith('.mp4') ? path : '$path.mp4';
+  }
+
+  /// Hands a finished video to Android's share sheet, or puts it at [path].
+  Future<void> deliver(File film, String title, String? path) async {
+    if (path == null) {
+      await files.invokeMethod('share', {
+        'name': '${fileName(title)}.mp4',
+        'path': film.path,
+      });
+    } else {
+      await film.copy(path);
+      await film.delete();
+    }
   }
 }

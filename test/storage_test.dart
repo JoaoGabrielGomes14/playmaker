@@ -1,3 +1,7 @@
+import '../tool/review.dart' show drill;
+import 'dart:typed_data';
+import 'dart:ui';
+import 'package:playmaker/floors.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,8 +10,54 @@ import 'package:playmaker/storage.dart';
 import 'package:playmaker/court.dart';
 import 'package:flutter/widgets.dart';
 
+// A small picture, twice as wide as tall.
+Future<Uint8List> sample(int w, int h) async {
+  final r = PictureRecorder();
+  Canvas(r)
+    ..drawColor(const Color(0xff204060), BlendMode.src)
+    ..drawCircle(
+      const Offset(20, 20),
+      9,
+      Paint()..color = const Color(0xffff0000),
+    );
+  final image = await r.endRecording().toImage(w, h);
+  return (await image.toByteData(
+    format: ImageByteFormat.png,
+  ))!.buffer.asUint8List();
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final seed = File('assets/plays.json').readAsStringSync();
+  test(
+    'technique choices survive disk, bundle and import, old plays use defaults',
+    () {
+      Library device() {
+        final dir = Directory.systemTemp.createTempSync();
+        addTearDown(() => dir.deleteSync(recursive: true));
+        return Library(dir)..read('[]');
+      }
+
+      final pc = device(), phone = device();
+      for (final name in ['layup', 'defense', 'bounce']) {
+        pc.add(drill(name));
+      }
+      pc.load();
+      for (final p in Play.decodeAll(Library.bundle(pc.plays))) {
+        phone.receive(p);
+      }
+      phone.load();
+      Stage stage(String name) =>
+          phone.plays.singleWhere((p) => p.name == name).slides.first;
+      expect(stage('layup').lines.single.layup, true);
+      expect(stage('defense').items.single.activeArms, true);
+      expect(stage('bounce').lines.last.bounce, true);
+      for (final s in Play.decodeAll(seed).expand((p) => p.slides)) {
+        expect(s.items.any((p) => p.activeArms), false);
+        expect(s.lines.any((l) => l.layup || l.bounce), false);
+      }
+    },
+  );
   test('draft recovery, import copy, edit and permanent deletion', () {
     final dir = Directory.systemTemp.createTempSync();
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -114,5 +164,86 @@ void main() {
         }
       }
     }
+  });
+
+  test('looks: new plays copy the default, old plays never follow it', () {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read('[]');
+    expect(lib.look.attackArms && lib.look.defenseArms, isTrue);
+    final first = Play('First', look: lib.look.copy());
+    lib.add(first);
+    lib.prefer(Look(attackArms: false, tone: 3));
+    final second = Play('Second', look: lib.look.copy());
+    lib.add(second);
+    second.look.defenseArms = false;
+    lib.save(second);
+    final again = Library(dir)..read('[]');
+    expect(again.look.attackArms, isFalse);
+    expect(again.look.defenseArms, isTrue);
+    final a = again.twin(first)!, b = again.twin(second)!;
+    expect(a.look.arms('Attack') && a.look.arms('Defense'), isTrue);
+    expect(a.tone, 0);
+    expect(b.look.arms('Attack') || b.look.arms('Defense'), isFalse);
+    expect(b.tone, 3);
+    // Version 2.0 wrote no arm settings at all.
+    final old = Play('Old').toJson()
+      ..remove('attackArms')
+      ..remove('defenseArms');
+    expect(Play.parse(old).look.arms('Attack'), isTrue);
+    expect(Play.parse(old).look.arms('Defense'), isTrue);
+    File('${dir.path}/defaults').writeAsStringSync('{broken');
+    expect((Library(dir)..read('[]')).look.attackArms, isTrue);
+  });
+
+  test('a floor picture travels with its play', () async {
+    final a = Directory.systemTemp.createTempSync(),
+        b = Directory.systemTemp.createTempSync();
+    addTearDown(() => a.deleteSync(recursive: true));
+    addTearDown(() => b.deleteSync(recursive: true));
+    final here = Library(a)..read('[]');
+    final name = await Floors.all.add(await sample(3000, 1500), uid());
+    final play = Play('Picture', look: Look(floor: name, attackArms: false));
+    final wood = Play('Wood', look: Look(floor: Floors.wood));
+    final twin = Play('Same picture', look: Look(floor: name));
+    [twin, wood, play].forEach(here.add);
+    final jpeg = Floors.all.bytes(name)!;
+    // Kept in shape, only smaller.
+    final image = await decodeImageFromList(jpeg);
+    expect((image.width, image.height), (2048, 1024));
+    final text = Library.bundle([play, wood, twin]);
+    expect('"picture"'.allMatches(text).length, 1);
+    expect(jsonEncode(play), isNot(contains('"picture"')));
+
+    final there = Library(b)..read('[]');
+    expect(Floors.all.bytes(name), isNull);
+    final got = Play.decodeAll(text);
+    got.reversed.forEach(there.receive);
+    expect(Floors.all.bytes(name), jpeg);
+    final again = Library(b)..read('[]');
+    final copy = again.twin(play)!;
+    expect(copy.look.floor, name);
+    expect(copy.look.attackArms, isFalse);
+    expect(again.twin(wood)!.look.floor, Floors.wood);
+    expect(File('${b.path}/floors/$name.jpg').existsSync(), isTrue);
+    final ground = await Floors.all.load(name);
+    expect(ground!.average.b, greaterThan(ground.average.r));
+
+    // The picture goes once nothing uses it, but never while a file is unreadable.
+    again.delete(copy);
+    again.delete(again.twin(twin)!);
+    File('${b.path}/broken.json').writeAsStringSync('{');
+    Library(b).read('[]');
+    expect(File('${b.path}/floors/$name.jpg').existsSync(), isTrue);
+    File('${b.path}/broken.json').deleteSync();
+    Library(b).read('[]');
+    expect(File('${b.path}/floors/$name.jpg').existsSync(), isFalse);
+    // A play whose picture is missing still opens on its plain color.
+    expect(await Floors.all.load('gone'), isNull);
+    // A name cannot leave the folder.
+    expect(
+      () => Floors.all.store('../x', jpeg),
+      throwsA(isA<FormatException>()),
+    );
   });
 }
