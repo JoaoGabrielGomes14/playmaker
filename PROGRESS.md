@@ -34,4 +34,19 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Version 2.1.0 RPM (run unpacked) and APK in dist/native. Data written by the real 2.0 app opens unchanged
 - [ ] Windows: Build-Windows.cmd checked for syntax only. NOTHING has run on Windows yet
 
-Next: the user runs Build-Windows.cmd on a Windows PC, then fix what it finds and test video and 3D there. Try the APK on the Redmi.
+# Technique revision on ChatGPT only (local commits, no merge or PR)
+- [x] Linux app, baseline footage and 38 tests before edits
+- [ ] Research, test and inspect frame sequences from two angles per movement
+- [ ] Screen approach, angle, stop, wide plant and hold
+- [ ] Default jump shot, set, high release, guide hand, wrist, arc and landing
+- [ ] Inside-line layup choice, mirrored gather, shared route and inheritance
+- [ ] Turn, step, pass and receive, including moving catches
+- [ ] Optional bounce pass with late floor contact
+- [ ] Handoff posture and horizontal palms
+- [ ] Running, cuts, stops and planted feet
+- [ ] Defensive slides, steady or individually active arms
+- [ ] Smooth faceless models, joints, hands, continuous transitions and ball contact
+- [ ] Mouse and touch menus, file and share round trips, legacy defaults, 2D and 3D
+- [ ] Varied complete plays, timing and full suite, MP4 samples including 5v5, RPM, APK, review notes
+- [ ] Current build on mid-range Android hardware
+Next: screen footwork and facing. Windows remains with the user.

@@ -239,3 +239,61 @@ The GitHub allowance is used up. The user will build the Windows installer on th
 FIBA COURT REFERENCE
 
 The user supplied a picture of how the FIBA court looks: light maple boards, solid blue lanes, light blue surround, white lines, filled lane blocks. Offer it as a floor. The default floor stays unchanged.
+
+3D TECHNIQUE REVISION (takes precedence)
+
+Improve the 3D animations in Playmaker, a native Flutter basketball play-designer app for coaches. The foundations are done. The goal now is to make the animations look really good: correct basketball technique, smooth movement and better characters.
+
+BRANCH RULES (VERY IMPORTANT)
+- Work only on the existing branch called ChatGPT. Confirm you are on it before changing anything and before every commit.
+- Never change, merge into, rebase, reset, delete or push to any other branch. Never force push. You may push only the ChatGPT branch.
+- Do not merge your work at the end, even if everything passes, and do not open a pull request. Claude leads this project and will review the branch and decide what is merged.
+- Do not change project files anywhere outside this repository. Leave the "basketball app backup" folder and Alcove alone.
+- If .git is read-only, ask for my approval. Do not create a separate history.
+
+START
+Read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md. Run the app and its tests, and watch the current 3D animations closely before changing them. Add the requirements below to SPEC.md and PROGRESS.md. Keep the existing architecture, features and visual style.
+
+RESEARCH
+Before animating each movement, investigate how real basketball players do it, using coaching material and photo or video references. Pay attention to feet, knees, hips, shoulders, elbows, wrists, hand direction, balance, timing and where the ball is. Don't animate from guesswork.
+
+MOVEMENTS
+1. Screens: the player setting the screen must get into a real screening position: arrive, stop, plant a wide stance with bent knees, keep the arms close to the body, face the correct way and hold it. It must be clear who is being screened.
+2. Jump shot: at the moment players throw the ball from below, which is wrong. Make a proper shot: feet set, knees bent, ball raised to the shooting position, elbow under the ball, guide hand on the side, jump, release near the top with a wrist follow-through, and a balanced landing. The ball flies in a natural arc into the hoop. This is the default for every shot, from anywhere.
+3. Layup: for shots from inside the 3-point line, the user can open the shot arrow's menu and change it from a jump shot to a layup. Use the correct two steps, take off from the correct foot, raise the ball and finish at the hoop. The layup moves the player, so handle this in the shared timing and path logic: the 2D view, 3D view and next slide must all agree on where the player is.
+4. Passes and catches: they must make sense. The passer turns to the target, steps and extends the arms, and the ball leaves the hands at the right moment. The receiver turns to the ball, prepares the hands and catches it with a small natural reaction, including while running.
+5. Bounce pass: passes are normal by default. The user can open a pass arrow's menu and change it to a bounce pass. The ball touches the floor at a realistic point, normally closer to the receiver than the passer, and rises to a comfortable catching height.
+6. Handoffs: the hands currently look wrong because they are perpendicular to the floor, when they should be roughly parallel to it. Study real handoffs and make the hand positions, ball position, body angle and exchange correct for both players.
+7. Running: make it look natural, with better strides, arm swing, body lean, acceleration, stopping and changes of direction. Feet must not slide.
+8. Defenders: improve their stance and movement, including defensive slides. By default their arms stay still, as they are now. The user can open a defender's menu and turn on active arms, which makes that defender move their arms naturally during the animation.
+
+These menus open with a right click on a computer and a long press on a phone or tablet.
+
+CHARACTERS AND SMOOTHNESS
+- Keep the faceless, mannequin look, which I really like. Do not add faces or try to be photorealistic.
+- Improve the models themselves: smoother shapes, better proportions, cleaner joints and hands, and less jagged edges.
+- Movements must flow into each other without snapping, freezing, popping or robotic changes. Players should prepare for the next action and recover from the last one.
+- The ball must stay believable at all times and never jump, float, or pass through hands, bodies or the floor.
+- Whole plays should look smooth and connected, not like separate animations placed one after another.
+- You may add basketball details I have forgotten when they make these animations more correct or natural. Keep them within the animations, don't change what the coach drew, and list them in DECISIONS.md.
+
+WHAT MUST NOT BREAK
+- It must still work for any play the user makes, not only the examples.
+- Everyone moving between two slides still starts together and arrives together. Player and ball positions on the court still match between 2D and 3D. Natural movement is added on top of the shared timing, without a second version of it.
+- The new options are saved with the play, included when it is shared, and shown correctly in 2D and 3D and in exported MP4 files. Older plays must still open, using the defaults.
+- The app stays native and offline, and playback stays smooth with 10 players on a mid-range Android phone.
+
+HOW TO WORK
+Think thoroughly and make no mistakes. Do one movement at a time: research it, build it, inspect it, fix it, update PROGRESS.md and commit it to the ChatGPT branch. The session could end at any moment, so never leave much work uncommitted. Only stop if you are truly blocked.
+
+Passing tests is not enough, because this is about how it looks. For every movement, render a sequence of closely spaced frames from at least two camera angles and look at them yourself. Compare them with your references. Fix wrong poses, sliding feet, bent or crossing limbs, sudden jumps and a ball that is away from the hands, then check again.
+
+BEFORE YOU FINISH
+- Test every movement in full plays with different paths, speeds, distances, angles, court sizes and numbers of players, including several actions in one slide.
+- Add tests for the new options, layup positions, saving, sharing and opening older plays. Run all the existing tests.
+- Export sample MP4 files that show every movement, plus one full 5 on 5 play.
+- Build the Fedora package and the APK.
+- In PROGRESS.md, add a short "For review" section: what changed, which files matter most, what you are unsure about, and what is untested or unfinished.
+- Commit everything to the ChatGPT branch and stop there. Do not merge.
+
+At the end, give me the locations of the sample videos, show me screenshots, and tell me honestly what still does not look good.
