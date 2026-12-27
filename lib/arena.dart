@@ -334,7 +334,7 @@ class Arena {
   final Acting acting;
   final Scene _scene = Scene();
   final ui.Color backdrop;
-  late final _Part _torso, _pelvis, _head, _upper, _fore, _thigh, _shin;
+  late final _Part _torso, _pelvis, _head, _upper, _fore, _hand, _thigh, _shin;
   late final _Part _short, _shoe, _ring, _ball, _cone, _disc;
   final _numbers = <Actor, Node>{};
   final _stands = <(Node, double)>[];
@@ -437,17 +437,21 @@ class Arena {
       ], sides: 22);
     });
     _upper = part((s) => s.bone(.3, .058, .044));
-    _fore = part((s) {
-      s.bone(.25, .045, .031);
-      s.rings([
-        for (int i = 0; i <= 8; i++)
-          (
-            -.31 + .068 * math.cos(math.pi * i / 8),
-            .042 * math.sin(math.pi * i / 8),
-            .03 * math.sin(math.pi * i / 8),
-            0,
-          ),
-      ], sides: 12);
+    _fore = part((s) => s.bone(.25, .045, .03));
+    _hand = part((s) {
+      s.rings(
+        const [
+          (.075, .012, .014, 0),
+          (.057, .032, .025, 0),
+          (.02, .047, .026, 0),
+          (-.028, .045, .022, 0),
+          (-.066, .034, .016, .006),
+          (-.082, .012, .009, .012),
+          (-.084, .001, .001, .012),
+        ],
+        sides: 16,
+        square: 2.5,
+      );
     });
     _thigh = part((s) => s.bone(.45, .06, .056));
     _shin = part((s) => s.bone(.45, .06, .038));
@@ -708,7 +712,7 @@ class Arena {
     if (_posed == t) return;
     _posed = t;
     final parts = [
-      _torso, _pelvis, _head, _upper, _fore, _thigh, _shin, //
+      _torso, _pelvis, _head, _upper, _fore, _hand, _thigh, _shin, //
       _short, _shoe, _ring, _ball, _cone, _disc,
     ];
     for (final p in parts) {
@@ -762,7 +766,13 @@ class Arena {
       for (int s = 0; s < 2; s++) {
         final out = -chestFront;
         _upper.put(_along(p.shoulder[s], p.elbow[s], out), body);
-        _fore.put(_along(p.elbow[s], p.hand[s], out), body);
+        final wrist = p.hand[s] - p.fingers[s] * .056;
+        _fore.put(
+          _along(p.elbow[s], wrist, out)
+            ..scaleByDouble(1, (p.elbow[s] - wrist).length / .25, 1, 1),
+          body,
+        );
+        _hand.put(_along(p.hand[s], p.hand[s] + p.fingers[s], p.palm[s]), body);
         final f = p.foot[s];
         final knee = -_V(math.sin(f.yaw), 0, -math.cos(f.yaw));
         _thigh.put(_along(p.hip[s], p.knee[s], -front), coach ? cloth : body);

@@ -8,7 +8,7 @@ import 'model.dart';
 const ballSize = .12, rimHeight = 3.05;
 const _upperArm = .3, _foreArm = .31, _thigh = .45, _shin = .45;
 // Where a ball rests in the hands, and where it leaves them.
-const _held = 1.08, _chest = 1.3, _low = 1.1, _above = 2.2;
+const _held = 1.08, _chest = 1.3, _low = 1.1, _above = 2.27;
 
 double smooth(double x) {
   final t = x.clamp(0, 1).toDouble();
@@ -31,7 +31,8 @@ class _Spell {
   final String kind;
   final Offset? spot;
   double low = ballSize, high = ballSize, arc = 0;
-  double spun = 0;
+  double spun = 0, descent = 0;
+  bool shooting = false;
   final dribbles = <(double, double, int)>[];
   _Spell(this.kind, this.start, this.end, {this.from, this.to, this.spot});
   bool get held => kind == 'Hold';
@@ -59,11 +60,13 @@ class Acting {
       final last = _spells.last;
       _spells.add(
         _Spell(
-          'Loose',
-          last.end,
-          last.end + _tail,
-          spot: movie.plans.last.ball(1),
-        )..low = last.high,
+            'Loose',
+            last.end,
+            last.end + _tail,
+            spot: movie.plans.last.ball(1),
+          )
+          ..low = last.high
+          ..descent = _entry(last),
       );
     }
     final seen = <String>{};
@@ -137,6 +140,7 @@ class Acting {
       s.spun = spin;
       if (s.held) {
         final next = i + 1 < _spells.length ? _spells[i + 1] : null;
+        s.shooting = next?.kind == "Shot";
         final wanted = switch (next?.kind) {
           'Shot' => _above,
           'Handoff' => _low,
@@ -149,7 +153,8 @@ class Acting {
             : _mix(s.low, wanted, min(1, s.length / .35));
         _bounce(s);
       } else if (s.loose) {
-        s.high = _fall(s.low, s.length);
+        s.descent = before?.kind == "Shot" ? _entry(before!) : 0;
+        s.high = _fall(s.low, s.length, s.descent);
       } else {
         final distance = _run(s);
         if (s.to != null) {
@@ -175,17 +180,21 @@ class Acting {
   // time, so that a dribble begins and ends in the hand.
   void _bounce(_Spell s) {
     for (final (i, plan) in movie.plans.indexed) {
-      final a = max(startOf(i), s.start + .1), b = min(endOf(i), s.end - .15);
+      final a = max(startOf(i), s.start + .1),
+          b = min(endOf(i), s.end - (s.shooting ? .54 : .15));
       if (b - a < .4 || (plan.tracks[s.to]?.length ?? 0) < .4) continue;
       s.dribbles.add((a, b, max(1, ((b - a) / .58).round())));
     }
   }
 
-  static double _fall(double from, double t) {
+  static double _entry(_Spell s) =>
+      min(9, max(0, (4 * s.arc + s.low - s.high) / max(.4, s.length)));
+  static double _fall(double from, double t, double speed) {
     const g = 9.81;
-    final drop = sqrt(max(0, 2 * (from - ballSize) / g));
-    if (t < drop) return from - g * t * t / 2;
-    var left = t - drop, v = g * drop * .68;
+    final drop =
+        (sqrt(max(0, speed * speed + 2 * g * (from - ballSize))) - speed) / g;
+    if (t < drop) return from - speed * t - g * t * t / 2;
+    var left = t - drop, v = (speed + g * drop) * .68;
     while (v > .5) {
       final airborne = 2 * v / g;
       if (left < airborne) return ballSize + v * left - g * left * left / 2;
@@ -229,14 +238,15 @@ class Acting {
       }
       final half = s.length / 2;
       if (half > 0) {
-        final settle = min(.22, half), raise = min(.35, half);
+        final settle = min(.22, half),
+            raise = min(s.shooting ? .49 : .35, s.length - settle);
         y = _mix(s.low, y, smooth((t - s.start) / settle));
         y = _mix(y, s.high, smooth((t - s.end + raise) / raise));
       } else {
         y = s.high;
       }
     } else if (s.loose) {
-      y = _fall(s.low, max(0, t - s.start));
+      y = _fall(s.low, max(0, t - s.start), s.descent);
     } else {
       final u = s.length == 0
           ? 1.0
@@ -283,6 +293,7 @@ class Pose {
   late Vector3 hips, neck;
   late Vector3 spine;
   final hip = <Vector3>[], knee = <Vector3>[], foot = <Foot>[];
+  final fingers = <Vector3>[], palm = <Vector3>[];
   final shoulder = <Vector3>[], elbow = <Vector3>[], hand = <Vector3>[];
 }
 
@@ -464,8 +475,13 @@ class Actor {
   // Where a foot belongs while standing.
   _Print _stand(int side, double t) {
     final p = place(t), yaw = bearing(t), s = side == 0 ? -1.0 : 1.0;
-    final wide = .13 + .17 * max(_read(_guard, t), _read(_screen, t));
-    final fore = -.05 * s * _read(_guard, t);
+    final set = _shots.any(
+      (release) => t >= release - .62 && t < release + .46,
+    );
+    final wide = set
+        ? .204
+        : .13 + .17 * max(_read(_guard, t), _read(_screen, t));
+    final fore = set ? .05 * s : -.05 * s * _read(_guard, t);
     return _Print(
       t,
       p.dx + cos(yaw) * wide * s + sin(yaw) * fore,
@@ -629,8 +645,8 @@ class Actor {
   double _jump(double t) {
     double up = 0;
     for (final s in _shots) {
-      final u = (t - s - .03) / .3;
-      if (u.abs() < 1) up = max(up, .26 * (1 - u * u));
+      final u = (t - s - .023) / .235;
+      if (u.abs() < 1) up = max(up, .265 * (1 - u * u));
     }
     return up;
   }
@@ -638,7 +654,9 @@ class Actor {
   double _dip(double t) {
     double d = 0;
     for (final s in _shots) {
-      final u = (t - s + .42) / .2;
+      final u = (t - s + .355) / .17;
+      final land = (t - s - .33) / .105;
+      if (land.abs() < 1) d = max(d, .095 * pow(1 - land * land, 2));
       if (u.abs() < 1) d = max(d, .12 * pow(1 - u * u, 2));
     }
     return d;
@@ -672,7 +690,14 @@ class Actor {
     final screen = _read(_screen, t) * (1 - run);
     final reach = _reach(t), dribble = _dribbling(t);
     final jump = _jump(t), ball = acting.ball(t);
-    final swing = _swing(t) * run;
+    // Signed time from release, including a held follow-through.
+    var shot = 10.0;
+    for (final release in _shots) {
+      if ((t - release).abs() < shot.abs()) shot = t - release;
+    }
+    final set = smooth((shot + .57) / .27) * (1 - smooth((shot - .26) / .37));
+    final snap = smooth((shot + .05) / .145);
+    final swing = _swing(t) * run * (1 - set);
     p.yaw = bearing(t);
     p.lean =
         min(.26, .045 * v) * run +
@@ -723,7 +748,8 @@ class Actor {
       f.sole.add(ankle - wanted);
     }
     // The chest turns with the arms, and towards a ball held at the side.
-    p.chestYaw = p.yaw - swing * .22 + .5 * reach * (1 - dribble * .8);
+    p.chestYaw =
+        p.yaw - swing * .22 + .5 * reach * (1 - dribble * .8) * (1 - set);
     p.spine = (Vector3(0, cos(p.lean), 0) + front * sin(p.lean));
     p.neck = p.hips + p.spine * .53;
     final across = _right(p.chestYaw), ahead = _front(p.chestYaw);
@@ -777,17 +803,44 @@ class Actor {
         if (long > .59) grip.setFrom(shoulder + way * (.59 / long));
         hand = _blend(hand, grip, reach);
       }
+      final up = Vector3(0, 1, 0);
+      var pole = across * ((.55 - .5 * screen) * s) - ahead * .8 - up * .7;
+      if (set > 0 && ball != null) {
+        // The shooting palm rolls from behind to underneath. The guide
+        // hand brakes at the side while the shooting wrist folds forward.
+        final lift = smooth((shot + .42) / .24);
+        final seat = side == 1
+            ? ball - ahead * (.124 - .055 * lift) - up * (.048 + .073 * lift)
+            : ball - across * .14;
+        final finish = side == 1
+            ? point(-.036, .55 - .042 * snap, .24 + .094 * snap)
+            : point(-.15, .38, .31);
+        final goal = shot < 0
+            ? seat
+            : _blend(seat, finish, smooth(shot / .035));
+        hand = _blend(hand, goal, set);
+        pole = _blend(
+          pole,
+          ahead * .45 - up + across * (side == 1 ? .02 : -.32),
+          set,
+        );
+      }
       p.shoulder.add(shoulder);
-      p.elbow.add(
-        _bend(
-          shoulder,
-          hand,
-          _upperArm,
-          _foreArm,
-          across * ((.55 - .5 * screen) * s) - ahead * .8 - Vector3(0, .7, 0),
+      p.elbow.add(_bend(shoulder, hand, _upperArm, _foreArm, pole));
+      p.hand.add(hand);
+      final fore = hand - p.elbow.last
+        ..normalize();
+      final fold = side == 1
+          ? ahead + up * (.28 - 1.88 * snap)
+          : up + ahead * .45;
+      p.fingers.add(_blend(fore, fold, set)..normalize());
+      p.palm.add(
+        _blend(
+          across * (-s),
+          side == 1 ? up * (1 - 2 * snap) - ahead * .35 : across,
+          set,
         ),
       );
-      p.hand.add(hand);
     }
     return p;
   }

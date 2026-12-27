@@ -38,7 +38,7 @@ Ticked means exercised in the native app, by test or by hand.
 - [x] Linux app, baseline footage and 38 tests before edits
 - [ ] Research, test and inspect frame sequences from two angles per movement
 - [x] Screen approach, angle, stop, wide plant and hold
-- [ ] Default jump shot, set, high release, guide hand, wrist, arc and landing
+- [x] Default jump shot, set, high release, guide hand, wrist, arc and landing
 - [ ] Inside-line layup choice, mirrored gather, shared route and inheritance
 - [ ] Turn, step, pass and receive, including moving catches
 - [ ] Optional bounce pass with late floor contact
@@ -49,4 +49,4 @@ Ticked means exercised in the native app, by test or by hand.
 - [ ] Mouse and touch menus, file and share round trips, legacy defaults, 2D and 3D
 - [ ] Varied complete plays, timing and full suite, MP4 samples including 5v5, RPM, APK, review notes
 - [ ] Current build on mid-range Android hardware
-Next: jump shot and wrist control.
+Next: layup choice and shared approach.

@@ -372,6 +372,8 @@ class TransitionPlan {
   // Whoever set a screen on the slide before keeps facing the same way.
   final Set<String> screeners;
   final _bearings = <String, List<double>>{};
+  // Local (right, forward) ball targets. Ease into these before release.
+  final _contacts = <String, List<(double, double, Offset)>>{};
   final _looks = <String, List<(double, double, double)>>{};
   TransitionPlan(
     this.stage, [
@@ -432,7 +434,18 @@ class TransitionPlan {
     String? holder = initial;
     for (int i = 0; i < sends.length; i++) {
       final span = (exchange ? 0.75 : 1) / sends.length;
-      final start = (i + ((tracks[holder]?.length ?? 0) > 0 ? 0.55 : 0)) * span;
+      final send = sends[i], route = tracks[holder];
+      var start = (i + ((route?.length ?? 0) > 0 ? .55 : 0)) * span;
+      if (send.kind == 'Shot' && holder != null && route != null) {
+        final distance = (send.points.last - route.at(start)).distance;
+        final air = sqrt(8 * (.65 + .13 * distance) / 9.81);
+        start = (i + 1) * span - min(span * .52, air * 1000 / duration);
+        (_contacts[holder] ??= []).add((
+          start,
+          min(start - i * span, 550 / duration),
+          const Offset(.165, .29),
+        ));
+      }
       times.add((start, (i + 1) * span));
       _look(
         holder,
@@ -441,6 +454,7 @@ class TransitionPlan {
         start,
         (i + 1) * span,
         close: sends[i].kind == 'Handoff',
+        shot: send.kind == 'Shot',
       );
       holder = sends[i].to;
     }
@@ -516,14 +530,19 @@ class TransitionPlan {
     double end, {
     Offset? source,
     bool close = false,
+    bool shot = false,
   }) {
     final a = tracks[from]?.at(start) ?? source,
         b = tracks[to]?.at(end) ?? spot;
     if (a == null || (b - a).distance < .01) return;
     if (from != null)
       (_looks[from] ??= []).add((
-        start - .2,
-        close ? start + (end - start) * .8 : start + .12,
+        shot ? start - .35 : start - .2,
+        shot
+            ? end
+            : close
+            ? start + (end - start) * .8
+            : start + .12,
         bearingOf(b - a),
       ));
     if (to != null)
@@ -564,7 +583,10 @@ class TransitionPlan {
       }
       for (final (from, to, way) in looks) {
         // Runners keep running forwards until the pass that opens a slide.
-        if (t >= from && t <= to && (!goes || from >= .8)) goal = way;
+        if (t >= from &&
+            t <= to &&
+            (!goes || from >= .8 || _contacts.containsKey(id)))
+          goal = way;
       }
       now += wrap(goal - now) * ease;
       out.add(now);
@@ -572,8 +594,24 @@ class TransitionPlan {
     return out;
   }
 
-  Offset? location(String? id, double t, Offset? fallback) =>
-      tracks[id] == null ? fallback : grip(tracks[id]!.at(t), bearing(id!, t));
+  Offset? location(String? id, double t, Offset? fallback) {
+    final track = tracks[id];
+    if (track == null || id == null) return fallback;
+    final p = track.at(t), angle = bearing(id, t);
+    var result = grip(p, angle);
+    for (final (moment, lead, target)
+        in _contacts[id] ?? const <(double, double, Offset)>[]) {
+      if (t > moment || t < moment - lead || lead <= 0) continue;
+      final u = (1 - (moment - t) / lead).clamp(0, 1).toDouble();
+      result = Offset.lerp(
+        result,
+        p + ahead(angle + pi / 2) * target.dx + ahead(angle) * target.dy,
+        u * u * (3 - 2 * u),
+      )!;
+    }
+    return result;
+  }
+
   Offset? ball(double t) {
     var p = location(initial, t, stage.loose);
     for (final f in transfers) {

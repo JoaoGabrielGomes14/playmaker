@@ -49,6 +49,10 @@ Play drill(String name) {
           )
           ..rate = 2,
       );
+    case 'shot':
+      add(7.5, 7);
+      s.owner = 'p0';
+      line('Shot', 0, 7.5, 1.575);
     case 'five':
       return Play.parse(
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
@@ -76,13 +80,14 @@ Future<void> main(List<String> args) async {
     final acting = arena.acting, a = acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
+      'shot' => acting.movie.plans.first.transfers.first.start * 2.4 - .4,
       _ => .0,
     };
     for (final (j, turn)
         in (name == 'screen' ? [.18, 2.12] : [-.45, 1.58]).indexed) {
       for (int i = 0; i < 9; i++) {
         final t = start + i * .1, at = a.place(t);
-        final target = Vector3(at.dx, 1.12, at.dy);
+        final target = Vector3(at.dx, 1.23, at.dy);
         final r = PictureRecorder();
         arena.paint(
           Canvas(r),
