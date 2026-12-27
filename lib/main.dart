@@ -515,6 +515,57 @@ Future<({String name, String notes, int tone})?> details(
   );
 }
 
+Future<void> help(BuildContext c) => showDialog<void>(
+  context: c,
+  builder: (d) => AlertDialog(
+    title: heading('How it works', 20),
+    content: SizedBox(
+      width: 400,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (title, text) in const [
+              (
+                'Place',
+                'Pick Attack or Defense and tap the court. Drag anyone to move them.',
+              ),
+              (
+                'Draw',
+                'Pick a line, tap the player, then tap points along the way and choose Finish. Tap a line later to change it.',
+              ),
+              (
+                'Next slide',
+                'Add slide starts where everyone ended. Hold a slide to reorder it.',
+              ),
+              (
+                'Watch',
+                'Play runs every slide. Everyone moves together and arrives together.',
+              ),
+              (
+                'Move to your phone',
+                'Share a play, send yourself the file and tap it on the phone.',
+              ),
+            ]) ...[
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 14),
+                child: Text(text),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.pop(d),
+        child: const Text('Done'),
+      ),
+    ],
+  ),
+);
+
 Future<void> sharePlays(
   BuildContext c,
   Library library,
@@ -745,9 +796,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'System theme': I.monitor,
       'Light': I.sun,
       'Dark': I.moon,
+      'How it works': I.circleQuestionMark,
     },
     (v) => v == 'Share all plays'
         ? sharePlays(context, lib, lib.plays)
+        : v == 'How it works'
+        ? help(context)
         : widget.theme(['System theme', 'Light', 'Dark'].indexOf(v)),
     current: ['System theme', 'Light', 'Dark'][lib.theme],
     child: child,
