@@ -1,99 +1,46 @@
-name: Test and package Playmaker
-on: [push, workflow_dispatch]
+name: Windows release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['lib/**', 'pubspec.*', 'assets/**', 'windows/**', 'native/windows.iss', '.github/workflows/build.yml']
 permissions:
   contents: read
 jobs:
-  package:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: node --test tests/*.test.js
-      - name: Restore optional signing identity
-        env:
-          SIGNING: ${{ secrets.PLAYMAKER_SIGNING }}
-        run: |
-          if [ -n "$SIGNING" ]; then
-            mkdir -m 700 .signing
-            echo "$SIGNING" | base64 -d | tar -xz -C .signing key.pem cert.der
-          else
-            echo "::warning::Temporary signing key. Do not distribute as a stable update."
-          fi
-      - run: python3 build.py && python3 tests/packages.py
-      - name: Check APK with Android SDK
-        run: |
-          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/apksigner" verify --verbose dist/Playmaker.apk
-          "$tools/aapt" dump badging dist/Playmaker.apk
-          unzip -p dist/Playmaker.apk classes.dex > "$RUNNER_TEMP/classes.dex"
-          "$tools/dexdump" -d "$RUNNER_TEMP/classes.dex"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Installers
-          path: |
-            dist/*.cmd
-            dist/*.apk
-  browser:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-save playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
-      - run: node tests/ui.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Browser-screenshots
-          path: dist/screens
-  windows:
+  installer:
     runs-on: windows-latest
-    needs: package
+    timeout-minutes: 30
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          name: Installers
-      - name: Verify installed files and shortcut
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: Package native runner
         shell: pwsh
         run: |
-          cmd /c Playmaker-Setup.cmd
-          if (!(Test-Path "$env:LOCALAPPDATA\Playmaker\index.html")) { throw "Install failed" }
-          if (!(Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'Playmaker.lnk'))) { throw "Missing shortcut" }
-  android:
-    runs-on: ubuntu-latest
-    needs: package
-    strategy:
-      matrix:
-        profile: ['pixel_6', 'pixel_c']
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Installers
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: ${{ matrix.profile }}
-          script: |
-            adb install Playmaker.apk
-            adb shell am start -W org.playmaker/.Main
-            sleep 7
-            adb shell pidof org.playmaker
-            adb shell uiautomator dump /sdcard/window.xml
-            adb shell cat /sdcard/window.xml | grep 'My playbook'
-            adb exec-out screencap -p > home.png
+          $release = 'build/windows/x64/runner/Release'
+          if (!(Test-Path "$release/playmaker.exe") -or !(Test-Path "$release/data/app.so")) {throw 'Missing native runner or AOT library'}
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$crt) {throw 'Missing Visual C++ runtime'}
+          Copy-Item "$($crt.FullName)\*.dll" $release
+          $forbidden = Get-ChildItem $release -Recurse -File | Where-Object Name -Match '(?i)\.(html?|js|py)$|webview|electron|tauri|python'
+          if ($forbidden) {throw $forbidden}
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" native/windows.iss
+          if ($LASTEXITCODE -ne 0) {throw 'Inno Setup failed'}
+          $setup = Start-Process dist/Playmaker-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) {throw 'Install failed'}
+          $app = Start-Process "$env:LOCALAPPDATA\Programs\Playmaker\playmaker.exe" -PassThru
+          Start-Sleep 5
+          if ($app.HasExited) {throw 'Runner exited during startup'}
+          Stop-Process -Id $app.Id
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: Android-${{ matrix.profile }}
-          path: home.png
+          name: Playmaker-Windows
+          path: dist/Playmaker-Setup.exe
+          if-no-files-found: error

@@ -23,4 +23,4 @@
 
 Current — 13 tests and analyzer pass. Real Linux and Android UI inspected. Redmi resolution booted using host graphics.
 Problems — emulator needs elevated KVM access. Private origin configured.
-Next — package Windows on GitHub Actions, exercise persistence, finish device QA.
+Next — run Windows job, finish on-device persistence tests and RPM.
