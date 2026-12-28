@@ -1336,17 +1336,23 @@ class Arena {
     StudyFrame? study,
   }) {
     if (size.isEmpty) return;
-    final dark = backdrop.r < .5;
-    c.drawRect(
-      Offset.zero & size,
-      ui.Paint()
-        ..shader = ui.Gradient.linear(
+    // Blended by the corners, since Impeller breaks this gradient in two.
+    // The wall behind stays the app's own surface, a little deeper on top.
+    final top = Color.lerp(backdrop, navy, backdrop.r < .5 ? .3 : .14)!;
+    final low = Color.lerp(backdrop, navy, .03)!;
+    c.drawVertices(
+      ui.Vertices(
+        ui.VertexMode.triangleStrip,
+        [
           Offset.zero,
+          Offset(size.width, 0),
           Offset(0, size.height),
-          dark
-              ? const [Color(0xff121e26), Color(0xff293a41)]
-              : const [Color(0xffacbfc6), Color(0xffe6edec)],
-        ),
+          Offset(size.width, size.height),
+        ],
+        colors: [top, top, low, low],
+      ),
+      ui.BlendMode.dst,
+      ui.Paint(),
     );
     _painting = true;
     try {
