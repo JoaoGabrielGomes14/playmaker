@@ -122,10 +122,96 @@ class Moment {
   );
 }
 
+const viewSpeeds = <double>[.25, .5, .75, 1, 1.5];
+
+class Orbit {
+  double angle, tilt, zoom, speed, start, end;
+  bool loop;
+  bool guides, footprints, defender, mirrored;
+  Orbit({
+    this.speed = 1,
+    this.start = 0,
+    this.end = 1,
+    this.loop = false,
+    this.angle = -.54,
+    this.tilt = .25,
+    this.zoom = 1,
+    this.guides = true,
+    this.footprints = true,
+    this.defender = false,
+    this.mirrored = false,
+  });
+  Json toJson() => {
+    'angle': angle,
+    'tilt': tilt,
+    'zoom': zoom,
+    'guides': guides,
+    'footprints': footprints,
+    'defender': defender,
+    'mirrored': mirrored,
+    'speed': speed,
+    'start': start,
+    'end': end,
+    'loop': loop,
+  };
+  factory Orbit.parse(Json j) {
+    final view = Orbit(
+      angle: number(j, 'angle', -1e6, 1e6),
+      tilt: number(j, 'tilt', .06, 1.55),
+      zoom: number(j, 'zoom', .65, 3.6),
+      speed: number(j, 'speed', .25, 1.5),
+      start: number(j, 'start', 0, 1),
+      end: number(j, 'end', 0, 1),
+      guides: j['guides'],
+      footprints: j['footprints'],
+      defender: j['defender'],
+      mirrored: j['mirrored'],
+      loop: j['loop'],
+    );
+    if (!viewSpeeds.contains(view.speed) || view.end - view.start < .025)
+      throw const FormatException('Invalid playback settings');
+    return view;
+  }
+  Orbit copy() => Orbit(
+    speed: speed,
+    start: start,
+    end: end,
+    loop: loop,
+    angle: angle,
+    tilt: tilt,
+    zoom: zoom,
+    guides: guides,
+    footprints: footprints,
+    defender: defender,
+    mirrored: mirrored,
+  );
+  void cameraFrom(Orbit source) {
+    angle = source.angle;
+    tilt = source.tilt;
+    zoom = source.zoom;
+  }
+
+  void preset(String view) {
+    angle = switch (view) {
+      'Side' => pi / 2,
+      'Behind' || 'Above' => pi,
+      'Feet' => -.42,
+      _ => 0,
+    };
+    tilt = view == 'Above'
+        ? 1.54
+        : view == 'Feet'
+        ? .44
+        : .21;
+    zoom = view == 'Feet' ? 2.60 : 1;
+  }
+}
+
 class Exercise {
   String name, description, keyPoint, mistake, category;
   String id = uid();
   bool rightHanded;
+  Orbit view = Orbit();
   List<Moment> steps;
   Exercise(
     this.name,
@@ -137,7 +223,9 @@ class Exercise {
     this.rightHanded = false,
   });
   Json toJson() => {
-    'footwork': 1,
+    'footwork': 2,
+    'id': id,
+    'settings': view.toJson(),
     'rightHanded': rightHanded,
     'name': name,
     'description': description,
@@ -147,31 +235,61 @@ class Exercise {
     'steps': steps.map((m) => m.toJson()).toList(),
   };
   factory Exercise.decode(String text) {
+    try {
+      return Exercise._read(text);
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('Incomplete footwork file');
+    }
+  }
+
+  factory Exercise._read(String text) {
     final j = jsonDecode(text) as Json;
-    if (j['footwork'] != 1 || (j['name'] as String).trim().isEmpty)
+    final legacy = j['footwork'] == 1;
+    if ((!legacy && j['footwork'] != 2) || (j['name'] as String).trim().isEmpty)
       throw const FormatException('Invalid move');
-    final steps = (j['steps'] as List).map((m) => Moment.parse(m)).toList();
+    final raw = j['steps'] as List;
+    if (raw.length > 500 || raw.any((m) => (m['feet'] as List).length != 2))
+      throw const FormatException('Invalid steps');
+    final steps = raw.map((m) => Moment.parse(m)).toList();
     if (steps.isEmpty ||
-        steps.length > 500 ||
         steps.any(
           (m) =>
               m.feet.any((s) => s.toe.distance > 3) ||
               (m.feet[0].toe - m.feet[1].toe).distance > 1.16,
         ))
       throw const FormatException('Out of reach');
-    return Exercise(
+    final move = Exercise(
       j['name'],
       steps,
       description: j['description'],
       keyPoint: j['keyPoint'],
       mistake: j['mistake'],
       category: j['category'],
-      rightHanded: j['rightHanded'] ?? false,
+      rightHanded: legacy ? j['rightHanded'] ?? false : j['rightHanded'],
     );
+    if (!legacy) {
+      final id = j['id'] as String;
+      if (!validId(id)) throw const FormatException('Invalid move ID');
+      move
+        ..id = id
+        ..view = Orbit.parse(j['settings']);
+    }
+    return move;
   }
+  static bool validId(String id) => RegExp(r'^[a-f0-9]{32}$').hasMatch(id);
+  // A transfer preserves identity. A duplicate starts a new edit history.
+  String bundle() {
+    if (!view.mirrored) return jsonEncode(this);
+    final reflected = copy(mirror: true)..id = id;
+    return jsonEncode(reflected);
+  }
+
   Exercise copy({bool mirror = false}) {
-    final result = Exercise.decode(jsonEncode(this));
+    final result = Exercise.decode(jsonEncode(this))..id = uid();
     if (mirror) {
+      result.view.mirrored = false;
       result.steps = steps.map((m) => m.mirror()).toList();
       result.rightHanded = !rightHanded;
     }

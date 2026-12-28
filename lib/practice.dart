@@ -417,23 +417,21 @@ class Practice extends StatefulWidget {
 
 class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
   late final clock = AnimationController(vsync: this)..addListener(advance);
-  final orbit = Orbit();
+  Orbit get orbit => move.view;
   late final studio = Studio(move, orbit);
   Exercise get move => widget.move;
   int index = 0, side = 0;
-  double speed = 1, scaleStart = 1;
-  bool ready = false,
-      failed = false,
-      loop = false,
-      playing = false,
-      editing = false;
-  RangeValues range = const RangeValues(0, 1);
+  double get speed => orbit.speed;
+  bool get loop => orbit.loop;
+  double scaleStart = 1;
+  bool ready = false, failed = false, playing = false, editing = false;
+  RangeValues get range => RangeValues(orbit.start, orbit.end);
   Moment get m => move.steps[index];
   final strip = ScrollController();
   @override
   void initState() {
     super.initState();
-    editing = widget.editable;
+    editing = widget.editable && !orbit.mirrored;
     studio
         .prepare(live: true)
         .then((_) {
@@ -518,6 +516,11 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
     track();
   }
 
+  void changeView(VoidCallback update) {
+    setState(update);
+    if (widget.editable) save();
+  }
+
   void save() {
     try {
       widget.library.saveMove(move);
@@ -598,10 +601,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
       );
     } else {
       try {
-        final path = await widget.library.exportText(
-          move.name,
-          jsonEncode(orbit.mirrored ? move.copy(mirror: true) : move),
-        );
+        final path = await widget.library.exportText(move.name, move.bundle());
         if (mounted && path != null) context.message('Saved to $path');
       } catch (_) {
         if (mounted) context.message('Could not share this move.');
@@ -635,18 +635,18 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
         ])
           TextButton.icon(
             icon: Icon(glyph, size: 15),
-            onPressed: () => setState(() => orbit.preset(name)),
+            onPressed: () => changeView(() => orbit.preset(name)),
             label: Text(c.tr(name)),
           ),
         icon(
           I.zoomOut,
           'Zoom out',
-          () => setState(() => orbit.zoom = math.max(.65, orbit.zoom / 1.16)),
+          () => changeView(() => orbit.zoom = math.max(.65, orbit.zoom / 1.16)),
         ),
         icon(
           I.zoomIn,
           'Zoom in',
-          () => setState(() => orbit.zoom = math.min(3.6, orbit.zoom * 1.16)),
+          () => changeView(() => orbit.zoom = math.min(3.6, orbit.zoom * 1.16)),
         ),
       ],
     ),
@@ -658,7 +658,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
       child: Listener(
         onPointerSignal: (e) {
           if (e is PointerScrollEvent)
-            setState(
+            changeView(
               () => orbit.zoom =
                   (orbit.zoom * math.exp(-e.scrollDelta.dy * .0019)).clamp(
                     .65,
@@ -668,6 +668,9 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          onScaleEnd: (_) {
+            if (widget.editable) save();
+          },
           onScaleStart: (_) => scaleStart = orbit.zoom,
           onScaleUpdate: (d) => setState(() {
             orbit.angle -= d.focalPointDelta.dx * .012;
@@ -736,7 +739,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 loop,
                 () {
                   pause();
-                  loop = !loop;
+                  orbit.loop = !loop;
                 },
               ),
               (
@@ -754,7 +757,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                   ? c.colors.onPrimaryContainer
                   : c.colors.onSurfaceVariant,
             ),
-            onPressed: () => setState(tap),
+            onPressed: () => changeView(tap),
             icon: Icon(glyph, size: 16),
             label: Text(c.tr(name)),
           ),
@@ -774,7 +777,11 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 onChanged: (r) {
                   if (r.end - r.start > .025) {
                     pause();
-                    setState(() => range = r);
+                    changeView(() {
+                      orbit
+                        ..start = r.start
+                        ..end = r.end;
+                    });
                     seek(r.start);
                   }
                 },
@@ -810,11 +817,10 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
           choiceMenu(
             'Speed',
             I.gauge,
-            {for (final v in _speeds) _speedLabel(v): I.gauge},
+            {for (final v in viewSpeeds) _speedLabel(v): I.gauge},
             (s) {
-              speed = double.parse(s);
+              changeView(() => orbit.speed = double.parse(s));
               if (playing) play();
-              setState(() {});
             },
             child: Padding(
               padding: const EdgeInsets.all(9),
@@ -918,7 +924,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
             )
           else
             TextButton(
-              onPressed: () => setState(() {
+              onPressed: () => changeView(() {
                 editing = !editing;
                 if (editing) {
                   orbit.mirrored = false;

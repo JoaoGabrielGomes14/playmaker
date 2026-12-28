@@ -1,6 +1,5 @@
 part of 'main.dart';
 
-const _speeds = <double>[.25, .5, .75, 1, 1.5];
 String _speedLabel(double n) => n == 1 ? '1' : n.toString();
 
 /// The editor clock is paused while this dialog borrows its loaded court.
@@ -137,7 +136,7 @@ class _FootworkExport extends State<FootworkExport>
                       isExpanded: true,
                       value: speed,
                       items: [
-                        for (final v in _speeds)
+                        for (final v in viewSpeeds)
                           DropdownMenuItem(
                             value: v,
                             child: Text('${_speedLabel(v)}×'),

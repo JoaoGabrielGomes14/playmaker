@@ -19,12 +19,70 @@ void main() {
     final restored = lib.readMoves().single;
     expect(jsonEncode(restored), jsonEncode(move));
     final sent = Exercise.decode(jsonEncode(restored));
-    expect(sent.id, isNot(move.id));
-    lib.saveMove(sent);
+    expect(sent.id, move.id);
+    final copy = sent.copy();
+    expect(copy.id, isNot(sent.id));
+    lib.saveMove(copy);
     lib.deleteMove(restored);
-    expect(lib.readMoves().single.id, sent.id);
+    expect(lib.readMoves().single.id, copy.id);
     sent.steps.first.feet.first.toe = const Offset(5, 2);
     expect(() => Exercise.decode(jsonEncode(sent)), throwsFormatException);
+  });
+  test(
+    'versioned file persists viewing options, repeat and a reflected hand',
+    () {
+      final move = curriculum().last;
+      move.view
+        ..preset('Feet')
+        ..angle = .73
+        ..speed = .25
+        ..defender = true
+        ..footprints = false
+        ..guides = false
+        ..start = .15
+        ..end = .57
+        ..loop = true;
+      final restored = Exercise.decode(move.bundle());
+      expect(restored.id, move.id);
+      expect(jsonEncode(restored), jsonEncode(move));
+      move.view.mirrored = true;
+      final mirrored = Exercise.decode(move.bundle());
+      expect(mirrored.id, move.id);
+      expect(mirrored.rightHanded, true);
+      expect(mirrored.view.mirrored, false);
+      expect(mirrored.view.defender, true);
+      expect(mirrored.view.zoom, move.view.zoom);
+      expect(move.rightHanded, false);
+      final old = move.toJson()
+        ..['footwork'] = 1
+        ..remove('id')
+        ..remove('settings')
+        ..remove('rightHanded');
+      final previous = Exercise.decode(jsonEncode(old));
+      expect(previous.view.toJson(), Orbit().toJson());
+      expect(previous.duration, move.duration);
+    },
+  );
+  test('reject malformed settings, paths, unknown schema and bad contacts', () {
+    final m = upUnder();
+    for (final change in <void Function(Json)>[
+      (j) => j['footwork'] = 5,
+      (j) => j['id'] = '../escape',
+      (j) => j['steps'][0]['feet'].removeLast(),
+      (j) => j['steps'][0]['feet'][0]['contact'] = 'gone',
+      (j) => j['steps'][0]['seconds'] = -1,
+      (j) => j['settings']['end'] = 0,
+      (j) => j['settings']['speed'] = .78,
+      (j) => j['settings']['defender'] = 1,
+      (j) => j['settings'].remove('zoom'),
+    ]) {
+      final j = m.toJson();
+      change(j);
+      expect(() => Exercise.decode(jsonEncode(j)), throwsFormatException);
+    }
+    for (final text in ['', '{', '[]', jsonEncode(Play('Wrong file'))]) {
+      expect(() => Exercise.decode(text), throwsFormatException);
+    }
   });
   test('warn on a returned pivot with the ball still held', () {
     final m = upUnder();

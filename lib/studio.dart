@@ -7,51 +7,9 @@ import 'arena.dart';
 import 'footwork.dart';
 import 'model.dart';
 import 'video.dart';
+export 'footwork.dart' show Orbit;
 
 const shoes = [Color(0xff087c76), Color(0xffc65929)];
-
-class Orbit {
-  double angle, tilt, zoom;
-  bool guides, footprints, defender, mirrored;
-  Orbit({
-    this.angle = -.54,
-    this.tilt = .25,
-    this.zoom = 1,
-    this.guides = true,
-    this.footprints = true,
-    this.defender = false,
-    this.mirrored = false,
-  });
-  Orbit copy() => Orbit(
-    angle: angle,
-    tilt: tilt,
-    zoom: zoom,
-    guides: guides,
-    footprints: footprints,
-    defender: defender,
-    mirrored: mirrored,
-  );
-  void cameraFrom(Orbit source) {
-    angle = source.angle;
-    tilt = source.tilt;
-    zoom = source.zoom;
-  }
-
-  void preset(String view) {
-    angle = switch (view) {
-      'Side' => pi / 2,
-      'Behind' || 'Above' => pi,
-      'Feet' => -.42,
-      _ => 0,
-    };
-    tilt = view == 'Above'
-        ? 1.54
-        : view == 'Feet'
-        ? .44
-        : .21;
-    zoom = view == 'Feet' ? 2.60 : 1;
-  }
-}
 
 class Studio extends Scenes {
   final Exercise move;

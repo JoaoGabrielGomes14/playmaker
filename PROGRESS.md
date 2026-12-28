@@ -127,3 +127,4 @@ Baseline observations
 - [ ] Review all moves against references in multiple views, refine contact, rhythm, body motion, defender and rendering for all moves.
 - [ ] Compare Fedora and Android exports with live frames. Check performance, all tests, before/after, RPM and APK.
 - [x] Part 1. Fedora and Android native H.264 at 1920×1080, 30 fps. Cancel removed the partial film on both. Inspected preview against encoded frames at start, midpoint and end of Side 1×, mirrored Feet 0.5× and custom 1.5×. Normalized pixel difference 0.96–1.18%. Nine UI tests and analyzer passed.
+- [x] Part 2a. Version 2 preserves identity and viewing settings. Mirrored copies retain their shooting hand. Legacy files still open. All 24 model tests passed.
