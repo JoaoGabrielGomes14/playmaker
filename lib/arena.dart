@@ -11,6 +11,8 @@ import 'floors.dart';
 import 'model.dart';
 import 'video.dart';
 
+part 'stands.dart';
+
 typedef _V = vm.Vector3;
 
 /// The places to watch from, on a map with the top hoop above:
@@ -348,6 +350,10 @@ class Arena {
       _shin;
   late final _Part _contact, _cord, _trim, _cuff, _sock, _sole;
   bool get _uniform => play.look.uniforms;
+  _Bleachers? _crowd;
+  bool get hasStands => _crowd != null;
+  void sampleFrame(Duration build, Duration raster) =>
+      _crowd?.sample(build, raster);
   bool _netResting = false;
   late final _Part _short, _shoe, _ring, _ball, _cone, _disc;
   final _numbers = <Actor, Node>{};
@@ -418,6 +424,13 @@ class Arena {
     );
     await _floor(shade, solid);
     _hoops(solid);
+    if (play.look.fans) {
+      _crowd = _Bleachers(
+        this,
+        solid,
+        await loadFmatMaterial('assets/fans.fmat'),
+      );
+    }
     _Part part(void Function(_Shape s) draw, [bool shadow = true]) {
       final s = _Shape();
       draw(s);
@@ -1283,8 +1296,10 @@ class Arena {
       for (final (node, end) in _stands) {
         node.visible = -math.cos(turn) * end < .78;
       }
+      final view = lens ?? camera(angles, size.aspectRatio);
+      _crowd?.update(view.position, seconds);
       _scene.render(
-        lens ?? camera(angles, size.aspectRatio),
+        view,
         c,
         viewport: Offset.zero & size,
         pixelRatio: pixelRatio == null ? null : math.max(1.25, pixelRatio),

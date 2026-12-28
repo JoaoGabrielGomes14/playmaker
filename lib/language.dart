@@ -227,6 +227,12 @@ const _strings = <String, List<String>>{
     "Spieler im Trikot",
     "Игроки в форме",
   ],
+  "Stands and fans": [
+    "Bancadas e adeptos",
+    "看台和观众",
+    "Tribünen und Fans",
+    "Трибуны и болельщики",
+  ],
   "Arms": ["Braços", "手臂", "Arme", "Руки"],
   "Attackers": ["Atacantes", "进攻球员", "Angreifer", "Нападающие"],
   "Defenders": ["Defensores", "防守球员", "Verteidiger", "Защитники"],

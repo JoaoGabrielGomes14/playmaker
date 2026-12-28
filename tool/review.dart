@@ -112,7 +112,10 @@ Play drill(String name) {
       play.slides.add(
         TransitionPlan(s).advance()
           ..lines.add(
-            Line('Move', [const Offset(6, 6), const Offset(6, 6)], from: 'p0'),
+            Line('Move', [
+              s.lines.first.points.last,
+              s.lines.first.points.last,
+            ], from: 'p0'),
           ),
       );
     case 'run':
@@ -141,6 +144,13 @@ Play drill(String name) {
       add(10, 6, true);
       s.items.first.activeArms = true;
       line('Move', 0, 5, 6);
+    case 'crowded':
+      play.full = true;
+      for (int i = 0; i < 14; i++) {
+        add(3.0 + i % 7 * 1.35, 13 + (i ~/ 7) * 1.24, i >= 7);
+        line('Move', i, i.isEven ? 11 : 3, i < 7 ? 5 : 21);
+      }
+      s.owner = 'p0';
     case 'five':
       return Play.parse(
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
@@ -156,7 +166,42 @@ Future<void> main(List<String> args) async {
   try {
     final path = args.first, name = args[1], play = drill(name);
     play.look.uniforms = args.contains('uniform');
-    if (args.length > 2 && args.last != 'uniform') {
+    play.look.fans = args.contains('fans');
+    if (args.last == 'matrix') {
+      for (final uniform in [false, true]) {
+        for (final fans in [false, true]) {
+          play.look
+            ..uniforms = uniform
+            ..fans = fans;
+          final a = await Arena.open(play, dark: false, film: true);
+          for (final (i, seat) in Seat.all(play.full).indexed) {
+            for (int j = 0; j < 4; j++) {
+              final r = PictureRecorder();
+              a.paint(
+                Canvas(r),
+                const Size(720, 405),
+                a.acting.total * (j + .6) / 4,
+                seat.angles(play.full),
+                pixelRatio: 1,
+              );
+              final p = r.endRecording(), im = await p.toImage(720, 405);
+              File(
+                '$path/$name-${uniform ? 1 : 0}${fans ? 1 : 0}-$i$j.png',
+              ).writeAsBytesSync(
+                (await im.toByteData(
+                  format: ImageByteFormat.png,
+                ))!.buffer.asUint8List(),
+              );
+              im.dispose();
+              p.dispose();
+            }
+          }
+          a.dispose();
+        }
+      }
+      exit(0);
+    }
+    if (args.length > 2 && !['uniform', 'fans', 'still'].contains(args.last)) {
       final scenes = args.last == '2d'
           ? Diagram(play)
           : Stadium(play, Seat.all(play.full)[7]);

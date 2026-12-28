@@ -83,5 +83,6 @@ Baseline observations
 - [x] Ball handling and transitions. 22 pose tests and two-angle checks of cross, catch, pass, shot, pull-up, handoff and layup. Moved the low crossover ahead of the knees and anchored the wrist after release.
 - [x] Lighting, contact shadows, floor, ball and hoop. Checked release and net every 50 ms from two views, closed the lower cord and hid obstructing rear braces. 22 tests.
 - [x] Improved default mannequins and optional uniformed grey players. Two-angle sequences, height-aware gaze and narrower finger spacing on second pass. 113 tests then 32 pose and storage checks on the adjustment.
-- [ ] Optional stands, fans, settings, files, legacy and sharing
+- [x] Optional six-row stands, GPU fan reactions and automatic row reduction. Both settings through disk, shared files and old plays. 113 tests, analyzer clean.
+- [x] 512 frames across all eight seats, both styles, stands on and off, half and full court (1, 4, 10 and 14 players). Fixed protruding aisle steps.
 - [ ] Camera matrix, video, performance, builds and final review

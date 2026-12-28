@@ -170,6 +170,19 @@ class _ArenaView extends State<ArenaView> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addTimingsCallback(_timings);
+  }
+
+  void _timings(List<FrameTiming> frames) {
+    if (!mounted || !widget.arena.hasStands) return;
+    for (final frame in frames) {
+      widget.arena.sampleFrame(frame.buildDuration, frame.rasterDuration);
+    }
+  }
+
+  @override
   void didUpdateWidget(ArenaView old) {
     super.didUpdateWidget(old);
     if (old.view.name == widget.view.name) return;
@@ -182,6 +195,7 @@ class _ArenaView extends State<ArenaView> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeTimingsCallback(_timings);
     glide.dispose();
     super.dispose();
   }
