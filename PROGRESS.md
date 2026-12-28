@@ -103,7 +103,6 @@ Baseline observations
 - [x] Forward and reverse pivot, jab to shot and defensive drop. Five cameras × 32 frames per lesson. Retested the slide with lower steps and more active hands. 14 motion and file tests.
 - [x] Stride stop, jump stop on step two, layup and Euro step. Two sets of 640 frames. Lengthened toe support and kept the driving knee up through release. All 14 lessons checked for timing, reach, mirrored ball and foot positions, and file round trip.
 - [x] Resumed after interruption. Linux app launched and 135 tests passed including 113 existing tests.
-- [ ] Finish movies, packages and final device checks.
 - [x] Copy and share the displayed side. Compared saved mirrors of all 14 lessons and rendered the mirrored Euro step. Exercised Share, Copy & edit, reopen and Import with a temporary file replacing the chooser.
 - [x] Tested extreme weight and reach, crossed heels, reversed feet and 180° turns. All 25 Footwork tests passed. Compared the stable pivot camera with the tracking version, then reframed the close-up to retain the landing.
 - [x] tool/performance.dart --dart-define=FOOTWORK=true. Release Pixel 4 emulator at 1080×2400, full-screen Dream Shake with guides and defender. After the hand fix whole body and Feet averaged 60.00 and 59.91 fps, p95 build 1.04 and 1.11 ms, raster 17.05 and 16.96 ms.
@@ -111,3 +110,12 @@ Baseline observations
 - [x] Tested a three-second release, checked rim contact from the rear and side, and verified net response and floor clearance. 22 motion and file tests.
 - [x] 14 editable samples and H.264 exports in dist/footwork/videos. All decoded at 1920×1080, 30 fps. Durations within the last-frame allowance. Inspected seven frames per file.
 - [x] Localized the main controls, tested library, viewing, copying and editing at 320×640 in four additional languages. Eight widget tests passed. Lesson text and on-court annotations remain English.
+
+## For review — ChatGPT-footwork
+- lib/practice.dart holds the separate library, viewer and slide editor. lib/lessons.dart has 14 editable drills. lib/footwork.dart solves contacts, arms, weight and the reactive defender. lib/studio.dart draws the same camera and guides live and in films. lib/storage.dart keeps moves separate. The play clock and action sequencing are unchanged.
+- Added matching shoe and guide colors, a stable camera during pivots, a pressure readout, repeat range, precise measurements and copies that keep the displayed shooting side. All geometry is original.
+- [x] Linux launch, analyzer clean, 143 tests passed including all 113 pre-Footwork tests. Verified the RPM digest and launched the extracted package with a mirrored Euro step. The stored move matched the shared file byte for byte.
+- [x] Verified the release APK signature and installed it on the read-only Pixel 4 emulator. Edited a copy by touch and recovered the moved shoe after force-stop. Imported the Fedora Euro step, orbited and mirrored it. A new MP4 reached the share sheet. Replayed Spain Pick & Roll in 2D and switched 3D cameras.
+- dist/footwork holds the RPM and APK, screens/ and videos/ with matching .playmaker files. Packages retain the project version 2.2.2. dist/animation holds the earlier branch builds and comparison clips. Generated outputs stay local.
+- The placement pad is quick for simple steps. Precise sequences take scrolling on a phone. Fast reversals in the double fake can look deliberate, and the defender follows scripted cues. A custom pose can still intersect itself or the defender. Pressure is illustrative and travel warnings rely on the coach marking possession correctly.
+- [ ] Physical Redmi, Windows, external recipient delivery and a live coach session remain untested. Android offered no receiving app for the editable file. No external files were sent. Check phone rendering, both share formats and terminology with a coach before release.
