@@ -7,6 +7,21 @@ import 'package:playmaker/main.dart';
 import 'package:playmaker/footwork.dart';
 import 'package:playmaker/storage.dart';
 
+// Only the platform file chooser is substituted. Drive the actual menus
+// and transfer UTF-8 bytes between independent files.
+class _Transfer extends Library {
+  _Transfer(super.directory);
+  File get sent => file('move.playmaker');
+  @override
+  Future<String?> exportText(String title, String text) async {
+    sent.writeAsStringSync(text, flush: true);
+    return sent.path;
+  }
+
+  @override
+  Future<String?> pick() async => sent.readAsStringSync();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -94,6 +109,42 @@ void main() {
     });
   }
 
+  testWidgets('mirror, share, copy, reopen and import from the move library', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1240, 880);
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = _Transfer(dir)..read('[]');
+    await t.pumpWidget(Playmaker(lib));
+    Future<void> tap(Finder f) async {
+      await t.tap(f.first);
+      await t.pumpAndSettle();
+    }
+
+    await t.pumpAndSettle();
+    await tap(find.text('Footwork'));
+    await tap(find.text('Up and under'));
+    await tap(find.text('Mirror'));
+    await tap(find.byTooltip('Share'));
+    await tap(find.text('Share move'));
+    final sent = Exercise.decode(lib.sent.readAsStringSync());
+    expect(sent.rightHanded, true);
+    await tap(find.text('Copy & edit'));
+    final saved = lib.readMoves().single;
+    expect(saved.steps.first.feet.first.contact, Contact.pivot);
+    expect(saved.rightHanded, true);
+    await tap(find.byTooltip('Footwork'));
+    await tap(find.text(saved.name));
+    expect(find.text('Add slide'), findsOneWidget);
+    await tap(find.byTooltip('Footwork'));
+    await tap(find.byTooltip('Import'));
+    expect(lib.readMoves(), hasLength(2));
+    expect(lib.readMoves().every((m) => m.rightHanded), true);
+    expect(lib.plays, isEmpty);
+  });
   testWidgets('recreate the nine-slide up and under in the editor', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(1280, 1200);
@@ -125,7 +176,7 @@ void main() {
     for (final (i, step) in lesson.steps.indexed) {
       if (i > 0) await tap('Add slide');
       for (final (j, shoe) in step.feet.indexed) {
-        await tap(j == 0 ? 'Left' : 'Right');
+        await hit(find.text(j == 0 ? 'Left' : 'Right').first);
         await tap(['Planted', 'Pivot', 'Lifted'][shoe.contact.index]);
       }
       await hit(find.byTooltip('Precise values'));

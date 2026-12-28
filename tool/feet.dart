@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:playmaker/lessons.dart';
@@ -14,8 +15,14 @@ Future<void> main(List<String> args) async {
       final picks = args.skip(1).map(int.tryParse).whereType<int>();
       if (picks.isNotEmpty && !picks.contains(n)) continue;
       stdout.writeln('Reviewing ${lesson.name}');
+      final move = args.contains('mirror') ? lesson.copy(mirror: true) : lesson;
+      if (args.contains('file')) {
+        File(
+          '${out.path}/${move.name}.playmaker',
+        ).writeAsStringSync(jsonEncode(move));
+      }
       final studio = Studio(
-        lesson,
+        move,
         Orbit(defender: args.contains('mark')),
         speed: args.contains('slow') ? .5 : 1,
       );

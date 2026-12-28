@@ -90,6 +90,23 @@ void main() {
       expect(travelHint(finish, 3), contains('travel'));
     },
   );
+  test('saving a mirrored copy preserves the ball hand, knee and defender', () {
+    for (final move in curriculum()) {
+      final mirrored = Study(move, mirrored: true);
+      final copy = Exercise.decode(jsonEncode(move.copy(mirror: true)));
+      expect(copy.rightHanded, true);
+      expect(copy.id, isNot(move.id));
+      final newSide = Study(copy);
+      for (double t = 0; t < move.duration; t += .027) {
+        final a = mirrored.sample(t), b = newSide.sample(t);
+        expect(a.ball, b.ball);
+        for (final i in [0, 1]) {
+          expect(a.players[i].hand, b.players[i].hand);
+          expect(a.players[i].knee, b.players[i].knee);
+        }
+      }
+    }
+  });
   for (final move in curriculum()) {
     test('${move.name} timing, symmetry, reach and save round trip', () {
       final restored = Exercise.decode(jsonEncode(move));

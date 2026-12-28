@@ -120,6 +120,7 @@ class Moment {
 class Exercise {
   String name, description, keyPoint, mistake, category;
   String id = uid();
+  bool rightHanded;
   List<Moment> steps;
   Exercise(
     this.name,
@@ -128,9 +129,11 @@ class Exercise {
     this.keyPoint = '',
     this.mistake = '',
     this.category = 'My moves',
+    this.rightHanded = false,
   });
   Json toJson() => {
     'footwork': 1,
+    'rightHanded': rightHanded,
     'name': name,
     'description': description,
     'keyPoint': keyPoint,
@@ -158,8 +161,18 @@ class Exercise {
       keyPoint: j['keyPoint'],
       mistake: j['mistake'],
       category: j['category'],
+      rightHanded: j['rightHanded'] ?? false,
     );
   }
+  Exercise copy({bool mirror = false}) {
+    final result = Exercise.decode(jsonEncode(this));
+    if (mirror) {
+      result.steps = steps.map((m) => m.mirror()).toList();
+      result.rightHanded = !rightHanded;
+    }
+    return result;
+  }
+
   double at(int index) => steps.take(index).fold(0.0, (n, m) => n + m.seconds);
   double get duration => at(steps.length);
   int index(double t) {
@@ -293,7 +306,7 @@ class Study {
   final bool mirrored;
   Study(this.move, {this.mirrored = false});
   Moment moment(int i) => mirrored ? move.steps[i].mirror() : move.steps[i];
-  double get sign => mirrored ? -1 : 1;
+  double get sign => mirrored != move.rightHanded ? -1 : 1;
   // Interpolate a free step around the supporting toe. A planted foot
   // never follows the hips. A pivot rotates about its ground contact.
   Foot foot(int side, Moment a, Moment b, double u) {
@@ -330,7 +343,7 @@ class Study {
     }
     final swing = sin(pi * travel);
     double clearance(Moment m) =>
-        m.rise + (m.hold == Hold.layup && side == (mirrored ? 1 : 0) ? .22 : 0);
+        m.rise + (m.hold == Hold.layup && side == (sign < 0 ? 1 : 0) ? .22 : 0);
     final h =
         mix(f.lifted ? clearance(a) : 0, g.lifted ? clearance(b) : 0, phase) +
         (step && !f.lifted && !g.lifted
@@ -516,14 +529,19 @@ class Study {
       if (m.hold == Hold.fake)
         jump = max(jump, max(0, 1 - pow((dt - .18) / .27, 2).toDouble()));
       // A low jab at the lead foot draws one short retreat step.
-      if (m.hold == Hold.sweep && m.bend >= .85 && m.feet.first.toe.dy < -.2) {
+      if (m.hold == Hold.sweep &&
+          m.bend >= .85 &&
+          m.feet[move.rightHanded ? 1 : 0].toe.dy < -.2) {
         retreat = max(
           retreat,
           smooth((dt + .09) / .25) * (1 - smooth((dt - .58) / .24)),
         );
       }
       if (dt > 0 && dt < .8)
-        lean += sin(dt * pi / .8) * sin((m.yaw + m.twist) * degree) * sign;
+        lean +=
+            sin(dt * pi / .8) *
+            sin((m.yaw + m.twist) * degree) *
+            (mirrored ? -1 : 1);
     }
     lean = lean.clamp(-1, 1);
     final yaw = pi + lean * .32;

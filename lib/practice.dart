@@ -160,8 +160,7 @@ class _Footwork extends State<Footwork> {
                     {'Duplicate': I.copy, if (own) 'Delete': I.trash2},
                     (action) async {
                       if (action == 'Duplicate') {
-                        final copy = Exercise.decode(jsonEncode(m))
-                          ..name = '${m.name} · Copy';
+                        final copy = m.copy()..name = '${m.name} · Copy';
                         lib.saveMove(copy);
                         open(copy, true);
                       } else if (await confirm(
@@ -590,7 +589,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
       try {
         final path = await widget.library.exportText(
           move.name,
-          jsonEncode(move),
+          jsonEncode(orbit.mirrored ? move.copy(mirror: true) : move),
         );
         if (mounted && path != null) context.message('Saved to $path');
       } catch (_) {
@@ -600,9 +599,8 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
   }
 
   void duplicate() {
-    final copy = Exercise.decode(jsonEncode(move))
+    final copy = move.copy(mirror: orbit.mirrored)
       ..name = '${move.name} · Copy';
-    if (orbit.mirrored) copy.steps = copy.steps.map((m) => m.mirror()).toList();
     widget.library.saveMove(copy);
     Navigator.pushReplacement(
       context,
@@ -1284,6 +1282,17 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                         ),
                     ],
                     onChanged: (v) => change(() => m.hold = v!),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(child: label('Shooting hand')),
+                  steps(
+                    c,
+                    ['Left', 'Right'],
+                    move.rightHanded ? 'Right' : 'Left',
+                    (v) => change(() => move.rightHanded = v == 'Right'),
                   ),
                 ],
               ),
