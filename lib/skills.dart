@@ -230,8 +230,11 @@ Take _spot(Part p, Entry e, {bool shield = false}) {
       y,
       shield ? .02 : .24,
       open: i == 0,
+      close: !shield || i < count - 1,
     );
   }
+  // The ball comes forward again, past the hip, for whatever follows.
+  if (shield) k.hold(k.seconds, .42, y + .1, .17, palm: _top);
   final low = crouchFor(h.clamp(-1, 1)) + (shield ? .06 : .05);
   // The knees pulse with every push.
   k.track('crouch', [
@@ -271,7 +274,7 @@ Take _cross(Part p, Entry e, {bool quick = false}) {
     ..hold(.11, .41, .62, .26, palm: _v(.55, .85, 0))
     ..hold(.235, .26, .47, .36, palm: _v(.88, .45, -.1), beat: 'Push')
     ..bounce(.335, -.02, .42)
-    ..hold(.475, -.31, .47, .34, other: _v(-.62, .78, -.05), beat: 'Catch')
+    ..hold(.48, -.39, .5, .4, other: _v(-.5, .86, -.05), beat: 'Catch')
     ..hold(.76, -.35, .72, .28, other: _v(-.12, 1, -.12))
     ..step(1, .19, .30, .1, yaw: 14, ref: .24)
     ..step(0, .46, -.26, .14, yaw: -18, ref: .55)
@@ -867,7 +870,7 @@ Take _inOut(Part p, Entry e) {
     ..step(0, .74, -.08, .1, yaw: 4, ref: .86)
     ..hold(0, .30, .74, .32, palm: _top)
     // The hand rolls over the ball and shows it to the other side.
-    ..hold(.13, .02, .66, .43, palm: _v(-.1, 1, -.1), beat: 'Show')
+    ..hold(.14, .05, .68, .45, palm: _v(-.1, 1, -.1), beat: 'Show')
     ..hold(.27, .22, .52, .42, palm: _v(-.55, .85, 0), beat: 'Push')
     ..bounce(.37, .43, .45)
     ..hold(.56, .42, .58, .32, palm: _v(.3, 1, -.05), beat: 'Catch')

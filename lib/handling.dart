@@ -348,6 +348,7 @@ class Take {
   /// The key moments a coach can open.
   List<(double, String)> get beats {
     final list = [
+      (0.0, 'Start'),
       ...marks,
       for (final n in ball)
         if (n.beat != null) (n.t, n.beat!),
@@ -417,9 +418,12 @@ class Motion {
   final _tracks = <String, List<(double, double)>>{};
   final _jumps = <(double, double)>[];
   final _speeds = <(double, double)>[];
-  late final List<double> _x, _z, _h;
+  List<double> _x = [], _z = [], _h = [];
   // Hand edits as (start, peak, end, value) per actual body part.
   final _offsets = <String, List<(double, double, double, List<double>)>>{};
+
+  /// How far a foot really went, by move, key moment and body part.
+  final reached = <(int, int, String), List<double>>{};
   double total = 0;
   BasketHit? hit;
   Offset begin = Offset.zero;
@@ -432,6 +436,7 @@ class Motion {
     _change();
     _level();
     _avoid();
+    _clearFloor();
   }
 
   Phase? clip(int index) =>
@@ -852,6 +857,11 @@ class Motion {
               r.x * f.at.dx + a.x * f.at.dy,
               r.z * f.at.dx + a.z * f.at.dy,
             );
+        // No step reaches farther than a leg can carry the body.
+        if (f.t > 0) {
+          final body = root(f.t), out = f.spot - body;
+          if (out.distance > .7) f.spot = body + out * (.7 / out.distance);
+        }
         f.angle = h + f.yaw * degree;
         if (i > 0) {
           // A pivot turns on its mark.
@@ -859,6 +869,14 @@ class Motion {
           final gap = f.t - list[i - 1].t;
           final swing = min(f.swing ?? min(.42, gap * .62), gap - .07);
           list[i - 1].lift = f.t - max(.09, swing);
+          // At speed a foot leaves the floor once the body is well past it.
+          final last = list[i - 1];
+          while (!f.pivot &&
+              !f.jump &&
+              last.lift > max(0, last.t) + .06 &&
+              (last.spot - root(last.lift)).distance > .66) {
+            last.lift -= .01;
+          }
         }
       }
     }
@@ -869,12 +887,20 @@ class Motion {
     for (final c in clips) {
       if (c.link || routine.parts.isEmpty) continue;
       final part = routine.parts[c.index], s = c.sign, beats = c.take.beats;
-      for (final MapEntry(key: b, value: moved) in part.edits.entries) {
+      final edits = [
+        for (final e in part.edits.entries)
+          for (final v in e.value.entries) (e.key, v.key, v.value),
+      ];
+      // The feet first: the hips can only go where the legs still reach.
+      for (final (b, name, v) in [
+        ...edits.where((e) => e.$2.startsWith('foot')),
+        ...edits.where((e) => !e.$2.startsWith('foot')),
+      ]) {
         if (b >= beats.length) continue;
         final t = c.start + beats[b].$1;
         final from = b == 0 ? t - .24 : c.start + beats[b - 1].$1;
         final to = b == beats.length - 1 ? t + .24 : c.start + beats[b + 1].$1;
-        for (final MapEntry(key: name, value: v) in moved.entries) {
+        {
           final last = name.codeUnitAt(name.length - 1) - 48;
           final paired = last == 0 || last == 1;
           final stem = paired ? name.substring(0, name.length - 1) : name;
@@ -892,17 +918,57 @@ class Motion {
             final list = _falls[side];
             var i = list.lastIndexWhere((f) => f.t <= t + .02);
             if (i < 0) i = 0;
-            if (t > list[i].lift + .02 && i + 1 < list.length) i++;
-            final f = list[i];
+            var free = t > list[i].lift + .02 && i + 1 < list.length;
+            final leaves = list[i].lift;
+            if (free) i++;
+            // A turning foot stays on its mark, so the mark itself moves.
+            while (i > 0 && list[i].pivot) {
+              free = false;
+              i--;
+            }
+            final f = list[i], old = f.spot;
             f
               ..spot += floor
               ..angle += v[3] * degree * s;
-            // Never farther than a leg can reach.
-            final from = f.spot - root(max(t, f.t));
-            if (from.distance > .66)
-              f.spot = root(max(t, f.t)) + from * (.66 / from.distance);
-            if (v[1] > 0)
-              (_offsets['foot$side'] ??= []).add((from0(t), t, t + .24, v));
+            // Never farther than a leg can reach while the foot stands there.
+            double far(Offset spot) {
+              final a = max(0.0, f.t), z = max(a, min(total, f.lift));
+              return [
+                for (int k = 0; k <= 6; k++)
+                  (spot - root(_mix(a, z, k / 6))).distance,
+              ].reduce(max);
+            }
+
+            final most = max(.62, far(old)), goal = f.spot - old;
+            for (int k = 19; k >= 0 && far(f.spot) > most + 1e-6; k--) {
+              f.spot = old + goal * (k / 20);
+            }
+            for (int k = i + 1; k < list.length && list[k].pivot; k++) {
+              list[k].spot = f.spot;
+            }
+            final moved = f.spot - old;
+            reached[(c.index, b, name)] = [
+              (moved.dx * r.x + moved.dy * r.z) * s,
+              v[1],
+              moved.dx * a.x + moved.dy * a.z,
+              v[3],
+            ];
+            if (!free) continue;
+            // A foot in the air is only partly on its way to the new spot.
+            final u = ((t - leaves) / (f.t - leaves)).clamp(0.0, 1.0);
+            final w = f.jump ? _mix(u, smooth(u), .3) : smooth(u);
+            final room = smooth(min(t - leaves, f.t - t) / .06);
+            (_offsets['foot$side'] ??= []).add((
+              leaves,
+              t,
+              f.t,
+              [
+                moved.dx * (1 - w) * room,
+                v[1] * room,
+                moved.dy * (1 - w) * room,
+                0,
+              ],
+            ));
             continue;
           }
           final node = _nodes.where((n) => (n.t - t).abs() < .015).firstOrNull;
@@ -918,18 +984,48 @@ class Motion {
             node.at += Vector3(v[0] * s, v[1], v[2]);
             continue;
           }
+          final until = max(to, t + .08);
+          var k = 1.0;
+          if (stem == 'hips') {
+            bool far() {
+              for (int i = 0; i <= 12; i++) {
+                final at = _mix(max(0, from), min(total, until), i / 12);
+                final w = at < t
+                    ? smooth((at - from) / (t - from))
+                    : smooth((until - at) / (until - t));
+                final body = root(at);
+                for (int foot = 0; foot < 2; foot++) {
+                  final f = this.foot(foot, at);
+                  if (!f.planted) continue;
+                  final off = Offset(f.sole.x, f.sole.z) - body;
+                  final now = off.distance;
+                  if ((off - floor * (w * k)).distance > max(.62, now))
+                    return true;
+                }
+              }
+              return false;
+            }
+
+            while (k > 0 && far()) {
+              k = max(0, k - .1);
+            }
+          }
           (_offsets['$stem${paired ? side : ''}'] ??= []).add((
             from,
             t,
-            max(to, t + .08),
-            [v[0] * s, v[1], v[2], v[3] * s],
+            until,
+            [
+              v[0] * s * k,
+              v[1] * (stem == 'shoulders' ? s : 1),
+              v[2] * k,
+              v[3] * (stem == 'elbow' ? 1 : s),
+            ],
           ));
         }
       }
     }
   }
 
-  static double from0(double t) => t - .24;
   List<double>? _offset(String part, double t) {
     final list = _offsets[part];
     if (list == null) return null;
@@ -1092,6 +1188,31 @@ class Motion {
     return _reach(p, _palms(t), t);
   }
 
+  // The loose ball bounces away from the player, not into them.
+  Offset _roll = Offset.zero;
+  void _clearFloor() {
+    final last = _nodes.lastOrNull;
+    if (last == null || last.held) return;
+    var best = 0.0, pick = Offset.zero;
+    for (final speed in [0.0, .35, .7, 1.05]) {
+      for (int k = 0; k < (speed == 0 ? 1 : 8); k++) {
+        _roll = Offset.fromDirection(k * pi / 4, speed);
+        var near = 9.0;
+        for (double t = last.t + .1; t <= total; t += .06) {
+          final p = root(t), b = ball(t)!;
+          near = min(near, (Offset(b.x, b.z) - p).distance);
+        }
+        if (near > best + .02) {
+          best = near;
+          pick = _roll;
+        }
+        if (best > .55) break;
+      }
+      if (best > .55) break;
+    }
+    _roll = pick;
+  }
+
   // After the last contact the ball falls and settles.
   Vector3 _drop(int i, double dt) {
     final from = _place[i];
@@ -1103,7 +1224,11 @@ class Motion {
     }
     final net = _nodes[i].kind == 'rim';
     final slow = net ? .16 : .8;
-    final p = Vector3(from.x + v.x * slow * dt, 0, from.z + v.z * slow * dt);
+    final p = Vector3(
+      from.x + (v.x * slow + _roll.dx) * dt,
+      0,
+      from.z + (v.z * slow + _roll.dy) * dt,
+    );
     var y = from.y, vy = net ? max(v.y, -3.2) : v.y, left = dt;
     for (int k = 0; k < 6; k++) {
       final land =
@@ -1205,10 +1330,10 @@ class Motion {
         : from * (1 - smooth(u / .8)) +
               (.12 + .8 * brisk) * sin(pi * pow(u, .7)) * (1 - u) +
               .1 * smooth(u);
-    final extra = _offset('foot$side', t)?[1] ?? 0;
+    final by = _offset('foot$side', t) ?? const [0.0, 0.0, 0.0, 0.0];
     return Foot(
-      toe(Offset.lerp(f.spot, next.spot, w)!)
-        ..y = peak * arc + max(0, extra) * arc + _rise(t),
+      toe(Offset.lerp(f.spot, next.spot, w)! + Offset(by[0], by[2]))
+        ..y = max(0, peak * arc + by[1]) + _rise(t),
       angle,
       pitch,
       false,
@@ -1411,7 +1536,7 @@ class Motion {
   // The ball gives way to the legs and the body, wherever it was put.
   void _avoid() {
     _solve();
-    for (int pass = 0; pass < 7; pass++) {
+    for (int pass = 0; pass < 10; pass++) {
       final push = List.generate(_nodes.length, (_) => Vector3.zero());
       var worst = 0.0;
       for (int i = 0; i < _nodes.length - 1; i++) {
@@ -1576,7 +1701,7 @@ class Motion {
       }
       // Arms stay outside the ribs and the hips.
       hand = _clear(hand, p, .1);
-      final swing = (_offset('elbow$side', t)?[3] ?? 0) * degree * s;
+      final swing = (_offset('elbow$side', t)?[3] ?? 0) * degree;
       final pole = _blend(
         _blend(
           across * (s * .5) - ahead * .75 - up * .35,

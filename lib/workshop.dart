@@ -398,7 +398,15 @@ class PathMap extends CustomPainter {
           ..color = dark ? mint : pine
           ..strokeWidth = 2,
       );
-      dot(start + way * 30, 4.5, dark ? const Color(0xff2f7d5e) : pine);
+      final side = Offset(-way.dy, way.dx), tip = start + way * 37;
+      c.drawPath(
+        Path()..addPolygon([
+          tip,
+          tip - way * 13 + side * 7.5,
+          tip - way * 13 - side * 7.5,
+        ], true),
+        fill(dark ? mint : pine),
+      );
     }
     dot(start, live ? 7 : 5, dark ? const Color(0xff2f7d5e) : pine);
     if (clock case final time?) {
@@ -475,7 +483,13 @@ class _Glyph extends CustomPainter {
           width: math.max(4, .13 * k),
           height: math.max(8, .3 * k),
         ),
-        fill((s == 0 ? _left : _rightHand).withValues(alpha: .38)),
+        fill(
+          Color.lerp(
+            s == 0 ? _left : _rightHand,
+            ink,
+            .12,
+          )!.withValues(alpha: .72),
+        ),
       );
     }
     if (ball.isEmpty) return;
@@ -559,11 +573,22 @@ class _Workshop extends State<Workshop>
   bool detail = false, swapping = false, map = true;
   int index = 0, beat = 0;
   String? grip;
+  // How far the camera was before the close look.
+  double? far;
   Size lensSize = const Size(16, 9);
   double scaleStart = 1;
   bool holding = false;
   Part? get part => index < routine.parts.length ? routine.parts[index] : null;
   double get now => clock.value * motion.total;
+
+  /// Whether the player stands exactly at the selected key moment.
+  bool get posed {
+    final list = motion.beats(index);
+    return detail &&
+        !playing &&
+        beat < list.length &&
+        (list[beat].$1 - now).abs() < .012;
+  }
 
   @override
   void initState() {
@@ -810,6 +835,9 @@ class _Workshop extends State<Workshop>
     setState(() {
       detail = true;
       swapping = false;
+      // Close enough to take hold of a foot or a hand.
+      far = orbit.zoom;
+      orbit.zoom = math.max(orbit.zoom, 1.3);
       // Start where the move happens, not at its first touch.
       final bounce = list.indexWhere((b) => b.$2 == 'Bounce');
       beat = math.max(0, bounce);
@@ -821,6 +849,8 @@ class _Workshop extends State<Workshop>
   void closeDetail() => setState(() {
     detail = false;
     grip = null;
+    if (far case final z?) orbit.zoom = z;
+    far = null;
   });
 
   void toBeat(int i) {
@@ -899,34 +929,75 @@ class _Workshop extends State<Workshop>
       if (limits[i] case final high?) v[i] = (v[i] + d).clamp(-high, high);
     }
 
+    final floor = kind == 'foot' || kind == 'bounce';
+    final d = motion.local(
+      court.drag(at, by, now, lensSize, floor: floor),
+      now,
+      s,
+    );
+    // Turning follows the pointer, also when the player is seen from the side.
+    final turned = d[0].abs() > d[2].abs() ? d[0] : d[2];
     switch (kind) {
-      case 'knee' || 'elbow':
-        final side = g.endsWith('0') ? -1 : 1;
-        final facing = math.cos(orbit.angle + motion.aim - motion.facing(now));
-        kind == 'elbow'
-            ? plus(3, -by.dy * .7 * side * side)
-            : plus(3, by.dx * .5 * (facing > 0 ? -1 : 1));
-      case 'head' || 'shoulders':
-        final facing = math.cos(orbit.angle + motion.aim - motion.facing(now));
-        plus(3, by.dx * .5 * (facing > 0 ? -1 : 1) * s);
-        plus(1, -by.dy * .0015);
+      case 'elbow':
+        plus(3, d[1] * 230);
+      case 'knee':
+        plus(3, turned * 130);
+      case 'head':
+        plus(3, turned * 190);
+        plus(1, d[1] * .6);
+      case 'shoulders':
+        plus(3, turned * 150);
+        plus(1, -d[1] * .6);
       default:
-        final d = motion.local(
-          court.drag(
-            at,
-            by,
-            now,
-            lensSize,
-            floor: kind == 'foot' || kind == 'bounce',
-          ),
-          now,
-          s,
-        );
         plus(0, d[0]);
-        if (kind != 'foot') plus(1, d[1]);
+        if (!floor) plus(1, d[1]);
         plus(2, d[2]);
     }
-    change(() => part!.edit(beat, key(g), v), drag: true);
+    final before = value(g), name = key(g);
+    change(() => part!.edit(beat, name, v), drag: true);
+    // At the end of a leg or an arm the value stops with the body.
+    if (motion.reached[(index, beat, name)] case final real?) {
+      part!.edit(beat, name, real);
+    } else if (kind == 'hand' || kind == 'ball') {
+      final p = motion.sample(now).players.first;
+      final far = [
+        for (int i = 0; i < 2; i++)
+          if (kind == 'ball' ? motion.holding(now)[i] : g.endsWith('$i'))
+            (p.hand[i] - p.shoulder[i]).length > .594,
+      ].contains(true);
+      final step = handles()[g];
+      if (far && step != null) {
+        final asked = court.drag(at, by, now, lensSize);
+        if ((step - at).dot(asked) < asked.length2 * .3)
+          setState(() {
+            part!.edit(beat, name, before);
+            settle(now);
+          });
+      }
+    }
+  }
+
+  /// Sideways and turns are shown as the player's own left and right.
+  double mirror(String g, int axis) {
+    final kind = stem(g);
+    return axis == 0 ||
+            axis == 3 && kind != 'elbow' ||
+            axis == 1 && kind == 'shoulders'
+        ? motion.hand(index)
+        : 1;
+  }
+
+  String amount(BuildContext c, String g, int axis) {
+    final v = value(g)[axis] * mirror(g, axis);
+    final n = (axis == 3 ? v : v * 100).round();
+    final sided =
+        axis == 0 ||
+        axis == 3 && stem(g) != 'elbow' ||
+        axis == 1 && stem(g) == 'shoulders';
+    final unit = axis == 3 ? '°' : ' cm';
+    return sided && n != 0
+        ? '${n.abs()}$unit ${c.tr(n < 0 ? 'L' : 'R')}'
+        : '$n$unit';
   }
 
   // Dragging the end of a move on the map sets its distance and direction.
@@ -1197,13 +1268,13 @@ class _Workshop extends State<Workshop>
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   dragStartBehavior: DragStartBehavior.down,
-                  onTapUp: detail
+                  onTapUp: posed
                       ? (d) => setState(() => grip = hit(d.localPosition))
                       : null,
                   onScaleStart: (d) {
                     scaleStart = orbit.zoom;
                     holding = false;
-                    if (!detail || playing || d.pointerCount > 1) return;
+                    if (!posed || d.pointerCount > 1) return;
                     if (hit(d.localFocalPoint) case final g?) {
                       setState(() {
                         grip = g;
@@ -1232,7 +1303,7 @@ class _Workshop extends State<Workshop>
                               clock,
                               math.min(2, MediaQuery.devicePixelRatioOf(c)),
                             ),
-                            foregroundPainter: detail && !playing
+                            foregroundPainter: posed
                                 ? _Handles(
                                     court,
                                     now,
@@ -1265,19 +1336,25 @@ class _Workshop extends State<Workshop>
                     'Choose a first move. Each one follows on from the last.',
                   ),
                 ),
-              if (ready && detail && grip == null && !playing)
+              if (ready && detail && !playing && (grip == null || !posed))
                 Align(
                   alignment: Alignment.topCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: note(
                       c,
-                      I.move,
-                      'Drag a dot. Drag anywhere else to turn the view.',
+                      posed ? I.move : I.pencil,
+                      posed
+                          ? 'Drag a dot. Drag anywhere else to turn the view.'
+                          : 'Choose a key moment to change it.',
                     ),
                   ),
                 ),
-              if (ready && !detail && !small && routine.parts.isNotEmpty)
+              if (ready &&
+                  !detail &&
+                  !small &&
+                  !mapBeside &&
+                  routine.parts.isNotEmpty)
                 Positioned(left: 10, bottom: 10, child: pathCard(c)),
             ],
           );
@@ -1312,14 +1389,32 @@ class _Workshop extends State<Workshop>
   );
 
   /// The path from above, small in a corner. Its dots can be dragged.
-  Widget pathCard(BuildContext c) {
-    final wide = lensSize.width > 620;
-    final size = Size(wide ? 224 : 148, wide ? 176 : 116);
+  Widget pathCard(BuildContext c, {Size? full}) {
+    final size = full ?? const Size(148, 116);
+    final map = this.map || full != null;
+    final top = full != null
+        ? Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: SizedBox(
+              height: 42,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: label('Path'),
+              ),
+            ),
+          )
+        : TextButton.icon(
+            onPressed: () => setState(() => this.map = !map),
+            icon: Icon(map ? I.chevronDown : I.route, size: 15),
+            label: Text(c.tr('Path')),
+          );
     return Container(
       decoration: BoxDecoration(
-        color: c.colors.surface.withValues(alpha: .95),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.colors.outlineVariant),
+        color: c.colors.surface.withValues(alpha: full == null ? .95 : 1),
+        borderRadius: BorderRadius.circular(full == null ? 12 : 16),
+        border: full == null
+            ? Border.all(color: c.colors.outlineVariant)
+            : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -1331,11 +1426,7 @@ class _Workshop extends State<Workshop>
             child: Row(
               mainAxisSize: map ? MainAxisSize.max : MainAxisSize.min,
               children: [
-                TextButton.icon(
-                  onPressed: () => setState(() => map = !map),
-                  icon: Icon(map ? I.chevronDown : I.route, size: 15),
-                  label: Text(c.tr('Path')),
-                ),
+                top,
                 if (map) const Spacer(),
                 if (map && editing && routine.start != null)
                   icon(
@@ -1513,6 +1604,7 @@ class _Workshop extends State<Workshop>
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
+                hoverColor: on ? c.colors.primary : null,
                 onTap: () => select(i),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 11),
@@ -1658,8 +1750,8 @@ class _Workshop extends State<Workshop>
                   child: Row(
                     children: [
                       Container(
-                        width: 42,
-                        height: 38,
+                        width: 50,
+                        height: 44,
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
                           color: c.colors.surfaceContainerHigh,
@@ -1751,9 +1843,9 @@ class _Workshop extends State<Workshop>
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            Expanded(child: label(o.label)),
+            Expanded(flex: 4, child: label(o.label)),
             Flexible(
-              flex: 3,
+              flex: 7,
               child: Align(
                 alignment: Alignment.centerRight,
                 child: FittedBox(
@@ -1926,7 +2018,7 @@ class _Workshop extends State<Workshop>
   }
 
   Future<void> type(String g, int axis, double high, bool angle) async {
-    final v = value(g)[axis];
+    final flip = mirror(g, axis), v = value(g)[axis] * flip;
     final text = await _askName(
       context,
       gripName(context, g),
@@ -1935,7 +2027,7 @@ class _Workshop extends State<Workshop>
     );
     final n = double.tryParse((text ?? '').replaceAll(',', '.'));
     if (n == null || !mounted) return;
-    put(g, axis, (angle ? n : n / 100).clamp(-high, high), drag: false);
+    put(g, axis, (angle ? n : n / 100).clamp(-high, high) * flip, drag: false);
   }
 
   /// One move by hand: its key moments and the part that is selected.
@@ -1950,17 +2042,19 @@ class _Workshop extends State<Workshop>
       children: [
         Row(
           children: [
-            Flexible(
-              child: TextButton.icon(
-                onPressed: closeDetail,
-                icon: const Icon(I.arrowLeft, size: 16),
-                label: Text(
-                  p.name.isEmpty ? c.tr(p.kind.name) : p.name,
-                  overflow: TextOverflow.ellipsis,
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: closeDetail,
+                  icon: const Icon(I.arrowLeft, size: 16),
+                  label: Text(
+                    p.name.isEmpty ? c.tr(p.kind.name) : p.name,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ),
-            const Spacer(),
             choiceMenu(
               'Reset',
               I.rotateCcw,
@@ -2005,6 +2099,7 @@ class _Workshop extends State<Workshop>
                 borderRadius: BorderRadius.circular(9),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(9),
+                  hoverColor: on ? c.colors.primary : null,
                   onTap: () => toBeat(i),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -2038,18 +2133,20 @@ class _Workshop extends State<Workshop>
           ),
         ),
         gap,
-        slider(
-          c,
-          beat == 0 ? 'Time before' : 'Time from last',
-          pace,
-          .5,
-          2,
-          '${((list[beat].$1 - (beat == 0 ? motion.clip(index)!.start : list[beat - 1].$1))).toStringAsFixed(2)} s',
-          (v) => change(
-            () => (v - 1).abs() < .03 ? p.pace.remove(beat) : p.pace[beat] = v,
-            drag: true,
+        if (beat > 0)
+          slider(
+            c,
+            'Time from last',
+            pace,
+            .5,
+            2,
+            '${((list[beat].$1 - list[beat - 1].$1)).toStringAsFixed(2)} s',
+            (v) => change(
+              () =>
+                  (v - 1).abs() < .03 ? p.pace.remove(beat) : p.pace[beat] = v,
+              drag: true,
+            ),
           ),
-        ),
         const Divider(height: 22),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
@@ -2095,13 +2192,11 @@ class _Workshop extends State<Workshop>
               slider(
                 c,
                 name,
-                value(g)[axis],
+                value(g)[axis] * mirror(g, axis),
                 -high,
                 high,
-                axis == 3
-                    ? '${value(g)[3].round()}°'
-                    : '${(value(g)[axis] * 100).round()} cm',
-                (v) => put(g, axis, v),
+                amount(c, g, axis),
+                (v) => put(g, axis, v * mirror(g, axis)),
                 type: () => type(g, axis, high, axis == 3),
               )
             else
@@ -2176,7 +2271,7 @@ class _Workshop extends State<Workshop>
     ],
   );
 
-  bool shelfVisible = false;
+  bool shelfVisible = false, mapBeside = false;
   Future<void> sheet(BuildContext c) async {
     pause();
     await showModalBottomSheet<void>(
@@ -2244,8 +2339,8 @@ class _Workshop extends State<Workshop>
         const SingleActivator(LogicalKeyboardKey.delete): () => remove(index),
       if (detail || swapping)
         const SingleActivator(LogicalKeyboardKey.escape): () => setState(() {
-          detail = swapping = false;
-          grip = null;
+          if (detail) closeDetail();
+          swapping = false;
         }),
       const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
           restore(history, future),
@@ -2283,6 +2378,7 @@ class _Workshop extends State<Workshop>
     final wide = box.maxWidth >= 820 && box.maxHeight > 430;
     final low = box.maxHeight < 470;
     shelfVisible = wide && box.maxWidth >= 1040;
+    mapBeside = wide && box.maxHeight > 600;
     final adding = editing && !shelfVisible && !detail ? () => sheet(c) : null;
     final bad = motion.troubles.isNotEmpty;
     if (low) {
@@ -2357,7 +2453,18 @@ class _Workshop extends State<Workshop>
                 ],
                 Expanded(child: main),
                 const SizedBox(width: 14),
-                SizedBox(width: 326, child: side(c)),
+                SizedBox(
+                  width: 326,
+                  child: Column(
+                    children: [
+                      Expanded(child: side(c)),
+                      if (mapBeside && !detail && routine.parts.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        pathCard(c, full: const Size(326, 206)),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             )
           : Column(

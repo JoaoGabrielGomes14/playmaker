@@ -955,6 +955,7 @@ class _Practice extends State<Practice>
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
+                  hoverColor: active ? c.colors.primary : null,
                   onTap: () => select(i),
                   child: Center(
                     child: Padding(

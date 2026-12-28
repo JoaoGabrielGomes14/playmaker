@@ -71,7 +71,7 @@ class Courtside extends Scenes {
     final close = smooth((v.zoom - 1.25) / 1.2);
     final low = v.focus == 'feet' ? .16 : 1.02;
     final high = motion.lofty(t) * (1 - close);
-    final target = _follow(t)..y = _mix(1.0, low, close) + .62 * high;
+    final target = _follow(t)..y = _mix(.93, low, close) + .66 * high;
     final base = max(4.5, 3.9 / area.aspectRatio) / v.zoom * (1 + .42 * high);
     final yaw = v.angle + motion.aim, tilt = v.tilt;
     final eye =
