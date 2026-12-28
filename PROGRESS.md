@@ -129,3 +129,9 @@ Baseline observations
 - [x] Part 1. Fedora and Android native H.264 at 1920×1080, 30 fps. Cancel removed the partial film on both. Inspected preview against encoded frames at start, midpoint and end of Side 1×, mirrored Feet 0.5× and custom 1.5×. Normalized pixel difference 0.96–1.18%. Nine UI tests and analyzer passed.
 - [x] Part 2a. Version 2 preserves identity and viewing settings. Mirrored copies retain their shooting hand. Legacy files still open. All 24 model tests passed.
 - [x] Part 2b. Eight UI tests passed, including damaged input, Keep both, Cancel and Update. Analyzer clean. Fedora export with automated destination → Android Downloads tap → touch edit → native share to a local test receiver → Linux launch. Only the two edited coordinates differed. Reopened data matched the returned bytes. Android recognized duplicates of both file types. Windows registration added, untested.
+
+## Motion review before part 3
+- Inspected all 14 in front, side and feet sequences from 32 samples per camera. Compared post fakes and hooks with the WABC Level 1 manual pp. 216–217 and the step, layup and post sequences used in the original review.
+- Up and under and both Shake finishes reverse without a convincing pause. The defender jumps like a spring at every show. Drop step, jump hook and turnaround rotate shoulders, head and hips together. The hook comes forward. The falling ball can cover the shooter in front view.
+- Forward and reverse pivots barely roll over the forefoot. Jab and rise shifts weight too evenly. Slide and drop has little lateral drive. Both stops soften before the shoes reach the ground. Inside-foot layup and Euro have similar hang time, stiff trailing ankles and a defender reaching through the face.
+- Close views show detached-looking laces, simple tubes at the calves, flat kit, mitten-like grip, weak shoe contact and a busy glossy floor. Guides crowd together when a foot points at the lens.
