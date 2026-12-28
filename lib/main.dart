@@ -10,6 +10,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'language.dart';
 import 'model.dart';
 import 'arena.dart';
+import 'footwork.dart';
+import 'studio.dart';
 import 'court.dart';
 import 'floors.dart';
 import 'storage.dart';
@@ -17,6 +19,7 @@ import 'video.dart';
 part 'animate.dart';
 part 'editor.dart';
 part 'share.dart';
+part 'practice.dart';
 
 typedef I = lucide.LucideIcons;
 
@@ -912,7 +915,26 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     await receive(text);
   }
 
+  void practice([Exercise? move]) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => Footwork(lib, initial: move)),
+    );
+  }
+
   Future<void> receive(String text) async {
+    try {
+      final data = jsonDecode(text);
+      if (data is Map && data.containsKey('footwork')) {
+        final move = Exercise.decode(text);
+        lib.saveMove(move);
+        practice(move);
+        return;
+      }
+    } catch (_) {
+      context.message('This file could not be opened.');
+      return;
+    }
     final List<Play> found;
     try {
       found = Play.decodeAll(text);
@@ -1305,6 +1327,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               tap: () => setState(() => section = e.key),
             ),
           ],
+          const Divider(height: 15, indent: 10, endIndent: 10),
+          entry(I.footprints, 'Footwork', tap: practice),
           const Spacer(),
           Container(
             width: double.infinity,
@@ -1458,6 +1482,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                             )
                           else
                             const SizedBox.shrink(),
+
                           if (!rail) settings(),
                           if (!phone) ...[gap, load],
                           gap,
@@ -1523,6 +1548,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                               ],
                             ),
                           ),
+                          if (!rail) icon(I.footprints, 'Footwork', practice),
                           choiceMenu(
                             'Sort plays',
                             I.arrowDownWideNarrow,

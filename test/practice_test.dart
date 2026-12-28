@@ -1,0 +1,173 @@
+import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:playmaker/main.dart';
+import 'package:playmaker/footwork.dart';
+import 'package:playmaker/storage.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    for (final font in ['Bricolage', 'Figtree']) {
+      await (FontLoader(font)..addFont(
+            rootBundle.load(
+              'assets/${font == 'Bricolage' ? 'bricolagegrotesque' : 'figtree'}.ttf',
+            ),
+          ))
+          .load();
+    }
+  });
+  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+    testWidgets('build three moves with $kind', (t) async {
+      final desktop = kind == PointerDeviceKind.mouse;
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = desktop
+          ? const Size(1280, 860)
+          : const Size(393, 873);
+      addTearDown(t.view.reset);
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final lib = Library(dir)..read('[]');
+      await t.pumpWidget(Playmaker(lib));
+      Future<void> idle() async {
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 450));
+        await t.pump();
+      }
+
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f.first);
+        await idle();
+        await t.tap(f.first, kind: kind);
+        await idle();
+      }
+
+      Future<void> text(String name) => tap(find.text(name));
+      await idle();
+      await tap(desktop ? find.text('Footwork') : find.byTooltip('Footwork'));
+      for (final (n, name) in ['Jab', 'Defensive reach', 'Post turn'].indexed) {
+        await text('New move');
+        await t.enterText(find.byType(TextField).first, name);
+        await text('Save');
+        await text('Add slide');
+        final pad = find.byKey(const ValueKey('foot pad'));
+        await t.ensureVisible(pad);
+        await idle();
+        final middle = t.getCenter(pad);
+        await t.dragFrom(
+          middle + const Offset(-24, 12),
+          [
+            const Offset(-12, -44),
+            const Offset(-39, 0),
+            const Offset(8, 49),
+          ][n],
+          kind: kind,
+        );
+        await idle();
+        final saved = lib.readMoves().singleWhere((m) => m.name == name);
+        expect(saved.steps, hasLength(2));
+        expect(
+          (saved.steps.first.feet.first.toe - saved.steps.last.feet.first.toe)
+              .distance,
+          greaterThan(.12),
+        );
+        await text('Right');
+        await text('Pivot');
+        await text('Feet');
+        await text('Watch');
+        await text('Mirror');
+        await text('Repeat');
+        await tap(find.byTooltip('Play'));
+        await t.pump(const Duration(milliseconds: 900));
+        await tap(find.byTooltip('Pause'));
+        await tap(find.byTooltip('Footwork'));
+      }
+      expect(lib.readMoves().length, 3);
+      expect(
+        lib.readMoves().every(
+          (m) => m.steps.last.feet.last.contact == Contact.pivot,
+        ),
+        true,
+      );
+    });
+  }
+
+  testWidgets('recreate the nine-slide up and under in the editor', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1280, 1200);
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final lib = Library(dir)..read('[]');
+    await t.pumpWidget(Playmaker(lib));
+    Future<void> idle() async {
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 450));
+      await t.pump();
+    }
+
+    Future<void> hit(Finder f) async {
+      await t.ensureVisible(f);
+      await idle();
+      await t.tap(f, kind: PointerDeviceKind.mouse);
+      await idle();
+    }
+
+    Future<void> tap(String text) => hit(find.text(text).last);
+    await idle();
+    await tap('Footwork');
+    await tap('New move');
+    final lesson = upUnder();
+    await t.enterText(find.byType(TextField).first, lesson.name);
+    await tap('Save');
+    for (final (i, step) in lesson.steps.indexed) {
+      if (i > 0) await tap('Add slide');
+      for (final (j, shoe) in step.feet.indexed) {
+        await tap(j == 0 ? 'Left' : 'Right');
+        await tap(['Planted', 'Pivot', 'Lifted'][shoe.contact.index]);
+      }
+      await hit(find.byTooltip('Precise values'));
+      final values = [
+        for (final f in step.feet) ...[
+          f.toe.dx * 100,
+          -f.toe.dy * 100,
+          f.angle,
+        ],
+        step.yaw,
+        step.twist,
+        step.weight * 100,
+        step.bend * 100,
+        step.rise * 100,
+        step.seconds,
+      ];
+      for (final (k, v) in values.indexed) {
+        await t.enterText(find.byType(TextField).at(k), v.toStringAsFixed(2));
+      }
+      await tap('Apply');
+      await hit(find.byType(DropdownButton<Hold>));
+      await tap(
+        [
+          'Chest',
+          'Hip',
+          'Shot fake',
+          'Sweep',
+          'Hook',
+          'Release',
+          'No ball',
+          'Gather',
+        ][step.hold.index],
+      );
+      await hit(find.byTooltip('Slide notes'));
+      await t.enterText(find.byType(TextField).first, step.name);
+      await t.enterText(find.byType(TextField).last, step.note);
+      await tap('Save');
+      final result = lib.readMoves().single.steps[i];
+      expect(result.toJson()..remove('feet'), step.toJson()..remove('feet'));
+      for (int side = 0; side < 2; side++)
+        expect(result.feet[side].toJson(), step.feet[side].toJson());
+    }
+    expect(lib.readMoves().single.duration, lesson.duration);
+  });
+}
