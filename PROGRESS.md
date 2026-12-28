@@ -103,6 +103,7 @@ Baseline observations
 - [x] Forward and reverse pivot, jab to shot and defensive drop. Five cameras × 32 frames per lesson. Retested the slide with lower steps and more active hands. 14 motion and file tests.
 - [x] Stride stop, jump stop on step two, layup and Euro step. Two sets of 640 frames. Lengthened toe support and kept the driving knee up through release. All 14 lessons checked for timing, reach, mirrored ball and foot positions, and file round trip.
 - [x] Resumed after interruption. Linux app launched and 135 tests passed including 113 existing tests.
-- [ ] Verify copies, shared files and awkward placements. Finish movies, packages and device checks.
+- [ ] Finish movies, packages and final device checks.
 - [x] Copy and share the displayed side. Compared saved mirrors of all 14 lessons and rendered the mirrored Euro step. Exercised Share, Copy & edit, reopen and Import with a temporary file replacing the chooser.
 - [x] Tested extreme weight and reach, crossed heels, reversed feet and 180° turns. All 25 Footwork tests passed. Compared the stable pivot camera with the tracking version, then reframed the close-up to retain the landing.
+- [x] tool/performance.dart --dart-define=FOOTWORK=true. Release Pixel 4 emulator at 1080×2400, full-screen Dream Shake with guides and defender. Whole body and Feet both averaged 60.00 fps, p95 build 1.06 and 0.97 ms, raster 17.01 and 17.04 ms. Inspect hand artifacts seen at full resolution.

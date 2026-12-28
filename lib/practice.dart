@@ -674,7 +674,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
               if (ready)
                 RepaintBoundary(
                   child: CustomPaint(
-                    painter: _StudyLens(
+                    painter: StudyLens(
                       studio,
                       clock,
                       math.min(2, MediaQuery.devicePixelRatioOf(c)),
@@ -1330,11 +1330,11 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
   }
 }
 
-class _StudyLens extends CustomPainter {
+class StudyLens extends CustomPainter {
   final Studio studio;
   final AnimationController clock;
   final double ratio;
-  _StudyLens(this.studio, this.clock, this.ratio) : super(repaint: clock);
+  StudyLens(this.studio, this.clock, this.ratio) : super(repaint: clock);
   @override
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide > 1)
@@ -1342,7 +1342,7 @@ class _StudyLens extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StudyLens old) => true;
+  bool shouldRepaint(StudyLens old) => true;
 }
 
 class _Pad extends StatefulWidget {
