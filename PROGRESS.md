@@ -93,3 +93,9 @@ Baseline observations
 - [x] 113 tests, analyzer, RPM digest and seven decoded H.264s under dist/animation/videos. tool/review.dart accepts a drill and matrix for all combinations.
 - [x] tool/performance.dart, release Pixel 4 emulator (host GPU, 1080×2400, 10 uniformed players). After warmup, off/on 59.76/59.56 fps, p95 build 1.78/1.99 ms and raster 16.92/16.98 ms. Desktop GPU contention during simultaneous exports gave 51.97/38.78 fps.
 - [ ] Physical Redmi and Windows untested. No collision solver. Tight handoffs and arms can overlap, very fast paths can slip, short successive actions look hurried. The net response is procedural. Camera changes can pop whole stands into view.
+
+# Footwork (ChatGPT-footwork from 801fd52)
+- [ ] Research, up-and-under, anchor solver and close-up viewing
+- [ ] Separate library, slide editing, transport, guides and sharing. Rebuild first lesson
+- [ ] Lesson set, mirrored contact checks and frame reviews
+- [ ] Mouse and touch creation, file, MP4, regression tests and builds

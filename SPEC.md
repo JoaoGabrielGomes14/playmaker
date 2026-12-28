@@ -375,3 +375,69 @@ BEFORE YOU FINISH
 - Commit everything to ChatGPT-animations and stop there. Do not merge.
 
 At the end, give me the locations of the videos, show me screenshots, and tell me honestly what still does not look good enough.
+
+FOOTWORK (takes precedence on ChatGPT-footwork)
+
+Start this only when the current animation work is completely finished, tested and committed to ChatGPT-animations. Then create a new branch from it called ChatGPT-footwork and switch to it. Do all the work below on that new branch.
+
+Build a new section in Playmaker called Footwork: a place to study and create basketball footwork in close-up, detailed 3D.
+
+The inspiration is the footwork of Hakeem Olajuwon, the 1990s Houston Rockets center who later taught other NBA players. I want a coach or player to see exactly how a move is done: every step, pivot, weight shift and fake, correctly and beautifully. Use our own faceless characters, not him or any other real person.
+
+Think very deeply before building. Look at how Playmaker looks and works, and at everything I have asked for so far, and imagine how I would want this. Write the plan in SPEC.md and PROGRESS.md, then build it without waiting for my approval. I am away, so don't stop to ask questions. Make sensible decisions and record them in DECISIONS.md.
+
+BRANCH RULES (VERY IMPORTANT)
+- Once ChatGPT-footwork exists, work only on it. Confirm you are on it before changing anything and before every commit.
+- From then on, never change, merge into, rebase, reset, delete or push to any other branch, including ChatGPT-animations. Never force push. You may push only ChatGPT-footwork.
+- Do not change project files outside this repository. If .git is read-only, ask for my approval. Do not create a separate history.
+
+KEEP IT SEPARATE
+- Footwork is its own section in the sidebar, with its own library and editor. On phones, place it wherever the app's main navigation makes it natural.
+- Leave the existing plays, editor and animations intact. Reuse the characters, rendering, timing and design where it makes sense, without changing how they behave elsewhere.
+
+RESEARCH
+Study real footwork from coaching material and photo or video references before animating it. For each move, understand which foot is the pivot, the order and direction of the steps, which part of the foot touches the floor, where the weight is, how the hips, shoulders, knees and head move, where the ball is, what the fake makes the defender do, and when the move works. Check every move against the current FIBA traveling rules, including the gather step.
+
+READY-MADE MOVES
+Include a polished library that is ready to use. Choose the best moves yourself, covering post moves such as the drop step, up and under, jump hook, turnaround and the Dream Shake with its counters, as well as pivots, jab steps, stops, finishing steps and defensive footwork. Quality and correctness matter more than quantity. Each move has a short explanation, its key points and common mistakes. Each can be shown starting from either side.
+
+WATCHING A MOVE
+- Show the player close up in detailed 3D. The user can rotate the camera freely and zoom smoothly from the whole body to a close view of the feet, using mouse or touch. Also include useful preset views, such as front, side, behind, above and feet.
+- Play, pause, slow motion, move step by step, scrub to any moment and repeat a chosen part.
+- Show clear footprints on the floor for the left and right foot, numbered in order, with the pivot foot, turning direction and weight easy to understand. The user can hide these guides.
+- A defender can be shown or hidden, and reacts believably to the fakes.
+- The feet are the most important part. Heels, toes, ankles and shoes must move naturally. A planted foot must not slide, a pivot foot must turn in place without lifting too early, and feet must never go through the floor.
+
+FOOTWORK EDITOR
+- The user can create a move from nothing, or copy a ready-made one and change it.
+- It works in slides, like the play editor. Each slide is a moment of the move, and the app creates smooth, natural movement between them.
+- In each slide, the user can place and rotate each foot, set whether it is planted, lifted or pivoting, and adjust weight, body direction, stance, ball position and timing.
+- It must be easy for a coach who has never used 3D software. The user mostly positions the feet and chooses simple options, and the app works out a believable pose for the rest of the body. Finer body controls can be available but out of the way.
+- Prevent impossible poses gently. If a move appears to be traveling, show a clear hint, but let the user continue.
+- Each slide can have an optional name and note.
+- Moves save automatically and can be named, described, duplicated, deleted, shared as a file and exported as an MP4, in the same way as plays.
+
+QUALITY
+- It must be beautiful, detailed, fluid and correct, and look like a natural part of Playmaker. Improve the detail of the shoes, feet, legs and hands for close-up views without slowing down normal plays.
+- It must work natively and offline on Fedora, Windows and Android, and stay smooth on a mid-range Android phone.
+- Be creative and add what a coach or I would want but have not said, as long as it helps people understand footwork. Finish everything you add and list it in DECISIONS.md.
+
+HOW TO WORK
+- First make one move excellent, from research to close-up viewing. Then build the editor and recreate that move in it, to prove that the editor is powerful enough. Then add the rest of the library.
+- Think thoroughly and make no mistakes. Work on one piece at a time, test it, update PROGRESS.md and commit. The session could end at any moment, so never leave much work uncommitted. Only stop if you are truly blocked. If one part is blocked, continue with another.
+- For every move, render closely spaced frames from several angles, including close views of the feet. Compare them with your references and fix anything incorrect, stiff, sliding or unnatural. Repeat until it is excellent.
+
+BEFORE YOU FINISH
+- Create at least three different moves in the editor yourself, using mouse and touch, and judge honestly whether a coach would find it easy.
+- Test saving, reopening, sharing, MP4 export, mirroring to the other side, and unusual foot positions.
+- Add automated tests for foot contact, pivots, timing and saved files. Run all the existing tests and confirm that the plays section still works exactly as before.
+- Build the Fedora package and the APK.
+- In PROGRESS.md, add a "For review" section: what changed, which files matter most, what you added yourself, what you are unsure about, and what is untested or unfinished.
+- Commit everything to ChatGPT-footwork and stop there. Do not merge.
+
+At the end, give me sample videos and screenshots, and tell me honestly which moves or parts of the editor are not good enough yet.
+
+Plan
+1. Prove a forefoot-anchored up-and-under from both sides with knee and arm reach, defender response and orbit views.
+2. Build the isolated Footwork library, slide editor, guides, transport and file/video paths. Rebuild the first lesson using editor controls.
+3. Add and verify post counters, pivots, stops, finishes and defense. Check contact sequences, both input methods, sharing, video and release builds.
