@@ -169,11 +169,12 @@ class Stage {
 
 // How a play is drawn. New plays copy the app's own defaults.
 class Look {
-  bool attackArms, defenseArms;
+  bool attackArms, defenseArms, uniforms;
   int tone;
   // Empty for the plain court color, 'wood', 'fiba', or a stored picture's name.
   String floor;
   Look({
+    this.uniforms = false,
     this.attackArms = true,
     this.defenseArms = true,
     this.tone = 0,
@@ -184,6 +185,7 @@ class Look {
     if (tone is! int || tone < 0 || tone >= 6)
       throw const FormatException('Unknown court color');
     return Look(
+      uniforms: j['uniforms'] == true,
       attackArms: j['attackArms'] != false,
       defenseArms: j['defenseArms'] != false,
       tone: tone,
@@ -196,6 +198,7 @@ class Look {
   Json toJson() => {
     'tone': tone,
     'floor': floor,
+    'uniforms': uniforms,
     'attackArms': attackArms,
     'defenseArms': defenseArms,
   };

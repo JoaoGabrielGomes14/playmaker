@@ -82,6 +82,6 @@ Baseline observations
 - [x] Gaits, stops, turns and off-ball reactions. Two views of walk, sprint, cut, jump and stride stops, retreat, screen and slide. Shortened the last stride and lowered heel recovery after review. 20 motion tests.
 - [x] Ball handling and transitions. 22 pose tests and two-angle checks of cross, catch, pass, shot, pull-up, handoff and layup. Moved the low crossover ahead of the knees and anchored the wrist after release.
 - [x] Lighting, contact shadows, floor, ball and hoop. Checked release and net every 50 ms from two views, closed the lower cord and hid obstructing rear braces. 22 tests.
-- [ ] Both models
+- [x] Improved default mannequins and optional uniformed grey players. Two-angle sequences, height-aware gaze and narrower finger spacing on second pass. 113 tests then 32 pose and storage checks on the adjustment.
 - [ ] Optional stands, fans, settings, files, legacy and sharing
 - [ ] Camera matrix, video, performance, builds and final review

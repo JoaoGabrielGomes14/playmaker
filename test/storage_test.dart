@@ -58,6 +58,29 @@ void main() {
       }
     },
   );
+  test(
+    '3D appearance travels through saving and sharing, absent in legacy files',
+    () {
+      Library device() {
+        final dir = Directory.systemTemp.createTempSync();
+        addTearDown(() => dir.deleteSync(recursive: true));
+        return Library(dir)..read('[]');
+      }
+
+      final pc = device(), phone = device();
+      final old = Play.decodeAll(seed).first;
+      expect(old.look.uniforms, isFalse);
+      final play = drill('five');
+      play.look.uniforms = true;
+      pc.add(play);
+      pc.load();
+      final single = Play.decode(jsonEncode(pc.plays.single));
+      expect(single.look.copy().uniforms, isTrue);
+      phone.receive(Play.decodeAll(Library.bundle(pc.plays)).single);
+      phone.load();
+      expect(phone.plays.single.look.uniforms, isTrue);
+    },
+  );
   test('draft recovery, import copy, edit and permanent deletion', () {
     final dir = Directory.systemTemp.createTempSync();
     addTearDown(() => dir.deleteSync(recursive: true));

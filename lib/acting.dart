@@ -320,7 +320,7 @@ class Foot {
 
 /// Everything needed to draw someone at one moment.
 class Pose {
-  late double yaw, chestYaw, lean, headYaw;
+  late double yaw, chestYaw, lean, headYaw, gaze;
   late Vector3 hips, neck;
   late Vector3 spine;
   final hip = <Vector3>[], knee = <Vector3>[], foot = <Foot>[];
@@ -1073,6 +1073,14 @@ class Actor {
         ? 0.0
         : smooth((Offset(ball.x, ball.z) - at).distance - .5);
     p.headYaw = p.yaw + focus * .4 + .73 * sin(watch) * far * (1 - run * .4);
+    // Stabilise the head over a leaning torso, track the arc vertically.
+    final sight = ball == null
+        ? 0.0
+        : atan2(
+            ball.y - p.neck.y - .19,
+            max(1.0, (Offset(ball.x, ball.z) - at).distance),
+          );
+    p.gaze = (.72 * sight * far + .23 * set).clamp(-.25, .56);
     if (pass != null) p.headYaw = _mix(p.headYaw, p.chestYaw, pass.weight);
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0;

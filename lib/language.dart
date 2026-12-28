@@ -221,6 +221,12 @@ const _strings = <String, List<String>>{
     "Выбрать другое фото",
   ],
   "Court color": ["Cor do campo", "球场颜色", "Feldfarbe", "Цвет площадки"],
+  "Players in uniform": [
+    "Jogadores com equipamento",
+    "球衣球员模型",
+    "Spieler im Trikot",
+    "Игроки в форме",
+  ],
   "Arms": ["Braços", "手臂", "Arme", "Руки"],
   "Attackers": ["Atacantes", "进攻球员", "Angreifer", "Нападающие"],
   "Defenders": ["Defensores", "防守球员", "Verteidiger", "Защитники"],

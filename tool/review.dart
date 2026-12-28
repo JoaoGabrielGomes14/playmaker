@@ -155,7 +155,8 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final path = args.first, name = args[1], play = drill(name);
-    if (args.length > 2) {
+    play.look.uniforms = args.contains('uniform');
+    if (args.length > 2 && args.last != 'uniform') {
       final scenes = args.last == '2d'
           ? Diagram(play)
           : Stadium(play, Seat.all(play.full)[7]);
