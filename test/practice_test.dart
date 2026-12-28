@@ -12,9 +12,14 @@ import 'package:playmaker/storage.dart';
 // and transfer UTF-8 bytes between independent files.
 class _Transfer extends Library {
   _Transfer(super.directory);
-  File get sent => file('move.playmaker');
+  File get sent => file('move.footwork');
   @override
-  Future<String?> exportText(String title, String text) async {
+  Future<String?> exportText(
+    String title,
+    String text, {
+    String suffix = extension,
+  }) async {
+    expect(suffix, 'footwork');
     sent.writeAsStringSync(text, flush: true);
     return sent.path;
   }
@@ -181,6 +186,28 @@ void main() {
     await tap(find.byTooltip('Import'));
     expect(lib.readMoves(), hasLength(2));
     expect(lib.readMoves().every((m) => m.rightHanded), true);
+    await tap(find.byTooltip('Footwork'));
+    sent.name = 'Edited on the phone';
+    lib.sent.writeAsStringSync(sent.bundle());
+    await tap(find.byTooltip('Import'));
+    await tap(find.text('Cancel'));
+    expect(lib.readMoves().any((m) => m.name == sent.name), false);
+    await tap(find.byTooltip('Import'));
+    await tap(find.text('Update'));
+    expect(lib.readMoves().singleWhere((m) => m.id == sent.id).name, sent.name);
+    await tap(find.byTooltip('Footwork'));
+    await tap(find.byTooltip('Import'));
+    await tap(find.text('Keep both'));
+    await tap(find.byTooltip('Footwork'));
+    expect(lib.readMoves().map((m) => m.id).toSet().length, 3);
+    lib.sent.writeAsStringSync(sent.bundle().substring(0, 120));
+    await tap(find.byTooltip('Import'));
+    expect(find.text('Choose a Playmaker footwork file.'), findsOneWidget);
+    expect(
+      lib.readMoves().singleWhere((m) => m.id == sent.id).bundle(),
+      sent.bundle(),
+    );
+    expect(() => inputFile('Wrong.footwork', '[]'), throwsFormatException);
     expect(lib.plays, isEmpty);
   });
   testWidgets('recreate the nine-slide up and under in the editor', (t) async {

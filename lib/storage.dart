@@ -11,6 +11,14 @@ import 'model.dart';
 const extension = 'playmaker';
 const files = MethodChannel('playmaker/files');
 
+// A mislabeled .footwork document must never enter the play importer.
+String inputFile(String name, String text) {
+  if (name.toLowerCase().endsWith('.footwork')) {
+    Exercise.decode(text);
+  }
+  return text;
+}
+
 class Library {
   final Directory directory;
   final List<Play> plays = [];
@@ -159,7 +167,10 @@ class Library {
     final result = await FilePicker.platform.pickFiles(withData: true);
     if (result == null) return null;
     final f = result.files.single;
-    return utf8.decode(f.bytes ?? await File(f.path!).readAsBytes());
+    return inputFile(
+      f.name,
+      utf8.decode(f.bytes ?? await File(f.path!).readAsBytes()),
+    );
   }
 
   static String fileName(String title) {
@@ -176,8 +187,12 @@ class Library {
     return exportText(title, bundle(list));
   }
 
-  Future<String?> exportText(String title, String text) async {
-    final name = '${fileName(title)}.$extension';
+  Future<String?> exportText(
+    String title,
+    String text, {
+    String suffix = extension,
+  }) async {
+    final name = '${fileName(title)}.$suffix';
     if (Platform.isAndroid) {
       await files.invokeMethod('share', {'name': name, 'text': text});
       return null;
@@ -187,7 +202,7 @@ class Library {
       fileName: name,
     );
     if (path == null) return null;
-    if (!path.endsWith('.$extension')) path += '.$extension';
+    if (!path.endsWith('.$suffix')) path += '.$suffix';
     await File(path).writeAsString(text, flush: true);
     return path;
   }
@@ -233,7 +248,7 @@ extension MoveFiles on Library {
     for (final f in list) {
       try {
         final id = f.uri.pathSegments.last.split('.').first;
-        if (RegExp(r'^[a-f0-9]{32}$').hasMatch(id))
+        if (Exercise.validId(id))
           found.add(Exercise.decode(f.readAsStringSync())..id = id);
       } catch (_) {
         continue;
@@ -243,10 +258,11 @@ extension MoveFiles on Library {
   }
 
   String _moveFile(Exercise m) {
-    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(m.id))
-      throw const FormatException('Unknown move');
+    if (!Exercise.validId(m.id)) throw const FormatException('Unknown move');
     return 'footwork/${m.id}.move';
   }
+
+  bool hasMove(Exercise m) => file(_moveFile(m)).existsSync();
 
   void saveMove(Exercise m) {
     movesDirectory.createSync(recursive: true);

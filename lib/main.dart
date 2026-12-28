@@ -50,7 +50,7 @@ Future<void> main(List<String> args) async {
 // Unreadable files become empty text, which is reported like any wrong file.
 String contents(String path) {
   try {
-    return File(path).readAsStringSync();
+    return inputFile(path, File(path).readAsStringSync());
   } catch (_) {
     return '';
   }
@@ -911,8 +911,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> take() async {
-    final text = await files.invokeMethod<String>('take');
-    if (text == null || !mounted) return;
+    final data = await files.invokeMapMethod<String, String>('take');
+    if (data == null || !mounted) return;
+    final String text;
+    try {
+      text = inputFile(data['name']!, data['text']!);
+    } on FormatException {
+      context.message('Choose a Playmaker footwork file.');
+      return;
+    }
     Navigator.popUntil(context, (route) => route.isFirst);
     await receive(text);
   }
@@ -928,9 +935,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     try {
       final data = jsonDecode(text);
       if (data is Map && data.containsKey('footwork')) {
-        final move = Exercise.decode(text);
-        lib.saveMove(move);
-        practice(move);
+        final move = await _receiveMove(context, lib, text);
+        if (mounted && move != null) practice(move);
         return;
       }
     } catch (_) {

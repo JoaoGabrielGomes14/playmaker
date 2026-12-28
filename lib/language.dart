@@ -262,6 +262,12 @@ const _strings = <String, List<String>>{
     "Bewegungsdetails",
     "Описание движения",
   ],
+  "Update this move?": [
+    "Atualizar este movimento?",
+    "更新此动作？",
+    "Diese Bewegung aktualisieren?",
+    "Обновить это движение?",
+  ],
   "Share move": [
     "Partilhar movimento",
     "分享动作",

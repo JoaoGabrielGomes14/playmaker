@@ -1,5 +1,45 @@
 part of 'main.dart';
 
+Future<Exercise?> _receiveMove(
+  BuildContext context,
+  Library lib,
+  String text,
+) async {
+  final m = Exercise.decode(text);
+  if (lib.hasMove(m)) {
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: heading(d.tr('Update this move?'), 20),
+        content: Text(
+          d.tr(
+            '“{0}” is already on this device. Updating replaces it with the version you just opened.',
+            m.name,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: Text(d.tr('Cancel')),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: Text(d.tr('Keep both')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(d.tr('Update')),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || replace == null) return null;
+    if (!replace) m.id = uid();
+  }
+  lib.saveMove(m);
+  return m;
+}
+
 Future<(String, String)?> _writeMove(
   BuildContext c,
   String title,
@@ -99,9 +139,8 @@ class _Footwork extends State<Footwork> {
     try {
       final file = await lib.pick();
       if (file == null || !mounted) return;
-      final m = Exercise.decode(file);
-      lib.saveMove(m);
-      open(m, true);
+      final m = await _receiveMove(context, lib, file);
+      if (mounted && m != null) open(m, true);
     } catch (_) {
       if (mounted) context.message('Choose a Playmaker footwork file.');
     }
@@ -601,7 +640,11 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
       );
     } else {
       try {
-        final path = await widget.library.exportText(move.name, move.bundle());
+        final path = await widget.library.exportText(
+          move.name,
+          move.bundle(),
+          suffix: 'footwork',
+        );
         if (mounted && path != null) context.message('Saved to $path');
       } catch (_) {
         if (mounted) context.message('Could not share this move.');

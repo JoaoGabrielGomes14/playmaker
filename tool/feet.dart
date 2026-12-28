@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:playmaker/lessons.dart';
@@ -16,17 +15,16 @@ Future<void> main(List<String> args) async {
       if (picks.isNotEmpty && !picks.contains(n)) continue;
       stdout.writeln('Reviewing ${lesson.name}');
       final move = args.contains('mirror') ? lesson.copy(mirror: true) : lesson;
+      move.view
+        ..defender = args.contains('mark')
+        ..speed = args.contains('slow') ? .5 : 1;
+      if (args.contains('close')) move.view.preset('Feet');
       if (args.contains('file')) {
         File(
-          '${out.path}/${move.name}.playmaker',
-        ).writeAsStringSync(jsonEncode(move));
+          '${out.path}/${move.name}.footwork',
+        ).writeAsStringSync(move.bundle());
       }
-      final studio = Studio(
-        move,
-        Orbit(defender: args.contains('mark')),
-        speed: args.contains('slow') ? .5 : 1,
-      );
-      if (args.contains('close')) studio.orbit.preset('Feet');
+      final studio = Studio(move, move.view, speed: move.view.speed);
       if (args.contains('film')) {
         final file = await film(studio, (_) => true);
         await file.copy('${out.path}/${lesson.name}.mp4');
