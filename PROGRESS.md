@@ -119,3 +119,10 @@ Baseline observations
 - dist/footwork holds the RPM and APK, screens/ and videos/ with matching .playmaker files. Packages retain the project version 2.2.2. dist/animation holds the earlier branch builds and comparison clips. Generated outputs stay local.
 - The placement pad is quick for simple steps. Precise sequences take scrolling on a phone. Fast reversals in the double fake can look deliberate, and the defender follows scripted cues. A custom pose can still intersect itself or the defender. Pressure is illustrative and travel warnings rely on the coach marking possession correctly.
 - [ ] Physical Redmi, Windows, external recipient delivery and a live coach session remain untested. Android offered no receiving app for the editable file. No external files were sent. Check phone rendering, both share formats and terminology with a coach before release.
+
+# Footwork export and animation revision
+- [x] Started on ChatGPT-footwork at 6b87efc. No pending tracked edits. Linux launched and all 143 tests passed.
+- [ ] Preview the exact MP4 frame, current camera or preset, speed, footprints, guides and defender. Exercise progress and cancellation.
+- [ ] Versioned .footwork files, independent settings, platform associations, update or copy, safe validation and desktop–Android round trip. Retain play compatibility.
+- [ ] Review all moves against references in multiple views, refine contact, rhythm, body motion, defender and rendering for all moves.
+- [ ] Compare Fedora and Android exports with live frames. Check performance, all tests, before/after, RPM and APK.

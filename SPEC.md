@@ -441,3 +441,42 @@ Plan
 1. Prove a forefoot-anchored up-and-under from both sides with knee and arm reach, defender response and orbit views.
 2. Build the isolated Footwork library, slide editor, guides, transport and file/video paths. Rebuild the first lesson using editor controls.
 3. Add and verify post counters, pivots, stops, finishes and defense. Check contact sequences, both input methods, sharing, video and release builds.
+
+FOOTWORK EXPORT AND ANIMATION REVISION
+
+Add and improve the following in the Footwork section. Finish the piece you are working on and commit it first, then do these in order.
+
+Follow the same rules as before: work only on the ChatGPT-footwork branch, never merge or change any other branch, and leave the plays section working exactly as it does now. Add these requirements to SPEC.md and PROGRESS.md. If part of this already exists, check that it really works and complete it instead of building it twice.
+
+1. EXPORT THE VIDEO
+- The user can export a footwork move as an MP4, in the same way as the 3D animation of a play. Reuse that export system.
+- The user chooses the angle: any preset view, or the exact camera position and zoom they are currently using, including close-ups of the feet. Show a preview of the angle before exporting.
+- The user can choose the playback speed, including slow motion, and whether the footprints, guides and defender appear.
+- The video must be smooth and sharp, match what the app shows, and play in normal video players and chat apps. Show progress and allow cancelling.
+
+2. EXPORT THE MOVE AS A FILE
+- Pressing Share offers two choices, like in plays: "Share move" for the editable file, and "Share animation" for the MP4.
+- The editable file has its own type, .footwork, which works like .playmaker does for plays. It contains the whole move: slides, feet, body, ball, defender, timing, names, notes and settings.
+- Opening or tapping the file on Fedora, Windows or Android opens it in Playmaker's Footwork section, ready to watch and edit. It can also be imported from inside the app.
+- The move must look and animate the same on every device. Sharing a newer version of a move offers to update the old one, as plays do.
+- A damaged or wrong file shows a clear message and never affects the saved library.
+
+3. BETTER, MORE REALISTIC AND MORE BEAUTIFUL ANIMATIONS
+- Watch every footwork move again, from the whole body and up close. Compare each one with real references and list honestly what looks stiff, wrong, simplified or ugly. Then fix it.
+- Feet: natural heel, toe and ankle movement, clear push-offs and landings, correct pivots, and no sliding, floating or going through the floor.
+- Body: weight visibly moves from one foot to the other. Hips lead turns, shoulders and head sell the fakes, knees bend and absorb force, and the arms and ball move with the body.
+- Rhythm: real moves have changes of speed, short pauses, explosive steps and follow-through. They must not move at one constant, robotic speed.
+- Defender: reacts slightly late and believably to each fake, with proper defensive footwork.
+- Appearance: improve the shoes, legs, hands, clothing, materials, lighting, shadows and floor, especially in close-ups. Keep the faceless characters, the grey bodies and the app's style.
+- Moves created by the user in the editor must get the same quality, not only the ready-made ones.
+
+Think thoroughly and make no mistakes. Render closely spaced frames from several angles, inspect them yourself, and repeat until each move is clearly better, not just different.
+
+TEST IT
+- Export videos from several angles, zoom levels and speeds on Fedora and Android. Check frames from the beginning, middle and end against what the app shows.
+- Share a move from the desktop, open it on the Android emulator, edit it and send it back. Confirm that nothing is lost.
+- Test ready-made moves, moves created in the editor, mirrored moves and damaged files.
+- Add automated tests for the .footwork file, run all the existing tests, and confirm that .playmaker files and play exports still work.
+- Confirm that playback is still smooth, and report real numbers.
+
+Update PROGRESS.md and commit after each part. When everything is done, build the Fedora package and the APK, and commit to ChatGPT-footwork without merging. Then give me before and after videos and the location of all the files, and tell me honestly what still does not look good enough.
