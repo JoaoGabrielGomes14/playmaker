@@ -69,8 +69,6 @@ Known limits: no collision solver, so crowded players and screens can overlap. A
 
 - [ ] Native speakers should review coaching terms. Error messages stay in English
 
-Next: the user runs Build-Windows.cmd on a Windows PC, then fix what it finds and test video and 3D there. Try the APK on the Redmi, above all crowded plays, video and speed.
-
 # Animation and graphics review (ChatGPT-animations)
 - [x] Linux launch, 110 tests, six examples and three drills at eight seats, two-angle technique sequences before changes.
 
@@ -124,14 +122,19 @@ Baseline observations
 - [x] Started on ChatGPT-footwork at 6b87efc. No pending tracked edits. Linux launched and all 143 tests passed.
 - [x] Preview the exact MP4 frame, current camera or preset, speed, footprints, guides and defender. Exercise progress and cancellation.
 - [x] Versioned .footwork files, independent settings, platform associations, update or copy, safe validation and desktop–Android round trip. Retain play compatibility.
-- [ ] Review all moves against references in multiple views, refine contact, rhythm, body motion, defender and rendering for all moves.
-- [ ] Compare Fedora and Android exports with live frames. Check performance, all tests, before/after, RPM and APK.
 - [x] Part 1. Fedora and Android native H.264 at 1920×1080, 30 fps. Cancel removed the partial film on both. Inspected preview against encoded frames at start, midpoint and end of Side 1×, mirrored Feet 0.5× and custom 1.5×. Normalized pixel difference 0.96–1.18%. Nine UI tests and analyzer passed.
 - [x] Part 2a. Version 2 preserves identity and viewing settings. Mirrored copies retain their shooting hand. Legacy files still open. All 24 model tests passed.
 - [x] Part 2b. Eight UI tests passed, including damaged input, Keep both, Cancel and Update. Analyzer clean. Fedora export with automated destination → Android Downloads tap → touch edit → native share to a local test receiver → Linux launch. Only the two edited coordinates differed. Reopened data matched the returned bytes. Android recognized duplicates of both file types. Windows registration added, untested.
 
-## Motion review before part 3
-- Inspected all 14 in front, side and feet sequences from 32 samples per camera. Compared post fakes and hooks with the WABC Level 1 manual pp. 216–217 and the step, layup and post sequences used in the original review.
-- Up and under and both Shake finishes reverse without a convincing pause. The defender jumps like a spring at every show. Drop step, jump hook and turnaround rotate shoulders, head and hips together. The hook comes forward. The falling ball can cover the shooter in front view.
-- Forward and reverse pivots barely roll over the forefoot. Jab and rise shifts weight too evenly. Slide and drop has little lateral drive. Both stops soften before the shoes reach the ground. Inside-foot layup and Euro have similar hang time, stiff trailing ankles and a defender reaching through the face.
-- Close views show detached-looking laces, simple tubes at the calves, flat kit, mitten-like grip, weak shoe contact and a busy glossy floor. Guides crowd together when a foot points at the lens.
+- [x] Part 3. Compared all 14 moves with the baseline frames from side, front, behind and close-up. Hips lead turns, feet roll, landings give. Fakes hold a beat. The defender dips, jumps in a true arc, lands, shuffles back from drives and jabs and contests with the hand near the ball. Smooth knees, padded shoe collars, one label per foot, and no made ball across the front lens.
+- [x] Part 4. Footwork, 2D and 3D films with stands on Fedora and Footwork film on the Android emulator, all decoded. Emulator (host GPU) 60 fps with stands and in both Footwork views.
+
+# Review and merge (2.3.0)
+- [x] Merged ChatGPT-animations after fixing a hard edge in the 3D background. 113 tests on main.
+- [x] Footwork is a section of the library: sidebar entry on a PC, Plays | Footwork switch on tablet and phone, shared search, Import and New buttons. Same header, cards, menus and dialogs as plays. Undo and redo in its editor.
+- [x] Lessons, warnings, foot letters and guides in all five languages. Copies and videos keep the chosen language.
+- [x] Uniforms and stands can be switched inside the 3D view. Edit play has two columns on a PC. Your picture no longer looks selected when it is not.
+- [x] Checked at 1280×800, 800×1100, 412×880 and 880×412, light and dark, and by touch on the emulator. Plays saved by 2.0 open and play. Update from 2.2.2 keeps all plays.
+- [ ] Untested: Windows, a real Redmi, a coach's opinion of the moves. Coaching terms need a native check.
+
+Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork there. Try the APK on the Redmi, above all stands and Footwork speed.

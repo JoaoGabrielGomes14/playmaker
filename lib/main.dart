@@ -1012,10 +1012,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   final footwork = GlobalKey<_Footwork>();
   bool get moves => section == 'Footwork';
-  void enter(String name) => setState(() {
-    section = name;
-    search.clear();
-  });
+  void enter(String name) {
+    // Otherwise the keyboard would come back with every return from a play.
+    focus.unfocus();
+    setState(() {
+      section = name;
+      search.clear();
+    });
+  }
 
   Future<void> receive(String text) async {
     try {
@@ -1112,6 +1116,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> open(Play p) async {
+    focus.unfocus();
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => Editor(p, lib)),

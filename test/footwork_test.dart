@@ -1,3 +1,5 @@
+import 'package:playmaker/acting.dart';
+import 'package:playmaker/language.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:playmaker/storage.dart';
@@ -234,4 +236,83 @@ void main() {
       }
     });
   }
+
+  test('the defender never teleports, skates or crowds, in any move', () {
+    final random = Random(7);
+    final moves = [
+      ...curriculum(),
+      for (int k = 0; k < 40; k++)
+        () {
+          var at = const Offset(0, .6);
+          return Exercise('Move $k', [
+            for (int i = 0; i < 6; i++)
+              () {
+                at += Offset(
+                  random.nextDouble() - .5,
+                  random.nextDouble() * .7 - .5,
+                );
+                Shoe shoe(double x) => Shoe(
+                  at.dx + x,
+                  at.dy,
+                  random.nextDouble() * 60 - 30,
+                  random.nextInt(4) == 0 ? Contact.lifted : Contact.planted,
+                );
+                return Moment(
+                  '',
+                  shoe(-.2),
+                  shoe(.2),
+                  weight: random.nextDouble(),
+                  bend: random.nextDouble(),
+                  seconds: .15 + random.nextDouble() * .6,
+                  hold: Hold.values[random.nextInt(Hold.values.length)],
+                );
+              }(),
+          ]);
+        }(),
+    ];
+    for (final move in moves) {
+      final study = Study(move);
+      Pose? last;
+      for (double t = 0; t < move.duration; t += 1 / 120) {
+        final frame = study.sample(t);
+        final p = frame.players.last;
+        expect(p.hips.storage.every((v) => v.isFinite), true);
+        if (last != null) {
+          expect((p.hips - last.hips).length, lessThan(.11), reason: move.name);
+          for (int i = 0; i < 2; i++) {
+            final a = last.foot[i], b = p.foot[i];
+            if (a.planted && b.planted)
+              expect((a.sole - b.sole).length, lessThan(.012));
+          }
+        }
+        last = p;
+      }
+    }
+    for (final move in curriculum()) {
+      final study = Study(move);
+      for (double t = 0; t < move.duration; t += .02) {
+        final [a, b] = study.sample(t).players;
+        expect(
+          Offset(a.hips.x - b.hips.x, a.hips.z - b.hips.z).distance,
+          greaterThan(.6),
+          reason: move.name,
+        );
+      }
+    }
+  });
+  test('every lesson speaks every language', () {
+    for (final language in Language.values.skip(1)) {
+      for (final (i, move) in curriculum().indexed) {
+        final original = curriculum()[i];
+        String known(String key) {
+          if (key.isNotEmpty) expect(knows(key), true, reason: key);
+          return language.tr(key);
+        }
+
+        move.speak(known);
+        expect(move.keyPoint, isNot(original.keyPoint));
+        expect(Exercise.decode(jsonEncode(move)).name, move.name);
+      }
+    }
+  });
 }

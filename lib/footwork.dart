@@ -881,11 +881,14 @@ class Study {
     final yaw = pi + mix(oldTurn, newTurn, smooth(u));
     final lead = travel.dx < 0 || travel.dx == 0 && sign > 0 ? 1 : 0;
     Foot step(int side) {
-      final v = smooth(height > 0 ? u : (u - (side == lead ? 0 : .42)) / .58);
+      final v = smooth((u - (side == lead ? 0 : .42)) / .58);
       final turn = pi + mix(oldTurn, newTurn, v);
       final across = side == 0 ? -.303 : .303;
-      final lift = min(1.0, travel.distance / .3) * .05 * sin(pi * v);
-      final h = height + (height > 0 ? 0 : lift);
+      final lift =
+          min(1.0, travel.distance / .3 + (newTurn - oldTurn).abs()) *
+          .05 *
+          sin(pi * v);
+      final h = height + lift;
       return Foot(
         _point(from + travel * v + Offset(cos(turn), sin(turn)) * across, h),
         turn,

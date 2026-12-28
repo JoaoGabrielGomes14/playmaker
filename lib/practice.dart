@@ -110,6 +110,7 @@ class _Footwork extends State<Footwork> {
   }
 
   Future<void> open(Exercise m, bool edit) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => Practice(lib, m, editable: edit)),

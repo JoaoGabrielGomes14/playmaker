@@ -65,6 +65,9 @@ extension Translation on BuildContext {
 
 // English UI keys, then Portuguese, Simplified Chinese, German and Russian.
 // Interpolate coach text only after looking up the template.
+/// Whether a text has been translated.
+bool knows(String key) => _strings.containsKey(key) || phrases.containsKey(key);
+
 const _strings = <String, List<String>>{
   "Language": ["Idioma", "语言", "Sprache", "Язык"],
   "About": ["Sobre", "关于", "Über Playmaker", "О приложении"],
