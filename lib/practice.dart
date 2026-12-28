@@ -1277,6 +1277,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                                 'Gather',
                                 'Set shot',
                                 'Guard',
+                                'Layup release',
                               ][h.index],
                             ),
                           ),

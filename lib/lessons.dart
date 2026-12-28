@@ -13,6 +13,10 @@ List<Exercise> curriculum() => [
   _pivot(true),
   _jab(),
   _guard(),
+  _stop(false),
+  _stop(true),
+  _finish(false),
+  _finish(true),
 ];
 
 enum _Read { drop, hook, turn, shake, counter }
@@ -619,5 +623,219 @@ Exercise _guard() {
         'Stay in front of a drive, then regain the angle when the attacker turns the corner.',
     keyPoint: 'Push the floor away. Keep space between the shoes throughout.',
     mistake: 'Crossing feet or standing up between slides.',
+  );
+}
+
+Exercise _stop(bool jump) {
+  final load = Moment(
+    'Control',
+    _air(-.14, .79, -4),
+    Shoe(.13, .56, 4),
+    hold: Hold.gather,
+    weight: .92,
+    bend: .66,
+    seconds: .25,
+    twist: -12,
+    note: 'Secure the catch in stride. The shoe already down is step zero.',
+  );
+  final one = Moment(
+    'One',
+    Shoe(-.21, .08, -7, jump ? Contact.planted : Contact.pivot),
+    _air(.14, .46, 7),
+    weight: .09,
+    bend: .69,
+    rise: .15,
+    seconds: jump ? .16 : .22,
+    note: jump
+        ? 'Push up from the first step. Keep the hop short.'
+        : 'Get the first heel down and sink into that hip. This is the pivot.',
+  );
+  Moment base(
+    String name,
+    String note,
+    double bend,
+    double seconds,
+    Hold hold,
+  ) => Moment(
+    name,
+    Shoe(-.21, jump ? -.35 : .08, -7, jump ? Contact.planted : Contact.pivot),
+    Shoe(.21, jump ? -.35 : -.02, 8),
+    note: note,
+    bend: bend,
+    hold: hold,
+    seconds: seconds,
+  );
+  return Exercise(
+    jump ? 'Jump stop on two' : 'Stride stop',
+    [
+      load,
+      one,
+      if (jump)
+        Moment(
+          'Hop',
+          _air(-.21, -.18, -7),
+          _air(.21, -.06, 8),
+          rise: .08,
+          bend: .48,
+          seconds: .16,
+          note: 'Bring the trailing foot even in the air.',
+        ),
+      base(
+        'Two',
+        jump
+            ? 'Both feet strike together on step two. Neither can pivot.'
+            : 'Brake with the other shoe slightly ahead. Keep the first foot planted.',
+        .91,
+        .32,
+        Hold.chest,
+      ),
+      base(
+        'Balance',
+        'Lift your eyes and steady the ball.',
+        .59,
+        .32,
+        Hold.chest,
+      ),
+      if (jump)
+        ..._jump(
+          base(
+            'Go up',
+            'Jump vertically. Release before either shoe returns.',
+            .57,
+            .26,
+            Hold.set,
+          ),
+        )
+      else
+        Moment(
+          'Open out',
+          Shoe(-.21, .08, -55, Contact.pivot),
+          Shoe(.16, -.26, -36),
+          hold: Hold.hip,
+          weight: .55,
+          bend: .63,
+          yaw: -43,
+          twist: 25,
+          seconds: .63,
+          note:
+              'Open the second foot to look up court. Keep the first toe fixed.',
+        ),
+    ],
+    category: 'Stops',
+    description: jump
+        ? 'Absorb a moving catch in traffic and rise off a wide base.'
+        : 'Decelerate into a pass or turn using staggered contacts.',
+    keyPoint: jump
+        ? 'One foot, short hop, two feet at the same instant. No pivot after this landing.'
+        : 'First foot brakes and holds. Second foot can move.',
+    mistake: jump
+        ? 'Staggering the landing or pivoting after using both steps.'
+        : 'Sliding the first shoe forward as the second foot lands.',
+  );
+}
+
+Exercise _finish(bool euro) {
+  final x = euro ? -.85 : -.52;
+  final drive = euro ? -.18 : -.36;
+  final end = euro ? -.24 : -.46;
+  return Exercise(
+    euro ? 'Euro step' : 'Inside-foot layup',
+    [
+      Moment(
+        'Gather',
+        _air(-.49, 1.08, -7),
+        Shoe(-.24, .81, 4),
+        hold: Hold.gather,
+        note:
+            'Secure the ball while the support foot is already down. Count from the next contact.',
+        yaw: -9,
+        weight: .86,
+        bend: .55,
+        seconds: .29,
+      ),
+      Moment(
+        'One',
+        Shoe(x, .24, euro ? -28 : -5),
+        _air(-.26, .63, 1),
+        hold: Hold.sweep,
+        note: euro
+            ? 'Step wide. Show the outside lane with the ball and shoulder.'
+            : 'Make the first stride long. Keep the ball outside.',
+        weight: .14,
+        bend: .72,
+        yaw: euro ? -23 : -7,
+        twist: euro ? -11 : 5,
+        seconds: .28,
+        rise: .15,
+      ),
+      Moment(
+        'Two',
+        _air(x + .04, .07, -7),
+        Shoe(drive, -.32, euro ? 16 : 6),
+        hold: euro ? Hold.hip : Hold.chest,
+        note: euro
+            ? 'Change line across the defender. Protect the ball on the way through.'
+            : 'Shorten step two and turn horizontal speed into lift.',
+        weight: .88,
+        bend: .73,
+        yaw: euro ? 19 : 3,
+        twist: -8,
+        seconds: .2,
+        rise: .17,
+      ),
+      Moment(
+        'Knee drive',
+        _air(drive - .27, -.55, 5),
+        Shoe(drive, -.32, euro ? 16 : 6),
+        hold: Hold.hook,
+        note: 'Drive up the shooting knee. Extend off the opposite forefoot.',
+        weight: .94,
+        bend: .28,
+        yaw: 7,
+        twist: 3,
+        rise: .37,
+        seconds: .2,
+      ),
+      Moment(
+        'Finish',
+        _air(end - .18, -.82, -4),
+        _air(end + .15, -.55, 9),
+        hold: Hold.layup,
+        bend: .05,
+        yaw: 9,
+        twist: 3,
+        rise: .23,
+        seconds: .28,
+        note: 'Reach high and release softly before returning to the floor.',
+      ),
+      Moment(
+        'Land',
+        Shoe(end - .18, -1, -7),
+        Shoe(end + .18, -.94, 8),
+        hold: Hold.empty,
+        bend: .83,
+        seconds: .33,
+        note: 'Land on balance. Soften both knees.',
+      ),
+      Moment(
+        'Recover',
+        Shoe(end - .18, -1, -7),
+        Shoe(end + .18, -.94, 8),
+        hold: Hold.empty,
+        bend: .38,
+        seconds: .64,
+        note: 'Find the rim again.',
+      ),
+    ],
+    category: 'Finishing',
+    description: euro
+        ? 'Change lanes around help without taking a third step.'
+        : 'Finish a clear lane with the outside hand.',
+    keyPoint: euro
+        ? 'Sell the first direction, then change the angle with the second step.'
+        : 'Long, short, up. Lift the knee on the same side as the shooting hand.',
+    mistake: euro
+        ? 'Changing hands too low or adding a shuffle before takeoff.'
+        : 'Securing the ball too early or drifting under the rim.',
   );
 }

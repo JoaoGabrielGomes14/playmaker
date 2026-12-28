@@ -8,7 +8,21 @@ import 'model.dart';
 
 enum Contact { planted, pivot, lifted }
 
-enum Hold { chest, hip, fake, sweep, hook, release, empty, gather, set, guard }
+enum Hold {
+  chest,
+  hip,
+  fake,
+  sweep,
+  hook,
+  release,
+  empty,
+  gather,
+  set,
+  guard,
+  layup;
+
+  bool get released => this == Hold.release || this == Hold.layup;
+}
 
 const origin = Offset(7.5, 4.6);
 const degree = pi / 180;
@@ -287,7 +301,17 @@ class Study {
     final step = (f.toe - g.toe).distance > .002;
     final pivot =
         !step && (f.contact == Contact.pivot || g.contact == Contact.pivot);
-    final travel = smooth((u - .09) / .82);
+    // During a running exchange the old foot still bears weight while
+    // the other leg swings. Roll the heel up before the toe leaves.
+    final departing = !f.lifted && g.lifted;
+    final exchange = departing && a.feet[other].lifted && !b.feet[other].lifted;
+    final push = exchange
+        ? .61
+        : departing
+        ? .16
+        : 0.0;
+    final phase = smooth((u - push) / (1 - push));
+    final travel = departing || f.lifted ? phase : smooth((u - .09) / .82);
     final yaw = turn(f.angle, g.angle, travel) * degree;
     var anchor = Offset.lerp(f.toe, g.toe, travel)!;
     final axis = a.feet[other].toe;
@@ -305,8 +329,10 @@ class Study {
             );
     }
     final swing = sin(pi * travel);
+    double clearance(Moment m) =>
+        m.rise + (m.hold == Hold.layup && side == (mirrored ? 1 : 0) ? .22 : 0);
     final h =
-        mix(f.lifted ? a.rise : 0, g.lifted ? b.rise : 0, smooth(u)) +
+        mix(f.lifted ? clearance(a) : 0, g.lifted ? clearance(b) : 0, phase) +
         (step && !f.lifted && !g.lifted
             ? (a.hold == Hold.guard ? .046 : .105) * swing
             : 0);
@@ -396,6 +422,7 @@ class Study {
     Hold.set => Vector3(-.12 * sign, .22, .31),
     Hold.fake => Vector3(-.09 * sign, .14, .36),
     Hold.hook => Vector3(-.23 * sign, .27, .34),
+    Hold.layup => Vector3(-.26 * sign, .48, .38),
     Hold.release => Vector3(-.21 * sign, .54, .27),
     _ => Vector3(0, -.15, .36),
   };
@@ -433,13 +460,14 @@ class Study {
     final f = _forward(p.chestYaw),
         r = _right(p.chestYaw),
         up = Vector3(0, 1, 0);
-    final follow = a.hold == Hold.release && b.hold == Hold.empty;
+    final follow = a.hold.released && b.hold == Hold.empty;
     final armTime = follow ? smooth((u - .39) / .61) : v;
     final pocket = _lerp(_pocket(a.hold), _pocket(b.hold), armTime);
     final ball = p.neck + f * pocket.z + r * pocket.x + up * pocket.y;
     double influence(Hold h) =>
         mix(a.hold == h ? 1 : 0, b.hold == h ? 1 : 0, armTime);
-    final lift = influence(Hold.hook) + influence(Hold.release);
+    final lift =
+        influence(Hold.hook) + influence(Hold.release) + influence(Hold.layup);
     final fake = influence(Hold.fake);
     p.gaze += .26 * (fake + lift + influence(Hold.set));
     final guard = influence(Hold.guard);
@@ -483,7 +511,7 @@ class Study {
       final dt = t - elapsed - .19;
       if (dt < -.32) break;
       elapsed += m.seconds;
-      if (m.hold == Hold.release)
+      if (m.hold.released)
         jump = max(jump, .73 * max(0, 1 - pow((dt + .09) / .23, 2).toDouble()));
       if (m.hold == Hold.fake)
         jump = max(jump, max(0, 1 - pow((dt - .18) / .27, 2).toDouble()));
@@ -540,7 +568,7 @@ class Study {
       final dt = t - elapsed;
       if (dt < 0) break;
       elapsed += m.seconds;
-      if (m.hold != Hold.release || dt < 0 || dt > 1.35) continue;
+      if (!m.hold.released || dt > 1.35) continue;
       final from = _body(t - dt).$2!;
       final u = min(1.0, dt / .77);
       ball = _lerp(from, Vector3(7.5, 3.05, 1.575), u);
@@ -568,14 +596,22 @@ String? travelHint(Exercise move, int until) {
       landings = 0;
       continue;
     }
-    if (!holding || m.hold == Hold.gather) {
+    if (holding &&
+        m.hold == Hold.gather &&
+        move.steps[i - 1].hold != Hold.gather) {
+      return 'Already holding the ball. Mark control once, when the catch or dribble ends.';
+    }
+    if (!holding) {
+      landings = 0;
+      lifted = false;
       holding = true;
       gather = m.hold == Hold.gather;
       final down = [
         for (int j = 0; j < 2; j++)
           if (!m.feet[j].lifted) j,
       ];
-      pivot = !gather && down.length == 1 ? down.first : null;
+      if (down.isEmpty) gather = true;
+      pivot = down.length == 1 ? down.first : null;
       continue;
     }
     final prev = move.steps[i - 1];
@@ -590,7 +626,11 @@ String? travelHint(Exercise move, int until) {
     if (gather && lands.isNotEmpty) {
       landings++;
       if (landings == 1) {
-        if (lands.length == 2) {
+        if (lands.length == 1 && lands.first == pivot) {
+          return 'Possible travel. Avoid consecutive contacts with the same foot after control.';
+        }
+        if (m.feet.every((shoe) => !shoe.lifted)) {
+          pivot = null;
           gather = false;
         } else {
           pivot = lands.first;
@@ -602,9 +642,18 @@ String? travelHint(Exercise move, int until) {
       if (lands.length == 2) {
         pivot = null;
         lifted = true;
+        if (m.feet.any((s) => s.contact == Contact.pivot))
+          return 'Both feet landed on step two. Neither can pivot.';
+      } else {
+        lifted = m.feet[pivot!].lifted;
       }
       gather = false;
       continue;
+    }
+    if (lifted &&
+        pivot == null &&
+        m.feet.any((s) => s.contact == Contact.pivot)) {
+      return 'Both feet landed on step two. Neither can pivot.';
     }
     if (pivot == null && !lifted) {
       for (int j = 0; j < 2; j++) {
@@ -618,7 +667,7 @@ String? travelHint(Exercise move, int until) {
       return 'Possible travel. Keep the pivot on its mark or release before another foot lands.';
     }
     if (pivot != null && m.feet[pivot].lifted) lifted = true;
-    if (m.hold == Hold.release) holding = false;
+    if (m.hold.released) holding = false;
   }
   return null;
 }

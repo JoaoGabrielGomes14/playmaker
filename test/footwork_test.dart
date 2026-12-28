@@ -66,6 +66,30 @@ void main() {
       );
     }
   });
+  test(
+    'gather, alternate contacts and no pivot after a two-foot second landing',
+    () {
+      final jump = curriculum().singleWhere(
+        (m) => m.name == 'Jump stop on two',
+      );
+      final stride = curriculum().singleWhere((m) => m.name == 'Stride stop');
+      expect(travelHint(jump, 3), isNull);
+      jump.steps[4].feet.first.contact = Contact.pivot;
+      expect(travelHint(jump, 4), contains('Neither'));
+      stride.steps[1].feet.first.contact = Contact.lifted;
+      stride.steps[1].feet.last.contact = Contact.planted;
+      expect(travelHint(stride, 1), contains('consecutive'));
+      final finish = curriculum().last;
+      final study = Study(finish);
+      final old = study.sample(0).players.first.foot.last;
+      final push = study.sample(finish.at(1) * .55).players.first.foot.last;
+      expect(push.planted, true);
+      expect(push.sole, old.sole);
+      expect(push.pitch, greaterThan(old.pitch));
+      finish.steps[3].feet.first.contact = Contact.planted;
+      expect(travelHint(finish, 3), contains('travel'));
+    },
+  );
   for (final move in curriculum()) {
     test('${move.name} timing, symmetry, reach and save round trip', () {
       final restored = Exercise.decode(jsonEncode(move));
@@ -75,7 +99,13 @@ void main() {
       for (int i = 0; i < move.steps.length; i++)
         expect(move.index(move.at(i)), i);
       for (double t = 0; t <= move.duration; t += .01) {
-        final p = a.sample(t).players.first, q = b.sample(t).players.first;
+        final left = a.sample(t), right = b.sample(t);
+        final p = left.players.first, q = right.players.first;
+        expect(right.ball == null, left.ball == null);
+        if (left.ball != null) {
+          expect(left.ball!.x + right.ball!.x, closeTo(origin.dx * 2, 1e-5));
+          expect(left.ball!.z, closeTo(right.ball!.z, 1e-5));
+        }
         for (final i in [0, 1]) {
           final foot = p.foot[i], other = q.foot[1 - i];
           expect(foot.sole.x + other.sole.x, closeTo(origin.dx * 2, 1e-5));

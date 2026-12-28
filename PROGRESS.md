@@ -98,8 +98,9 @@ Baseline observations
 - [x] Up-and-under solver and close-up renders. Two passes at four angles. Fixed feet framing, defender stance and wrist recovery. Mirrored contact, reach and timing tests pass.
 - [x] Isolated move storage, JSON and pivot hint. Four tests. Inspected numbered overlays on wood from four cameras.
 - [x] Library, placement pad, precise values, notes, orbit, mirror and repeat. Recreated all nine moments via editor widgets and compared saved values. Simulated mouse and touch made three moves each. Fixed vertical shoe dragging and Russian phone overflow. 24 previous interface tests pass.
-- [ ] Lesson set, mirrored contact checks and frame reviews
-- [ ] Mouse and touch creation, file, MP4, regression tests and builds
 - [x] Six post lessons including the two reads off a Dream Shake. Rendered 32 frames per angle from four cameras per move. Corrected airborne weights and simultaneous foot numbering, added late contests and repeated the drop step and double fake. 12 editor and motion tests passed.
 - [x] Corrected the defender’s crossed arm targets, checked the additional rear view and added a reach and handedness test.
 - [x] Forward and reverse pivot, jab to shot and defensive drop. Five cameras × 32 frames per lesson. Retested the slide with lower steps and more active hands. 14 motion and file tests.
+- [x] Stride stop, jump stop on step two, layup and Euro step. Two sets of 640 frames. Lengthened toe support and kept the driving knee up through release. All 14 lessons checked for timing, reach, mirrored ball and foot positions, and file round trip.
+- [x] Resumed after interruption. Linux app launched and 135 tests passed including 113 existing tests.
+- [ ] Verify copies, shared files and awkward placements. Finish movies, packages and device checks.
