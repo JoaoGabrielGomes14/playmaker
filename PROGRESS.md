@@ -79,7 +79,7 @@ Baseline observations
 - Idle players hang their arms straight down after passes. Defenders stare through cutters. The screen arrives late and releases abruptly. Hands bunch during close exchanges, dribbles stay on the right, and follow-through snaps back down.
 - Shoulders and thighs look like separate tubes. Mitten hands, blank shoes, flat shorts and neck holes stand out. The pale player disappears into the wall.
 - Bright void around a flat slab, solid cutout shadows, loud rings, thin flickering court lines. Ball seams read as a grid. Spindly support, faint rigid net, no sense of impact or spectators.
-- [ ] Gaits, stops, turns and off-ball reactions
+- [x] Gaits, stops, turns and off-ball reactions. Two views of walk, sprint, cut, jump and stride stops, retreat, screen and slide. Shortened the last stride and lowered heel recovery after review. 20 motion tests.
 - [ ] Ball handling and transitions
 - [ ] Both models, lighting, floor, hoop and net
 - [ ] Optional stands, fans, settings, files, legacy and sharing

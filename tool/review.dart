@@ -82,6 +82,38 @@ Play drill(String name) {
       s.owner = 'p0';
       line('Move', 1, 7.98, 5);
       line('Handoff', 0, 7.98, 9, to: 1);
+    case 'paces':
+      play.full = true;
+      for (final (i, d) in [2.4, 5.5, 10.5, 16.0].indexed) {
+        add(3.0 + 3 * i, 21);
+        line('Move', i, 3.0 + 3 * i, 21 - d);
+      }
+      s.owner = 'p3';
+      play.slides.add(
+        TransitionPlan(s).advance()
+          ..lines.add(
+            Line(
+              'Pass',
+              [const Offset(12, 5), const Offset(9, 10.5)],
+              from: 'p3',
+              to: 'p2',
+            ),
+          ),
+      );
+    case 'walk':
+    case 'sprint':
+    case 'brake':
+    case 'jumpstop':
+      play.full = true;
+      add(6, 23);
+      if (name == 'jumpstop') s.owner = 'p0';
+      line('Move', 0, 6, name == 'walk' ? 20.4 : 6);
+      play.slides.add(
+        TransitionPlan(s).advance()
+          ..lines.add(
+            Line('Move', [const Offset(6, 6), const Offset(6, 6)], from: 'p0'),
+          ),
+      );
     case 'run':
       add(6, 12);
       s.lines.add(
@@ -92,6 +124,13 @@ Play drill(String name) {
           const Offset(11, 5),
         ], from: 'p0'),
       );
+    case 'guard':
+      add(7, 5, true);
+      add(8, 7);
+      s.owner = 'p1';
+      s.items.first.activeArms = true;
+      line('Move', 0, 7, 2);
+      line('Dribble', 1, 6.6, 3);
     case 'defense':
       add(10, 6, true);
       s.items.first.activeArms = true;
@@ -126,7 +165,8 @@ Future<void> main(List<String> args) async {
             : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
-      'run' => .79,
+      'jumpstop' || 'brake' => 2.03,
+      'walk' || 'sprint' || 'run' => .79,
       'defense' => .32,
       'handoff' => .8,
       'bounce' => .864,
@@ -138,7 +178,7 @@ Future<void> main(List<String> args) async {
       _ => .0,
     };
     for (final (j, turn)
-        in (name == 'defense'
+        in (name == 'defense' || name == 'guard'
                 ? [3.13, 1.98]
                 : name == 'handoff'
                 ? [.18, 2.85]

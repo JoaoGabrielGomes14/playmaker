@@ -441,6 +441,7 @@ typedef ExchangePose = ({
 
 class TransitionPlan {
   final Stage stage;
+  final retreats = <String>{};
   final slidesLaterally = <String>{};
   final tracks = <String, Track>{};
   final inside = <Line>{};
@@ -454,7 +455,11 @@ class TransitionPlan {
   final double elapsed;
   double armWave(String id, double u, double side) {
     final t = (elapsed + duration * u) / 1000;
-    final phase = t * 4.8 + (id.isEmpty ? 0 : id.codeUnitAt(0) % 7);
+    final phase =
+        t * 4.8 +
+        (id.isEmpty
+            ? 0
+            : id.codeUnits.fold<int>(0, (n, c) => (n * 31 + c) & 255) * .31);
     return .65 * sin(phase) * side + .35 * sin(t * 7.3 + side);
   }
 
@@ -582,7 +587,14 @@ class TransitionPlan {
         final delta = r.at((k + 1) / 12) - r.at(k / 12);
         lateral += (delta.dx * axis.dx + delta.dy * axis.dy).abs();
       }
-      if (lateral > r.length * .72) slidesLaterally.add(p.id);
+      if (lateral > r.length * .72) {
+        slidesLaterally.add(p.id);
+      } else {
+        final d = r.samples.last - r.samples.first, f = ahead(p.bearing);
+        if (d.dx * f.dx + d.dy * f.dy < -.68 * r.length &&
+            r.length < duration * .00265)
+          retreats.add(p.id);
+      }
     }
     // Who holds the ball at the end, and who should hold it on the next slide.
     final last = sends.lastOrNull, taker = next?.find(next!.owner);
@@ -883,7 +895,10 @@ class TransitionPlan {
     final track = tracks[id]!;
     var rest = stage.find(id)?.bearing ?? 0;
     final looks = _looks[id] ?? const [];
-    final goes = track.length > .05 && !slidesLaterally.contains(id);
+    final goes =
+        track.length > .05 &&
+        !slidesLaterally.contains(id) &&
+        !retreats.contains(id);
     // About a tenth of a second to turn most of the way.
     final ease = 1 - exp(-duration / _steps / 95);
     var now = facing[id] ?? rest;
