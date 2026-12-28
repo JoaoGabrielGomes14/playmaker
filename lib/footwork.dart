@@ -438,7 +438,7 @@ class Study {
 
   // Interpolate a free step around the supporting toe. A planted foot
   // never follows the hips. A pivot rotates about its ground contact.
-  Foot foot(int side, Moment a, Moment b, double u) {
+  Foot foot(int side, Moment a, Moment b, double u, {Moment? previous}) {
     final f = a.feet[side], g = b.feet[side], other = 1 - side;
     final step = (f.toe - g.toe).distance > .002;
     final pivot = turnsOnToe(f, g);
@@ -451,8 +451,17 @@ class Study {
         : departing
         ? .16
         : 0.0;
-    final phase = smooth((u - push) / (1 - push));
-    final travel = departing || f.lifted ? phase : smooth((u - .09) / .82);
+    final air = ((u - push) / (1 - push)).clamp(0.0, 1.0);
+    final landing = f.lifted && !g.lifted;
+    // The leg swings through quickly, then brakes before accepting load.
+    final phase = landing
+        ? air * air
+        : departing
+        ? air * (2 - air)
+        : smooth(air);
+    final travel = departing || f.lifted
+        ? smooth(air)
+        : smooth((u - (pivot ? .06 : .105)) / (pivot ? .87 : .75));
     final yaw = turn(f.angle, g.angle, travel) * degree;
     var anchor = Offset.lerp(f.toe, g.toe, travel)!;
     final axis = a.feet[other].toe;
@@ -481,27 +490,37 @@ class Study {
         (step && !f.lifted && !g.lifted
             ? (a.hold == Hold.guard ? .046 : .105) * swing
             : 0);
+    // Land on the forefoot after a jump. The heel settles over the first
+    // 85 ms of the next slide, so scrubbing through contact stays continuous.
+    double impact(Moment? from, Moment to) {
+      if (from == null || !from.feet[side].lifted || to.feet[side].lifted)
+        return 0;
+      return from.feet.every((shoe) => shoe.lifted) ? .21 : .038;
+    }
+
+    double rest(Shoe x) => x.lifted
+        ? .34
+        : x.contact == Contact.pivot
+        ? .035
+        : 0;
+    final roll = departing
+        ? smooth(u / (push + .12))
+        : landing
+        ? smooth((u - .22) / .76)
+        : smooth(u);
     final pitch =
-        mix(
-          f.lifted
-              ? .39
-              : f.contact == Contact.pivot
-              ? .055
-              : 0,
-          g.lifted
-              ? .39
-              : g.contact == Contact.pivot
-              ? .055
-              : 0,
-          smooth(u),
-        ) +
+        mix(rest(f), rest(g), roll) +
+        impact(previous, a) *
+            (1 - smooth(u * a.seconds / min(.085, a.seconds))) +
+        impact(a, b) * smooth(u) +
+        (departing ? .16 * sin(pi * air) : 0) +
         (pivot
-                ? .16
-                : step
-                ? .32
+                ? .20
+                : step && !g.lifted && !f.lifted
+                ? .36
                 : 0) *
             swing *
-            (1 - travel);
+            (pivot ? 1 : 1 - travel);
     return Foot(_point(anchor - ahead(yaw) * .15, h), yaw, pitch, h < 1e-7);
   }
 
@@ -565,8 +584,8 @@ class Study {
     Hold.hip => Vector3(.22 * sign, -.29, .29),
     Hold.sweep => Vector3(-.25 * sign, -.3, .32),
     Hold.set => Vector3(-.12 * sign, .22, .31),
-    Hold.fake => Vector3(-.09 * sign, .14, .36),
-    Hold.hook => Vector3(-.23 * sign, .27, .34),
+    Hold.fake => Vector3(-.09 * sign, .235, .32),
+    Hold.hook => Vector3(-.31 * sign, .265, .235),
     Hold.layup => Vector3(-.26 * sign, .48, .38),
     Hold.release => Vector3(-.21 * sign, .54, .27),
     _ => Vector3(0, -.15, .36),
@@ -593,28 +612,85 @@ class Study {
         a = moment(i),
         b = moment(min(move.steps.length - 1, i + 1));
     final u = ((t - move.at(i)) / a.seconds).clamp(0.0, 1.0), v = smooth(u);
-    final feet = [for (int side = 0; side < 2; side++) foot(side, a, b, u)];
-    final yaw = turn(a.yaw, b.yaw, v) * degree;
+    final previous = i == 0 ? null : moment(i - 1);
+    final feet = [
+      for (int side = 0; side < 2; side++)
+        foot(side, a, b, u, previous: previous),
+    ];
+    final delta = rotation(a.yaw, b.yaw);
+    final arc = sin(pi * v);
+    // Lead with the eyes, drive the hips, let the shoulders catch up.
+    final hipTime = smooth(u + .08 * sin(pi * u));
+    final yaw = turn(a.yaw, b.yaw, hipTime) * degree;
+    final wind = delta.clamp(-1.25, 1.25) * arc;
+    final jump = a.feet.every((s) => s.lifted);
+    final launches = !jump && b.feet.every((s) => s.lifted);
+    final lands = jump && b.feet.every((s) => !s.lifted);
+    final landed =
+        previous != null &&
+        previous.feet.every((s) => s.lifted) &&
+        a.feet.every((s) => !s.lifted);
+    final settle = landed
+        ? 1 - smooth(u * a.seconds / min(.115, a.seconds))
+        : 0.0;
+    final weight = mix(a.weight, b.weight, v);
+    // During a pivot or a jab the support leg carries the hips through the swing.
+    double drive(int side) {
+      final f = a.feet[side], g = b.feet[side];
+      if (f.lifted || g.lifted) return 0;
+      return ((g.toe - f.toe).distance / .36).clamp(0.0, 1.0);
+    }
+
+    final load = (drive(0) - drive(1)) * arc;
+    final bend =
+        mix(
+          a.bend,
+          b.bend,
+          lands
+              ? u * u
+              : launches
+              ? smooth(u / .78)
+              : v,
+        ) -
+        .36 * (settle + (lands ? u * u : 0)) +
+        .08 * load.abs() +
+        (launches ? .08 * sin(2 * pi * v) : 0);
     final p = _lower(
       feet,
       yaw,
-      mix(a.weight, b.weight, v),
-      mix(a.bend, b.bend, v),
-      mix(a.twist, b.twist, v) * degree,
+      weight + .21 * load,
+      bend.clamp(0, 1),
+      mix(a.twist, b.twist, v) * degree - .16 * wind,
     );
+    p.headYaw += .46 * wind;
     final f = _forward(p.chestYaw),
         r = _right(p.chestYaw),
         up = Vector3(0, 1, 0);
     final follow = a.hold.released && b.hold == Hold.empty;
-    final armTime = follow ? smooth((u - .39) / .61) : v;
+    final armTime = follow
+        ? smooth((u - .55) / .45)
+        : b.hold == Hold.fake
+        ? smooth(u / .81)
+        : a.hold == Hold.fake
+        ? smooth((u - .17) / .83)
+        : b.hold.released
+        ? smooth((u - .12) / .88)
+        : v;
     final pocket = _lerp(_pocket(a.hold), _pocket(b.hold), armTime);
+    if (a.hold == Hold.hook && b.hold == Hold.release) {
+      pocket.x -= .055 * sign * arc;
+      pocket.z -= .085 * arc;
+    }
     final ball = p.neck + f * pocket.z + r * pocket.x + up * pocket.y;
     double influence(Hold h) =>
         mix(a.hold == h ? 1 : 0, b.hold == h ? 1 : 0, armTime);
     final lift =
         influence(Hold.hook) + influence(Hold.release) + influence(Hold.layup);
     final fake = influence(Hold.fake);
-    p.gaze += .26 * (fake + lift + influence(Hold.set));
+    final look = b.hold == Hold.fake || b.hold == Hold.set || b.hold.released;
+    p.gaze +=
+        .31 * (fake + lift + influence(Hold.set)) + (look ? .09 * arc : 0);
+    p.gaze += .19 * influence(Hold.empty);
     final guard = influence(Hold.guard);
     final free = influence(Hold.empty) + guard;
     for (int side = 0; side < 2; side++) {
