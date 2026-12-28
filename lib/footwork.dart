@@ -307,7 +307,9 @@ class Study {
     final swing = sin(pi * travel);
     final h =
         mix(f.lifted ? a.rise : 0, g.lifted ? b.rise : 0, smooth(u)) +
-        (step && !f.lifted && !g.lifted ? .105 * swing : 0);
+        (step && !f.lifted && !g.lifted
+            ? (a.hold == Hold.guard ? .046 : .105) * swing
+            : 0);
     final pitch =
         mix(
           f.lifted
@@ -450,11 +452,12 @@ class Study {
           : p.neck + r * (s * .23) + f * .32 - up * .08;
       final arm = _lerp(grip, seat, lift);
       final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
+      final shade = s * (mix(a.weight, b.weight, v) - .5);
       final ready =
           p.neck +
-          r * (s * (.39 + .30 * guard)) +
-          f * (.29 - .09 * guard) -
-          up * (.24 - .16 * guard);
+          r * (s * (.39 + (.177 + shade * .15) * guard)) +
+          f * (.29 + (.064 - shade * .22) * guard) -
+          up * (.24 + (.09 * s * sign + .36 * shade) * guard);
       // The guide hand peels away as the shooting hand extends.
       final target = _lerp(arm, ready, free);
       final socket = p.neck - p.spine * .065 + r * (s * .196);
@@ -474,7 +477,7 @@ class Study {
   }
 
   Pose _defender(double t) {
-    double jump = 0, lean = 0;
+    double jump = 0, lean = 0, retreat = 0;
     double elapsed = 0;
     for (final m in move.steps) {
       final dt = t - elapsed - .19;
@@ -484,20 +487,36 @@ class Study {
         jump = max(jump, .73 * max(0, 1 - pow((dt + .09) / .23, 2).toDouble()));
       if (m.hold == Hold.fake)
         jump = max(jump, max(0, 1 - pow((dt - .18) / .27, 2).toDouble()));
+      // A low jab at the lead foot draws one short retreat step.
+      if (m.hold == Hold.sweep && m.bend >= .85 && m.feet.first.toe.dy < -.2) {
+        retreat = max(
+          retreat,
+          smooth((dt + .09) / .25) * (1 - smooth((dt - .58) / .24)),
+        );
+      }
       if (dt > 0 && dt < .8)
         lean += sin(dt * pi / .8) * sin((m.yaw + m.twist) * degree) * sign;
     }
     lean = lean.clamp(-1, 1);
     final yaw = pi + lean * .32;
-    final feet = [
-      for (final s in [-1, 1])
-        Foot(
-          _point(Offset(.43 * sign - s * .303, -1.25), jump * .24),
-          pi,
-          .14 * jump,
-          jump == 0,
+    Foot guardFoot(double side) {
+      final back = side == sign ? retreat : 0.0;
+      final h = jump * .24 + back * (1 - back) * .32;
+      return Foot(
+        _point(
+          Offset(
+            .43 * sign - side * .303 - sign * back * .14,
+            -1.25 - back * .30,
+          ),
+          h,
         ),
-    ];
+        pi,
+        .14 * jump,
+        h == 0,
+      );
+    }
+
+    final feet = [guardFoot(-1), guardFoot(1)];
     final p = _lower(feet, yaw, .5 - .23 * lean, .72 - .64 * jump, 0);
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? 1.0 : -1.0;

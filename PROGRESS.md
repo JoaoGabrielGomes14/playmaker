@@ -102,3 +102,4 @@ Baseline observations
 - [ ] Mouse and touch creation, file, MP4, regression tests and builds
 - [x] Six post lessons including the two reads off a Dream Shake. Rendered 32 frames per angle from four cameras per move. Corrected airborne weights and simultaneous foot numbering, added late contests and repeated the drop step and double fake. 12 editor and motion tests passed.
 - [x] Corrected the defender’s crossed arm targets, checked the additional rear view and added a reach and handedness test.
+- [x] Forward and reverse pivot, jab to shot and defensive drop. Five cameras × 32 frames per lesson. Retested the slide with lower steps and more active hands. 14 motion and file tests.

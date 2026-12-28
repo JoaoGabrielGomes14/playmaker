@@ -9,6 +9,10 @@ List<Exercise> curriculum() => [
   _post(_Read.turn),
   _post(_Read.shake),
   _post(_Read.counter),
+  _pivot(false),
+  _pivot(true),
+  _jab(),
+  _guard(),
 ];
 
 enum _Read { drop, hook, turn, shake, counter }
@@ -338,4 +342,282 @@ Exercise _post(_Read read) {
         mistake: 'Waiting for a second contest when the gap is already open.',
       );
   }
+}
+
+Exercise _pivot(bool reverse) {
+  final sign = reverse ? -1.0 : 1.0;
+  Moment base(
+    String name,
+    String note,
+    double weight,
+    double bend,
+    double seconds,
+  ) => Moment(
+    name,
+    Shoe(-.27, 0, -8),
+    Shoe(.23, 0, 9, Contact.pivot),
+    note: note,
+    bend: bend,
+    weight: weight,
+    seconds: seconds,
+  );
+  Moment open(
+    String name,
+    String note,
+    double weight,
+    double bend,
+    double seconds,
+  ) => Moment(
+    name,
+    Shoe(.19, -.52 * sign, sign * 85 - 7),
+    Shoe(.23, 0, sign * 82 + 6, Contact.pivot),
+    note: note,
+    weight: weight,
+    bend: bend,
+    seconds: seconds,
+    yaw: sign * 85,
+    twist: -sign * 18,
+    hold: reverse ? Hold.sweep : Hold.hip,
+  );
+  return Exercise(
+    reverse ? 'Reverse pivot' : 'Forward pivot',
+    [
+      base('Set', 'Catch on two and look over the shoulder.', .50, .52, .33)
+        ..twist = sign * 20,
+      base(
+        'Load',
+        'Bring the hip over the pivot toe. Unweight the free foot.',
+        .82,
+        .74,
+        .54,
+      )..twist = sign * 29,
+      open(
+        'Open',
+        reverse
+            ? 'Sweep the free foot back. Put your back between the ball and pressure.'
+            : 'Step forward around the planted toe. Bring the chest through.',
+        .57,
+        .71,
+        .34,
+      ),
+      open(
+        'Read',
+        'Let the heel settle. Find the passing lane.',
+        .48,
+        .46,
+        .39,
+      ),
+      open('Reload', 'Bend before turning back.', .79, .72, .54),
+      base(
+        'Return',
+        'Square on the original mark. Keep both knees soft.',
+        .52,
+        .55,
+        .72,
+      ),
+    ],
+    category: 'Face up',
+    description: reverse
+        ? 'Escape a tight closeout and protect the ball.'
+        : 'Face the next pass when the lane ahead is open.',
+    keyPoint: 'Take pressure off the heel and turn around the forefoot.',
+    mistake: 'Picking up the pivot or twisting its knee over a flat shoe.',
+  );
+}
+
+Exercise _jab() {
+  Moment base(
+    String name,
+    String note,
+    double bend,
+    double weight,
+    double seconds,
+    Hold hold,
+  ) => Moment(
+    name,
+    Shoe(-.22, 0, -9),
+    Shoe(.21, .02, 6, Contact.pivot),
+    note: note,
+    bend: bend,
+    weight: weight,
+    seconds: seconds,
+    hold: hold,
+  );
+  return Exercise(
+    'Jab and rise',
+    [
+      base(
+        'Triple threat',
+        'Check the defender’s lead foot.',
+        .57,
+        .54,
+        .28,
+        Hold.chest,
+      ),
+      base(
+        'Load',
+        'Sit on the inside edge of the pivot.',
+        .75,
+        .71,
+        .23,
+        Hold.chest,
+      ),
+      Moment(
+        'Jab',
+        Shoe(-.43, -.33, -22),
+        Shoe(.21, .02, 6, Contact.pivot),
+        yaw: -15,
+        twist: -19,
+        hold: Hold.sweep,
+        bend: .9,
+        weight: .56,
+        seconds: .19,
+        note:
+            'Show the drive with the ball and shoulder. Keep enough weight back to recover.',
+      ),
+      base(
+        'Withdraw',
+        'Read the retreat and bring the foot back under the hip.',
+        .78,
+        .59,
+        .22,
+        Hold.chest,
+      ),
+      ..._jump(
+        base(
+          'Set',
+          'Stay on balance. Bring the ball to the shooting pocket.',
+          .55,
+          .50,
+          .23,
+          Hold.set,
+        ),
+      ),
+    ],
+    category: 'Face up',
+    description:
+        'Create shooting space against a defender who backs off the drive.',
+    keyPoint: 'Short step, sharp shoulder dip, then a straight rise.',
+    mistake: 'Reaching too far and needing to move the pivot to recover.',
+  );
+}
+
+Exercise _guard() {
+  Moment defend(
+    String name,
+    String note,
+    double lx,
+    double lz,
+    double rx,
+    double rz,
+    double yaw,
+    double weight,
+    double bend,
+    double seconds,
+  ) => Moment(
+    name,
+    Shoe(lx, lz, yaw - 10),
+    Shoe(rx, rz, yaw + 9),
+    yaw: yaw,
+    twist: -yaw * .72,
+    note: note,
+    weight: weight,
+    bend: bend,
+    seconds: seconds,
+    hold: Hold.guard,
+  );
+  return Exercise(
+    'Slide and drop',
+    [
+      defend(
+        'Contain',
+        'Stay low with the chest up. Watch the belt line.',
+        -.25,
+        0,
+        .25,
+        0,
+        0,
+        .5,
+        .75,
+        .32,
+      ),
+      defend(
+        'Push',
+        'Load the leg opposite the drive.',
+        -.25,
+        0,
+        .25,
+        0,
+        0,
+        .7,
+        .88,
+        .24,
+      ),
+      defend(
+        'Lead',
+        'Open the lead foot first. Keep both hands wide.',
+        -.62,
+        0,
+        .25,
+        0,
+        0,
+        .33,
+        .79,
+        .24,
+      ),
+      defend(
+        'Trail',
+        'Recover the trailing foot without clicking heels.',
+        -.62,
+        0,
+        -.08,
+        0,
+        0,
+        .56,
+        .78,
+        .28,
+      ),
+      Moment(
+        'Drop',
+        Shoe(-.81, .49, -57),
+        Shoe(-.08, 0, 0, Contact.pivot),
+        hold: Hold.guard,
+        yaw: -38,
+        twist: 17,
+        weight: .42,
+        bend: .84,
+        seconds: .29,
+        note: 'When beaten, open the near hip and step back on a diagonal.',
+      ),
+      Moment(
+        'Recover',
+        Shoe(-.81, .49, -57, Contact.pivot),
+        Shoe(-.28, .26, -14),
+        hold: Hold.guard,
+        yaw: -26,
+        twist: 15,
+        weight: .48,
+        bend: .78,
+        seconds: .32,
+        note: 'Cut off the line. Bring the far foot back under the shoulder.',
+      ),
+      defend(
+        'Square',
+        'Rebuild a wide stance in front of the ball.',
+        -.81,
+        .49,
+        -.25,
+        .48,
+        0,
+        .5,
+        .68,
+        .66,
+      ),
+    ],
+    category: 'Defense',
+    description:
+        'Stay in front of a drive, then regain the angle when the attacker turns the corner.',
+    keyPoint: 'Push the floor away. Keep space between the shoes throughout.',
+    mistake: 'Crossing feet or standing up between slides.',
+  );
 }
