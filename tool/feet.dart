@@ -31,6 +31,11 @@ Future<void> main(List<String> args) async {
       } else {
         await studio.prepare();
         final detail = args.contains('detail');
+        // Single moments as @12 @20, out of 32.
+        final only = [
+          for (final a in args)
+            if (a.startsWith('@')) int.parse(a.substring(1)),
+        ];
         for (final view
             in detail
                 ? ['Front', 'Side', 'Behind']
@@ -39,6 +44,7 @@ Future<void> main(List<String> args) async {
           if (args.contains('wide')) studio.orbit.zoom = .65;
           studio.orbit.defender = view == 'Side' || view == 'Behind';
           for (int i = 0; i < 32; i++) {
+            if (only.isNotEmpty && !only.contains(i)) continue;
             final im = await studio.draw(
               i / 32,
               detail ? 1440 : 480,

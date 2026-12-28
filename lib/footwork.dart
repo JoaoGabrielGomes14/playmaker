@@ -436,6 +436,15 @@ class Study {
       (f.toe - g.toe).distance <= .002 &&
       rotation(f.angle, g.angle).abs() > .01;
 
+  /// How far slide [i] has come. A shot fake is held for a beat, so that the
+  /// defender has something to bite on before the counter.
+  double progress(int i, double t) {
+    final u = ((t - move.at(i)) / move.steps[i].seconds).clamp(0.0, 1.0);
+    return move.steps[i].hold == Hold.fake
+        ? ((u - .26) / .74).clamp(0.0, 1.0)
+        : u;
+  }
+
   // Interpolate a free step around the supporting toe. A planted foot
   // never follows the hips. A pivot rotates about its ground contact.
   Foot foot(int side, Moment a, Moment b, double u, {Moment? previous}) {
@@ -611,7 +620,7 @@ class Study {
     final i = move.index(t),
         a = moment(i),
         b = moment(min(move.steps.length - 1, i + 1));
-    final u = ((t - move.at(i)) / a.seconds).clamp(0.0, 1.0), v = smooth(u);
+    final u = progress(i, t), v = smooth(u);
     final previous = i == 0 ? null : moment(i - 1);
     final feet = [
       for (int side = 0; side < 2; side++)
@@ -730,62 +739,166 @@ class Study {
     return (p, free == 1 ? null : ball);
   }
 
-  Pose _defender(double t) {
-    double jump = 0, lean = 0, retreat = 0;
-    double elapsed = 0;
-    for (final m in move.steps) {
-      final dt = t - elapsed - .19;
-      if (dt < -.32) break;
-      elapsed += m.seconds;
-      if (m.hold.released)
-        jump = max(jump, .73 * max(0, 1 - pow((dt + .09) / .23, 2).toDouble()));
-      if (m.hold == Hold.fake)
-        jump = max(jump, max(0, 1 - pow((dt - .18) / .27, 2).toDouble()));
-      // A low jab at the lead foot draws one short retreat step.
-      if (m.hold == Hold.sweep &&
-          m.bend >= .85 &&
-          m.feet[move.rightHanded ? 1 : 0].toe.dy < -.2) {
-        retreat = max(
-          retreat,
-          smooth((dt + .09) / .25) * (1 - smooth((dt - .58) / .24)),
-        );
-      }
-      if (dt > 0 && dt < .8)
-        lean +=
-            sin(dt * pi / .8) *
-            sin((m.yaw + m.twist) * degree) *
-            (mirrored ? -1 : 1);
+  // Where the defender stands as each slide begins. They keep an arm's
+  // length, give ground to a jab or a drive, and close out a retreat.
+  late final _spots = () {
+    var spot = Offset(.43 * sign, -1.25), close = false;
+    Offset target(int i) {
+      final m = moment(i);
+      return Offset.lerp(m.feet[0].toe, m.feet[1].toe, m.weight)!;
     }
-    lean = lean.clamp(-1, 1);
-    final yaw = pi + lean * .32;
-    Foot guardFoot(double side) {
-      final back = side == sign ? retreat : 0.0;
-      final h = jump * .24 + back * (1 - back) * .32;
+
+    return [
+      for (int i = 0; i < move.steps.length; i++)
+        () {
+          final m = moment(i), man = target(i);
+          var away = spot - man;
+          if (away.distance < .01) away = const Offset(0, -.01);
+          close = close || away.distance < 1.42;
+          var gap = away.distance;
+          if (close) gap = gap.clamp(1.04, 1.42);
+          final jab =
+              m.hold == Hold.sweep &&
+              m.bend >= .85 &&
+              m.feet[sign < 0 ? 1 : 0].toe.dy < -.2;
+          spot = man + away / away.distance * (gap + (jab ? .28 : 0));
+          final face = man - spot;
+          return (
+            spot,
+            wrap(atan2(face.dx, -face.dy) - pi).clamp(-.5, .5).toDouble(),
+          );
+        }(),
+    ];
+  }();
+
+  // The last fake draws a jump and earlier ones a stretch. A defender who
+  // has only just landed cannot jump again, and contests with a hand.
+  late final _jumps = () {
+    final jumps = <({double at, double air})>[], reaches = <double>[];
+    final fakes = [
+      for (final (i, m) in move.steps.indexed)
+        if (m.hold == Hold.fake) i,
+    ];
+    void jump(double at, double height) {
+      if (jumps.isEmpty || at > jumps.last.at + jumps.last.air + .3) {
+        jumps.add((at: at, air: 2 * sqrt(2 * height / 9.81)));
+      } else {
+        reaches.add(at);
+      }
+    }
+
+    for (final (i, m) in move.steps.indexed) {
+      if (m.hold == Hold.fake) {
+        i == fakes.last ? jump(move.at(i) + .14, .2) : reaches.add(move.at(i));
+      } else if (m.hold.released &&
+          (i == 0 || !move.steps[i - 1].hold.released)) {
+        jump(move.at(i) - .06, .15);
+      }
+    }
+    return (jumps, reaches);
+  }();
+
+  static double _along(double t, List<(double, double)> keys) {
+    if (t <= keys.first.$1) return keys.first.$2;
+    for (int i = 1; i < keys.length; i++) {
+      final (from, low) = keys[i - 1];
+      final (to, high) = keys[i];
+      if (t < to) return mix(low, high, smooth((t - from) / (to - from)));
+    }
+    return keys.last.$2;
+  }
+
+  Pose _defender(double t) {
+    // Dip, extend, fly, then give at the knees on landing.
+    double bend = .72 + .02 * sin(t * 5), height = 0, pitch = 0, reach = 0;
+    for (final (at: from, :air) in _jumps.$1) {
+      final d = t - from;
+      if (d > 0 && d < air) height = 4.905 * d * (air - d);
+      bend += _along(d, [
+        (-.26, 0),
+        (-.11, .19),
+        (0, -.54),
+        (air * .6, -.48),
+        (air, -.34),
+        (air + .12, .19),
+        (air + .46, 0),
+      ]);
+      pitch += _along(d, [
+        (-.1, 0),
+        (0, .42),
+        (air * .5, .52),
+        (air, .24),
+        (air + .1, 0),
+      ]);
+      reach = max(
+        reach,
+        _along(d, [
+          (-.2, 0),
+          (.03, .8),
+          (air * .5, 1),
+          (air, .8),
+          (air + .4, 0),
+        ]),
+      );
+    }
+    for (final from in _jumps.$2) {
+      final up = _along(t - from, [(-.02, 0), (.17, 1), (.28, 1), (.6, 0)]);
+      bend -= .4 * up;
+      pitch = max(pitch, .16 * up);
+      reach = max(reach, .8 * up);
+    }
+
+    // React a moment late and shuffle, one shoe after the other.
+    final late = max(0.0, t - .1), i = move.index(late);
+    final next = min(i + 1, move.steps.length - 1);
+    final u = ((late - move.at(i)) / move.steps[i].seconds).clamp(0.0, 1.0);
+    final (from, oldTurn) = _spots[i];
+    final (to, newTurn) = _spots[next];
+    final travel = to - from;
+    final yaw = pi + mix(oldTurn, newTurn, smooth(u));
+    final lead = travel.dx < 0 || travel.dx == 0 && sign > 0 ? 1 : 0;
+    Foot step(int side) {
+      final v = smooth(height > 0 ? u : (u - (side == lead ? 0 : .42)) / .58);
+      final turn = pi + mix(oldTurn, newTurn, v);
+      final across = side == 0 ? -.303 : .303;
+      final lift = min(1.0, travel.distance / .3) * .05 * sin(pi * v);
+      final h = height + (height > 0 ? 0 : lift);
       return Foot(
-        _point(
-          Offset(
-            .43 * sign - side * .303 - sign * back * .14,
-            -1.25 - back * .30,
-          ),
-          h,
-        ),
-        pi,
-        .14 * jump,
-        h == 0,
+        _point(from + travel * v + Offset(cos(turn), sin(turn)) * across, h),
+        turn,
+        pitch + lift * 3,
+        h < 1e-7,
       );
     }
 
-    final feet = [guardFoot(-1), guardFoot(1)];
-    final p = _lower(feet, yaw, .5 - .23 * lean, .72 - .64 * jump, 0);
+    final man = moment(i), then = moment(next);
+    final sway = mix(
+      sin((man.yaw + man.twist) * degree),
+      sin((then.yaw + then.twist) * degree),
+      smooth(u),
+    );
+    final p = _lower(
+      [step(0), step(1)],
+      yaw,
+      .5 + .2 * sway * (1 - reach),
+      bend.clamp(0, 1),
+      0,
+    );
+    final front = _forward(yaw), across = _right(yaw), up = Vector3(0, 1, 0);
     for (int i = 0; i < 2; i++) {
-      final s = i == 0 ? 1.0 : -1.0;
+      final s = i == 0 ? -1.0 : 1.0;
+      // Contest with the hand nearest the ball and keep the other one wide.
+      final raise = reach * (s == sign ? 1 : .42);
       _arm(
         p,
         i,
-        p.neck + Vector3(s * (.55 - .28 * jump), -.14 + .59 * jump, .29),
-        Vector3(s, -1, -.28),
-        Vector3(s * .23, .56 + jump, .48),
-        Vector3(0, .1, 1),
+        p.neck +
+            across * (s * (.53 - .28 * raise)) +
+            up * (-.16 + .66 * raise) +
+            front * (.29 + .03 * sin(t * 4 + i * 2)),
+        across * s - up - front * .28,
+        across * (s * .23) + up * (.56 + raise) + front * .48,
+        front + up * .1,
       );
     }
     return p;

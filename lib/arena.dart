@@ -634,13 +634,39 @@ class Arena {
     });
     _hand = palm(1);
     _otherHand = palm(-1);
-    _thigh = part((s) => s.bone(.29, .08, .063));
+    // In close views both bones end in the same ball, so the knee has no ridge.
+    List<(double, double, double, double)> joint(double y, int way) => [
+      for (int i = 0; i <= 8; i++)
+        (
+          y + way * .065 * math.cos(math.pi / 16 * i),
+          math.max(.001, .065 * math.sin(math.pi / 16 * i)),
+          math.max(.001, .065 * math.sin(math.pi / 16 * i)),
+          0,
+        ),
+    ];
+    _thigh = part(
+      (s) => _study
+          ? s.rings([
+              (.08, .001, .001, 0),
+              (.06, .053, .053, 0),
+              (0, .082, .084, 0),
+              (-.08, .079, .084, -.003),
+              (-.16, .073, .078, -.004),
+              (-.22, .067, .071, -.002),
+              ...joint(-.29, -1).reversed,
+            ], sides: 28)
+          : s.bone(.29, .08, .063),
+    );
     _shin = part(
-      (s) => s.rings(const [
-        (.062, .001, .001, 0),
-        (.05, .042, .044, 0),
-        (.028, .057, .058, 0),
-        (.0, .064, .066, 0),
+      (s) => s.rings([
+        if (_study)
+          ...joint(0, 1)
+        else ...const [
+          (.062, .001, .001, 0),
+          (.05, .042, .044, 0),
+          (.028, .057, .058, 0),
+          (.0, .064, .066, 0),
+        ],
         (-.055, .061, .063, 0),
         (-.105, .062, .07, .007),
         (-.153, .063, .071, .011),
@@ -651,7 +677,7 @@ class Arena {
         (-.448, .04, .042, 0),
         (-.478, .027, .027, 0),
         (-.487, .001, .001, 0),
-      ], sides: 22),
+      ], sides: _study ? 28 : 22),
     );
     _sock = part(
       (s) => s.rings(
@@ -730,23 +756,10 @@ class Arena {
             s.tube(_V(0, .0018, z), _V(side * .039, .0018, z + .013), .0017);
           }
         }
-        for (final sign in [-1, 1]) {
-          s.tube(
-            _V(sign * .047, .045, .089),
-            _V(sign * .038, .106, .064),
-            .006,
-          );
-          s.tube(
-            _V(sign * .038, .106, .064),
-            _V(sign * .039, .093, .017),
-            .006,
-          );
-        }
-        s.rings(const [
-          (.125, .043, .046, .054),
-          (.114, .049, .051, .054),
-          (.103, .047, .052, .054),
-        ], sides: 28);
+        // A padded collar hides where the sock enters the shoe.
+        final from = s.points.length;
+        s.torus(.045, .0095, sides: 28);
+        s._move(from, _V(0, .108, .052));
       }
       if (_uniform) {
         for (int i = 0; i < 4; i++) {

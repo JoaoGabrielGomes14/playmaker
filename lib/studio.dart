@@ -67,7 +67,7 @@ class Studio extends Scenes {
   }) {
     final orbit = preview ?? this.orbit;
     final study = Study(move, mirrored: orbit.mirrored);
-    final frame = study.sample(t, defender: orbit.defender);
+    var frame = study.sample(t, defender: orbit.defender);
     final footFocus = ((orbit.zoom - 1.25) / 1.4).clamp(0.0, 1.0);
     final yaw = orbit.angle, tilt = orbit.tilt;
     final feet = frame.players.first.foot;
@@ -101,6 +101,13 @@ class Studio extends Scenes {
         target +
         Vector3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt)) *
             distance;
+    // Seen from the hoop, a made shot would drop right in front of the lens.
+    if ((frame.hit, frame.ball) case (
+      final hit?,
+      final ball?,
+    ) when t >= hit.time && (ball - eye).length < 3.2) {
+      frame = (players: frame.players, ball: null, spin: 0, hit: frame.hit);
+    }
     final lens = PerspectiveCamera(
       position: eye,
       target: target,
@@ -159,7 +166,7 @@ void drawSteps(
   final move = study.move, index = move.index(t);
   final current = study.moment(index),
       next = study.moment(min(index + 1, move.steps.length - 1));
-  final u = ((t - move.at(index)) / current.seconds).clamp(0.0, 1.0);
+  final u = study.progress(index, t);
   final feet = [for (int i = 0; i < 2; i++) study.foot(i, current, next, u)];
   final weight = !feet[0].planted
       ? 1.0
@@ -318,10 +325,18 @@ void drawSteps(
         );
       }
     }
+    var goals = false;
     if (landing) {
       final goal = project(b.toe - ahead(b.angle * degree) * .15);
       c.drawLine(dot, goal, pen..color = color.withValues(alpha: .68));
-      if (!foot.planted || u < .09) badge(goal, '$tag ${order + 1}', color);
+      if (!foot.planted || u < .09) {
+        badge(
+          project(b.toe + Offset(.23 * (i == 0 ? -1 : 1), -.13)),
+          '$tag ${order + 1}',
+          color,
+        );
+        goals = true;
+      }
     }
     c.drawCircle(
       dot,
@@ -341,6 +356,7 @@ void drawSteps(
     final caption = foot.planted
         ? '${number == 0 && current.hold != Hold.gather ? "" : "$number "}${pivot ? "Pivot " : ""}$tag$arrow'
         : '$tag ↑';
-    badge(label, caption, color);
+    // A lifted shoe is already named where it will land.
+    if (foot.planted || !goals) badge(label, caption, color);
   }
 }
