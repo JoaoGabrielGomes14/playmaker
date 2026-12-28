@@ -70,3 +70,17 @@ Known limits: no collision solver, so crowded players and screens can overlap. A
 - [ ] Native speakers should review coaching terms. Error messages stay in English
 
 Next: the user runs Build-Windows.cmd on a Windows PC, then fix what it finds and test video and 3D there. Try the APK on the Redmi, above all crowded plays, video and speed.
+
+# Animation and graphics review (ChatGPT-animations)
+- [x] Linux launch, 110 tests, six examples and three drills at eight seats, two-angle technique sequences before changes.
+
+Baseline observations
+- Fast heels tuck tightly under the seat, slow runners still pump bent arms. Feet narrow in cuts and the torso stays high into stops. Shuffles chatter. Little difference between starting, chasing and settling.
+- Idle players hang their arms straight down after passes. Defenders stare through cutters. The screen arrives late and releases abruptly. Hands bunch during close exchanges, dribbles stay on the right, and follow-through snaps back down.
+- Shoulders and thighs look like separate tubes. Mitten hands, blank shoes, flat shorts and neck holes stand out. The pale player disappears into the wall.
+- Bright void around a flat slab, solid cutout shadows, loud rings, thin flickering court lines. Ball seams read as a grid. Spindly support, faint rigid net, no sense of impact or spectators.
+- [ ] Gaits, stops, turns and off-ball reactions
+- [ ] Ball handling and transitions
+- [ ] Both models, lighting, floor, hoop and net
+- [ ] Optional stands, fans, settings, files, legacy and sharing
+- [ ] Camera matrix, video, performance, builds and final review

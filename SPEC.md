@@ -303,3 +303,75 @@ Add a Language page in settings. Support European Portuguese, standard Mandarin 
 
 DRAWING ORDER
 The order in which actions are drawn is the order in which they happen. A pass drawn first leaves from where the passer stood, and later lines never reshape it. The passer waits about half a second after the pass, so that it does not look rushed, then starts moving, normally while the ball is still in the air, and still arrives with everyone else. A movement drawn before the pass still comes first. No extra option.
+
+3D ANIMATIONS AND GRAPHICS (takes precedence)
+
+Make Playmaker's 3D animations and graphics dramatically better. Playmaker is a native Flutter basketball play-designer app for coaches. The 3D view already works and I like its direction. Now I want it to look beautiful: fluid, believable and full of detail, with considerably better graphics.
+
+BRANCH RULES (VERY IMPORTANT)
+- Work only on the existing branch called ChatGPT-animations. Confirm you are on it before changing anything and before every commit.
+- Never change, merge into, rebase, reset, delete or push to any other branch. Never force push. You may push only this branch.
+- Do not merge at the end and do not open a pull request. Claude leads this project and will review the branch and decide what is merged.
+- Do not change project files outside this repository.
+- If .git is read-only, ask for my approval. Do not create a separate history.
+
+START
+Read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md. Run the app and its tests. Watch many different plays in 3D from every camera angle, and write an honest list in PROGRESS.md of everything that looks stiff, repetitive, wrong or cheap. Add the requirements below to SPEC.md, then work through both lists.
+
+1. MOVEMENT THAT ADAPTS TO THE SITUATION
+Players should move differently depending on what is happening, instead of repeating the same animation. Study real basketball movement and find as many of these situations as you can. For example:
+- Speed: walking, jogging, running and sprinting have different strides, body lean, arm swing and foot contact, and blend smoothly as the speed changes.
+- Stopping: it depends on the speed and what comes next, such as a gentle slowdown, a hard stop, a jump stop or a two-step stop, with bent knees and shifting weight.
+- Starting and turning: pushing off, leaning into curves, planting a foot on sharp cuts, pivoting, and moving sideways or backwards when it makes sense.
+- With the ball: dribbling changes with speed and direction, using the sensible hand.
+- Before and after actions: moving into a shot, catching on the run, rolling after a screen, recovering after a pass, landing after a jump.
+- Without an action: natural waiting, breathing, shifting weight, and watching the ball or the opponent.
+- Defenders react to the player and ball near them through their stance, feet and body direction.
+- Players of the same type should not all move in perfect unison.
+
+These are examples, not the full list. Find the situations I have not mentioned and build them too.
+
+2. CHARACTERS
+- Improve the current mannequins, and keep them as the default.
+- Add an option for more human-looking characters: natural body shapes, proper hands and feet, a jersey, shorts and shoes. They must still have no face and no skin color. Their bodies use the same grey as now, and team colors and numbers go on the clothing.
+- Both types use the same movements and must look equally polished.
+- Models need clean topology, good proportions, smooth surfaces and joints that bend without collapsing, stretching or crossing through each other.
+
+3. GRAPHICS
+Considerably improve lighting, shadows, materials, the court surface, the ball, hoop and net, edge smoothness and depth. The net should react when a shot goes in. It should feel like one beautiful, consistent style, and the play must always stay easy to read.
+
+4. STANDS AND FANS
+- In each play's settings, add an option to show an arena stand with animated, cheering fans in the background. It is off by default.
+- Build the stands with clean topology and correct structure: realistic rows, steps, seats, proportions and distance from the court.
+- Fans are simple, faceless characters in the same style. They sit, stand, clap, wave and cheer at different times, and react to important moments such as a made shot. They must not look copied and synchronized.
+- They must never block the camera or distract from the play.
+
+5. BE CREATIVE
+Think about what I and a basketball coach would love but have not said, and add it when it makes the 3D animations more beautiful, natural or useful. Finish and polish everything you add. Prefer a few excellent details over many average ones. List your additions in DECISIONS.md.
+
+WHAT MUST NOT CHANGE
+- The coach's play is the truth. Never change positions, paths, actions or their order to make an animation look better.
+- Everyone moving between two slides still arrives together, and court positions still match between 2D and 3D. The existing rule for passing and then moving in the same slide must keep working.
+- Use the shared timing logic. Do not create a second version.
+- It must work for any play, with any number of players, not only the examples.
+- New settings are saved and shared with the play and appear in exported 3D MP4 files. Older plays must still open.
+- The app stays native and offline. Any model or texture you did not create must be free to redistribute, with its source and license recorded in DECISIONS.md.
+
+PERFORMANCE
+Playback must stay smooth with 10 players on a mid-range Android phone, including with the fans on. Draw the crowd efficiently and automatically reduce background detail on slower devices before affecting the players. Measure performance and report real numbers.
+
+HOW TO WORK
+Think thoroughly and make no mistakes. Work on one thing at a time: study references, build it, watch it, improve it, update PROGRESS.md and commit. The session could end at any moment, so never leave much work uncommitted. Only stop if you are truly blocked.
+
+Do not accept the first version that works. For every movement and visual change, render closely spaced frames from several angles and compare them with your references and the previous version. Fix sliding feet, snapping, stiff poses, bent or crossing limbs, floating players, and a ball that is away from the hands. Repeat until it is clearly better, not just different.
+
+BEFORE YOU FINISH
+- Test many different plays: slow and fast movements, short and long distances, sharp cuts, curves, sudden stops, crowded areas, one player, 5 on 5, more than 10 players, half court and full court.
+- Test both character types, with the fans on and off, from every camera angle.
+- Add tests for the new settings, saving, sharing and older plays. Run all the existing tests.
+- Export sample MP4 files: a before and after comparison, the different runs and stops, both character types, and a full 5 on 5 play with fans.
+- Build the Fedora package and the APK.
+- In PROGRESS.md, update the "For review" section: what changed, which files matter most, what you added yourself, what you are unsure about, and what is untested or unfinished.
+- Commit everything to ChatGPT-animations and stop there. Do not merge.
+
+At the end, give me the locations of the videos, show me screenshots, and tell me honestly what still does not look good enough.
