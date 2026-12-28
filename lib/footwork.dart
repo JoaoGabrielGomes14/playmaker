@@ -1,0 +1,505 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:ui';
+import 'package:vector_math/vector_math.dart' show Vector3;
+import 'acting.dart';
+import 'arena.dart';
+import 'model.dart';
+
+enum Contact { planted, pivot, lifted }
+
+enum Hold { chest, hip, fake, sweep, hook, release, empty, gather }
+
+const origin = Offset(7.5, 4.6);
+const degree = pi / 180;
+double mix(double a, double b, double t) => a + (b - a) * t;
+double turn(double a, double b, double t) =>
+    a + wrap((b - a) * degree) * t / degree;
+
+class Shoe {
+  // The anchor is at the toe. It is independent of the ankle and heel.
+  Offset toe;
+  double angle;
+  Contact contact;
+  Shoe(double x, double z, this.angle, [this.contact = Contact.planted])
+    : toe = Offset(x, z);
+  bool get lifted => contact == Contact.lifted;
+  Shoe mirror() => Shoe(-toe.dx, toe.dy, -angle, contact);
+  Json toJson() => {...coords(toe), 'angle': angle, 'contact': contact.name};
+  factory Shoe.parse(Json j) {
+    final p = position(j);
+    return Shoe(
+      p.dx,
+      p.dy,
+      number(j, 'angle', -180, 180),
+      Contact.values.byName(j['contact']),
+    );
+  }
+}
+
+double number(Json j, String key, double low, double high) {
+  final value = (j[key] as num).toDouble();
+  if (!value.isFinite || value < low || value > high)
+    throw FormatException('Invalid $key');
+  return value;
+}
+
+class Moment {
+  String name, note;
+  List<Shoe> feet;
+  double yaw, weight, bend, seconds, twist, rise;
+  Hold hold;
+  Moment(
+    this.name,
+    Shoe left,
+    Shoe right, {
+    this.note = '',
+    this.yaw = 0,
+    this.weight = .5,
+    this.bend = .5,
+    this.seconds = .42,
+    this.twist = 0,
+    this.rise = .12,
+    this.hold = Hold.chest,
+  }) : feet = [left, right];
+  Moment copy() => Moment.parse(toJson());
+  Moment mirror() => Moment(
+    name,
+    feet[1].mirror(),
+    feet[0].mirror(),
+    note: note,
+    yaw: -yaw,
+    weight: 1 - weight,
+    bend: bend,
+    seconds: seconds,
+    twist: -twist,
+    rise: rise,
+    hold: hold,
+  );
+  Json toJson() => {
+    'name': name,
+    'note': note,
+    'feet': feet.map((f) => f.toJson()).toList(),
+    'yaw': yaw,
+    'weight': weight,
+    'bend': bend,
+    'seconds': seconds,
+    'twist': twist,
+    'rise': rise,
+    'hold': hold.name,
+  };
+  factory Moment.parse(Json j) => Moment(
+    j['name'],
+    Shoe.parse(j['feet'][0]),
+    Shoe.parse(j['feet'][1]),
+    note: j['note'],
+    yaw: number(j, 'yaw', -180, 180),
+    weight: number(j, 'weight', 0, 1),
+    bend: number(j, 'bend', 0, 1),
+    seconds: number(j, 'seconds', .12, 3),
+    twist: number(j, 'twist', -70, 70),
+    rise: number(j, 'rise', .03, .4),
+    hold: Hold.values.byName(j['hold']),
+  );
+}
+
+class Exercise {
+  String name, description, keyPoint, mistake, category;
+  String id = uid();
+  List<Moment> steps;
+  Exercise(
+    this.name,
+    this.steps, {
+    this.description = '',
+    this.keyPoint = '',
+    this.mistake = '',
+    this.category = 'My moves',
+  });
+  Json toJson() => {
+    'footwork': 1,
+    'name': name,
+    'description': description,
+    'keyPoint': keyPoint,
+    'mistake': mistake,
+    'category': category,
+    'steps': steps.map((m) => m.toJson()).toList(),
+  };
+  factory Exercise.decode(String text) {
+    final j = jsonDecode(text) as Json;
+    if (j['footwork'] != 1 || (j['name'] as String).trim().isEmpty)
+      throw const FormatException('Invalid move');
+    final steps = (j['steps'] as List).map((m) => Moment.parse(m)).toList();
+    if (steps.isEmpty ||
+        steps.length > 500 ||
+        steps.any(
+          (m) =>
+              m.feet.any((s) => s.toe.distance > 3) ||
+              (m.feet[0].toe - m.feet[1].toe).distance > 1.16,
+        ))
+      throw const FormatException('Out of reach');
+    return Exercise(
+      j['name'],
+      steps,
+      description: j['description'],
+      keyPoint: j['keyPoint'],
+      mistake: j['mistake'],
+      category: j['category'],
+    );
+  }
+  double at(int index) => steps.take(index).fold(0.0, (n, m) => n + m.seconds);
+  double get duration => at(steps.length);
+  int index(double t) {
+    var end = 0.0;
+    for (final (i, m) in steps.indexed) {
+      end += m.seconds;
+      if (t < end - 1e-8) return i;
+    }
+    return steps.length - 1;
+  }
+}
+
+Exercise upUnder() {
+  Shoe pivot(double a) => Shoe(.17, 0, a, Contact.pivot);
+  return Exercise(
+    'Up and under',
+    [
+      Moment(
+        'Seal',
+        Shoe(.4, -.46, 106),
+        pivot(119),
+        yaw: 114,
+        twist: 18,
+        weight: .72,
+        bend: .72,
+        hold: Hold.hip,
+        seconds: .56,
+        note: 'Catch on two feet. Load the pivot and look over the shoulder.',
+      ),
+      Moment(
+        'Square',
+        Shoe(-.32, .08, -20),
+        pivot(8),
+        yaw: -7,
+        weight: .61,
+        bend: .74,
+        seconds: .32,
+        note: 'Open the free foot. Keep the pivot toe on its mark.',
+      ),
+      Moment(
+        'Show',
+        Shoe(-.32, .08, -20),
+        pivot(8),
+        yaw: -7,
+        bend: .18,
+        hold: Hold.fake,
+        seconds: .3,
+        note: 'Eyes and ball go up. Keep both shoes down.',
+      ),
+      Moment(
+        'Duck',
+        Shoe(-.32, .08, -20),
+        pivot(8),
+        yaw: -7,
+        weight: .72,
+        twist: -31,
+        bend: .94,
+        hold: Hold.sweep,
+        seconds: .39,
+        note: 'Stay compact as the defender rises.',
+      ),
+      Moment(
+        'Step through',
+        Shoe(-.41, -.56, -24),
+        pivot(-16),
+        yaw: -36,
+        twist: 18,
+        weight: .22,
+        bend: .69,
+        hold: Hold.sweep,
+        seconds: .24,
+        note: 'Get past the high shoulder and transfer onto the free foot.',
+      ),
+      Moment(
+        'Extend',
+        Shoe(-.41, -.56, -24),
+        Shoe(.04, -.23, -18, Contact.lifted),
+        yaw: -24,
+        twist: 19,
+        weight: .12,
+        bend: .25,
+        hold: Hold.hook,
+        seconds: .24,
+        note: 'Drive up off the step. The pivot stays in the air.',
+      ),
+      Moment(
+        'Release',
+        Shoe(-.39, -.69, -13, Contact.lifted),
+        Shoe(.0, -.52, 4, Contact.lifted),
+        yaw: -9,
+        bend: .08,
+        hold: Hold.release,
+        rise: .23,
+        seconds: .28,
+        note: 'Let the ball go before landing.',
+      ),
+      Moment(
+        'Land',
+        Shoe(-.41, -.8, -12),
+        Shoe(.02, -.75, 7),
+        yaw: 0,
+        hold: Hold.empty,
+        bend: .81,
+        seconds: .32,
+        note: 'Land on two feet and absorb the floor.',
+      ),
+      Moment(
+        'Recover',
+        Shoe(-.41, -.8, -12),
+        Shoe(.02, -.75, 7),
+        hold: Hold.empty,
+        bend: .39,
+        seconds: .68,
+      ),
+    ],
+    category: 'Post',
+    description: 'Counter a defender who jumps at the first shot fake.',
+    keyPoint: 'Turn on the ball of one foot. Sell the shot with your eyes.',
+    mistake: 'Hopping on the fake or replanting the pivot before release.',
+  );
+}
+
+Vector3 _forward(double yaw) => Vector3(sin(yaw), 0, -cos(yaw));
+Vector3 _right(double yaw) => Vector3(cos(yaw), 0, sin(yaw));
+Vector3 _point(Offset p, double h) =>
+    Vector3(origin.dx + p.dx, h, origin.dy + p.dy);
+Vector3 _lerp(Vector3 a, Vector3 b, double t) => a + (b - a) * t;
+
+class Study {
+  final Exercise move;
+  final bool mirrored;
+  Study(this.move, {this.mirrored = false});
+  Moment moment(int i) => mirrored ? move.steps[i].mirror() : move.steps[i];
+  double get sign => mirrored ? -1 : 1;
+  // Interpolate a free step around the supporting toe. A planted foot
+  // never follows the hips. A pivot rotates about its ground contact.
+  Foot foot(int side, Moment a, Moment b, double u) {
+    final f = a.feet[side], g = b.feet[side], other = 1 - side;
+    final step = (f.toe - g.toe).distance > .002;
+    final pivot =
+        !step && (f.contact == Contact.pivot || g.contact == Contact.pivot);
+    final travel = smooth((u - .09) / .82);
+    final yaw = turn(f.angle, g.angle, travel) * degree;
+    var anchor = Offset.lerp(f.toe, g.toe, travel)!;
+    final axis = a.feet[other].toe;
+    if (step &&
+        (axis - b.feet[other].toe).distance < .002 &&
+        !a.feet[other].lifted) {
+      final v = f.toe - axis, w = g.toe - axis;
+      final arc = wrap(w.direction - v.direction);
+      if (arc.abs() > .55)
+        anchor =
+            axis +
+            Offset.fromDirection(
+              v.direction + arc * travel,
+              mix(v.distance, w.distance, travel),
+            );
+    }
+    final swing = sin(pi * travel);
+    final h =
+        mix(f.lifted ? a.rise : 0, g.lifted ? b.rise : 0, smooth(u)) +
+        (step && !f.lifted && !g.lifted ? .105 * swing : 0);
+    final pitch =
+        mix(
+          f.lifted
+              ? .39
+              : f.contact == Contact.pivot
+              ? .055
+              : 0,
+          g.lifted
+              ? .39
+              : g.contact == Contact.pivot
+              ? .055
+              : 0,
+          smooth(u),
+        ) +
+        (pivot
+                ? .16
+                : step
+                ? .32
+                : 0) *
+            swing *
+            (1 - travel);
+    return Foot(_point(anchor - ahead(yaw) * .15, h), yaw, pitch, h < 1e-7);
+  }
+
+  Pose _lower(
+    List<Foot> feet,
+    double yaw,
+    double weight,
+    double bend,
+    double twist,
+  ) {
+    final p = Pose()
+      ..yaw = yaw
+      ..headYaw = yaw + twist * 1.35
+      ..chestYaw = yaw + twist
+      ..gaze = .05
+      ..lean = .055 + .23 * bend;
+    p.foot.addAll(feet);
+    final right = _right(yaw), front = _forward(yaw);
+    final middle =
+        _lerp(feet[0].ankle, feet[1].ankle, .5 + .74 * (weight - .5)) -
+        front * (.09 * bend);
+    double height =
+        .956 - .235 * bend + min(feet.first.sole.y, feet.last.sole.y);
+    for (int i = 0; i < 2; i++) {
+      final away = feet[i].ankle - (middle + right * (i == 0 ? -.1 : .1))
+        ..y = 0;
+      height = min(
+        height,
+        feet[i].ankle.y + sqrt(max(.045, .797 - away.length2)),
+      );
+    }
+    p.hips = middle..y = height;
+    for (int i = 0; i < 2; i++) {
+      final hip = p.hips + right * (i == 0 ? -.1 : .1);
+      p.hip.add(hip);
+      p.knee.add(
+        bendJoint(
+          hip,
+          feet[i].ankle,
+          .45,
+          .45,
+          _forward(yaw + .56 * sin(feet[i].yaw - yaw) + (i == 0 ? -.12 : .12)),
+        ),
+      );
+    }
+    p.spine = Vector3(0, cos(p.lean), 0) + front * sin(p.lean);
+    p.neck = p.hips + p.spine * .53;
+    return p;
+  }
+
+  // Ball positions in chest space. Hook and release use the outside hand.
+  Vector3 _pocket(Hold h) => switch (h) {
+    Hold.hip => Vector3(.22 * sign, -.29, .29),
+    Hold.sweep => Vector3(-.25 * sign, -.3, .32),
+    Hold.fake => Vector3(-.09 * sign, .14, .36),
+    Hold.hook => Vector3(-.23 * sign, .27, .34),
+    Hold.release => Vector3(-.21 * sign, .54, .27),
+    _ => Vector3(0, -.15, .36),
+  };
+  void _arm(
+    Pose p,
+    int i,
+    Vector3 aim,
+    Vector3 pole,
+    Vector3 tips,
+    Vector3 palm,
+  ) {
+    final shoulder =
+        p.neck - p.spine * .065 + _right(p.chestYaw) * (i == 0 ? -.196 : .196);
+    p.shoulder.add(shoulder);
+    p.elbow.add(bendJoint(shoulder, aim, .30, .31, pole));
+    p.hand.add(aim);
+    p.fingers.add(tips..normalize());
+    p.palm.add(palm);
+  }
+
+  (Pose, Vector3?) _body(double t) {
+    final i = move.index(t),
+        a = moment(i),
+        b = moment(min(move.steps.length - 1, i + 1));
+    final u = ((t - move.at(i)) / a.seconds).clamp(0.0, 1.0), v = smooth(u);
+    final feet = [for (int side = 0; side < 2; side++) foot(side, a, b, u)];
+    final yaw = turn(a.yaw, b.yaw, v) * degree;
+    final p = _lower(
+      feet,
+      yaw,
+      mix(a.weight, b.weight, v),
+      mix(a.bend, b.bend, v),
+      mix(a.twist, b.twist, v) * degree,
+    );
+    final f = _forward(p.chestYaw),
+        r = _right(p.chestYaw),
+        up = Vector3(0, 1, 0);
+    final follow = a.hold == Hold.release && b.hold == Hold.empty;
+    final armTime = follow ? smooth((u - .39) / .61) : v;
+    final pocket = _lerp(_pocket(a.hold), _pocket(b.hold), armTime);
+    final ball = p.neck + f * pocket.z + r * pocket.x + up * pocket.y;
+    double influence(Hold h) =>
+        mix(a.hold == h ? 1 : 0, b.hold == h ? 1 : 0, armTime);
+    final lift = influence(Hold.hook) + influence(Hold.release);
+    final fake = influence(Hold.fake);
+    p.gaze += .26 * (fake + lift);
+    final free = influence(Hold.empty);
+    for (int side = 0; side < 2; side++) {
+      final s = side == 0 ? -1.0 : 1.0, shoot = s == -sign;
+      final grip = ball + r * (s * .144);
+      final seat = shoot
+          ? ball - up * .129 - f * .058
+          : p.neck + r * (s * .23) + f * .32 - up * .08;
+      final arm = _lerp(grip, seat, lift);
+      final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
+      final ready = p.neck + r * (s * .39) + f * .29 - up * .24;
+      _arm(
+        p,
+        side,
+        _lerp(arm, ready, free),
+        r * (s * .42) - up - f * (.57 - lift),
+        _lerp(f + up * .25, shoot ? f + up * (.24 - 1.6 * snap) : f, lift),
+        _lerp(-r * s, up * (1 - 2 * snap) - f * .24, shoot ? lift : 0),
+      );
+    }
+    return (p, free == 1 ? null : ball);
+  }
+
+  Pose _defender(double t) {
+    double jump = 0, lean = 0;
+    for (final (i, m) in move.steps.indexed) {
+      final dt = t - move.at(i) - .19;
+      if (m.hold == Hold.fake)
+        jump = max(jump, max(0, 1 - pow((dt - .18) / .27, 2).toDouble()));
+      if (dt > 0 && dt < .8)
+        lean += sin(dt * pi / .8) * sin((m.yaw + m.twist) * degree) * sign;
+    }
+    final yaw = pi + lean * .24;
+    final feet = [
+      for (final s in [-1, 1])
+        Foot(
+          _point(Offset(.43 * sign - s * .303, -1.25), jump * .24),
+          pi,
+          .14 * jump,
+          jump == 0,
+        ),
+    ];
+    final p = _lower(feet, yaw, .5 - .23 * lean, .72 - .64 * jump, 0);
+    for (int i = 0; i < 2; i++) {
+      final s = i == 0 ? -1.0 : 1.0;
+      _arm(
+        p,
+        i,
+        p.neck + Vector3(s * (.55 - .28 * jump), -.14 + .59 * jump, .29),
+        Vector3(s, -1, -.28),
+        Vector3(s * .23, .56 + jump, .48),
+        Vector3(0, .1, 1),
+      );
+    }
+    return p;
+  }
+
+  StudyFrame sample(double t, {bool defender = true}) {
+    final (p, held) = _body(t);
+    var ball = held, spin = 0.0;
+    for (final (i, m) in move.steps.indexed) {
+      final dt = t - move.at(i);
+      if (m.hold != Hold.release || dt < 0 || dt > 1.35) continue;
+      final from = _body(move.at(i)).$2!;
+      final u = min(1.0, dt / .77);
+      ball = _lerp(from, Vector3(7.5, 3.05, 1.575), u);
+      ball.y += 3.1 * u * (1 - u) - max(0.0, dt - .77) * 5;
+      ball.y = max(ballSize, ball.y);
+      spin = dt * 10;
+    }
+    return (players: [p, if (defender) _defender(t)], ball: ball, spin: spin);
+  }
+}

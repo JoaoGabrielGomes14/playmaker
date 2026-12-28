@@ -95,7 +95,7 @@ Baseline observations
 - [ ] Physical Redmi and Windows untested. No collision solver. Tight handoffs and arms can overlap, very fast paths can slip, short successive actions look hurried. The net response is procedural. Camera changes can pop whole stands into view.
 
 # Footwork (ChatGPT-footwork from 801fd52)
-- [ ] Research, up-and-under, anchor solver and close-up viewing
+- [x] Up-and-under solver and close-up renders. Two passes at four angles. Fixed feet framing, defender stance and wrist recovery. Mirrored contact, reach and timing tests pass.
 - [ ] Separate library, slide editing, transport, guides and sharing. Rebuild first lesson
 - [ ] Lesson set, mirrored contact checks and frame reviews
 - [ ] Mouse and touch creation, file, MP4, regression tests and builds

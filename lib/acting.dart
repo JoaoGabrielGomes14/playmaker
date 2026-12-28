@@ -332,7 +332,13 @@ Vector3 _right(double yaw) => Vector3(cos(yaw), 0, sin(yaw));
 Vector3 _front(double yaw) => Vector3(sin(yaw), 0, -cos(yaw));
 
 /// The joint between two bones, bent towards [pole]. Moves [end] into reach.
-Vector3 _bend(Vector3 start, Vector3 end, double a, double b, Vector3 pole) {
+Vector3 bendJoint(
+  Vector3 start,
+  Vector3 end,
+  double a,
+  double b,
+  Vector3 pole,
+) {
   final d = end - start;
   var length = d.length;
   if (length < 1e-6) {
@@ -1029,7 +1035,7 @@ class Actor {
       final ankle = f.ankle, wanted = ankle.clone();
       p.hip.add(joint);
       p.knee.add(
-        _bend(
+        bendJoint(
           joint,
           ankle,
           _thigh,
@@ -1237,7 +1243,7 @@ class Actor {
         }
       }
       p.shoulder.add(shoulder);
-      p.elbow.add(_bend(shoulder, hand, _upperArm, _foreArm, pole));
+      p.elbow.add(bendJoint(shoulder, hand, _upperArm, _foreArm, pole));
       p.hand.add(hand);
       final fore = hand - p.elbow.last
         ..normalize();

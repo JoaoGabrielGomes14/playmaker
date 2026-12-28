@@ -334,7 +334,10 @@ const _skin = ui.Color(0xffe9e2d8), _dark = ui.Color(0xff3a4147);
 const _grey = ui.Color(0xffa9b0b0), _wall = ui.Color(0xff5b6a70);
 
 /// A play on a 3D court. Draws any moment from any side.
+typedef StudyFrame = ({List<Pose> players, _V? ball, double spin});
+
 class Arena {
+  bool _study = false;
   final Play play;
   final Acting acting;
   final Scene _scene = Scene();
@@ -368,12 +371,14 @@ class Arena {
     Play play, {
     required bool dark,
     bool film = false,
+    bool study = false,
   }) async {
     // Work on a copy, so that later edits cannot disturb a running animation.
     final arena = Arena._(
       Play.parse(play.toJson()),
       dark ? const ui.Color(0xff0e1412) : const ui.Color(0xfff3f6f3),
     );
+    arena._study = study;
     await Scene.initializeStaticResources();
     // A film needs every frame, a screen may skip one when the GPU is behind.
     arena._scene.maxGpuFramesInFlight = film ? 0 : 2;
@@ -574,6 +579,31 @@ class Arena {
       final thumb = _V(sign * .061, -.023, .028);
       s.tube(_V(sign * .025, .031, 0), thumb, .014);
       s.sphere(.014, thumb, 1, 10);
+      if (_study) {
+        for (int i = 0; i < 8; i++) {
+          final z = -.105 + .029 * i;
+          for (final side in [-1, 1]) {
+            s.tube(_V(0, .0018, z), _V(side * .039, .0018, z + .013), .0017);
+          }
+        }
+        for (final sign in [-1, 1]) {
+          s.tube(
+            _V(sign * .047, .045, .089),
+            _V(sign * .038, .106, .064),
+            .006,
+          );
+          s.tube(
+            _V(sign * .038, .106, .064),
+            _V(sign * .039, .093, .017),
+            .006,
+          );
+        }
+        s.rings(const [
+          (.125, .043, .046, .054),
+          (.114, .049, .051, .054),
+          (.103, .047, .052, .054),
+        ], sides: 28);
+      }
       if (_uniform) {
         for (int i = 0; i < 4; i++) {
           final x = (i - 1.5) * .021 * sign;
@@ -694,6 +724,31 @@ class Arena {
         sides: 24,
         square: 2.5,
       );
+      if (_study) {
+        for (int i = 0; i < 8; i++) {
+          final z = -.105 + .029 * i;
+          for (final side in [-1, 1]) {
+            s.tube(_V(0, .0018, z), _V(side * .039, .0018, z + .013), .0017);
+          }
+        }
+        for (final sign in [-1, 1]) {
+          s.tube(
+            _V(sign * .047, .045, .089),
+            _V(sign * .038, .106, .064),
+            .006,
+          );
+          s.tube(
+            _V(sign * .038, .106, .064),
+            _V(sign * .039, .093, .017),
+            .006,
+          );
+        }
+        s.rings(const [
+          (.125, .043, .046, .054),
+          (.114, .049, .051, .054),
+          (.103, .047, .052, .054),
+        ], sides: 28);
+      }
       if (_uniform) {
         for (int i = 0; i < 4; i++) {
           final y = .093 - i * .008, z = -.018 - i * .021;
@@ -1019,8 +1074,8 @@ class Arena {
     _cord.end();
   }
 
-  void _pose(double t) {
-    if (_posed == t) return;
+  void _pose(double t, [StudyFrame? study]) {
+    if (study == null && _posed == t) return;
     _posed = t;
     _nets(t);
     final parts = [
@@ -1053,8 +1108,8 @@ class Arena {
       );
     }
 
-    for (final a in acting.actors) {
-      final here = a.here(t);
+    for (final (index, a) in acting.actors.indexed) {
+      final here = study == null ? a.here(t) : index < study.players.length;
       _numbers[a]?.visible = here;
       if (!here) continue;
       final at = a.place(t), piece = a.piece;
@@ -1080,7 +1135,7 @@ class Arena {
             : _skin,
       );
       final cloth = coach ? _linear(_dark) : pants;
-      final p = a.pose(t);
+      final p = study?.players[index] ?? a.pose(t);
       contact(p.hips, .69, .62, .29);
       final front = _V(math.sin(p.yaw), 0, -math.cos(p.yaw));
       final chestFront = _V(math.sin(p.chestYaw), 0, -math.cos(p.chestYaw));
@@ -1096,7 +1151,7 @@ class Arena {
           ..rotateX(p.gaze - .24 * p.lean),
         body,
       );
-      _ring.put(_place(_V(at.dx, .016, at.dy)), shirt);
+      if (study == null) _ring.put(_place(_V(at.dx, .016, at.dy)), shirt);
       for (int s = 0; s < 2; s++) {
         final out = -chestFront;
         _upper.put(_along(p.shoulder[s], p.elbow[s], out), body);
@@ -1131,7 +1186,11 @@ class Arena {
           ..translateByDouble(0, 0, .15, 1);
         _shoe.put(
           shoe,
-          _uniform
+          _study && !defense
+              ? _linear(
+                  s == 0 ? const Color(0xff087c76) : const Color(0xffc65929),
+                )
+              : _uniform
               ? shirt
               : defense
               ? _linear(const ui.Color(0xff14181b))
@@ -1140,14 +1199,14 @@ class Arena {
         _sole.put(shoe, _uniform ? white : shirt);
       }
     }
-    if (acting.ball(t) case final ball?) {
+    if ((study == null ? acting.ball(t) : study.ball) case final ball?) {
       contact(
         ball,
         .22,
         .22,
         .76 / (1 + math.max(0.0, ball.y - ballSize) * 10),
       );
-      final spin = acting.spin(t);
+      final spin = study?.spin ?? acting.spin(t);
       _ball.put(
         _place(ball)
           ..rotateY(.63)
@@ -1274,6 +1333,7 @@ class Arena {
     (double, double) angles, {
     double? pixelRatio,
     PerspectiveCamera? lens,
+    StudyFrame? study,
   }) {
     if (size.isEmpty) return;
     final dark = backdrop.r < .5;
@@ -1290,7 +1350,7 @@ class Arena {
     );
     _painting = true;
     try {
-      _pose(seconds);
+      _pose(seconds, study);
       final (turn, tilt) = angles;
       // From right behind a hoop, only its frame, rim and net stay in the way.
       for (final (node, end) in _stands) {
