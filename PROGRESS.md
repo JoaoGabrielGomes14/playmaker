@@ -106,4 +106,5 @@ Baseline observations
 - [ ] Finish movies, packages and final device checks.
 - [x] Copy and share the displayed side. Compared saved mirrors of all 14 lessons and rendered the mirrored Euro step. Exercised Share, Copy & edit, reopen and Import with a temporary file replacing the chooser.
 - [x] Tested extreme weight and reach, crossed heels, reversed feet and 180° turns. All 25 Footwork tests passed. Compared the stable pivot camera with the tracking version, then reframed the close-up to retain the landing.
-- [x] tool/performance.dart --dart-define=FOOTWORK=true. Release Pixel 4 emulator at 1080×2400, full-screen Dream Shake with guides and defender. Whole body and Feet both averaged 60.00 fps, p95 build 1.06 and 0.97 ms, raster 17.01 and 17.04 ms. Inspect hand artifacts seen at full resolution.
+- [x] tool/performance.dart --dart-define=FOOTWORK=true. Release Pixel 4 emulator at 1080×2400, full-screen Dream Shake with guides and defender. After the hand fix whole body and Feet averaged 60.00 and 59.91 fps, p95 build 1.04 and 1.11 ms, raster 17.05 and 16.96 ms.
+- [x] Cleared wrist artifacts, rounded the fingers and relaxed the arms after landing. Rechecked 192 detailed frames, a release Android capture and 21 motion tests. Analyzer clean.

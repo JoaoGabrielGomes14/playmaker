@@ -508,11 +508,12 @@ class Study {
       final arm = _lerp(grip, seat, lift);
       final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
       final shade = s * (mix(a.weight, b.weight, v) - .5);
+      final relaxed = influence(Hold.empty);
       final ready =
           p.neck +
           r * (s * (.39 + (.177 + shade * .15) * guard)) +
-          f * (.29 + (.064 - shade * .22) * guard) -
-          up * (.24 + (.09 * s * sign + .36 * shade) * guard);
+          f * (.29 - .12 * relaxed + (.064 - shade * .22) * guard) -
+          up * (.24 + .31 * relaxed + (.09 * s * sign + .36 * shade) * guard);
       // The guide hand peels away as the shooting hand extends.
       final target = _lerp(arm, ready, free);
       final socket = p.neck - p.spine * .065 + r * (s * .196);
@@ -524,7 +525,11 @@ class Study {
         side,
         target,
         r * (s * .42) - up - f * (.57 - lift),
-        _lerp(f + up * .25, shoot ? f + up * (.24 - 1.6 * snap) : f, lift),
+        _lerp(
+          _lerp(f + up * .25, shoot ? f + up * (.24 - 1.6 * snap) : f, lift),
+          f * .31 - up,
+          relaxed,
+        ),
         _lerp(-r * s, up * (1 - 2 * snap) - f * .24, shoot ? lift : 0),
       );
     }

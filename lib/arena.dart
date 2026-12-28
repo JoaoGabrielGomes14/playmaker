@@ -580,31 +580,24 @@ class Arena {
       s.tube(_V(sign * .025, .031, 0), thumb, .014);
       s.sphere(.014, thumb, 1, 10);
       if (_study) {
-        for (int i = 0; i < 8; i++) {
-          final z = -.105 + .029 * i;
-          for (final side in [-1, 1]) {
-            s.tube(_V(0, .0018, z), _V(side * .039, .0018, z + .013), .0017);
-          }
+        final pad = _V(sign * .038, .006, .02);
+        s.sphere(.018, pad, 1.58, 14);
+        s.tube(pad, thumb, .013, sides: 12);
+        // Articulate the pads and round the finger joints in close views.
+        for (int i = 0; i < 4; i++) {
+          final x = (i - 1.5) * .021 * sign;
+          final root = _V(x, -.013, 0);
+          final tip = _V(x * 1.23, -const [.076, .094, .1, .091][i], .023);
+          final joint = _V(x * 1.15, tip.y + .036, .003);
+          final pad = _V(x * 1.20, tip.y + .014, .013);
+          s.tube(root, joint, .011, sides: 10);
+          s.sphere(.011, joint, 1, 10);
+          s.tube(joint, pad, .010, sides: 10);
+          s.sphere(.010, pad, 1, 10);
+          s.tube(pad, tip, .009, sides: 10);
+          s.sphere(.009, tip, 1, 10);
         }
-        for (final sign in [-1, 1]) {
-          s.tube(
-            _V(sign * .047, .045, .089),
-            _V(sign * .038, .106, .064),
-            .006,
-          );
-          s.tube(
-            _V(sign * .038, .106, .064),
-            _V(sign * .039, .093, .017),
-            .006,
-          );
-        }
-        s.rings(const [
-          (.125, .043, .046, .054),
-          (.114, .049, .051, .054),
-          (.103, .047, .052, .054),
-        ], sides: 28);
-      }
-      if (_uniform) {
+      } else if (_uniform) {
         for (int i = 0; i < 4; i++) {
           final x = (i - 1.5) * .021 * sign;
           final tip = _V(x * 1.22, -const [.076, .094, .1, .091][i], .017);

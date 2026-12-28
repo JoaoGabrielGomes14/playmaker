@@ -32,11 +32,19 @@ Future<void> main(List<String> args) async {
         await file.copy('${out.path}/${lesson.name}.mp4');
       } else {
         await studio.prepare();
-        for (final view in ['Front', 'Side', 'Feet', 'Above', 'Behind']) {
+        final detail = args.contains('detail');
+        for (final view
+            in detail
+                ? ['Front', 'Side', 'Behind']
+                : ['Front', 'Side', 'Feet', 'Above', 'Behind']) {
           studio.orbit.preset(view);
           studio.orbit.defender = view == 'Side' || view == 'Behind';
           for (int i = 0; i < 32; i++) {
-            final im = await studio.draw(i / 32, 480, 360);
+            final im = await studio.draw(
+              i / 32,
+              detail ? 1440 : 480,
+              detail ? 1080 : 360,
+            );
             final data = await im.toByteData(format: ImageByteFormat.png);
             File(
               '${out.path}/$n-$view-${i.toString().padLeft(2, '0')}.png',
