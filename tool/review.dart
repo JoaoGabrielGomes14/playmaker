@@ -124,6 +124,11 @@ Play drill(String name) {
           const Offset(11, 5),
         ], from: 'p0'),
       );
+    case 'cross':
+      add(7, 11);
+      add(8, 7, true);
+      s.owner = 'p0';
+      line('Dribble', 0, 7, 3);
     case 'guard':
       add(7, 5, true);
       add(8, 7);
@@ -165,6 +170,7 @@ Future<void> main(List<String> args) async {
             : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
+      'cross' => .48,
       'jumpstop' || 'brake' => 2.03,
       'walk' || 'sprint' || 'run' => .79,
       'defense' => .32,

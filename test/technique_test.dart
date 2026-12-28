@@ -4,6 +4,28 @@ import 'package:playmaker/model.dart';
 import '../tool/review.dart' show drill;
 
 void main() {
+  test('right-side pressure sends the ball across low into the left palm', () {
+    final acting = Acting(drill('cross')), plan = acting.movie.plans.first;
+    final actor = acting.actors.first;
+    final beat = plan.dribble(.39)!;
+    expect((beat.from, beat.to), (0.0, 1.0));
+    final floor = (beat.start + beat.end) * 1.2;
+    expect(acting.ball(floor)!.y, closeTo(ballSize, .001));
+    final end = beat.end * 2.4, ball = acting.ball(end)!;
+    expect(ball.x, lessThan(actor.place(end).dx));
+    expect((actor.pose(end).hand[0] - ball).length, lessThan(.17));
+  });
+  test('fast ball gather lands together, stride stop lands one then two', () {
+    for (final name in ['jumpstop', 'brake']) {
+      final actor = Acting(drill(name)).actors.first;
+      expect(
+        actor.pose(2.37).foot.where((f) => f.planted).length,
+        name == 'brake' ? 1 : 0,
+      );
+      expect(actor.pose(2.4).foot.every((f) => f.planted), true);
+      expect(actor.pose(2.4).hips.y, lessThan(actor.pose(2.95).hips.y));
+    }
+  });
   test('screener faces the arriving defender and holds a wide plant', () {
     final a = Acting(drill('screen')).actors.first;
     final p = a.pose(2.7);
