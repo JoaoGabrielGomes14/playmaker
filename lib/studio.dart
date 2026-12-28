@@ -156,7 +156,12 @@ void drawSteps(
   final current = study.moment(index),
       next = study.moment(min(index + 1, move.steps.length - 1));
   final u = ((t - move.at(index)) / current.seconds).clamp(0.0, 1.0);
-  final weight = mix(current.weight, next.weight, u * u * (3 - 2 * u));
+  final feet = [for (int i = 0; i < 2; i++) study.foot(i, current, next, u)];
+  final weight = !feet[0].planted
+      ? 1.0
+      : !feet[1].planted
+      ? 0.0
+      : mix(current.weight, next.weight, u * u * (3 - 2 * u));
   void badge(Offset p, String text, Color color) {
     final painter = TextPainter(
       text: TextSpan(
@@ -204,17 +209,32 @@ void drawSteps(
     painter.dispose();
   }
 
+  final right = (weight * 100).round();
+  badge(
+    Offset(63, 20) * scale,
+    feet.every((f) => !f.planted)
+        ? 'Airborne'
+        : 'L ${100 - right}%   ·   $right% R',
+    const Color(0xe619302e),
+  );
+
   final counts = [0, 0];
   int order = 0;
   for (int k = 0; k <= index; k++) {
     final m = study.moment(k);
     final prev = k > 0 ? study.moment(k - 1) : null;
+    final zero = k == 0 || m.hold == Hold.gather;
+    if (zero) order = 0;
+    var contact = false;
     for (int side = 0; side < 2; side++) {
       if (!m.feet[side].lifted &&
           (prev == null ||
               prev.feet[side].lifted ||
               (m.feet[side].toe - prev.feet[side].toe).distance > .002)) {
-        counts[side] = ++order;
+        // A two-foot landing is one step, regardless of starting side.
+        if (!zero && !contact) order++;
+        contact = true;
+        counts[side] = order;
       }
     }
   }
@@ -247,7 +267,7 @@ void drawSteps(
     }
 
     if (!a.lifted) printAt(a, .86);
-    final foot = study.foot(i, current, next, u);
+    final foot = feet[i];
     final toe =
         Offset(foot.sole.x, foot.sole.z) - origin + ahead(foot.yaw) * .15;
     final dot = project(toe);
@@ -273,7 +293,7 @@ void drawSteps(
       printAt(b, .68);
       final goal = project(b.toe - ahead(b.angle * degree) * .15);
       c.drawLine(dot, goal, pen..color = color.withValues(alpha: .68));
-      badge(goal, '$tag ${++order}', color);
+      if (!foot.planted || u < .09) badge(goal, '$tag ${order + 1}', color);
     }
     c.drawCircle(
       dot,
@@ -285,8 +305,13 @@ void drawSteps(
         ? (pivotAngle > 0 ? ' ↻' : ' ↺')
         : '';
     final label = project(toe + Offset(.23 * side, .02));
+    final arrived =
+        foot.planted &&
+        u >= .91 &&
+        (a.lifted || (a.toe - b.toe).distance > .002);
+    final number = arrived ? order + 1 : counts[i];
     final caption = foot.planted
-        ? '${counts[i]} ${pivot ? 'Pivot ' : ''}$tag$arrow'
+        ? '${number == 0 && current.hold != Hold.gather ? "" : "$number "}${pivot ? "Pivot " : ""}$tag$arrow'
         : '$tag ↑';
     badge(label, caption, color);
   }

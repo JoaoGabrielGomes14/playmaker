@@ -8,7 +8,7 @@ import 'model.dart';
 
 enum Contact { planted, pivot, lifted }
 
-enum Hold { chest, hip, fake, sweep, hook, release, empty, gather }
+enum Hold { chest, hip, fake, sweep, hook, release, empty, gather, set, guard }
 
 const origin = Offset(7.5, 4.6);
 const degree = pi / 180;
@@ -347,8 +347,16 @@ class Study {
       ..lean = .055 + .23 * bend;
     p.foot.addAll(feet);
     final right = _right(yaw), front = _forward(yaw);
+    // Bound a deep lunge by the reach of the trailing leg.
+    final spread = feet[1].ankle - feet[0].ankle - right * .2
+      ..y = 0;
+    final limit = (.68 / max(.01, spread.length) - .5).clamp(0.0, .37);
     final middle =
-        _lerp(feet[0].ankle, feet[1].ankle, .5 + .74 * (weight - .5)) -
+        _lerp(
+          feet[0].ankle,
+          feet[1].ankle,
+          .5 + (.74 * (weight - .5)).clamp(-limit, limit),
+        ) -
         front * (.09 * bend);
     double height =
         .956 - .235 * bend + min(feet.first.sole.y, feet.last.sole.y);
@@ -383,6 +391,7 @@ class Study {
   Vector3 _pocket(Hold h) => switch (h) {
     Hold.hip => Vector3(.22 * sign, -.29, .29),
     Hold.sweep => Vector3(-.25 * sign, -.3, .32),
+    Hold.set => Vector3(-.12 * sign, .22, .31),
     Hold.fake => Vector3(-.09 * sign, .14, .36),
     Hold.hook => Vector3(-.23 * sign, .27, .34),
     Hold.release => Vector3(-.21 * sign, .54, .27),
@@ -430,8 +439,9 @@ class Study {
         mix(a.hold == h ? 1 : 0, b.hold == h ? 1 : 0, armTime);
     final lift = influence(Hold.hook) + influence(Hold.release);
     final fake = influence(Hold.fake);
-    p.gaze += .26 * (fake + lift);
-    final free = influence(Hold.empty);
+    p.gaze += .26 * (fake + lift + influence(Hold.set));
+    final guard = influence(Hold.guard);
+    final free = influence(Hold.empty) + guard;
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0, shoot = s == -sign;
       final grip = ball + r * (s * .144);
@@ -440,11 +450,21 @@ class Study {
           : p.neck + r * (s * .23) + f * .32 - up * .08;
       final arm = _lerp(grip, seat, lift);
       final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
-      final ready = p.neck + r * (s * .39) + f * .29 - up * .24;
+      final ready =
+          p.neck +
+          r * (s * (.39 + .30 * guard)) +
+          f * (.29 - .09 * guard) -
+          up * (.24 - .16 * guard);
+      // The guide hand peels away as the shooting hand extends.
+      final target = _lerp(arm, ready, free);
+      final socket = p.neck - p.spine * .065 + r * (s * .196);
+      final reach = target - socket;
+      if (reach.length > .606)
+        target.setFrom(socket + reach.normalized() * .606);
       _arm(
         p,
         side,
-        _lerp(arm, ready, free),
+        target,
         r * (s * .42) - up - f * (.57 - lift),
         _lerp(f + up * .25, shoot ? f + up * (.24 - 1.6 * snap) : f, lift),
         _lerp(-r * s, up * (1 - 2 * snap) - f * .24, shoot ? lift : 0),
@@ -455,14 +475,20 @@ class Study {
 
   Pose _defender(double t) {
     double jump = 0, lean = 0;
-    for (final (i, m) in move.steps.indexed) {
-      final dt = t - move.at(i) - .19;
+    double elapsed = 0;
+    for (final m in move.steps) {
+      final dt = t - elapsed - .19;
+      if (dt < -.32) break;
+      elapsed += m.seconds;
+      if (m.hold == Hold.release)
+        jump = max(jump, .73 * max(0, 1 - pow((dt + .09) / .23, 2).toDouble()));
       if (m.hold == Hold.fake)
         jump = max(jump, max(0, 1 - pow((dt - .18) / .27, 2).toDouble()));
       if (dt > 0 && dt < .8)
         lean += sin(dt * pi / .8) * sin((m.yaw + m.twist) * degree) * sign;
     }
-    final yaw = pi + lean * .24;
+    lean = lean.clamp(-1, 1);
+    final yaw = pi + lean * .32;
     final feet = [
       for (final s in [-1, 1])
         Foot(
@@ -474,7 +500,7 @@ class Study {
     ];
     final p = _lower(feet, yaw, .5 - .23 * lean, .72 - .64 * jump, 0);
     for (int i = 0; i < 2; i++) {
-      final s = i == 0 ? -1.0 : 1.0;
+      final s = i == 0 ? 1.0 : -1.0;
       _arm(
         p,
         i,
@@ -490,10 +516,13 @@ class Study {
   StudyFrame sample(double t, {bool defender = true}) {
     final (p, held) = _body(t);
     var ball = held, spin = 0.0;
-    for (final (i, m) in move.steps.indexed) {
-      final dt = t - move.at(i);
+    double elapsed = 0;
+    for (final m in move.steps) {
+      final dt = t - elapsed;
+      if (dt < 0) break;
+      elapsed += m.seconds;
       if (m.hold != Hold.release || dt < 0 || dt > 1.35) continue;
-      final from = _body(move.at(i)).$2!;
+      final from = _body(t - dt).$2!;
       final u = min(1.0, dt / .77);
       ball = _lerp(from, Vector3(7.5, 3.05, 1.575), u);
       ball.y += 3.1 * u * (1 - u) - max(0.0, dt - .77) * 5;
@@ -512,7 +541,7 @@ String? travelHint(Exercise move, int until) {
   int landings = 0;
   for (int i = 0; i <= until; i++) {
     final m = move.steps[i];
-    if (m.hold == Hold.empty) {
+    if (m.hold == Hold.empty || m.hold == Hold.guard) {
       holding = false;
       pivot = null;
       lifted = false;

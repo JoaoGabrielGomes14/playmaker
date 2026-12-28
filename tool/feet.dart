@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
-import 'package:playmaker/footwork.dart';
+import 'package:playmaker/lessons.dart';
 import 'package:playmaker/studio.dart';
 import 'package:playmaker/video.dart';
 
@@ -9,17 +9,25 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final out = Directory(args.first)..createSync(recursive: true);
-    final lessons = [upUnder()];
+    final lessons = curriculum();
     for (final (n, lesson) in lessons.indexed) {
-      final studio = Studio(lesson, Orbit());
+      final picks = args.skip(1).map(int.tryParse).whereType<int>();
+      if (picks.isNotEmpty && !picks.contains(n)) continue;
+      stdout.writeln('Reviewing ${lesson.name}');
+      final studio = Studio(
+        lesson,
+        Orbit(defender: args.contains('mark')),
+        speed: args.contains('slow') ? .5 : 1,
+      );
+      if (args.contains('close')) studio.orbit.preset('Feet');
       if (args.contains('film')) {
         final file = await film(studio, (_) => true);
         await file.copy('${out.path}/${lesson.name}.mp4');
       } else {
         await studio.prepare();
-        for (final view in ['Front', 'Side', 'Feet', 'Above']) {
+        for (final view in ['Front', 'Side', 'Feet', 'Above', 'Behind']) {
           studio.orbit.preset(view);
-          studio.orbit.defender = view == 'Side';
+          studio.orbit.defender = view == 'Side' || view == 'Behind';
           for (int i = 0; i < 32; i++) {
             final im = await studio.draw(i / 32, 480, 360);
             final data = await im.toByteData(format: ImageByteFormat.png);

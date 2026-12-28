@@ -11,6 +11,7 @@ import 'language.dart';
 import 'model.dart';
 import 'arena.dart';
 import 'footwork.dart';
+import 'lessons.dart';
 import 'studio.dart';
 import 'court.dart';
 import 'floors.dart';

@@ -100,3 +100,5 @@ Baseline observations
 - [x] Library, placement pad, precise values, notes, orbit, mirror and repeat. Recreated all nine moments via editor widgets and compared saved values. Simulated mouse and touch made three moves each. Fixed vertical shoe dragging and Russian phone overflow. 24 previous interface tests pass.
 - [ ] Lesson set, mirrored contact checks and frame reviews
 - [ ] Mouse and touch creation, file, MP4, regression tests and builds
+- [x] Six post lessons including the two reads off a Dream Shake. Rendered 32 frames per angle from four cameras per move. Corrected airborne weights and simultaneous foot numbering, added late contests and repeated the drop step and double fake. 12 editor and motion tests passed.
+- [x] Corrected the defender’s crossed arm targets, checked the additional rear view and added a reach and handedness test.

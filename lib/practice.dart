@@ -65,7 +65,7 @@ class Footwork extends StatefulWidget {
 
 class _Footwork extends State<Footwork> {
   Library get lib => widget.library;
-  late final lessons = [upUnder()];
+  late final lessons = curriculum();
   late List<Exercise> mine = lib.readMoves();
   String filter = 'All';
   @override
@@ -619,10 +619,10 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
       children: [
         for (final (name, glyph) in [
           ('Front', I.user),
+          ('Feet', I.footprints),
           ('Side', I.moveRight),
           ('Behind', I.rotateCw),
           ('Above', I.scan),
-          ('Feet', I.footprints),
         ])
           TextButton.icon(
             icon: Icon(glyph, size: 15),
@@ -686,52 +686,6 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                   child: failed
                       ? const Text('3D is unavailable on this device.')
                       : const CircularProgressIndicator(),
-                ),
-              if (orbit.guides)
-                Positioned(
-                  left: 12,
-                  top: 10,
-                  child: AnimatedBuilder(
-                    animation: clock,
-                    builder: (_, child) {
-                      final t = clock.value * move.duration;
-                      final first = move.steps[index],
-                          next =
-                              move.steps[math.min(
-                                index + 1,
-                                move.steps.length - 1,
-                              )];
-                      final u = ((t - move.at(index)) / first.seconds).clamp(
-                        0.0,
-                        1.0,
-                      );
-                      final ratio = mix(
-                        first.weight,
-                        next.weight,
-                        u * u * (3 - 2 * u),
-                      );
-                      final right = ((orbit.mirrored ? 1 - ratio : ratio) * 100)
-                          .round();
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xe619302e),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'L ${100 - right}%   ·   ${right}% R',
-                          style: const TextStyle(
-                            color: white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
                 ),
             ],
           ),
@@ -1321,6 +1275,8 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                                 'Release',
                                 'No ball',
                                 'Gather',
+                                'Set shot',
+                                'Guard',
                               ][h.index],
                             ),
                           ),
