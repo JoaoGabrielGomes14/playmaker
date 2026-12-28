@@ -105,3 +105,4 @@ Baseline observations
 - [x] Resumed after interruption. Linux app launched and 135 tests passed including 113 existing tests.
 - [ ] Verify copies, shared files and awkward placements. Finish movies, packages and device checks.
 - [x] Copy and share the displayed side. Compared saved mirrors of all 14 lessons and rendered the mirrored Euro step. Exercised Share, Copy & edit, reopen and Import with a temporary file replacing the chooser.
+- [x] Tested extreme weight and reach, crossed heels, reversed feet and 180° turns. All 25 Footwork tests passed. Compared the stable pivot camera with the tracking version, then reframed the close-up to retain the landing.

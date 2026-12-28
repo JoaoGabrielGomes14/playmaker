@@ -27,8 +27,13 @@ enum Hold {
 const origin = Offset(7.5, 4.6);
 const degree = pi / 180;
 double mix(double a, double b, double t) => a + (b - a) * t;
-double turn(double a, double b, double t) =>
-    a + wrap((b - a) * degree) * t / degree;
+// Preserve the authored direction of an exact half turn when reflected.
+double rotation(double a, double b) {
+  final delta = b - a;
+  return delta.abs() == 180 ? delta * degree : wrap(delta * degree);
+}
+
+double turn(double a, double b, double t) => a + rotation(a, b) * t / degree;
 
 class Shoe {
   // The anchor is at the toe. It is independent of the ankle and heel.
@@ -307,13 +312,18 @@ class Study {
   Study(this.move, {this.mirrored = false});
   Moment moment(int i) => mirrored ? move.steps[i].mirror() : move.steps[i];
   double get sign => mirrored != move.rightHanded ? -1 : 1;
+  static bool turnsOnToe(Shoe f, Shoe g) =>
+      !f.lifted &&
+      !g.lifted &&
+      (f.toe - g.toe).distance <= .002 &&
+      rotation(f.angle, g.angle).abs() > .01;
+
   // Interpolate a free step around the supporting toe. A planted foot
   // never follows the hips. A pivot rotates about its ground contact.
   Foot foot(int side, Moment a, Moment b, double u) {
     final f = a.feet[side], g = b.feet[side], other = 1 - side;
     final step = (f.toe - g.toe).distance > .002;
-    final pivot =
-        !step && (f.contact == Contact.pivot || g.contact == Contact.pivot);
+    final pivot = turnsOnToe(f, g);
     // During a running exchange the old foot still bears weight while
     // the other leg swings. Roll the heel up before the toe leaves.
     final departing = !f.lifted && g.lifted;
@@ -332,7 +342,11 @@ class Study {
         (axis - b.feet[other].toe).distance < .002 &&
         !a.feet[other].lifted) {
       final v = f.toe - axis, w = g.toe - axis;
-      final arc = wrap(w.direction - v.direction);
+      var arc = wrap(w.direction - v.direction);
+      if ((arc.abs() - pi).abs() < 1e-7) {
+        final body = rotation(a.yaw, b.yaw);
+        arc = body == 0 ? pi * sign : pi * body.sign;
+      }
       if (arc.abs() > .55)
         anchor =
             axis +
@@ -596,6 +610,35 @@ class Study {
     }
     return (players: [p, if (defender) _defender(t)], ball: ball, spin: spin);
   }
+}
+
+/// Non-blocking editor guidance. Compare the shoe volumes as well as toe
+/// marks, since turning two well-spaced toes inward can overlap the heels.
+String? stanceHint(Moment m) {
+  final a = m.feet.first, b = m.feet.last;
+  if (m.feet.any((f) => rotation(m.yaw, f.angle).abs() > 1.90)) {
+    return 'Turn the hips or the shoe so the knee can follow the toes.';
+  }
+  if (a.lifted || b.lifted) return null;
+  final across = ahead(m.yaw * degree + pi / 2);
+  final span = b.toe - a.toe;
+  if (span.dx * across.dx + span.dy * across.dy < -.03) {
+    return 'The legs cross. Turn the body or switch the foot positions.';
+  }
+  if (a.contact == Contact.pivot && b.contact == Contact.pivot) {
+    return 'Choose one pivot and keep the other shoe free to step.';
+  }
+  for (final f in [a, b]) {
+    final other = f == a ? b : a;
+    final axis = ahead(other.angle * degree);
+    for (final d in [.05, .245]) {
+      final gap = other.toe - f.toe + ahead(f.angle * degree) * d;
+      final along = (gap.dx * axis.dx + gap.dy * axis.dy).clamp(.05, .245);
+      if ((gap - axis * along).distance < .104)
+        return 'Separate the shoes or rotate a heel outward.';
+    }
+  }
+  return null;
 }
 
 /// A warning for the authored contacts, not a referee. A moving gather

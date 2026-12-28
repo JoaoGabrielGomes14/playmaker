@@ -538,6 +538,8 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
     final copy = m.copy()
       ..name = ''
       ..note = '';
+    if (copy.hold.released) copy.hold = Hold.empty;
+    if (copy.hold == Hold.gather) copy.hold = Hold.chest;
     change(() {
       move.steps.insert(index + 1, copy);
       index++;
@@ -1092,7 +1094,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
 
   Widget controls(BuildContext c) {
     final shoe = m.feet[side];
-    final hint = travelHint(move, index);
+    final hint = stanceHint(m) ?? travelHint(move, index);
     Widget adjust(
       String name,
       double v,
@@ -1151,14 +1153,6 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(13, 0, 13, 16),
             children: [
-              if (hint != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    hint,
-                    style: TextStyle(color: c.colors.error, fontSize: 13),
-                  ),
-                ),
               quiet(c, 'Drag a shoe or tap to place it · Basket ↑'),
               gap,
               _Pad(
@@ -1167,8 +1161,26 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 prev: index == 0 ? null : move.steps[index - 1],
                 side: side,
                 select: (i) => setState(() => side = i),
-                update: (i, p) => change(() => m.feet[i].toe = p),
+                update: (i, p) => change(() {
+                  final foot = m.feet[i];
+                  // A dragged anchor is a new step. Selecting Pivot again
+                  // locks the shoe back onto its previous mark.
+                  if (index > 0 &&
+                      foot.contact == Contact.pivot &&
+                      (p - move.steps[index - 1].feet[i].toe).distance > .002) {
+                    foot.contact = Contact.planted;
+                  }
+                  foot.toe = p;
+                }),
               ),
+              if (hint != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    hint,
+                    style: TextStyle(color: c.colors.error, fontSize: 13),
+                  ),
+                ),
               gap,
               Center(
                 child: steps(

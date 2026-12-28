@@ -41,7 +41,7 @@ class Orbit {
         : view == 'Feet'
         ? .44
         : .21;
-    zoom = view == 'Feet' ? 2.74 : 1;
+    zoom = view == 'Feet' ? 2.60 : 1;
   }
 }
 
@@ -95,7 +95,28 @@ class Studio extends Scenes {
     final yaw = orbit.angle, tilt = orbit.tilt;
     final feet = frame.players.first.foot;
     final mid = (feet[0].sole + feet[1].sole) * .5;
-    final target = Vector3(mid.x, 1.14 - .92 * footFocus, mid.z);
+    // Keep floor markings still under short pivots. Ease into tracking
+    // only when the feet travel outside the central area of the shot.
+    Rect? bounds;
+    for (final m in move.steps) {
+      for (final s in m.feet) {
+        final p = s.toe - ahead(s.angle * degree) * .15;
+        final mark = Rect.fromPoints(p, p);
+        bounds = bounds?.expandToInclude(mark) ?? mark;
+      }
+    }
+    final centre = bounds!.center;
+    final start =
+        origin + Offset(orbit.mirrored ? -centre.dx : centre.dx, centre.dy);
+    final span = max(bounds.width, bounds.height);
+    final follow = ((span - 1.08) / .48).clamp(0.0, 1.0);
+    final target = Vector3(
+      mix(start.dx, mid.x, follow),
+      1.14 - 1.02 * footFocus,
+      mix(start.dy, mid.z, follow),
+    );
+    // Leave room for the nearer toe and its label at a low camera angle.
+    target.add(Vector3(sin(yaw), 0, -cos(yaw)) * (.12 * footFocus * cos(tilt)));
     final distance = max(4.45, 3.65 / area.aspectRatio) / orbit.zoom;
     final eye =
         target +
@@ -254,7 +275,12 @@ void drawSteps(
         final pt = project(
           s.toe -
               f * (.15 - .163 * cos(angle)) +
-              r * (.083 * sin(angle) * (1 + .12 * cos(angle))),
+              r *
+                  (.073 *
+                      sin(angle) *
+                      (1 +
+                          .15 * cos(angle) -
+                          .18 * exp(-pow((cos(angle) + .26) / .29, 2)))),
         );
         if (j == 0) {
           path.moveTo(pt.dx, pt.dy);
@@ -271,10 +297,12 @@ void drawSteps(
     final toe =
         Offset(foot.sole.x, foot.sole.z) - origin + ahead(foot.yaw) * .15;
     final dot = project(toe);
-    final pivot = a.contact == Contact.pivot;
+    final pivot = a.contact == Contact.pivot || Study.turnsOnToe(a, b);
     final pressure = foot.planted ? (i == 0 ? 1 - weight : weight) : 0.0;
     final side = (i == 0 ? -1.0 : 1.0);
-    final pivotAngle = wrap((b.angle - a.angle) * degree);
+    final pivotAngle = Study.turnsOnToe(a, b)
+        ? rotation(a.angle, b.angle)
+        : 0.0;
     if (pivot && pivotAngle.abs() > .06) {
       final arc = Path();
       for (int j = 0; j <= 24; j++) {
@@ -288,6 +316,18 @@ void drawSteps(
         }
       }
       c.drawPath(arc, pen);
+      final end = project(toe - ahead(b.angle * degree) * .36);
+      final before = project(
+        toe - ahead(b.angle * degree - .04 * pivotAngle.sign) * .36,
+      );
+      final tangent = (end - before).direction;
+      for (final angle in [-.54, .54]) {
+        c.drawLine(
+          end,
+          end - Offset.fromDirection(tangent + angle, 9 * scale),
+          pen,
+        );
+      }
     }
     if (!b.lifted && (a.lifted || (a.toe - b.toe).distance > .002)) {
       printAt(b, .68);

@@ -107,11 +107,30 @@ void main() {
       }
     }
   });
+  test('awkward angles, crossed heels and split stances stay editable', () {
+    final m = Moment('', Shoe(-.09, 0, -38), Shoe(.09, 0, 38));
+    expect(stanceHint(m), contains('shoes'));
+    m.feet = [Shoe(.2, 0, 0), Shoe(-.2, 0, 0)];
+    expect(stanceHint(m), contains('cross'));
+    m.feet = [Shoe(-.2, 0, 170), Shoe(.2, 0, 0)];
+    expect(stanceHint(m), contains('hips'));
+    m.feet = [Shoe(-.53, 0, -25), Shoe(.52, 0, 25)];
+    m.weight = 1;
+    final study = Study(Exercise('Reach', [m]));
+    final p = study.sample(0).players.first;
+    for (final i in [0, 1]) {
+      expect((p.knee[i] - p.foot[i].ankle).length, closeTo(.45, .0001));
+    }
+    expect(turn(0, 180, .5), -turn(0, -180, .5));
+  });
   for (final move in curriculum()) {
     test('${move.name} timing, symmetry, reach and save round trip', () {
       final restored = Exercise.decode(jsonEncode(move));
       expect(jsonEncode(restored), jsonEncode(move));
       expect(travelHint(move, move.steps.length - 1), isNull);
+      for (final m in move.steps) {
+        expect(stanceHint(m), isNull, reason: m.name);
+      }
       final a = Study(move), b = Study(restored, mirrored: true);
       for (int i = 0; i < move.steps.length; i++)
         expect(move.index(move.at(i)), i);
