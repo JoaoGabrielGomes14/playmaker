@@ -346,6 +346,8 @@ class Arena {
       _otherHand,
       _thigh,
       _shin;
+  late final _Part _contact, _cord;
+  bool _netResting = false;
   late final _Part _short, _shoe, _ring, _ball, _cone, _disc;
   final _numbers = <Actor, Node>{};
   final _stands = <(Node, double)>[];
@@ -395,6 +397,24 @@ class Arena {
     _scene.antiAliasingMode = AntiAliasingMode.msaa;
     final solid = await loadFmatMaterial('assets/figure.fmat');
     final shade = await loadFmatMaterial('assets/shade.fmat');
+    final pool = _Shape();
+    for (final (i, r) in [0.0, .22, .52, .78, 1.0].indexed) {
+      pool.color = ui.Color.fromARGB(255, [255, 225, 147, 72, 0][i], 0, 0);
+      for (int j = 0; j < 24; j++) {
+        final a = j * math.pi / 12;
+        final k = pool._add(
+          _V(math.sin(a) * r, 0, math.cos(a) * r),
+          _V(0, 1, 0),
+        );
+        final l = j == 23 ? k - 23 : k + 1;
+        if (i > 0) pool.indices.addAll([k - 24, k, l, l, l - 24, k - 24]);
+      }
+    }
+    _contact = _Part(
+      _scene,
+      pool,
+      await loadFmatMaterial('assets/contact.fmat'),
+    );
     await _floor(shade, solid);
     _hoops(solid);
     _Part part(void Function(_Shape s) draw, [bool shadow = true]) {
@@ -403,6 +423,7 @@ class Arena {
       return _Part(_scene, s, solid, shadow ? shade : null);
     }
 
+    _cord = part((s) => s.tube(_V.zero(), _V(0, -1, 0), .006, sides: 5), false);
     _torso = part(
       (s) => s.rings(
         const [
@@ -520,13 +541,26 @@ class Arena {
         square: 2.4,
       ),
     );
-    _ring = part((s) => s.washer(.4, .485), false);
+    _ring = part((s) => s.washer(.432, .477, sides: 64), false);
     _ball = part((s) {
       s.color = const ui.Color(0xffe8772a);
-      s.sphere(ballSize, null, 1, 32);
-      s.color = const ui.Color(0xff3a2413);
-      for (int axis = 0; axis < 3; axis++) {
-        s.torus(ballSize * .985, .0045, axis: axis);
+      s.sphere(ballSize, null, 1, 40);
+      s.color = const ui.Color(0xff361b10);
+      for (int axis = 0; axis < 2; axis++) {
+        s.torus(ballSize * .987, .0048, axis: axis, sides: 44);
+      }
+      for (final sign in [-1, 1]) {
+        _V seam(int i) {
+          final a = math.pi * i / 24;
+          final y = math.sin(a);
+          final z = sign * (.26 + .54 * y * y);
+          final r = math.sqrt(1 - z * z);
+          return _V(math.cos(a) * r, y * r, z) * (ballSize * .993);
+        }
+
+        for (int i = 0; i < 48; i++) {
+          s.tube(seam(i), seam(i + 1), .0042, sides: 6);
+        }
       }
     });
     _cone = part((s) {
@@ -562,7 +596,7 @@ class Arena {
   Future<void> _floor(FmatMaterial shade, Material solid) async {
     final ground = await Floors.all.load(play.look.floor);
     final area = _area;
-    final k = math.min(125.0, 4096 / area.longestSide);
+    final k = math.min(162.0, 4096 / area.longestSide);
     final w = (area.width * k).round(), h = (area.height * k).round();
     final r = ui.PictureRecorder(), c = ui.Canvas(r);
     c.scale(w / area.width, h / area.height);
@@ -587,14 +621,21 @@ class Arena {
     );
     _scene.add(
       Node(
-        mesh: Mesh(
-          PlaneGeometry(width: area.width, depth: area.height),
-          UnlitMaterial(colorTexture: texture),
-        ),
+        mesh: Mesh(PlaneGeometry(width: area.width, depth: area.height), shade),
       )..position = _V(area.center.dx, 0, area.center.dy),
     );
     final slab = _Shape()..color = Color.lerp(rim, navy, .35)!;
     slab.box(_V(area.left, -.35, area.top), _V(area.right, -.003, area.bottom));
+    slab.color = Color.lerp(rim, navy, .72)!;
+    slab.box(
+      _V(area.left + .045, -.41, area.top + .045),
+      _V(area.right - .045, -.35, area.bottom - .045),
+    );
+    slab.color = Color.lerp(rim, white, .42)!;
+    slab.box(
+      _V(area.left - .003, -.062, area.top - .003),
+      _V(area.right + .003, -.045, area.bottom + .003),
+    );
     _scene.add(Node(mesh: Mesh(slab.build(), solid)));
   }
 
@@ -611,6 +652,19 @@ class Arena {
       stand.tube(_V(7.5, 2, -2), _V(7.5, 3, .95), .035);
       stand.color = const ui.Color(0xff1b6a4d);
       stand.box(_V(7.32, .3, -1.9), _V(7.68, 2.1, -1.76));
+      stand.color = const ui.Color(0xff354956);
+      for (final side in [-1, 1]) {
+        final x = 7.5 + side * .79;
+        stand.tube(_V(7.5, 3.16, .19), _V(x, 3.78, 1.14), .026);
+        stand.tube(_V(7.5, 3.03, .22), _V(x, 3.0, 1.14), .022);
+        stand.box(_V(x - .036, 2.94, 1.115), _V(x + .036, 3.9, 1.166));
+        stand.box(
+          _V(7.5 + side * .24 - .065, .005, -2.53),
+          _V(7.5 + side * .24 + .065, .12, -1.29),
+        );
+      }
+      stand.box(_V(6.56, 2.85, 1.105), _V(8.44, 2.92, 1.226));
+      stand.box(_V(7.335, .14, -1.76), _V(7.665, 1.85, -1.69));
       final board = _Shape()..color = const ui.Color(0xfff7faf9);
       // FIBA: 1.80 by 1.05 m, its lower edge 2.90 m up, 1.20 m inside.
       const front = 1.2, back = 1.17;
@@ -631,23 +685,22 @@ class Arena {
       const centre = 1.575;
       board.torus(.235, .01, at: _V(7.5, rimHeight, centre));
       board.box(_V(7.42, 3.0, 1.19), _V(7.58, 3.06, 1.34));
-      board.color = const ui.Color(0xfff2f4f2);
-      const strands = 12;
-      _V knot(int k, int row) {
-        final a = 2 * math.pi * (k + row / 2) / strands;
-        final r = const [.228, .185, .15, .13][row];
-        return _V(
-          7.5 + r * math.cos(a),
-          rimHeight - .01 - .14 * row,
-          centre + r * math.sin(a),
+      board.box(_V(7.4, 2.965, 1.19), _V(7.6, 3.11, 1.234));
+      for (final sign in [-1, 1]) {
+        board.tube(
+          _V(7.5 + .07 * sign, 2.985, 1.226),
+          _V(7.5 + .152 * sign, 3.05, 1.395),
+          .011,
         );
       }
-
-      for (int k = 0; k < strands; k++) {
-        for (int row = 0; row < 3; row++) {
-          board.tube(knot(k, row), knot(k, row + 1), .005, sides: 4);
-          board.tube(knot(k, row), knot(k - 1, row + 1), .005, sides: 4);
-        }
+      for (int k = 0; k < 12; k++) {
+        final a = k * math.pi / 6;
+        board.sphere(
+          .012,
+          _V(7.5 + .234 * math.cos(a), 3.041, centre + .234 * math.sin(a)),
+          1.28,
+          8,
+        );
       }
       final glass = _Shape();
       glass.quad(
@@ -748,10 +801,62 @@ class Arena {
     }
   }
 
+  // Split each panel diagonally into diamonds. Keep the top twelve
+  // loops pinned, send a pulse down the mesh, then damp the recoil.
+  void _nets(double t) {
+    final hits = acting.makes.where((h) => t >= h.time && t < h.time + 1.05);
+    if (_netResting && hits.isEmpty) return;
+    _netResting = hits.isEmpty;
+    _cord.begin();
+    final cotton = vm.Vector4(.93, .97, 1, 1);
+    void tie(_V a, _V b) {
+      _cord.put(
+        _along(a, b, _V(1, 0, 0))..scaleByDouble(1, (a - b).length, 1, 1),
+        cotton,
+      );
+    }
+
+    for (final h in hoops(play.full)) {
+      final hit = hits.where((m) => m.rim == h).lastOrNull;
+      var last = <_V>[];
+      for (int row = 0; row <= 5; row++) {
+        final depth = row / 5;
+        final dt = hit == null
+            ? 0.0
+            : math.max(0.0, t - hit.time - depth * .047);
+        final pull = math.sin(dt * 19) * math.exp(-dt * 5.8) * depth;
+        final sway = hit == null
+            ? Offset.zero
+            : Offset.fromDirection(hit.direction, pull * .13);
+        final radius =
+            const [.234, .193, .165, .141, .129, .124][row] + .086 * pull;
+        final ring = [
+          for (int j = 0; j < 12; j++)
+            _V(
+              h.dx + sway.dx + math.cos((j + row * .5) * math.pi / 6) * radius,
+              rimHeight - .009 - depth * .417 - .14 * pull,
+              h.dy + sway.dy + math.sin((j + row * .5) * math.pi / 6) * radius,
+            ),
+        ];
+        if (row > 0) {
+          for (int k = 0; k < 12; k++) {
+            tie(last[k], ring[k]);
+            tie(last[k], ring[(k + 11) % 12]);
+            if (row == 5) tie(ring[k], ring[(k + 1) % 12]);
+          }
+        }
+        last = ring;
+      }
+    }
+    _cord.end();
+  }
+
   void _pose(double t) {
     if (_posed == t) return;
     _posed = t;
+    _nets(t);
     final parts = [
+      _contact,
       _torso,
       _pelvis,
       _head,
@@ -767,6 +872,19 @@ class Arena {
       p.begin();
     }
     final white = vm.Vector4(1, 1, 1, 1);
+    void contact(
+      _V at,
+      double x,
+      double z,
+      double opacity, [
+      double angle = 0,
+    ]) {
+      _contact.put(
+        _place(_V(at.x, .012, at.z), angle)..scaleByDouble(x, 1, z, 1),
+        vm.Vector4(opacity, 0, 0, 1),
+      );
+    }
+
     for (final a in acting.actors) {
       final here = a.here(t);
       _numbers[a]?.visible = here;
@@ -795,6 +913,7 @@ class Arena {
       );
       final cloth = coach ? _linear(_dark) : pants;
       final p = a.pose(t);
+      contact(p.hips, .69, .62, .29);
       final front = _V(math.sin(p.yaw), 0, -math.cos(p.yaw));
       final chestFront = _V(math.sin(p.chestYaw), 0, -math.cos(p.chestYaw));
       final chest = _along(p.hips + p.spine * .53, p.hips, -chestFront)
@@ -825,6 +944,7 @@ class Arena {
           body,
         );
         final f = p.foot[s];
+        contact(f.sole, .145, .25, .68 / (1 + f.sole.y * 20), f.yaw);
         final knee = -_V(math.sin(f.yaw), 0, -math.cos(f.yaw));
         // Start inside the short leg so the round cap cannot poke through
         // the waistband when the knee drives up.
@@ -844,10 +964,16 @@ class Arena {
       }
     }
     if (acting.ball(t) case final ball?) {
+      contact(
+        ball,
+        .22,
+        .22,
+        .76 / (1 + math.max(0.0, ball.y - ballSize) * 10),
+      );
       final spin = acting.spin(t);
       _ball.put(
         _place(ball)
-          ..rotateY(.4)
+          ..rotateY(.63)
           ..rotateX(.5 - spin),
         white,
       );
@@ -972,21 +1098,32 @@ class Arena {
     double? pixelRatio,
     PerspectiveCamera? lens,
   }) {
-    c.drawRect(Offset.zero & size, fill(backdrop));
     if (size.isEmpty) return;
+    final dark = backdrop.r < .5;
+    c.drawRect(
+      Offset.zero & size,
+      ui.Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, size.height),
+          dark
+              ? const [Color(0xff121e26), Color(0xff293a41)]
+              : const [Color(0xffacbfc6), Color(0xffe6edec)],
+        ),
+    );
     _painting = true;
     try {
       _pose(seconds);
       final (turn, tilt) = angles;
       // From right behind a hoop, only its frame, rim and net stay in the way.
       for (final (node, end) in _stands) {
-        node.visible = -math.cos(turn) * end < .93;
+        node.visible = -math.cos(turn) * end < .78;
       }
       _scene.render(
         lens ?? camera(angles, size.aspectRatio),
         c,
         viewport: Offset.zero & size,
-        pixelRatio: pixelRatio,
+        pixelRatio: pixelRatio == null ? null : math.max(1.25, pixelRatio),
       );
     } finally {
       _painting = false;

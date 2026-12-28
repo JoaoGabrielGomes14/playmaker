@@ -81,6 +81,7 @@ Baseline observations
 - Bright void around a flat slab, solid cutout shadows, loud rings, thin flickering court lines. Ball seams read as a grid. Spindly support, faint rigid net, no sense of impact or spectators.
 - [x] Gaits, stops, turns and off-ball reactions. Two views of walk, sprint, cut, jump and stride stops, retreat, screen and slide. Shortened the last stride and lowered heel recovery after review. 20 motion tests.
 - [x] Ball handling and transitions. 22 pose tests and two-angle checks of cross, catch, pass, shot, pull-up, handoff and layup. Moved the low crossover ahead of the knees and anchored the wrist after release.
-- [ ] Both models, lighting, floor, hoop and net
+- [x] Lighting, contact shadows, floor, ball and hoop. Checked release and net every 50 ms from two views, closed the lower cord and hid obstructing rear braces. 22 tests.
+- [ ] Both models
 - [ ] Optional stands, fans, settings, files, legacy and sharing
 - [ ] Camera matrix, video, performance, builds and final review

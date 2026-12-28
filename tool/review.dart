@@ -56,6 +56,7 @@ Play drill(String name) {
       line('Shot', 0, 7.5, 1.575);
       s.lines.last.layup = true;
       play.slides.add(TransitionPlan(s).advance());
+    case 'net':
     case 'shot':
       add(7.5, 7);
       s.owner = 'p0';
@@ -170,6 +171,7 @@ Future<void> main(List<String> args) async {
             : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
+      'net' => 2.27,
       'cross' => .48,
       'jumpstop' || 'brake' => 2.03,
       'walk' || 'sprint' || 'run' => .79,
@@ -184,7 +186,9 @@ Future<void> main(List<String> args) async {
       _ => .0,
     };
     for (final (j, turn)
-        in (name == 'defense' || name == 'guard'
+        in (name == 'net'
+                ? [2.67, 1.58]
+                : name == 'defense' || name == 'guard'
                 ? [3.13, 1.98]
                 : name == 'handoff'
                 ? [.18, 2.85]
@@ -200,18 +204,26 @@ Future<void> main(List<String> args) async {
         final t =
                 start +
                 i *
-                    (name == 'run'
+                    (name == 'net'
+                        ? .05
+                        : name == 'run'
                         ? .079
                         : name == 'layup' || name == 'left'
                         ? .125
                         : .1),
             at = a.place(t);
-        final target = name == 'handoff'
+        final target = name == 'net'
+            ? Vector3(7.5, 3, 1.575)
+            : name == 'handoff'
             ? Vector3(7.49, 1.08, 7)
             : name == 'bounce'
             ? Vector3(6.6, 1, 7)
             : Vector3(at.dx, 1.23, at.dy);
-        final range = name == 'bounce' ? 15.5 : 4.6;
+        final range = name == 'net'
+            ? 2.65
+            : name == 'bounce'
+            ? 15.5
+            : 4.6;
         final r = PictureRecorder();
         arena.paint(
           Canvas(r),

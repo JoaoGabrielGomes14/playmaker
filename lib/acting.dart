@@ -178,6 +178,19 @@ class Acting {
     }
   }
 
+  // Use actual flight endpoints. A shot drawn wide of the rim is not a make.
+  late final makes = [
+    for (final s in _spells)
+      if (s.kind == 'Shot' && s.to == null)
+        for (final h in hoops(play.full))
+          if ((s.spot! - h).distance <= .105)
+            (
+              time: s.end,
+              rim: h,
+              direction: (h - place(max(s.start, s.end - .065))).direction,
+            ),
+  ];
+
   bool hoop(Offset p) => hoops(play.full).any((h) => (h - p).distance < .8);
   double _run(_Spell s) => (place(s.end) - place(s.start)).distance;
   Offset place(double t) => floorBall(t) ?? Offset.zero;
