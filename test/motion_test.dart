@@ -93,14 +93,16 @@ void main() {
             if (r.length < .01) continue;
             // Distance covered in any slice of time is that share of the path.
             // Chords cut corners, so sum finer steps inside each slice.
-            for (int k = 0; k < 20; k++) {
-              double covered = 0;
-              for (int m = 0; m < 50; m++) {
-                covered +=
-                    (r.at((k + (m + 1) / 50) / 20) - r.at((k + m / 50) / 20))
-                        .distance;
+            // Someone who passes first stands until then, and runs evenly after.
+            for (final (from, to, far) in r.legs) {
+              Offset at(double k) => r.at(from + (to - from) * k / 20);
+              for (int k = 0; k < 20; k++) {
+                double covered = 0;
+                for (int m = 0; m < 50; m++) {
+                  covered += (at(k + (m + 1) / 50) - at(k + m / 50)).distance;
+                }
+                expect(covered / r.length, closeTo(far / r.length / 20, .0008));
               }
-              expect(covered / r.length, closeTo(.05, .0008));
             }
           }
         }

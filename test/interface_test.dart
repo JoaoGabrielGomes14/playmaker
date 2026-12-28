@@ -195,6 +195,80 @@ void main() {
       await choose(const Offset(12, 9), 'Steady arms');
       expect(s.items[1].activeArms, false);
     });
+    testWidgets('pass, then run, drawn with $pointer', (t) async {
+      t.view.physicalSize = pointer == PointerDeviceKind.touch
+          ? const Size(393, 873)
+          : const Size(1280, 800);
+      t.view.devicePixelRatio = 1;
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      const home = Offset(7.7, 9.6), mate = Offset(13.9, 5.6);
+      final p = Play('order');
+      p.slides.first
+        ..items = [
+          Piece('Attack', home, key: 'a', number: '1'),
+          Piece('Attack', mate, key: 'b', number: '2'),
+        ]
+        ..owner = 'a';
+      final lib = Library(dir)
+        ..read('[]')
+        ..add(p);
+      await t.pumpWidget(Playmaker(lib));
+      await t.pumpAndSettle();
+      await t.tap(find.text('order'));
+      await t.pumpAndSettle();
+      Board board() => t
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((w) => w.painter)
+          .whereType<Board>()
+          .firstWhere((b) => !b.preview);
+      Future<void> draw(String tool, List<Offset> points) async {
+        await t.tap(find.text(tool).first, kind: pointer);
+        await t.pumpAndSettle();
+        for (final pos in points) {
+          final rect = t.getRect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is CustomPaint &&
+                  w.painter is Board &&
+                  !(w.painter as Board).preview,
+            ),
+          );
+          await t.tapAt(
+            rect.center + (pos - const Offset(7.5, 7)) * (rect.width / 16.4),
+            kind: pointer,
+          );
+          await t.pumpAndSettle();
+        }
+        await t.tap(find.text('Finish'), kind: pointer);
+        await t.pumpAndSettle();
+      }
+
+      List<Offset> pass() {
+        final plan = board().plan;
+        final path =
+            plan.paths[plan.stage.lines.firstWhere((l) => l.kind == 'Pass')]!;
+        return [for (int i = 0; i <= 10; i++) path.at(i / 10)];
+      }
+
+      await draw('Pass', [home, mate]);
+      final drawn = pass();
+      await draw('Move', [
+        home,
+        const Offset(8.6, 4.6),
+        const Offset(6.8, 1.7),
+        const Offset(2, 1.2),
+      ]);
+      expect(board().plan.stage.lines.map((l) => l.kind), ['Pass', 'Move']);
+      expect(pass(), drawn);
+      await t.tap(find.byTooltip('Undo').first);
+      await t.pumpAndSettle();
+      expect(pass(), drawn);
+      await t.tap(find.byTooltip('Redo').first);
+      await t.pumpAndSettle();
+      expect(board().plan.stage.lines.length, 2);
+      expect(pass(), drawn);
+    });
     testWidgets('coach editing scenario with $pointer', (t) async {
       t.view.physicalSize = pointer == PointerDeviceKind.touch
           ? const Size(393, 873)

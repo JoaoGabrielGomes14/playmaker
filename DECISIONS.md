@@ -49,3 +49,4 @@
 - Merged ChatGPT into main: one shared timeline still drives 2D and 3D, no test was weakened and the technique is clearly better. Both older branches are fully contained in main.
 - The knee points between body and foot through a sine, so a foot pointing backwards cannot flip it. Hands wait at the catch point and leave from the release point instead of following the ball. Handoffs start no earlier than 22% into their slot minus the exchange, so both players have time to reach.
 - A foot never trails more than 64 cm from its hip. Above human speed it comes along rather than pulling the body down.
+- Actions happen in the order drawn, which plays already store, so no order option is needed. Someone who lets the ball go before a run stands until the release, then covers the whole route by the end of the slide. A shot followed by a run leaves by 40% of its slot, otherwise no time to run remains. A pass drawn after a run still leaves on the move at 67%.

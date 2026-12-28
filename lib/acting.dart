@@ -198,6 +198,9 @@ class Acting {
                     : .15),
           );
       if (b - a < .4 || (plan.tracks[s.to]?.length ?? 0) < .4) continue;
+      // Someone who passes before running holds the ball still.
+      if (plan.tracks[s.to]!.rests((b - startOf(i)) / (endOf(i) - startOf(i))))
+        continue;
       s.dribbles.add((a, b, max(1, ((b - a) / .58).round())));
     }
   }
@@ -445,10 +448,14 @@ class Actor {
       final moves = length > .05;
       if (moves) {
         screening = false;
-        final v = length / (b - a);
-        if (!plan.slidesLaterally.contains(id))
-          paint(running, a, b, smooth(v / 1.4));
-        paint(speed, a, b, v);
+        for (final (from, to, far) in plan.tracks[id]!.legs) {
+          if (far == 0) continue;
+          final start = a + (b - a) * from, end = a + (b - a) * to;
+          final v = far / (end - start);
+          if (!plan.slidesLaterally.contains(id))
+            paint(running, start, end, smooth(v / 1.4));
+          paint(speed, start, end, v);
+        }
       }
       if (screening) paint(screen, a, b, 1);
       if (slides[i].lines.any((l) => l.kind == 'Screen' && l.from == id)) {
@@ -566,7 +573,18 @@ class Actor {
       if (_prints[side].isNotEmpty) _prints[side].last.off = from;
       _prints[side].add(_stand(side, from));
     }
-    final plans = acting.movie.plans;
+    // Every stretch at one pace, and whether it is a defensive slide.
+    final legs = [
+      for (final (i, plan) in acting.movie.plans.indexed)
+        for (final (u, v, far)
+            in plan.tracks[id]?.legs ?? const [(0.0, 1.0, 0.0)])
+          (
+            acting.startOf(i) + (acting.endOf(i) - acting.startOf(i)) * u,
+            acting.startOf(i) + (acting.endOf(i) - acting.startOf(i)) * v,
+            far,
+            plan.slidesLaterally.contains(id),
+          ),
+    ];
     var now = from, next = 1;
     int i = 0;
     while (true) {
@@ -574,15 +592,14 @@ class Actor {
       final steps = <double>[];
       final gaps = <double>[];
       double? start;
-      while (i < plans.length) {
-        final a = acting.startOf(i), b = acting.endOf(i);
-        final length = plans[i].tracks[id]?.length ?? 0;
+      while (i < legs.length) {
+        final (a, b, length, slides) = legs[i];
         if (b <= a || a < from || a >= to || length <= .05) {
           i++;
           if (start != null && b > a) break;
           continue;
         }
-        if (plans[i].slidesLaterally.contains(id)) {
+        if (slides) {
           if (start != null) break;
           _settle(now, a);
           _shuffle(a, b, length);
@@ -638,7 +655,7 @@ class Actor {
       // The trailing foot closes up once the body has stopped.
       final side = (last + 1 + next) & 1;
       final step = steps[last] - steps[last - 1];
-      final sliding = i < plans.length && plans[i].slidesLaterally.contains(id);
+      final sliding = i < legs.length && legs[i].$4;
       now = min(
         to,
         steps[last] + (sliding || _read(_screen, steps[last]) > .5 ? 0 : .2),

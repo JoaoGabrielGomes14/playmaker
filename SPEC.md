@@ -300,3 +300,6 @@ At the end, give me the locations of the sample videos, show me screenshots, and
 
 LANGUAGE AND ABOUT (same working and branch rules)
 Add a Language page in settings. Support European Portuguese, standard Mandarin in Simplified Chinese, German and Russian for the user-facing interface. Error messages may stay in English. Put About last in settings, with Made by João Gabriel Bexiga Gomes and GitHub JoaoGabrielGomes14.
+
+DRAWING ORDER
+The order in which actions are drawn is the order in which they happen. A pass drawn first leaves from where the passer stood, and later lines never reshape it. The passer starts moving while the ball is in the air and still arrives with everyone else. A movement drawn before the pass still comes first. No extra option.

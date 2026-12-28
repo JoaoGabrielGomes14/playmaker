@@ -1,5 +1,5 @@
 Name: playmaker
-Version: 2.2.0
+Version: 2.2.1
 Release: 1%{?dist}
 Summary: Offline basketball play designer
 License: LicenseRef-Proprietary
@@ -28,5 +28,5 @@ install -Dm644 "%{project}/native/org.playmaker.xml" %{buildroot}%{_datadir}/mim
 %{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
 %{_datadir}/mime/packages/org.playmaker.xml
 %changelog
-* Sun Dec 27 2026 Playmaker <playmaker@localhost> - 2.2.0-1
+* Mon Dec 28 2026 Playmaker <playmaker@localhost> - 2.2.1-1
 - Initial native release

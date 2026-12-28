@@ -309,6 +309,8 @@ class Track {
   final List<Offset> samples;
   final List<double> lengths = [0];
   double get length => lengths.last;
+  // Moments with the distance covered by then. Without any, the pace is even.
+  final stops = <(double, double)>[];
   Track(this.samples) {
     for (int i = 1; i < samples.length; i++) {
       lengths.add(lengths.last + (samples[i] - samples[i - 1]).distance);
@@ -348,11 +350,63 @@ class Track {
     }
     return Track(out);
   }
-  // Binary search accumulated arc length. Knot spacing never sets speed.
+
+  /// Each stretch at one pace: from, to and the distance covered.
+  Iterable<(double, double, double)> get legs sync* {
+    var (from, done) = (0.0, 0.0);
+    for (final (t, d) in [...stops, (1.0, length)]) {
+      if (t > from) yield (from, t, d - done);
+      (from, done) = (t, d);
+    }
+  }
+
+  /// Standing still at [t], before a run that starts later.
+  bool rests(double t) =>
+      stops.isNotEmpty && t < stops.first.$1 && stops.first.$2 == 0;
+
+  /// Where someone is at [t] on the way to [reach], given the stops so far.
+  Offset towards(double reach, double t) {
+    final (from, done) = stops.lastOrNull ?? (0.0, 0.0);
+    if (t <= from || stops.isEmpty && reach == length) return at(t);
+    return _point(_ahead(reach, from, done, t));
+  }
+
+  static double _ahead(double reach, double from, double done, double t) =>
+      done + (reach - done) * min(1, (t - from) / (1 - from));
+
+  /// Leaves for the rest of the route at [t], having gone towards [reach].
+  void leave(double reach, double t) {
+    final (from, done) = stops.lastOrNull ?? (0.0, 0.0);
+    if (t > from && t < 1) stops.add((t, _ahead(reach, from, done, t)));
+  }
+
+  /// Where the pace held at [now] leads by [t], whatever is planned later.
+  Offset onwards(double now, double t) {
+    if (stops.isEmpty || now > stops.last.$1) return at(t);
+    final (from, to, far) = legs.firstWhere((l) => now <= l.$2);
+    if (t <= from) return at(t);
+    return _point(_covered(from) + far * (t - from) / (to - from));
+  }
+
+  double _covered(double t) =>
+      stops.where((s) => s.$1 <= t).lastOrNull?.$2 ?? 0;
+
   Offset at(double t) {
     if (length == 0 || t <= 0) return samples.first;
     if (t >= 1) return samples.last;
-    final goal = t * length;
+    if (stops.isEmpty) return _point(t * length);
+    var (from, done) = (0.0, 0.0);
+    for (final (to, d) in stops) {
+      if (t <= to) return _point(done + (d - done) * (t - from) / (to - from));
+      (from, done) = (to, d);
+    }
+    return _point(_ahead(length, from, done, t));
+  }
+
+  // Binary search accumulated arc length. Knot spacing never sets speed.
+  Offset _point(double goal) {
+    if (goal <= 0) return samples.first;
+    if (goal >= length) return samples.last;
     int lo = 0, hi = samples.length - 1;
     while (hi - lo > 1) {
       final mid = (lo + hi) ~/ 2;
@@ -442,18 +496,29 @@ class TransitionPlan {
     this.screeners = const {},
     this.elapsed = 0,
   ]) {
+    final sends = stage.lines.where((l) => flight(l.kind)).toList();
+    initial = stage.owner;
+    if (initial == null && stage.loose == null)
+      initial =
+          sends.firstOrNull?.from ??
+          stage.lines.where((l) => l.kind == 'Dribble').firstOrNull?.from;
+    // Lines happen in the order they were drawn. For everyone who lets the
+    // ball go, how far their route goes before that, if it goes on after it.
+    final reach = <Line, double>{};
     for (final p in stage.items) {
-      final samples = [p.pos];
-      for (final l in stage.lines.where(
-        (l) => l.from == p.id && !flight(l.kind),
-      )) {
-        final r = Track.line([samples.last, ...l.points.skip(1)], l.straight);
-        paths[l] = r;
-        samples.addAll(r.samples.skip(1));
-      }
-      for (final l in stage.lines.where(
-        (l) => l.from == p.id && l.kind == 'Shot',
-      )) {
+      final samples = [p.pos], releases = <Line, int>{};
+      for (final l in stage.lines) {
+        final i = sends.indexOf(l);
+        if (i >= 0 && (i == 0 ? initial : sends[i - 1].to) == p.id)
+          releases[l] = samples.length - 1;
+        if (l.from != p.id) continue;
+        if (!flight(l.kind)) {
+          final r = Track.line([samples.last, ...l.points.skip(1)], l.straight);
+          paths[l] = r;
+          samples.addAll(r.samples.skip(1));
+          continue;
+        }
+        if (l.kind != 'Shot') continue;
         final rim = l.points.last, d = samples.last - rim;
         final bottom = rim.dy > 14;
         // The FIBA arc meets the two straight corner lines.
@@ -484,10 +549,14 @@ class TransitionPlan {
           samples.add(approach.samples[i]);
         }
         samples.add(finish);
+        if (releases.containsKey(l)) releases[l] = samples.length - 1;
       }
       final end = next?.find(p.id);
       if (end != null && end.pos != samples.last) samples.add(end.pos);
-      tracks[p.id] = Track(samples);
+      final track = tracks[p.id] = Track(samples);
+      releases.forEach((l, i) {
+        if (track.length - track.lengths[i] > .05) reach[l] = track.lengths[i];
+      });
     }
     for (final l in stage.lines) {
       paths.putIfAbsent(l, () => Track.line(l.points, l.straight));
@@ -507,12 +576,6 @@ class TransitionPlan {
         _looks[id] = [(track.length > .05 ? .8 : 0.0, 1, bearingOf(d))];
       }
     }
-    final sends = stage.lines.where((l) => flight(l.kind)).toList();
-    initial = stage.owner;
-    if (initial == null && stage.loose == null)
-      initial =
-          sends.firstOrNull?.from ??
-          stage.lines.where((l) => l.kind == 'Dribble').firstOrNull?.from;
     for (final p in stage.items) {
       if (p.kind != 'Defense' ||
           p.id == initial ||
@@ -541,12 +604,24 @@ class TransitionPlan {
     // Times first, then the directions people look in, then the ball's paths.
     final times = <(double, double)>[];
     String? holder = initial;
+    // Where someone is during action [i], before any stop still to be set.
+    Offset? spot(String? id, double t, int i) {
+      var by = i == 0 ? initial : sends[i - 1].to;
+      for (; i < sends.length; by = sends[i++].to) {
+        if (by == id && reach.containsKey(sends[i]))
+          return tracks[id]?.towards(reach[sends[i]]!, t);
+      }
+      return tracks[id]?.at(t);
+    }
+
     for (int i = 0; i < sends.length; i++) {
       final span = (exchange ? 0.75 : 1) / sends.length;
       final send = sends[i], route = tracks[holder];
-      var start = (i + ((route?.length ?? 0) > 0 ? .55 : 0)) * span;
+      final leaves = reach.containsKey(send);
+      final before = reach[send] ?? route?.length ?? 0;
+      var start = (i + (before > 0 ? .55 : 0)) * span;
       if (send.kind == 'Shot' && holder != null && route != null) {
-        final distance = (send.points.last - route.at(start)).distance;
+        final distance = (send.points.last - spot(holder, start, i)!).distance;
         final hand = layups[send];
         final air = hand != null
             ? .41
@@ -554,6 +629,8 @@ class TransitionPlan {
         start =
             (i + 1) * span -
             min(span * (hand == null ? .52 : .24), air * 1000 / duration);
+        // Someone who goes on afterwards needs time for that.
+        if (leaves) start = min(start, (i + .4) * span);
         (_contacts[holder] ??= []).add((
           start,
           min(start - i * span, 550 / duration),
@@ -562,15 +639,19 @@ class TransitionPlan {
               : Offset(hand == 0 ? -.2 : .2, .31),
         ));
       }
-      var end = (i + 1) * span;
+      var end = leaves && send.kind == 'Shot'
+          ? min((i + 1) * span, start + span * .52)
+          : (i + 1) * span;
       if ((send.kind == 'Pass' || send.kind == 'Handoff') &&
           route != null &&
           holder != null) {
-        final moving = route.length > .05;
+        final moving = before > .05;
         start = (i + (moving ? .67 : .36)) * span;
         final target = tracks[send.to];
         final distance =
-            ((target?.at(end) ?? send.points.last) - route.at(start)).distance;
+            ((spot(send.to, end, i + 1) ?? send.points.last) -
+                    spot(holder, start, i)!)
+                .distance;
         final air = (.22 + distance / 11) * 1000 / duration;
         end = min(end - span * .085, start + air);
         final handoff = send.kind == 'Handoff';
@@ -578,9 +659,12 @@ class TransitionPlan {
           // Choose the closest reachable meeting in this action's slot.
           var best = double.infinity;
           for (int k = 0; k <= 64; k++) {
-            final u = (i + .22 + .65 * k / 64) * span;
+            // Someone who goes on afterwards needs time for that.
+            final u = (i + .22 + (leaves ? .4 : .65) * k / 64) * span;
             final gap =
-                ((target?.at(u) ?? send.points.last) - route.at(u)).distance;
+                ((spot(send.to, u, i + 1) ?? send.points.last) -
+                        spot(holder, u, i)!)
+                    .distance;
             final cost = (gap - .94).abs() + .025 * (k / 64 - .5).abs();
             if (cost < best) {
               best = cost;
@@ -593,7 +677,9 @@ class TransitionPlan {
             }
           }
         }
-        final d = (target?.at(end) ?? send.points.last) - route.at(start);
+        final d =
+            (spot(send.to, end, i + 1) ?? send.points.last) -
+            spot(holder, start, i)!;
         final offer = handoff
             ? (d.distance * .47).clamp(.24, .545).toDouble()
             : null;
@@ -630,16 +716,28 @@ class TransitionPlan {
         }
       }
       times.add((start, end));
+      // Go once a pass is in the air, a handoff is over or a jump has landed.
+      if (leaves)
+        route!.leave(before, switch (send.kind) {
+          'Pass' => start,
+          'Handoff' => end,
+          _ => start + min((1 - start) / 2, 260 / duration),
+        });
+      holder = sends[i].to;
+    }
+    holder = initial;
+    for (final (i, send) in sends.indexed) {
+      final (start, end) = times[i];
       _look(
         holder,
-        sends[i].to,
-        sends[i].points.last,
+        send.to,
+        send.points.last,
         start,
         end,
-        close: sends[i].kind == 'Handoff',
+        close: send.kind == 'Handoff',
         shot: send.kind == 'Shot',
       );
-      holder = sends[i].to;
+      holder = send.to;
     }
     if (exchange)
       _look(
@@ -654,7 +752,9 @@ class TransitionPlan {
     final nextTransfer = next?.lines.where((l) => flight(l.kind)).firstOrNull;
     if (nextTransfer != null && next!.owner != null) {
       final from = next!.find(next!.owner)!;
-      final goes = next!.lines.any((l) => l.from == from.id && !flight(l.kind));
+      final goes = next!.lines
+          .takeWhile((l) => l != nextTransfer)
+          .any((l) => l.from == from.id && !flight(l.kind));
       final d =
           (next!.find(nextTransfer.to)?.pos ?? nextTransfer.points.last) -
           from.pos;
@@ -766,16 +866,19 @@ class TransitionPlan {
     for (int i = 1; i <= _steps; i++) {
       final t = i / _steps;
       var goal = rest;
-      if (goes) {
+      // What follows a pass must not turn the passer before it has left.
+      final before = t - 1 / _steps, waits = track.rests(before);
+      if (goes && !waits) {
         final near = min(1.0, t + .03);
-        final d = track.at(near) - track.at(near - .03);
+        final d =
+            track.onwards(before, near) - track.onwards(before, near - .03);
         goal = d.distance > 1e-6 ? bearingOf(d) : now;
       }
       for (final (from, to, way) in looks) {
         // Runners keep running forwards until the pass that opens a slide.
         if (t >= from &&
             t <= to &&
-            (!goes || from >= .8 || _contacts.containsKey(id)))
+            (!goes || waits || from >= .8 || _contacts.containsKey(id)))
           goal = way;
       }
       now += wrap(goal - now) * ease;
