@@ -14,20 +14,20 @@ const phrases = <String, List<String>>{
     'Поворачивайтесь на подушечке стопы. Продавайте бросок взглядом.',
   ],
   'Hopping on the fake or replanting the pivot before release.': [
-    'Saltitar na finta ou voltar a apoiar o pé pivô antes de lançar.',
+    'Saltitar na finta ou voltar a apoiar o pé eixo antes de lançar.',
     '做假动作时跳起，或出手前中枢脚重新落地。',
     'Beim Täuschen hüpfen oder den Pivotfuß vor dem Wurf wieder aufsetzen.',
     'Подпрыгнуть на финте или снова поставить опорную ногу до броска.',
   ],
   'Seal': ['Selar', '卡位', 'Abschirmen', 'Закрепиться'],
   'Catch on two feet. Load the pivot and look over the shoulder.': [
-    'Receba com os dois pés. Carregue o pé pivô e olhe por cima do ombro.',
+    'Receba com os dois pés. Carregue o pé eixo e olhe por cima do ombro.',
     '双脚接球。重心压在中枢脚上，回头观察。',
     'Auf beiden Füßen fangen. Pivotfuß belasten und über die Schulter schauen.',
     'Примите мяч на две ноги. Загрузите опорную и посмотрите через плечо.',
   ],
   'Open the free foot. Keep the pivot toe on its mark.': [
-    'Abra o pé livre. Mantenha a ponta do pé pivô no lugar.',
+    'Abra o pé livre. Mantenha a ponta do pé eixo no lugar.',
     '打开自由脚，中枢脚脚尖不离原位。',
     'Freien Fuß öffnen. Die Spitze des Pivotfußes bleibt auf der Stelle.',
     'Откройте свободную ногу. Носок опорной остаётся на месте.',
@@ -55,7 +55,7 @@ const phrases = <String, List<String>>{
   ],
   'Extend': ['Estender', '伸展', 'Strecken', 'Выпрямиться'],
   'Drive up off the step. The pivot stays in the air.': [
-    'Suba a partir do passo. O pé pivô fica no ar.',
+    'Suba a partir do passo. O pé eixo fica no ar.',
     '借跨步向上发力，中枢脚保持离地。',
     'Aus dem Schritt nach oben drücken. Der Pivotfuß bleibt in der Luft.',
     'Поднимайтесь с шага. Опорная нога остаётся в воздухе.',
@@ -191,7 +191,7 @@ const phrases = <String, List<String>>{
   ],
   'Find the rim': ['Encontrar o aro', '找到篮筐', 'Ring finden', 'Найти кольцо'],
   'Swing around the pivot. Spot the target before you rise.': [
-    'Rode em torno do pé pivô. Veja o alvo antes de subir.',
+    'Rode em torno do pé eixo. Veja o alvo antes de subir.',
     '绕中枢脚转动，起跳前看准目标。',
     'Um den Pivotfuß drehen. Das Ziel vor dem Absprung sehen.',
     'Повернитесь вокруг опорной. Найдите цель до прыжка.',
@@ -222,7 +222,7 @@ const phrases = <String, List<String>>{
     'Оба финта продают глаза и плечи. Место меняет только свободная нога.',
   ],
   'Shuffling the pivot between turns or faking at one speed.': [
-    'Arrastar o pé pivô entre rotações ou fintar sempre à mesma velocidade.',
+    'Arrastar o pé eixo entre rotações ou fintar sempre à mesma velocidade.',
     '转身之间中枢脚挪动，或假动作节奏单一。',
     'Den Pivotfuß zwischen den Drehungen verschieben oder im gleichen Tempo täuschen.',
     'Сдвигать опорную между поворотами или финтить в одном темпе.',
@@ -255,14 +255,14 @@ const phrases = <String, List<String>>{
     'Ещё один показ',
   ],
   'Watch for the second reach. Keep the pivot down.': [
-    'Espere pela segunda reação. Mantenha o pé pivô no chão.',
+    'Espere pela segunda reação. Mantenha o pé eixo no chão.',
     '留意对手第二次伸手，中枢脚不离地。',
     'Auf den zweiten Griff achten. Pivotfuß am Boden lassen.',
     'Ждите второй реакции. Опорная остаётся на полу.',
   ],
   'Spin out': ['Sair a rodar', '转身摆脱', 'Herausdrehen', 'Уйти разворотом'],
   'Bring the ball inside and load the pivot once more.': [
-    'Traga a bola para dentro e volte a carregar o pé pivô.',
+    'Traga a bola para dentro e volte a carregar o pé eixo.',
     '把球收到内侧，再次压住中枢脚。',
     'Ball nach innen nehmen und den Pivotfuß erneut belasten.',
     'Уберите мяч внутрь и снова загрузите опорную.',
@@ -317,7 +317,7 @@ const phrases = <String, List<String>>{
     'Разгрузите пятку и вращайтесь на передней части стопы.',
   ],
   'Picking up the pivot or twisting its knee over a flat shoe.': [
-    'Levantar o pé pivô ou torcer o joelho com o pé todo assente.',
+    'Levantar o pé eixo ou torcer o joelho com o pé todo assente.',
     '抬起中枢脚，或脚掌平放时扭转膝盖。',
     'Den Pivotfuß heben oder das Knie über dem flachen Fuß verdrehen.',
     'Поднять опорную или скручивать колено на плоской стопе.',
@@ -330,7 +330,7 @@ const phrases = <String, List<String>>{
   ],
   'Load': ['Carregar', '蓄力', 'Laden', 'Загрузка'],
   'Bring the hip over the pivot toe. Unweight the free foot.': [
-    'Leve a anca para cima do pé pivô. Alivie o pé livre.',
+    'Leve a anca para cima do pé eixo. Alivie o pé livre.',
     '髋移到中枢脚尖上方，自由脚卸力。',
     'Hüfte über den Pivotfuß bringen. Freien Fuß entlasten.',
     'Переведите таз над опорным носком. Разгрузите свободную ногу.',
@@ -399,7 +399,7 @@ const phrases = <String, List<String>>{
     'Короткий шаг, резкое движение плечом, затем прыжок вверх.',
   ],
   'Reaching too far and needing to move the pivot to recover.': [
-    'Dar um passo longo demais e ter de mover o pé pivô para recuperar.',
+    'Dar um passo longo demais e ter de mover o pé eixo para recuperar.',
     '步子过大，需要移动中枢脚才能恢复。',
     'Zu weit treten und den Pivotfuß zum Ausgleich bewegen müssen.',
     'Слишком длинный шаг, после которого приходится двигать опорную.',
@@ -412,7 +412,7 @@ const phrases = <String, List<String>>{
     'Посмотрите на переднюю ногу защитника.',
   ],
   'Sit on the inside edge of the pivot.': [
-    'Apoie-se na parte de dentro do pé pivô.',
+    'Apoie-se na parte de dentro do pé eixo.',
     '重心坐在中枢脚内侧。',
     'Auf die Innenkante des Pivotfußes setzen.',
     'Сядьте на внутренний край опорной стопы.',
@@ -541,7 +541,7 @@ const phrases = <String, List<String>>{
   ],
   'One': ['Um', '一', 'Eins', 'Раз'],
   'Get the first heel down and sink into that hip. This is the pivot.': [
-    'Assente o primeiro calcanhar e baixe a anca. Este é o pé pivô.',
+    'Assente o primeiro calcanhar e baixe a anca. Este é o pé eixo.',
     '第一只脚跟着地并沉髋，这就是中枢脚。',
     'Erste Ferse aufsetzen und in die Hüfte sinken. Das ist der Pivotfuß.',
     'Поставьте первую пятку и сядьте в бедро. Это опорная нога.',
@@ -604,7 +604,7 @@ const phrases = <String, List<String>>{
     'Выровняйте вторую ногу в воздухе.',
   ],
   'Both feet strike together on step two. Neither can pivot.': [
-    'Os dois pés apoiam juntos no segundo passo. Nenhum pode ser pivô.',
+    'Os dois pés apoiam juntos no segundo passo. Nenhum pode ser eixo.',
     '第二步双脚同时落地，都不能作中枢脚。',
     'Beide Füße landen zusammen bei Schritt zwei. Keiner darf pivotieren.',
     'На втором шаге обе ноги ставятся вместе. Вращаться нельзя ни на одной.',
@@ -727,7 +727,7 @@ const phrases = <String, List<String>>{
     'Ноги скрещены. Поверните тело или поменяйте стопы местами.',
   ],
   'Choose one pivot and keep the other shoe free to step.': [
-    'Escolha um pé pivô e deixe o outro livre.',
+    'Escolha um pé eixo e deixe o outro livre.',
     '选定一只中枢脚，另一只保持自由。',
     'Einen Pivotfuß wählen, der andere bleibt frei.',
     'Выберите одну опорную, вторая остаётся свободной.',
@@ -739,9 +739,9 @@ const phrases = <String, List<String>>{
     'Разведите стопы или поверните пятку наружу.',
   ],
   'Already holding the ball. Mark control once, when the catch or dribble ends.': [
-    'Já tem a bola. Marque «Recolha» só uma vez, ao receber ou ao parar o drible.',
+    'Já tem a bola. Marque «Controlo» só uma vez, ao receber ou ao parar o drible.',
     '已经持球。只在接球或结束运球时标记一次收球。',
-    'Ball ist schon in der Hand. „Aufnahme“ nur einmal beim Fangen oder am Dribbelende setzen.',
+    'Ball ist schon in der Hand. „Ballaufnahme“ nur einmal beim Fangen oder am Dribbelende setzen.',
     'Мяч уже в руках. Отметьте контроль один раз, в конце ловли или ведения.',
   ],
   'Possible travel. Avoid consecutive contacts with the same foot after control.': [
@@ -757,13 +757,13 @@ const phrases = <String, List<String>>{
     'Проверьте шаги. Два разных шага и бросок до приземления.',
   ],
   'Both feet landed on step two. Neither can pivot.': [
-    'Os dois pés apoiaram no segundo passo. Nenhum pode ser pivô.',
+    'Os dois pés apoiaram no segundo passo. Nenhum pode ser eixo.',
     '第二步双脚落地，都不能作中枢脚。',
     'Beide Füße landeten bei Schritt zwei. Keiner darf pivotieren.',
     'На втором шаге встали обе ноги. Вращаться нельзя.',
   ],
   'Possible travel. Keep the pivot on its mark or release before another foot lands.': [
-    'Possível passos. Mantenha o pé pivô no lugar ou lance antes de voltar a apoiar.',
+    'Possível passos. Mantenha o pé eixo no lugar ou lance antes de voltar a apoiar.',
     '可能走步。中枢脚保持原位，或在再次落地前出手。',
     'Möglicher Schrittfehler. Pivotfuß stehen lassen oder vor dem nächsten Kontakt loslassen.',
     'Возможна пробежка. Держите опорную на месте или бросайте до касания пола.',
@@ -810,5 +810,7 @@ const phrases = <String, List<String>>{
     'Bewegung löschen?',
     'Удалить движение?',
   ],
+  'Square up': ['Enquadrar', '面向篮筐', 'Ausrichten', 'Лицом к кольцу'],
+  'Rise up': ['Elevar', '起身', 'Aufrichten', 'Подняться'],
   'Appearance': ['Aspeto', '外观', 'Aussehen', 'Вид'],
 };

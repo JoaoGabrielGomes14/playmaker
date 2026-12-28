@@ -152,7 +152,7 @@ Exercise _post(_Read read) {
     twist: -29,
   );
   final square = onPost(
-    'Square',
+    'Square up',
     'Open the free foot and line up the shoulder with the rim.',
     -.28,
     .03,
@@ -225,7 +225,7 @@ Exercise _post(_Read read) {
           ),
           ..._jump(
             onPost(
-              'Lift',
+              'Rise up',
               'Ball above the outside shoulder. Eyes on the rim.',
               -.08,
               .42,
@@ -606,7 +606,7 @@ Exercise _guard() {
         note: 'Cut off the line. Bring the far foot back under the shoulder.',
       ),
       defend(
-        'Square',
+        'Square up',
         'Rebuild a wide stance in front of the ball.',
         -.81,
         .49,

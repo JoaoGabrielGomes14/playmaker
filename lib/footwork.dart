@@ -349,7 +349,7 @@ Exercise upUnder() {
         note: 'Catch on two feet. Load the pivot and look over the shoulder.',
       ),
       Moment(
-        'Square',
+        'Square up',
         Shoe(-.32, .08, -20),
         pivot(8),
         yaw: -7,

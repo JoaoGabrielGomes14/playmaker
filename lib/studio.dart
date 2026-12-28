@@ -17,6 +17,7 @@ class Studio extends Scenes {
   final Orbit orbit;
   final double speed;
   final Language language;
+  final bool dark;
   Arena? _arena;
   double _framing = 1;
   // A narrow viewer may have pulled back to keep the feet in frame.
@@ -27,6 +28,7 @@ class Studio extends Scenes {
     this.orbit, {
     this.speed = 1,
     this.language = Language.english,
+    this.dark = false,
   });
   @override
   Future<void> prepare({bool live = false}) async {
@@ -40,7 +42,7 @@ class Studio extends Scenes {
         fill: 0xff794251,
       ),
     ];
-    _arena = await Arena.open(play, dark: false, film: !live, study: true);
+    _arena = await Arena.open(play, dark: dark, film: !live, study: true);
   }
 
   @override

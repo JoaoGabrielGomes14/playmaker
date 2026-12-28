@@ -306,6 +306,7 @@ class _FootMap extends CustomPainter {
   final Moment moment;
   final List<Moment> sequence;
   final Language language;
+  final Color arrow;
   final bool preview;
   final int selected;
   final Offset centre;
@@ -314,6 +315,7 @@ class _FootMap extends CustomPainter {
     this.moment,
     this.sequence,
     this.language, {
+    this.arrow = pine,
     this.preview = false,
     this.selected = 0,
     this.centre = Offset.zero,
@@ -421,14 +423,14 @@ class _FootMap extends CustomPainter {
           ..moveTo(start.dx, start.dy)
           ..relativeLineTo(f.dx * 32, f.dy * 32),
         Paint()
-          ..color = pine
+          ..color = arrow
           ..strokeWidth = 3,
       );
       final tip = start + f * 41;
       c.drawPath(
         Path()
           ..addPolygon([tip, tip - f * 12 + r * 7, tip - f * 12 - r * 7], true),
-        fill(pine),
+        fill(arrow),
       );
     }
     c.restore();
@@ -466,7 +468,12 @@ class _Practice extends State<Practice>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final clock = AnimationController(vsync: this)..addListener(advance);
   Orbit get orbit => move.view;
-  late final studio = Studio(move, orbit, language: context.language);
+  late final studio = Studio(
+    move,
+    orbit,
+    language: context.language,
+    dark: context.dark,
+  );
   final keys = FocusNode(debugLabel: 'footwork');
   final history = <(String, int)>[], future = <(String, int)>[];
   Timer? saving;
@@ -1232,7 +1239,9 @@ class _Practice extends State<Practice>
                                         signed: true,
                                       ),
                                   decoration: InputDecoration(
-                                    labelText: c.tr(values.keys.elementAt(k)),
+                                    labelText: k < 6
+                                        ? '${c.tr(k < 3 ? 'L' : 'R')} ${const ['x (cm)', '↑ (cm)', '°'][k % 3]}'
+                                        : c.tr(values.keys.elementAt(k)),
                                     isDense: true,
                                   ),
                                 ),
@@ -1626,6 +1635,7 @@ class _PadState extends State<_Pad> {
                   widget.m,
                   [?widget.prev, widget.m],
                   context.language,
+                  arrow: context.colors.primary,
                   selected: widget.side,
                   centre: centre,
                   width: 1.94,
