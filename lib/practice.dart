@@ -701,7 +701,19 @@ class _Practice extends State<Practice>
       }
       final settings = await showDialog<(Orbit, double)>(
         context: context,
-        builder: (_) => FootworkExport(studio, clock.value, speed),
+        builder: (_) => FootworkExport(
+          (canvas, size, at, ratio, view) => studio.paint(
+            canvas,
+            size,
+            at * move.duration,
+            ratio,
+            preview: view,
+          ),
+          move.duration,
+          studio.recordingView(),
+          clock.value,
+          speed,
+        ),
       );
       if (!mounted || settings == null) return;
       await shareFilm(

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'floors.dart';
 import 'footwork.dart';
+import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
 
@@ -270,4 +271,57 @@ extension MoveFiles on Library {
   }
 
   void deleteMove(Exercise m) => file(_moveFile(m)).deleteSync();
+}
+
+/// Ball handling movements, and the single moves a coach saved for reuse.
+extension RoutineFiles on Library {
+  Directory get _routines => Directory('${directory.path}/handling');
+  List<Routine> readRoutines() {
+    if (!_routines.existsSync()) return [];
+    final list = [
+      for (final f in _routines.listSync(followLinks: false))
+        if (f is File && f.path.endsWith('.routine')) f,
+    ]..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+    final found = <Routine>[];
+    for (final f in list) {
+      try {
+        final id = f.uri.pathSegments.last.split('.').first;
+        if (Exercise.validId(id))
+          found.add(Routine.decode(f.readAsStringSync())..id = id);
+      } catch (_) {
+        // A damaged file stays on disk and never hides the others.
+        continue;
+      }
+    }
+    return found;
+  }
+
+  String _routineFile(Routine r) {
+    if (!Exercise.validId(r.id)) throw const FormatException('Bad identifier');
+    return 'handling/${r.id}.routine';
+  }
+
+  bool hasRoutine(Routine r) => file(_routineFile(r)).existsSync();
+  void saveRoutine(Routine r) {
+    _routines.createSync(recursive: true);
+    write(_routineFile(r), jsonEncode(r));
+  }
+
+  void deleteRoutine(Routine r) => file(_routineFile(r)).deleteSync();
+
+  List<Part> readParts() {
+    try {
+      return [
+        for (final j in jsonDecode(file('handling/moves').readAsStringSync()))
+          Part.parse(j),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void saveParts(List<Part> parts) {
+    _routines.createSync(recursive: true);
+    write('handling/moves', jsonEncode(parts));
+  }
 }

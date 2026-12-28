@@ -11,7 +11,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'language.dart';
 import 'model.dart';
 import 'arena.dart';
+import 'package:vector_math/vector_math.dart' show Vector3;
+import 'acting.dart' show Foot;
+import 'court_side.dart';
 import 'footwork.dart';
+import 'handling.dart';
+import 'skills.dart';
 import 'lessons.dart';
 import 'studio.dart';
 import 'court.dart';
@@ -23,6 +28,7 @@ part 'editor.dart';
 part 'share.dart';
 part 'practice.dart';
 part 'footwork_export.dart';
+part 'workshop.dart';
 
 typedef I = lucide.LucideIcons;
 
@@ -1011,7 +1017,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   final footwork = GlobalKey<_Footwork>();
+  final handling = GlobalKey<_Handling>();
   bool get moves => section == 'Footwork';
+  bool get ballwork => section == 'Ball Handling';
   void enter(String name) {
     // Otherwise the keyboard would come back with every return from a play.
     focus.unfocus();
@@ -1024,6 +1032,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> receive(String text) async {
     try {
       final data = jsonDecode(text);
+      if (data is Map && data.containsKey('handling')) {
+        final routine = await _receiveRoutine(context, lib, text);
+        if (!mounted || routine == null) return;
+        enter('Ball Handling');
+        await WidgetsBinding.instance.endOfFrame;
+        await handling.currentState?.open(routine, true);
+        return;
+      }
       if (data is Map && data.containsKey('footwork')) {
         final move = await _receiveMove(context, lib, text);
         if (!mounted || move == null) return;
@@ -1135,6 +1151,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   Future<void> create() async {
     if (moves) return footwork.currentState?.create();
+    if (ballwork) return handling.currentState?.create();
     final data = await details(context, library: lib);
     if (data == null || !mounted) return;
     final p = Play(data.name, description: data.notes, look: data.look);
@@ -1437,6 +1454,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             on: moves,
             tap: () => enter('Footwork'),
           ),
+          entry(
+            I.hand,
+            'Ball Handling',
+            on: ballwork,
+            tap: () => enter('Ball Handling'),
+          ),
           const Spacer(),
           Container(
             width: double.infinity,
@@ -1508,7 +1531,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       onPressed: create,
       style: tall,
       icon: const Icon(I.plus, size: 18),
-      label: Text(c.tr(moves ? 'New move' : 'New play')),
+      label: Text(
+        c.tr(
+          ballwork
+              ? 'New movement'
+              : moves
+              ? 'New move'
+              : 'New play',
+        ),
+      ),
     );
     final load = OutlinedButton.icon(
       onPressed: import,
@@ -1521,7 +1552,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       focusNode: focus,
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        hintText: c.tr(moves ? 'Search moves' : 'Search plays'),
+        hintText: c.tr(
+          ballwork
+              ? 'Search movements'
+              : moves
+              ? 'Search moves'
+              : 'Search plays',
+        ),
         hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
         constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
         contentPadding: EdgeInsets.zero,
@@ -1538,11 +1575,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             : icon(I.x, 'Clear', () => setState(search.clear)),
       ),
     );
-    // Without a sidebar, this is the way between the two sections.
+    // Without a sidebar, this is the way between the sections.
     final part = steps(
       c,
-      const ['Plays', 'Footwork'],
-      moves ? 'Footwork' : 'Plays',
+      const ['Plays', 'Footwork', 'Ball Handling'],
+      moves || ballwork ? section : 'Plays',
       (v) => enter(v == 'Plays' ? 'All plays' : v),
     );
     return CallbackShortcuts(
@@ -1623,7 +1660,20 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                             child: part,
                           ),
                         ),
-                      if (moves)
+                      if (ballwork)
+                        Expanded(
+                          child: Handling(
+                            lib,
+                            query: query,
+                            title: rail
+                                ? heading(c.tr(section), 26)
+                                : phone
+                                ? null
+                                : part,
+                            key: handling,
+                          ),
+                        )
+                      else if (moves)
                         Expanded(
                           child: Footwork(
                             lib,
