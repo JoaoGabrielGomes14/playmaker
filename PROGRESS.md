@@ -122,7 +122,8 @@ Baseline observations
 
 # Footwork export and animation revision
 - [x] Started on ChatGPT-footwork at 6b87efc. No pending tracked edits. Linux launched and all 143 tests passed.
-- [ ] Preview the exact MP4 frame, current camera or preset, speed, footprints, guides and defender. Exercise progress and cancellation.
+- [x] Preview the exact MP4 frame, current camera or preset, speed, footprints, guides and defender. Exercise progress and cancellation.
 - [ ] Versioned .footwork files, independent settings, platform associations, update or copy, safe validation and desktop–Android round trip. Retain play compatibility.
 - [ ] Review all moves against references in multiple views, refine contact, rhythm, body motion, defender and rendering for all moves.
 - [ ] Compare Fedora and Android exports with live frames. Check performance, all tests, before/after, RPM and APK.
+- [x] Part 1. Fedora and Android native H.264 at 1920×1080, 30 fps. Cancel removed the partial film on both. Inspected preview against encoded frames at start, midpoint and end of Side 1×, mirrored Feet 0.5× and custom 1.5×. Normalized pixel difference 0.96–1.18%. Nine UI tests and analyzer passed.

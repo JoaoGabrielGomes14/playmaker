@@ -21,6 +21,7 @@ part 'animate.dart';
 part 'editor.dart';
 part 'share.dart';
 part 'practice.dart';
+part 'footwork_export.dart';
 
 typedef I = lucide.LucideIcons;
 

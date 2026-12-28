@@ -12,12 +12,13 @@ const shoes = [Color(0xff087c76), Color(0xffc65929)];
 
 class Orbit {
   double angle, tilt, zoom;
-  bool guides, defender, mirrored;
+  bool guides, footprints, defender, mirrored;
   Orbit({
     this.angle = -.54,
     this.tilt = .25,
     this.zoom = 1,
     this.guides = true,
+    this.footprints = true,
     this.defender = false,
     this.mirrored = false,
   });
@@ -26,9 +27,16 @@ class Orbit {
     tilt: tilt,
     zoom: zoom,
     guides: guides,
+    footprints: footprints,
     defender: defender,
     mirrored: mirrored,
   );
+  void cameraFrom(Orbit source) {
+    angle = source.angle;
+    tilt = source.tilt;
+    zoom = source.zoom;
+  }
+
   void preset(String view) {
     angle = switch (view) {
       'Side' => pi / 2,
@@ -50,6 +58,10 @@ class Studio extends Scenes {
   final Orbit orbit;
   final double speed;
   Arena? _arena;
+  double _framing = 1;
+  // A narrow viewer may have pulled back to keep the feet in frame.
+  // Bake that offset into the current camera before changing to widescreen.
+  Orbit recordingView() => orbit.copy()..zoom = orbit.zoom / _framing;
   Studio(this.move, this.orbit, {this.speed = 1});
   @override
   Future<void> prepare({bool live = false}) async {
@@ -88,7 +100,14 @@ class Studio extends Scenes {
   @override
   void dispose() => _arena?.dispose();
 
-  void paint(Canvas canvas, Size area, double t, double ratio) {
+  void paint(
+    Canvas canvas,
+    Size area,
+    double t,
+    double ratio, {
+    Orbit? preview,
+  }) {
+    final orbit = preview ?? this.orbit;
     final study = Study(move, mirrored: orbit.mirrored);
     final frame = study.sample(t, defender: orbit.defender);
     final footFocus = ((orbit.zoom - 1.25) / 1.4).clamp(0.0, 1.0);
@@ -117,7 +136,9 @@ class Studio extends Scenes {
     );
     // Leave room for the nearer toe and its label at a low camera angle.
     target.add(Vector3(sin(yaw), 0, -cos(yaw)) * (.12 * footFocus * cos(tilt)));
-    final distance = max(4.45, 3.65 / area.aspectRatio) / orbit.zoom;
+    final base = max(4.45, 3.65 / area.aspectRatio);
+    if (preview == null) _framing = base / 4.45;
+    final distance = base / orbit.zoom;
     final eye =
         target +
         Vector3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt)) *
@@ -138,7 +159,7 @@ class Studio extends Scenes {
       lens: lens,
       study: frame,
     );
-    if (orbit.guides) {
+    if (orbit.guides || orbit.footprints) {
       final forward = (target - eye)..normalize();
       final right = forward.cross(Vector3(0, 1, 0))..normalize();
       final up = right.cross(forward);
@@ -157,7 +178,10 @@ class Studio extends Scenes {
         t,
         project,
         area,
-        (area.shortestSide / 365).clamp(.78, 2.0),
+        preview == null
+            ? (area.shortestSide / 365).clamp(.78, 2.0)
+            : area.height / 540,
+        orbit,
       );
       canvas.restore();
     }
@@ -171,6 +195,7 @@ void drawSteps(
   Offset Function(Offset) project,
   Size area,
   double scale,
+  Orbit orbit,
 ) {
   final occupied = <Rect>[];
   final move = study.move, index = move.index(t);
@@ -231,13 +256,14 @@ void drawSteps(
   }
 
   final right = (weight * 100).round();
-  badge(
-    Offset(63, 20) * scale,
-    feet.every((f) => !f.planted)
-        ? 'Airborne'
-        : 'L ${100 - right}%   ·   $right% R',
-    const Color(0xe619302e),
-  );
+  if (orbit.guides)
+    badge(
+      Offset(63, 20) * scale,
+      feet.every((f) => !f.planted)
+          ? 'Airborne'
+          : 'L ${100 - right}%   ·   $right% R',
+      const Color(0xe619302e),
+    );
 
   final counts = [0, 0];
   int order = 0;
@@ -292,7 +318,12 @@ void drawSteps(
       c.drawPath(path, pen..color = color.withValues(alpha: opacity));
     }
 
-    if (!a.lifted) printAt(a, .86);
+    final landing = !b.lifted && (a.lifted || (a.toe - b.toe).distance > .002);
+    if (orbit.footprints) {
+      if (!a.lifted) printAt(a, .86);
+      if (landing) printAt(b, .68);
+    }
+    if (!orbit.guides) continue;
     final foot = feet[i];
     final toe =
         Offset(foot.sole.x, foot.sole.z) - origin + ahead(foot.yaw) * .15;
@@ -329,8 +360,7 @@ void drawSteps(
         );
       }
     }
-    if (!b.lifted && (a.lifted || (a.toe - b.toe).distance > .002)) {
-      printAt(b, .68);
+    if (landing) {
       final goal = project(b.toe - ahead(b.angle * degree) * .15);
       c.drawLine(dot, goal, pen..color = color.withValues(alpha: .68));
       if (!foot.planted || u < .09) badge(goal, '$tag ${order + 1}', color);

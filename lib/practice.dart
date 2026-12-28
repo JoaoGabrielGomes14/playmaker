@@ -576,16 +576,25 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
         'mp4',
         I.clapperboard,
         'Share animation',
-        'The whole move with this angle, speed and guides',
+        'Preview the camera, speed and guides',
       ),
     ]);
     if (!mounted || answer == null) return;
     if (answer == 'mp4') {
+      if (!ready) {
+        context.message('The 3D view is not ready.');
+        return;
+      }
+      final settings = await showDialog<(Orbit, double)>(
+        context: context,
+        builder: (_) => FootworkExport(studio, clock.value, speed),
+      );
+      if (!mounted || settings == null) return;
       await shareFilm(
         context,
         widget.library,
         move.name,
-        () => Studio(move, orbit.copy(), speed: speed),
+        () => Studio(move, settings.$1, speed: settings.$2),
       );
     } else {
       try {
@@ -702,7 +711,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
             in <(String, IconData, bool, VoidCallback)>[
               (
                 'Guides',
-                I.footprints,
+                I.compass,
                 orbit.guides,
                 () => orbit.guides = !orbit.guides,
               ),
@@ -729,6 +738,12 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                   pause();
                   loop = !loop;
                 },
+              ),
+              (
+                'Footprints',
+                I.footprints,
+                orbit.footprints,
+                () => orbit.footprints = !orbit.footprints,
               ),
             ])
           TextButton.icon(
@@ -795,9 +810,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
           choiceMenu(
             'Speed',
             I.gauge,
-            {
-              for (final v in ['0.25', '0.5', '0.75', '1', '1.5']) v: I.gauge,
-            },
+            {for (final v in _speeds) _speedLabel(v): I.gauge},
             (s) {
               speed = double.parse(s);
               if (playing) play();
