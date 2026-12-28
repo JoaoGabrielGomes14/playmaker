@@ -8,6 +8,7 @@ Flutter commands: flutter pub get, flutter run -d linux, flutter analyze, flutte
 Build the Fedora RPM with native/fedora.sh (output in dist/native) and the APK with flutter build apk --release. On Windows run Build-Windows.cmd.
 lib/model.dart holds plays and motion, court.dart painting, storage.dart files and sharing, editor.dart the editor and playback, main.dart theme and library.
 floors.dart holds floor pictures, share.dart sharing, video.dart and native/video MP4 export, acting.dart 3D poses, arena.dart the 3D scene, animate.dart its cameras, language.dart translations.
+footwork.dart holds the Footwork solver, lessons.dart its moves, phrases.dart their translations, studio.dart its camera and guides, practice.dart its library and editor.
 tool/review.dart renders one drill per movement for close inspection.
 Keep signing material private. Never accept Android licenses on behalf of the user.
 Alcove source is in ../Discord Project. Use isolated demo data only, never modify Alcove.

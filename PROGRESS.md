@@ -69,8 +69,6 @@ Known limits: no collision solver, so crowded players and screens can overlap. A
 
 - [ ] Native speakers should review coaching terms. Error messages stay in English
 
-Next: the user runs Build-Windows.cmd on a Windows PC, then fix what it finds and test video and 3D there. Try the APK on the Redmi, above all crowded plays, video and speed.
-
 # Animation and graphics review (ChatGPT-animations)
 - [x] Linux launch, 110 tests, six examples and three drills at eight seats, two-angle technique sequences before changes.
 
@@ -93,3 +91,50 @@ Baseline observations
 - [x] 113 tests, analyzer, RPM digest and seven decoded H.264s under dist/animation/videos. tool/review.dart accepts a drill and matrix for all combinations.
 - [x] tool/performance.dart, release Pixel 4 emulator (host GPU, 1080×2400, 10 uniformed players). After warmup, off/on 59.76/59.56 fps, p95 build 1.78/1.99 ms and raster 16.92/16.98 ms. Desktop GPU contention during simultaneous exports gave 51.97/38.78 fps.
 - [ ] Physical Redmi and Windows untested. No collision solver. Tight handoffs and arms can overlap, very fast paths can slip, short successive actions look hurried. The net response is procedural. Camera changes can pop whole stands into view.
+
+# Footwork (ChatGPT-footwork from 801fd52)
+- [x] Up-and-under solver and close-up renders. Two passes at four angles. Fixed feet framing, defender stance and wrist recovery. Mirrored contact, reach and timing tests pass.
+- [x] Isolated move storage, JSON and pivot hint. Four tests. Inspected numbered overlays on wood from four cameras.
+- [x] Library, placement pad, precise values, notes, orbit, mirror and repeat. Recreated all nine moments via editor widgets and compared saved values. Simulated mouse and touch made three moves each. Fixed vertical shoe dragging and Russian phone overflow. 24 previous interface tests pass.
+- [x] Six post lessons including the two reads off a Dream Shake. Rendered 32 frames per angle from four cameras per move. Corrected airborne weights and simultaneous foot numbering, added late contests and repeated the drop step and double fake. 12 editor and motion tests passed.
+- [x] Corrected the defender’s crossed arm targets, checked the additional rear view and added a reach and handedness test.
+- [x] Forward and reverse pivot, jab to shot and defensive drop. Five cameras × 32 frames per lesson. Retested the slide with lower steps and more active hands. 14 motion and file tests.
+- [x] Stride stop, jump stop on step two, layup and Euro step. Two sets of 640 frames. Lengthened toe support and kept the driving knee up through release. All 14 lessons checked for timing, reach, mirrored ball and foot positions, and file round trip.
+- [x] Resumed after interruption. Linux app launched and 135 tests passed including 113 existing tests.
+- [x] Copy and share the displayed side. Compared saved mirrors of all 14 lessons and rendered the mirrored Euro step. Exercised Share, Copy & edit, reopen and Import with a temporary file replacing the chooser.
+- [x] Tested extreme weight and reach, crossed heels, reversed feet and 180° turns. All 25 Footwork tests passed. Compared the stable pivot camera with the tracking version, then reframed the close-up to retain the landing.
+- [x] tool/performance.dart --dart-define=FOOTWORK=true. Release Pixel 4 emulator at 1080×2400, full-screen Dream Shake with guides and defender. After the hand fix whole body and Feet averaged 60.00 and 59.91 fps, p95 build 1.04 and 1.11 ms, raster 17.05 and 16.96 ms.
+- [x] Cleared wrist artifacts, rounded the fingers and relaxed the arms after landing. Rechecked 192 detailed frames, a release Android capture and 21 motion tests. Analyzer clean.
+- [x] Tested a three-second release, checked rim contact from the rear and side, and verified net response and floor clearance. 22 motion and file tests.
+- [x] 14 editable samples and H.264 exports in dist/footwork/videos. All decoded at 1920×1080, 30 fps. Durations within the last-frame allowance. Inspected seven frames per file.
+- [x] Localized the main controls, tested library, viewing, copying and editing at 320×640 in four additional languages. Eight widget tests passed. Lesson text and on-court annotations remain English.
+
+## For review — ChatGPT-footwork
+- lib/practice.dart holds the separate library, viewer and slide editor. lib/lessons.dart has 14 editable drills. lib/footwork.dart solves contacts, arms, weight and the reactive defender. lib/studio.dart draws the same camera and guides live and in films. lib/storage.dart keeps moves separate. The play clock and action sequencing are unchanged.
+- Added matching shoe and guide colors, a stable camera during pivots, a pressure readout, repeat range, precise measurements and copies that keep the displayed shooting side. All geometry is original.
+- [x] Linux launch, analyzer clean, 143 tests passed including all 113 pre-Footwork tests. Verified the RPM digest and launched the extracted package with a mirrored Euro step. The stored move matched the shared file byte for byte.
+- [x] Verified the release APK signature and installed it on the read-only Pixel 4 emulator. Edited a copy by touch and recovered the moved shoe after force-stop. Imported the Fedora Euro step, orbited and mirrored it. A new MP4 reached the share sheet. Replayed Spain Pick & Roll in 2D and switched 3D cameras.
+- dist/footwork holds the RPM and APK, screens/ and videos/ with matching .playmaker files. Packages retain the project version 2.2.2. dist/animation holds the earlier branch builds and comparison clips. Generated outputs stay local.
+- The placement pad is quick for simple steps. Precise sequences take scrolling on a phone. Fast reversals in the double fake can look deliberate, and the defender follows scripted cues. A custom pose can still intersect itself or the defender. Pressure is illustrative and travel warnings rely on the coach marking possession correctly.
+- [ ] Physical Redmi, Windows, external recipient delivery and a live coach session remain untested. Android offered no receiving app for the editable file. No external files were sent. Check phone rendering, both share formats and terminology with a coach before release.
+
+# Footwork export and animation revision
+- [x] Started on ChatGPT-footwork at 6b87efc. No pending tracked edits. Linux launched and all 143 tests passed.
+- [x] Preview the exact MP4 frame, current camera or preset, speed, footprints, guides and defender. Exercise progress and cancellation.
+- [x] Versioned .footwork files, independent settings, platform associations, update or copy, safe validation and desktop–Android round trip. Retain play compatibility.
+- [x] Part 1. Fedora and Android native H.264 at 1920×1080, 30 fps. Cancel removed the partial film on both. Inspected preview against encoded frames at start, midpoint and end of Side 1×, mirrored Feet 0.5× and custom 1.5×. Normalized pixel difference 0.96–1.18%. Nine UI tests and analyzer passed.
+- [x] Part 2a. Version 2 preserves identity and viewing settings. Mirrored copies retain their shooting hand. Legacy files still open. All 24 model tests passed.
+- [x] Part 2b. Eight UI tests passed, including damaged input, Keep both, Cancel and Update. Analyzer clean. Fedora export with automated destination → Android Downloads tap → touch edit → native share to a local test receiver → Linux launch. Only the two edited coordinates differed. Reopened data matched the returned bytes. Android recognized duplicates of both file types. Windows registration added, untested.
+
+- [x] Part 3. Compared all 14 moves with the baseline frames from side, front, behind and close-up. Hips lead turns, feet roll, landings give. Fakes hold a beat. The defender dips, jumps in a true arc, lands, shuffles back from drives and jabs and contests with the hand near the ball. Smooth knees, padded shoe collars, one label per foot, and no made ball across the front lens.
+- [x] Part 4. Footwork, 2D and 3D films with stands on Fedora and Footwork film on the Android emulator, all decoded. Emulator (host GPU) 60 fps with stands and in both Footwork views.
+
+# Review and merge (2.3.0)
+- [x] Merged ChatGPT-animations after fixing a hard edge in the 3D background. 113 tests on main.
+- [x] Footwork is a section of the library: sidebar entry on a PC, Plays | Footwork switch on tablet and phone, shared search, Import and New buttons. Same header, cards, menus and dialogs as plays. Undo and redo in its editor.
+- [x] Lessons, warnings, foot letters and guides in all five languages. Copies and videos keep the chosen language.
+- [x] Uniforms and stands can be switched inside the 3D view. Edit play has two columns on a PC. Your picture no longer looks selected when it is not.
+- [x] Checked at 1280×800, 800×1100, 412×880 and 880×412, light and dark, and by touch on the emulator. Plays saved by 2.0 open and play. Update from 2.2.2 keeps all plays.
+- [ ] Untested: Windows, a real Redmi, a coach's opinion of the moves. Coaching terms need a native check.
+
+Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork there. Try the APK on the Redmi, above all stands and Footwork speed.

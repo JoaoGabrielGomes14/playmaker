@@ -3,7 +3,9 @@ import 'dart:ui' show FrameTiming, FramePhase;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:playmaker/arena.dart';
-import 'package:playmaker/main.dart' show ArenaView;
+import 'package:playmaker/main.dart' show ArenaView, StudyLens;
+import 'package:playmaker/studio.dart';
+import 'package:playmaker/lessons.dart';
 import 'package:playmaker/model.dart';
 
 void main() => runApp(const _Bench());
@@ -17,6 +19,7 @@ class _Bench extends StatefulWidget {
 class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
   late final clock = AnimationController(vsync: this);
   Arena? arena;
+  Studio? studio;
   final times = <FrameTiming>[];
   @override
   void initState() {
@@ -26,21 +29,44 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
   }
 
   Future<void> measure() async {
-    final data = jsonDecode(await rootBundle.loadString('assets/plays.json'));
-    final play = Play.parse(data[1]);
-    for (final crowd in [false, true]) {
-      play.look
-        ..uniforms = true
-        ..fans = crowd
-        ..floor = 'fiba';
-      final scene = await Arena.open(play, dark: false);
-      final previous = arena;
-      setState(() => arena = scene);
-      clock.repeat(
-        period: Duration(milliseconds: (scene.acting.total * 1000).round()),
-      );
-      await WidgetsBinding.instance.endOfFrame;
-      previous?.dispose();
+    const footwork = bool.fromEnvironment('FOOTWORK');
+    for (final second in [false, true]) {
+      final String mode;
+      if (footwork) {
+        final lens = Orbit(defender: true);
+        if (second) lens.preset('Feet');
+        mode = second ? 'feet' : 'body';
+        final scene = Studio(
+          curriculum().singleWhere((m) => m.name == 'Dream Shake'),
+          lens,
+        );
+        await scene.prepare(live: true);
+        final previous = studio;
+        setState(() => studio = scene);
+        clock.repeat(
+          period: Duration(milliseconds: (scene.seconds * 1000).round()),
+        );
+        await WidgetsBinding.instance.endOfFrame;
+        previous?.dispose();
+      } else {
+        mode = 'fans=$second';
+        final data = jsonDecode(
+          await rootBundle.loadString('assets/plays.json'),
+        );
+        final play = Play.parse(data[1]);
+        play.look
+          ..uniforms = true
+          ..fans = second
+          ..floor = 'fiba';
+        final scene = await Arena.open(play, dark: false);
+        final previous = arena;
+        setState(() => arena = scene);
+        clock.repeat(
+          period: Duration(milliseconds: (scene.acting.total * 1000).round()),
+        );
+        await WidgetsBinding.instance.endOfFrame;
+        previous?.dispose();
+      }
       await Future<void>.delayed(const Duration(seconds: 3));
       times.clear();
       await Future<void>.delayed(const Duration(seconds: 12));
@@ -56,14 +82,16 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
       }
 
       debugPrint(
-        'PlaymakerBench fans=$crowd frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
+        'PlaymakerBench $mode frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
       );
     }
     clock.stop();
   }
 
   @override
-  Widget build(BuildContext context) => arena == null
+  Widget build(BuildContext context) => studio != null
+      ? CustomPaint(painter: StudyLens(studio!, clock, 2))
+      : arena == null
       ? const SizedBox()
       : ArenaView(arena!, clock, Seat.all(false)[7]);
 }

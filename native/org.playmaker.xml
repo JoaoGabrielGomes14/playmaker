@@ -4,4 +4,8 @@
     <comment>Playmaker play</comment>
     <glob pattern="*.playmaker"/>
   </mime-type>
+  <mime-type type="application/x-playmaker-footwork">
+    <comment>Playmaker footwork move</comment>
+    <glob pattern="*.footwork"/>
+  </mime-type>
 </mime-info>

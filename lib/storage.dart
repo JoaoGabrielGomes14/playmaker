@@ -4,11 +4,20 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'floors.dart';
+import 'footwork.dart';
 import 'language.dart';
 import 'model.dart';
 
 const extension = 'playmaker';
 const files = MethodChannel('playmaker/files');
+
+// A mislabeled .footwork document must never enter the play importer.
+String inputFile(String name, String text) {
+  if (name.toLowerCase().endsWith('.footwork')) {
+    Exercise.decode(text);
+  }
+  return text;
+}
 
 class Library {
   final Directory directory;
@@ -158,7 +167,10 @@ class Library {
     final result = await FilePicker.platform.pickFiles(withData: true);
     if (result == null) return null;
     final f = result.files.single;
-    return utf8.decode(f.bytes ?? await File(f.path!).readAsBytes());
+    return inputFile(
+      f.name,
+      utf8.decode(f.bytes ?? await File(f.path!).readAsBytes()),
+    );
   }
 
   static String fileName(String title) {
@@ -172,8 +184,15 @@ class Library {
   /// Returns where the file went, or null when there is nothing to report.
   Future<String?> export(List<Play> list) async {
     final title = list.length == 1 ? list.single.name : language.tr('Playbook');
-    final name = '${fileName(title)}.$extension';
-    final text = bundle(list);
+    return exportText(title, bundle(list));
+  }
+
+  Future<String?> exportText(
+    String title,
+    String text, {
+    String suffix = extension,
+  }) async {
+    final name = '${fileName(title)}.$suffix';
     if (Platform.isAndroid) {
       await files.invokeMethod('share', {'name': name, 'text': text});
       return null;
@@ -183,7 +202,7 @@ class Library {
       fileName: name,
     );
     if (path == null) return null;
-    if (!path.endsWith('.$extension')) path += '.$extension';
+    if (!path.endsWith('.$suffix')) path += '.$suffix';
     await File(path).writeAsString(text, flush: true);
     return path;
   }
@@ -209,4 +228,46 @@ class Library {
       await film.delete();
     }
   }
+}
+
+/// Only move files live here. Imported data never determines its path.
+extension MoveFiles on Library {
+  Directory get movesDirectory => Directory('${directory.path}/footwork');
+  List<Exercise> readMoves() {
+    if (!movesDirectory.existsSync()) return [];
+    final list =
+        movesDirectory
+            .listSync(followLinks: false)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.move'))
+            .toList()
+          ..sort(
+            (a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()),
+          );
+    final found = <Exercise>[];
+    for (final f in list) {
+      try {
+        final id = f.uri.pathSegments.last.split('.').first;
+        if (Exercise.validId(id))
+          found.add(Exercise.decode(f.readAsStringSync())..id = id);
+      } catch (_) {
+        continue;
+      }
+    }
+    return found;
+  }
+
+  String _moveFile(Exercise m) {
+    if (!Exercise.validId(m.id)) throw const FormatException('Unknown move');
+    return 'footwork/${m.id}.move';
+  }
+
+  bool hasMove(Exercise m) => file(_moveFile(m)).existsSync();
+
+  void saveMove(Exercise m) {
+    movesDirectory.createSync(recursive: true);
+    write(_moveFile(m), jsonEncode(m));
+  }
+
+  void deleteMove(Exercise m) => file(_moveFile(m)).deleteSync();
 }

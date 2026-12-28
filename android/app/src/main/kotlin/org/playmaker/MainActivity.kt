@@ -3,6 +3,7 @@ package org.playmaker
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,7 +19,7 @@ import java.util.concurrent.Executors
 /** Shares plays through Android and accepts the ones opened from chat, mail or files. */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
-    private var pending: String? = null
+    private var pending: Map<String, String>? = null
     private val studio = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var film: Film? = null
@@ -89,11 +90,22 @@ class MainActivity : FlutterActivity() {
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
             else -> null
         } ?: return
-        pending = try {
-            contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+        val name = if (intent.type == "application/x-playmaker-footwork") "move.footwork" else {
+            runCatching {
+                val column = OpenableColumns.DISPLAY_NAME
+                contentResolver.query(uri, arrayOf(column), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(column)) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+        }
+        val text = try {
+            contentResolver.openInputStream(uri)!!.use {
+                Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(it.readBytes())).toString()
+            }
         } catch (e: Exception) {
             ""
         }
+        pending = mapOf("name" to name, "text" to text)
     }
 
     /** Shares text as a file, or a finished file from the cache. */
@@ -103,7 +115,11 @@ class MainActivity : FlutterActivity() {
         if (path == null) file.writeText(text!!) else check(File(path).renameTo(file))
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = if (path == null) "application/octet-stream" else "video/mp4"
+            type = when {
+                path != null -> "video/mp4"
+                name.endsWith(".footwork") -> "application/x-playmaker-footwork"
+                else -> "application/octet-stream"
+            }
             putExtra(Intent.EXTRA_STREAM, uri)
             clipData = ClipData.newRawUri(name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

@@ -4,13 +4,14 @@ Widget rates(
   double current,
   ValueChanged<double> change, {
   String tip = 'Playback speed',
+  List<double> speeds = const [.25, .5, .75, 1, 1.25, 1.5, 2, 3],
 }) => Builder(
   builder: (c) => PopupMenuButton<double>(
     tooltip: c.tr(tip),
     initialValue: current,
     onSelected: change,
     itemBuilder: (_) => [
-      for (final speed in [.25, .5, .75, 1.0, 1.25, 1.5, 2.0, 3.0])
+      for (final speed in speeds)
         PopupMenuItem(value: speed, child: Text('$speed×')),
     ],
     child: Padding(
@@ -1411,6 +1412,34 @@ class _Playback extends State<Playback>
     }
   }
 
+  // The same settings as in the look of the play, tried on the spot.
+  Future<void> dress(String name) async {
+    final p = widget.play, look = p.look, old = arena;
+    if (name == 'Stands and fans') {
+      look.fans = !look.fans;
+    } else {
+      look.uniforms = !look.uniforms;
+    }
+    try {
+      widget.library.save(p, touch: false);
+    } catch (_) {
+      context.message('Save failed. Check available storage.');
+    }
+    final running = clock.isAnimating;
+    clock.stop();
+    setState(() => arena = null);
+    try {
+      final ready = await Arena.open(p, dark: context.dark);
+      if (closed) return ready.dispose();
+      setState(() => arena = ready);
+      if (running) start();
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      old?.dispose();
+    }
+  }
+
   void start() {
     clock.duration = Duration(
       microseconds: (length * 1000 / widget.play.rate).round(),
@@ -1596,6 +1625,20 @@ class _Playback extends State<Playback>
                                 'Camera',
                                 () => setState(() => seats = !seats),
                                 color: seats ? c.colors.primary : null,
+                              ),
+                            if (widget.solid && arena != null)
+                              choiceMenu(
+                                'Appearance',
+                                I.shirt,
+                                const {
+                                  'Players in uniform': I.shirt,
+                                  'Stands and fans': I.users,
+                                },
+                                dress,
+                                on: {
+                                  if (p.look.uniforms) 'Players in uniform',
+                                  if (p.look.fans) 'Stands and fans',
+                                },
                               ),
                             Text('${i + 1}/${p.slides.length}'),
                             Expanded(
