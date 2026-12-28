@@ -57,10 +57,11 @@ Ticked means exercised in the native app, by test or by hand.
 
 Known limits: no collision solver, so crowded players and screens can overlap. A distant handoff becomes a short toss. Several ball actions in one short slide still look rushed. Screen targets are inferred.
 
-# Drawing order (2.2.1)
+# Drawing order (2.2.1, pause in 2.2.2)
 - [x] A pass drawn before a run leaves from where the passer stood, in the editor, 2D, 3D, MP4 and the next slide
 - [x] Reproduced first with mouse and touch, then drawn again on both, undo and redo. A play saved by 2.2.0 opens corrected
 - [x] Straight, curved and dribbled routes, bounce passes, moving receivers, catch, pass and go, edits, saving (automated)
+- [x] Half a second of pause after the pass before the run, with an earlier release so the run is no faster
 
 # Language and About
 - [x] Persistent Language page, European Portuguese, Simplified Chinese, German, Russian

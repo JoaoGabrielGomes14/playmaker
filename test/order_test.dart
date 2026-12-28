@@ -81,10 +81,17 @@ void main() {
 
             final plan = Movie(p).plans.first, was = Movie(alone).plans.first;
             final f = plan.transfers.single, g = was.transfers.single;
-            expect((f.start, f.end), (g.start, g.end));
+            expect(f.start, lessThan(g.start));
+            expect(f.end - f.start, greaterThan(g.end - g.start - .02));
             final way = plan.tracks['a']!;
+            // He passes, pauses for about half a second at normal speed,
+            // leaves while the ball flies and arrives with everyone else.
+            final ms = 2400 / rate, go = way.legs.last.$1;
             expect(way.at(f.start), home);
-            // He leaves while the ball flies and arrives with everyone else.
+            expect(way.at(go), home);
+            expect((go - f.start) * ms, closeTo(rate > 1 ? 212 : 500, 15));
+            expect(f.start * ms, greaterThan(340));
+            expect(go, lessThan(.48));
             expect((way.at(f.end) - home).distance, greaterThan(.05));
             expect((way.at(.98) - way.at(1)).distance, greaterThan(.01));
             expect((way.at(1) - paths[path]!.last).distance, lessThan(1e-9));

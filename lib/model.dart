@@ -361,8 +361,7 @@ class Track {
   }
 
   /// Standing still at [t], before a run that starts later.
-  bool rests(double t) =>
-      stops.isNotEmpty && t < stops.first.$1 && stops.first.$2 == 0;
+  bool rests(double t) => stops.any((s) => t < s.$1 && s.$2 == 0);
 
   /// Where someone is at [t] on the way to [reach], given the stops so far.
   Offset towards(double reach, double t) {
@@ -374,22 +373,15 @@ class Track {
   static double _ahead(double reach, double from, double done, double t) =>
       done + (reach - done) * min(1, (t - from) / (1 - from));
 
-  /// Leaves for the rest of the route at [t], having gone towards [reach].
-  void leave(double reach, double t) {
+  /// Leaves for the rest of the route at [t] and a [pause], having gone
+  /// towards [reach].
+  void leave(double reach, double t, [double pause = 0]) {
     final (from, done) = stops.lastOrNull ?? (0.0, 0.0);
-    if (t > from && t < 1) stops.add((t, _ahead(reach, from, done, t)));
+    if (t <= from || t + pause >= 1) return;
+    final now = _ahead(reach, from, done, t);
+    stops.add((t, now));
+    if (pause > 0) stops.add((t + pause, now));
   }
-
-  /// Where the pace held at [now] leads by [t], whatever is planned later.
-  Offset onwards(double now, double t) {
-    if (stops.isEmpty || now > stops.last.$1) return at(t);
-    final (from, to, far) = legs.firstWhere((l) => now <= l.$2);
-    if (t <= from) return at(t);
-    return _point(_covered(from) + far * (t - from) / (to - from));
-  }
-
-  double _covered(double t) =>
-      stops.where((s) => s.$1 <= t).lastOrNull?.$2 ?? 0;
 
   Offset at(double t) {
     if (length == 0 || t <= 0) return samples.first;
@@ -495,6 +487,7 @@ class TransitionPlan {
     this.duration = 2400,
     this.screeners = const {},
     this.elapsed = 0,
+    bool drawn = true,
   ]) {
     final sends = stage.lines.where((l) => flight(l.kind)).toList();
     initial = stage.owner;
@@ -647,6 +640,12 @@ class TransitionPlan {
           holder != null) {
         final moving = before > .05;
         start = (i + (moving ? .67 : .36)) * span;
+        // Pass early enough to pause afterwards without a faster run.
+        if (leaves && !moving && send.kind == 'Pass')
+          start = max(
+            i * span + min(.36 * span, 350 / duration),
+            start - 500 / duration,
+          );
         final target = tracks[send.to];
         final distance =
             ((spot(send.to, end, i + 1) ?? send.points.last) -
@@ -689,7 +688,9 @@ class TransitionPlan {
             angle: bearingOf(d),
             before: min(
               520 / duration,
-              handoff ? start - i * span : span * (moving ? .17 : .35),
+              handoff || leaves && !moving
+                  ? start - i * span
+                  : span * (moving ? .17 : .35),
             ),
             after: min(
               355 / duration,
@@ -716,13 +717,17 @@ class TransitionPlan {
         }
       }
       times.add((start, end));
-      // Go once a pass is in the air, a handoff is over or a jump has landed.
+      // Go half a second after a pass, or less when little time is left, once
+      // a handoff is over or once a jump has landed.
       if (leaves)
-        route!.leave(before, switch (send.kind) {
-          'Pass' => start,
-          'Handoff' => end,
-          _ => start + min((1 - start) / 2, 260 / duration),
-        });
+        switch (send.kind) {
+          case 'Pass':
+            route!.leave(before, start, min(500 / duration, (1 - start) / 4));
+          case 'Handoff':
+            route!.leave(before, end);
+          default:
+            route!.leave(before, start + min((1 - start) / 2, 260 / duration));
+        }
       holder = sends[i].to;
     }
     holder = initial;
@@ -789,6 +794,27 @@ class TransitionPlan {
         bounce: l.bounce,
       ));
       if (!layups.containsKey(l)) paths[l] = r;
+      // The editor shows a pass as if the passer stayed, so that drawing or
+      // editing a later run never touches it.
+      if (drawn && next == null && reach.containsKey(l)) {
+        final after = stage.lines.indexOf(l);
+        paths[l] = TransitionPlan(
+          Stage()
+            ..items = stage.items
+            ..owner = stage.owner
+            ..loose = stage.loose
+            ..lines = [
+              for (final (k, x) in stage.lines.indexed)
+                if (k <= after || x.from != holder || flight(x.kind)) x,
+            ],
+          null,
+          facing,
+          duration,
+          screeners,
+          elapsed,
+          false,
+        ).paths[l]!;
+      }
       holder = l.to;
       loose = dest;
     }
@@ -866,12 +892,12 @@ class TransitionPlan {
     for (int i = 1; i <= _steps; i++) {
       final t = i / _steps;
       var goal = rest;
-      // What follows a pass must not turn the passer before it has left.
-      final before = t - 1 / _steps, waits = track.rests(before);
-      if (goes && !waits) {
+      final waits = track.rests(t);
+      if (waits && t >= track.stops.first.$1) {
+        goal = now;
+      } else if (goes && !waits) {
         final near = min(1.0, t + .03);
-        final d =
-            track.onwards(before, near) - track.onwards(before, near - .03);
+        final d = track.at(near) - track.at(near - .03);
         goal = d.distance > 1e-6 ? bearingOf(d) : now;
       }
       for (final (from, to, way) in looks) {
