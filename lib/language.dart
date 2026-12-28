@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'phrases.dart';
 
 enum Language {
   english('English', Locale('en')),
@@ -16,7 +17,9 @@ enum Language {
   );
 
   String tr(String key, [Object? first, Object? second]) {
-    final value = this == english ? key : _strings[key]?[index - 1] ?? key;
+    final value = this == english
+        ? key
+        : (_strings[key] ?? phrases[key])?[index - 1] ?? key;
     if (first == null) return value;
     return value.replaceAllMapped(
       RegExp(r'\{([01])\}'),

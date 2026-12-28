@@ -5,6 +5,7 @@ import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'arena.dart';
 import 'footwork.dart';
+import 'language.dart';
 import 'model.dart';
 import 'video.dart';
 export 'footwork.dart' show Orbit;
@@ -15,12 +16,18 @@ class Studio extends Scenes {
   final Exercise move;
   final Orbit orbit;
   final double speed;
+  final Language language;
   Arena? _arena;
   double _framing = 1;
   // A narrow viewer may have pulled back to keep the feet in frame.
   // Bake that offset into the current camera before changing to widescreen.
   Orbit recordingView() => orbit.copy()..zoom = orbit.zoom / _framing;
-  Studio(this.move, this.orbit, {this.speed = 1});
+  Studio(
+    this.move,
+    this.orbit, {
+    this.speed = 1,
+    this.language = Language.english,
+  });
   @override
   Future<void> prepare({bool live = false}) async {
     final play = Play('Footwork', look: Look(uniforms: true, floor: 'wood'));
@@ -147,6 +154,7 @@ class Studio extends Scenes {
             ? (area.shortestSide / 365).clamp(.78, 2.0)
             : area.height / 540,
         orbit,
+        language,
       );
       canvas.restore();
     }
@@ -161,7 +169,9 @@ void drawSteps(
   Size area,
   double scale,
   Orbit orbit,
+  Language language,
 ) {
+  final names = [language.tr('L'), language.tr('R')];
   final occupied = <Rect>[];
   final move = study.move, index = move.index(t);
   final current = study.moment(index),
@@ -225,8 +235,8 @@ void drawSteps(
     badge(
       Offset(63, 20) * scale,
       feet.every((f) => !f.planted)
-          ? 'Airborne'
-          : 'L ${100 - right}%   ·   $right% R',
+          ? language.tr('Airborne')
+          : '${names[0]} ${100 - right}%   ·   $right% ${names[1]}',
       const Color(0xe619302e),
     );
 
@@ -252,7 +262,7 @@ void drawSteps(
   }
   for (int i = 0; i < 2; i++) {
     final a = current.feet[i], b = next.feet[i];
-    final color = shoes[i], tag = i == 0 ? 'L' : 'R';
+    final color = shoes[i], tag = names[i];
     final pen = Paint()
       ..strokeWidth = 2.2 * scale
       ..style = PaintingStyle.stroke
@@ -354,7 +364,7 @@ void drawSteps(
         (a.lifted || (a.toe - b.toe).distance > .002);
     final number = arrived ? order + 1 : counts[i];
     final caption = foot.planted
-        ? '${number == 0 && current.hold != Hold.gather ? "" : "$number "}${pivot ? "Pivot " : ""}$tag$arrow'
+        ? '${number == 0 && current.hold != Hold.gather ? "" : "$number "}${pivot ? "${language.tr('Pivot')} " : ""}$tag$arrow'
         : '$tag ↑';
     // A lifted shoe is already named where it will land.
     if (foot.planted || !goals) badge(label, caption, color);

@@ -59,7 +59,7 @@ void main() {
 
       await tap(find.text('Movie'));
       expect(scene.time, closeTo(scene.move.duration * .4, .00001));
-      await tap(find.byType(DropdownButton<String>));
+      await tap(find.byTooltip('Camera'));
       await tap(find.text('Feet'));
       expect(scene.view.zoom, (Orbit()..preset('Feet')).zoom);
       await tap(find.text('Guides'));
@@ -67,11 +67,11 @@ void main() {
       expect(sent, isNull);
       expect(scene.orbit.guides, true);
       await tap(find.text('Movie'));
-      await tap(find.byType(DropdownButton<String>));
+      await tap(find.byTooltip('Camera'));
       await tap(find.text('Above'));
-      await tap(find.byType(DropdownButton<String>));
+      await tap(find.byTooltip('Camera'));
       await tap(find.text('Current view'));
-      await tap(find.byType(DropdownButton<double>));
+      await tap(find.byTooltip('Playback speed'));
       await tap(find.text('0.25×'));
       await tap(find.text('Defender'));
       await tap(find.text('Footprints'));

@@ -57,24 +57,16 @@ Future<(String, String)?> _writeMove(
         width: 380,
         child: SingleChildScrollView(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: first,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: d.tr(slide ? 'Slide name' : 'Name'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: second,
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: d.tr(slide ? 'Note' : 'Description'),
-                ),
-              ),
+              label(slide ? 'Slide name' : 'Name'),
+              const SizedBox(height: 6),
+              TextField(controller: first, autofocus: true),
+              const SizedBox(height: 16),
+              label(slide ? 'Note' : 'Description (optional)'),
+              const SizedBox(height: 6),
+              TextField(controller: second, minLines: 2, maxLines: 4),
             ],
           ),
         ),
@@ -95,26 +87,26 @@ Future<(String, String)?> _writeMove(
   return result;
 }
 
+/// The lessons and the coach's own moves, as a section of the library.
 class Footwork extends StatefulWidget {
   final Library library;
-  final Exercise? initial;
-  const Footwork(this.library, {super.key, this.initial});
+  final String query;
+  // What stands before the number of moves, if there is room for it.
+  final Widget? title;
+  const Footwork(this.library, {this.query = '', this.title, super.key});
   @override
   State<Footwork> createState() => _Footwork();
 }
 
 class _Footwork extends State<Footwork> {
   Library get lib => widget.library;
-  late final lessons = curriculum();
+  late List<Exercise> lessons;
   late List<Exercise> mine = lib.readMoves();
   String filter = 'All';
   @override
-  void initState() {
-    super.initState();
-    if (widget.initial != null)
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) open(widget.initial!, true);
-      });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    lessons = [for (final m in curriculum()) m.speak(context.tr)];
   }
 
   Future<void> open(Exercise m, bool edit) async {
@@ -125,105 +117,110 @@ class _Footwork extends State<Footwork> {
     if (mounted) setState(() => mine = lib.readMoves());
   }
 
-  Future<void> create() async {
-    final data = await _writeMove(context, 'New move', '', '');
-    if (data == null || !mounted) return;
-    final m = Exercise(data.$1.isEmpty ? 'New move' : data.$1, [
-      Moment('', Shoe(-.23, 0, -8), Shoe(.23, 0, 8)),
-    ], description: data.$2);
-    lib.saveMove(m);
+  void keep(Exercise m) {
+    try {
+      lib.saveMove(m);
+    } catch (_) {
+      return context.message('Could not save. Check available storage.');
+    }
     open(m, true);
   }
 
-  Future<void> importMove() async {
-    try {
-      final file = await lib.pick();
-      if (file == null || !mounted) return;
-      final m = await _receiveMove(context, lib, file);
-      if (mounted && m != null) open(m, true);
-    } catch (_) {
-      if (mounted) context.message('Choose a Playmaker footwork file.');
-    }
+  Future<void> create() async {
+    final data = await _writeMove(context, 'New move', '', '');
+    if (data == null || !mounted) return;
+    keep(
+      Exercise(data.$1.isEmpty ? context.tr('New move') : data.$1, [
+        Moment('', Shoe(-.23, 0, -8), Shoe(.23, 0, 8)),
+      ], description: data.$2),
+    );
   }
 
   Widget card(Exercise m, bool own) {
     final c = context;
     return Material(
-      color: c.colors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: c.colors.outlineVariant),
-      ),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
+        borderRadius: BorderRadius.circular(14),
         onTap: () => open(m, own),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: ColoredBox(
                     color: c.colors.surfaceContainerHigh,
-                    child: CustomPaint(
-                      painter: _FootMap(m.steps.last, m.steps, preview: true),
+                    child: SizedBox.expand(
+                      child: CustomPaint(
+                        painter: _FootMap(
+                          m.steps.last,
+                          m.steps,
+                          c.language,
+                          preview: true,
+                        ),
+                      ),
                     ),
                   ),
-                  Positioned(
-                    top: 8,
-                    left: 12,
-                    child: label(own ? 'My moves' : m.category),
-                  ),
-                  Positioned(
-                    bottom: 10,
-                    right: 12,
-                    child: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: c.colors.primary,
-                      foregroundColor: c.colors.onPrimary,
-                      child: const Icon(I.play, size: 16),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 8, 2),
-              child: Row(
-                children: [
-                  Expanded(child: heading(m.name, 18)),
-                  choiceMenu(
-                    'Move options',
-                    I.ellipsis,
-                    {'Duplicate': I.copy, if (own) 'Delete': I.trash2},
-                    (action) async {
-                      if (action == 'Duplicate') {
-                        final copy = m.copy()..name = '${m.name} · Copy';
-                        lib.saveMove(copy);
-                        open(copy, true);
-                      } else if (await confirm(
-                            c,
-                            'Delete',
-                            'Delete “${m.name}”?',
-                          ) &&
-                          mounted) {
-                        lib.deleteMove(m);
-                        setState(() => mine.remove(m));
-                      }
-                    },
+              SizedBox(
+                height: 54,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              m.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            quiet(
+                              c,
+                              '${c.language.count(m.steps.length, slides: true)}  ·  ${c.tr(own ? 'My moves' : m.category)}',
+                            ),
+                          ],
+                        ),
+                      ),
+                      choiceMenu(
+                        'Move options',
+                        I.ellipsis,
+                        {
+                          own ? 'Duplicate' : 'Copy & edit': I.copy,
+                          if (own) 'Delete': I.trash2,
+                        },
+                        (action) async {
+                          if (action != 'Delete') {
+                            keep(m.copy()..name = '${m.name} ${c.tr('copy')}');
+                          } else if (await confirm(
+                                c,
+                                'Delete move?',
+                                c.tr('Remove “{0}” from this device?', m.name),
+                              ) &&
+                              mounted) {
+                            lib.deleteMove(m);
+                            setState(() => mine.remove(m));
+                          }
+                        },
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              child: quiet(
-                c,
-                '${c.language.count(m.steps.length, slides: true)}   ·   ${m.duration.toStringAsFixed(1)} s',
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -234,78 +231,72 @@ class _Footwork extends State<Footwork> {
     final data = [
       if (filter == 'All' || filter == 'My moves') ...mine,
       ...lessons.where((m) => filter == 'All' || filter == m.category),
-    ];
-    return Scaffold(
-      appBar: AppBar(
-        title: heading(c.tr('Footwork')),
-        leading: icon(I.arrowLeft, 'Playbook', () => Navigator.pop(c)),
-        actions: [
-          icon(I.folderOpen, 'Import', importMove),
-          gap,
-          FilledButton.icon(
-            onPressed: create,
-            icon: const Icon(I.plus, size: 17),
-            label: Text(c.tr('New move')),
-          ),
-          gap,
+    ].where((m) => m.name.toLowerCase().contains(widget.query)).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.title case final title?) ...[
+          Row(children: [title, gap, quiet(c, '${data.length}')]),
+          const SizedBox(height: 10),
         ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: c.compact ? 14 : 28),
-          child: Column(
-            children: [
-              const SizedBox(height: 14),
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    steps(
-                      c,
-                      {
-                        'All',
-                        'My moves',
-                        ...lessons.map((m) => m.category),
-                      }.toList(),
-                      filter,
-                      (s) => setState(() => filter = s),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: data.isEmpty
-                    ? Center(
-                        child: OutlinedButton.icon(
-                          onPressed: create,
-                          icon: const Icon(I.plus),
-                          label: Text(c.tr('New move')),
-                        ),
-                      )
-                    : LayoutBuilder(
-                        builder: (_, box) => GridView.builder(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: math.max(
-                                  1,
-                                  (box.maxWidth / 315).round(),
-                                ),
-                                mainAxisExtent: 246,
-                                mainAxisSpacing: 16,
-                                crossAxisSpacing: 16,
-                              ),
-                          itemCount: data.length,
-                          itemBuilder: (_, i) =>
-                              card(data[i], mine.contains(data[i])),
-                        ),
-                      ),
-              ),
-            ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: steps(
+            c,
+            {'All', 'My moves', ...lessons.map((m) => m.category)}.toList(),
+            filter,
+            (s) => setState(() => filter = s),
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: data.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        widget.query.isEmpty ? I.footprints : I.search,
+                        size: 30,
+                        color: c.colors.outline,
+                      ),
+                      gap,
+                      heading(
+                        c.tr(
+                          widget.query.isEmpty
+                              ? 'No moves of your own yet'
+                              : 'No matching moves',
+                        ),
+                        19,
+                      ),
+                      const SizedBox(height: 4),
+                      quiet(
+                        c,
+                        c.tr(
+                          widget.query.isEmpty
+                              ? 'New move starts one, or copy a lesson'
+                              : 'Try another name',
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : LayoutBuilder(
+                  builder: (_, box) => GridView.builder(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: math.max(1, (box.maxWidth / 320).round()),
+                      mainAxisExtent: 236,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 16,
+                    ),
+                    itemCount: data.length,
+                    itemBuilder: (_, i) =>
+                        card(data[i], mine.contains(data[i])),
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -314,13 +305,15 @@ class _Footwork extends State<Footwork> {
 class _FootMap extends CustomPainter {
   final Moment moment;
   final List<Moment> sequence;
+  final Language language;
   final bool preview;
   final int selected;
   final Offset centre;
   final double width;
   _FootMap(
     this.moment,
-    this.sequence, {
+    this.sequence,
+    this.language, {
     this.preview = false,
     this.selected = 0,
     this.centre = Offset.zero,
@@ -402,7 +395,7 @@ class _FootMap extends CustomPainter {
           c.drawCircle(Offset(0, h * .14), 3, fill(white));
           final text = TextPainter(
             text: TextSpan(
-              text: i == 0 ? 'L' : 'R',
+              text: language.tr(i == 0 ? 'L' : 'R'),
               style: const TextStyle(
                 color: white,
                 fontFamily: 'Figtree',
@@ -445,6 +438,21 @@ class _FootMap extends CustomPainter {
   bool shouldRepaint(_FootMap old) => true;
 }
 
+/// What each [Hold] is called.
+const holds = [
+  'Chest',
+  'Hip',
+  'Shot fake',
+  'Sweep',
+  'Hook',
+  'Release',
+  'No ball',
+  'Gather',
+  'Set shot',
+  'Guard',
+  'Layup release',
+];
+
 class Practice extends StatefulWidget {
   final Library library;
   final Exercise move;
@@ -454,10 +462,15 @@ class Practice extends StatefulWidget {
   State<Practice> createState() => _Practice();
 }
 
-class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
+class _Practice extends State<Practice>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final clock = AnimationController(vsync: this)..addListener(advance);
   Orbit get orbit => move.view;
-  late final studio = Studio(move, orbit);
+  late final studio = Studio(move, orbit, language: context.language);
+  final keys = FocusNode(debugLabel: 'footwork');
+  final history = <(String, int)>[], future = <(String, int)>[];
+  Timer? saving;
+  DateTime dragged = DateTime(0);
   Exercise get move => widget.move;
   int index = 0, side = 0;
   double get speed => orbit.speed;
@@ -471,6 +484,11 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     editing = widget.editable && !orbit.mirrored;
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => load());
+  }
+
+  void load() {
     studio
         .prepare(live: true)
         .then((_) {
@@ -486,7 +504,17 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused) return;
+    flush();
+    if (playing) pause();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    flush();
+    keys.dispose();
     clock.dispose();
     strip.dispose();
     if (ready) studio.dispose();
@@ -557,22 +585,56 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
 
   void changeView(VoidCallback update) {
     setState(update);
-    if (widget.editable) save();
+    if (widget.editable) later();
+  }
+
+  // Dragging changes a move many times a second. One write is enough.
+  void later() {
+    saving?.cancel();
+    saving = Timer(const Duration(milliseconds: 400), save);
+  }
+
+  void flush() {
+    if (saving?.isActive ?? false) save();
   }
 
   void save() {
+    saving?.cancel();
     try {
       widget.library.saveMove(move);
     } catch (_) {
-      context.message('Could not save this move.');
+      if (mounted) context.message('Could not save this move.');
     }
   }
 
-  void change(VoidCallback update) {
+  void change(VoidCallback update, {bool drag = false}) {
     pause();
+    final now = DateTime.now();
+    final same = drag && now.difference(dragged).inMilliseconds < 700;
+    if (!same) {
+      history.add((jsonEncode(move), index));
+      if (history.length > 80) history.removeAt(0);
+    }
+    future.clear();
+    dragged = drag ? now : DateTime(0);
     setState(update);
     clock.value = move.at(index) / move.duration;
+    drag ? later() : save();
+  }
+
+  void restore(List<(String, int)> from, List<(String, int)> to) {
+    if (from.isEmpty || !editing) return;
+    to.add((jsonEncode(move), index));
+    final (data, i) = from.removeLast();
+    pause();
+    dragged = DateTime(0);
+    setState(() {
+      move.restore(Exercise.decode(data));
+      index = math.min(i, move.steps.length - 1);
+    });
+    clock.value = move.at(index) / move.duration;
     save();
+    track();
   }
 
   void append() {
@@ -612,6 +674,8 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
 
   Future<void> send() async {
     pause();
+    flush();
+    final language = context.language;
     final answer = await _ask(context, move.name, const [
       ('move', I.fileInput, 'Share move', 'An editable Playmaker file'),
       (
@@ -636,7 +700,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
         context,
         widget.library,
         move.name,
-        () => Studio(move, settings.$1, speed: settings.$2),
+        () => Studio(move, settings.$1, speed: settings.$2, language: language),
       );
     } else {
       try {
@@ -654,7 +718,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
 
   void duplicate() {
     final copy = move.copy(mirror: orbit.mirrored)
-      ..name = '${move.name} · Copy';
+      ..name = '${move.name} ${context.tr('copy')}';
     widget.library.saveMove(copy);
     Navigator.pushReplacement(
       context,
@@ -739,7 +803,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
               else
                 Center(
                   child: failed
-                      ? const Text('3D is unavailable on this device.')
+                      ? label('This device cannot show 3D')
                       : const CircularProgressIndicator(),
                 ),
             ],
@@ -792,17 +856,9 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 () => orbit.footprints = !orbit.footprints,
               ),
             ])
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              backgroundColor: active ? c.colors.primaryContainer : null,
-              foregroundColor: active
-                  ? c.colors.onPrimaryContainer
-                  : c.colors.onSurfaceVariant,
-            ),
-            onPressed: () => changeView(tap),
-            icon: Icon(glyph, size: 16),
-            label: Text(c.tr(name)),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: chip(c, name, glyph, active, () => changeView(tap)),
           ),
       ],
     ),
@@ -857,19 +913,10 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                   Slider(value: clock.value, onChanged: seek),
             ),
           ),
-          choiceMenu(
-            'Speed',
-            I.gauge,
-            {for (final v in viewSpeeds) _speedLabel(v): I.gauge},
-            (s) {
-              changeView(() => orbit.speed = double.parse(s));
-              if (playing) play();
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(9),
-              child: label('${speed == 1 ? '1' : speed}×'),
-            ),
-          ),
+          rates(speed, (v) {
+            changeView(() => orbit.speed = v);
+            if (playing) play();
+          }, speeds: viewSpeeds),
         ],
       ),
       SizedBox(
@@ -950,100 +997,184 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
   );
   @override
   Widget build(BuildContext c) {
-    final edit = widget.editable;
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        leading: icon(I.arrowLeft, 'Footwork', () => Navigator.pop(c)),
-        title: heading(move.name, 20),
-        actions: [
-          if (edit) icon(I.pencil, 'Move details', () => rename(false)),
-          icon(I.share2, 'Share', send),
-          if (!edit)
-            TextButton.icon(
-              onPressed: duplicate,
-              icon: const Icon(I.copy, size: 16),
-              label: Text(c.tr('Copy & edit')),
-            )
-          else
-            TextButton(
-              onPressed: () => changeView(() {
-                editing = !editing;
-                if (editing) {
-                  orbit.mirrored = false;
-                  select(index);
-                }
-              }),
-              child: Text(c.tr(editing ? 'Watch' : 'Edit')),
-            ),
-          gap,
-        ],
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (_, box) {
-            final wide = box.maxWidth >= 820 && box.maxHeight > 430;
-            final small = box.maxHeight < 470;
-            final main = Column(
+    return Shortcut(
+      node: keys,
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): playing ? pause : play,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            select(math.max(0, index - 1)),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            select(math.min(move.steps.length - 1, index + 1)),
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
+            restore(history, future),
+        const SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: true,
+          shift: true,
+        ): () =>
+            restore(future, history),
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
+            restore(future, history),
+      },
+      child: PopScope(
+        onPopInvokedWithResult: (_, _) => flush(),
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: SafeArea(
+            child: Column(
               children: [
-                if (!small) toolbar(c),
-                Expanded(child: lens(c)),
-                gap,
-                toggles(c),
-                transport(c),
+                header(c),
+                const Divider(),
+                const SizedBox(height: 4),
+                Expanded(child: body(c)),
               ],
-            );
-            if (small)
-              return Row(
-                children: [
-                  Expanded(child: lens(c)),
-                  SizedBox(
-                    width: box.maxWidth * .49,
-                    child: ListView(
-                      children: [
-                        toolbar(c),
-                        toggles(c),
-                        transport(c),
-                        SizedBox(height: 480, child: panel(c)),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                wide ? 22 : 10,
-                4,
-                wide ? 22 : 10,
-                10,
-              ),
-              child: wide
-                  ? Row(
-                      children: [
-                        Expanded(child: main),
-                        const SizedBox(width: 18),
-                        SizedBox(width: 326, child: panel(c)),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        Expanded(child: main),
-                        gap,
-                        SizedBox(
-                          height: math.min(
-                            box.maxHeight * (editing ? .40 : .24),
-                            box.maxHeight - (loop ? 360 : 320),
-                          ),
-                          child: panel(c),
-                        ),
-                      ],
-                    ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
   }
+
+  // The same bar as in the play designer.
+  Widget header(BuildContext c) {
+    final own = widget.editable, narrow = MediaQuery.sizeOf(c).width < 780;
+    final title = heading(move.name, narrow ? 16 : 20);
+    void turn(String mode) => changeView(() {
+      editing = mode == 'Edit';
+      if (editing) {
+        orbit.mirrored = false;
+        select(index);
+      }
+    });
+    return Material(
+      color: c.colors.surfaceContainer,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 2 : 12, vertical: 5),
+        child: Row(
+          children: [
+            icon(I.arrowLeft, 'Footwork', () => Navigator.maybePop(c)),
+            Expanded(
+              child: own
+                  ? InkWell(
+                      onTap: () => rename(false),
+                      child: Row(
+                        children: [
+                          Flexible(child: title),
+                          gap,
+                          if (!narrow) const Icon(I.pencil, size: 16),
+                        ],
+                      ),
+                    )
+                  : title,
+            ),
+            if (editing) ...[
+              icon(
+                I.undo2,
+                'Undo',
+                history.isEmpty ? null : () => restore(history, future),
+              ),
+              icon(
+                I.redo2,
+                'Redo',
+                future.isEmpty ? null : () => restore(future, history),
+              ),
+            ],
+            if (own && narrow)
+              TextButton(
+                onPressed: () => turn(editing ? 'Watch' : 'Edit'),
+                child: Text(c.tr(editing ? 'Watch' : 'Edit')),
+              )
+            else if (own) ...[
+              gap,
+              steps(
+                c,
+                const ['Watch', 'Edit'],
+                editing ? 'Edit' : 'Watch',
+                turn,
+              ),
+              gap,
+            ] else
+              TextButton.icon(
+                onPressed: duplicate,
+                icon: const Icon(I.copy, size: 16),
+                label: Text(c.tr('Copy & edit')),
+              ),
+            if (!narrow) ...[
+              if (!own) gap,
+              OutlinedButton.icon(
+                onPressed: send,
+                icon: const Icon(I.share2, size: 16),
+                label: Text(c.tr('Share')),
+              ),
+            ] else if (own)
+              choiceMenu('More', I.ellipsis, const {
+                'Move details': I.pencil,
+                'Share': I.share2,
+              }, (v) => v == 'Share' ? send() : rename(false))
+            else
+              icon(I.share2, 'Share', send),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget body(BuildContext c) => LayoutBuilder(
+    builder: (_, box) {
+      final wide = box.maxWidth >= 820 && box.maxHeight > 430;
+      final small = box.maxHeight < 470;
+      final main = Column(
+        children: [
+          if (!small) toolbar(c),
+          Expanded(child: lens(c)),
+          gap,
+          toggles(c),
+          transport(c),
+        ],
+      );
+      if (small)
+        return Row(
+          children: [
+            Expanded(child: lens(c)),
+            SizedBox(
+              width: box.maxWidth * .49,
+              child: ListView(
+                children: [
+                  toolbar(c),
+                  toggles(c),
+                  transport(c),
+                  SizedBox(height: 480, child: panel(c)),
+                ],
+              ),
+            ),
+          ],
+        );
+      return Padding(
+        padding: EdgeInsets.fromLTRB(wide ? 22 : 10, 4, wide ? 22 : 10, 10),
+        child: wide
+            ? Row(
+                children: [
+                  Expanded(child: main),
+                  const SizedBox(width: 18),
+                  SizedBox(width: 326, child: panel(c)),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(child: main),
+                  gap,
+                  SizedBox(
+                    height: math.min(
+                      box.maxHeight * (editing ? .40 : .24),
+                      box.maxHeight - (loop ? 360 : 320),
+                    ),
+                    child: panel(c),
+                  ),
+                ],
+              ),
+      );
+    },
+  );
 
   Future<void> precision() async {
     pause();
@@ -1111,7 +1242,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                       ),
                     ),
                   if (error != null)
-                    Text(error!, style: TextStyle(color: c.colors.error)),
+                    Text(c.tr(error!), style: TextStyle(color: c.colors.error)),
                 ],
               ),
             ),
@@ -1173,14 +1304,14 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
     }) {
       return Row(
         children: [
-          SizedBox(width: 76, child: label(name)),
+          SizedBox(width: 92, child: label(name)),
           Expanded(
             child: Slider(
               value: v.clamp(low, high),
               min: low,
               max: high,
               divisions: divisions,
-              onChanged: (d) => change(() => update(d)),
+              onChanged: (d) => change(() => update(d), drag: true),
             ),
           ),
           Text(value ?? '${v.round()}°'),
@@ -1247,13 +1378,13 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                     foot.contact = Contact.planted;
                   }
                   foot.toe = p;
-                }),
+                }, drag: true),
               ),
               if (hint != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    hint,
+                    c.tr(hint),
                     style: TextStyle(color: c.colors.error, fontSize: 13),
                   ),
                 ),
@@ -1285,7 +1416,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 ),
               ),
               adjust(
-                'Foot',
+                'Foot angle',
                 shoe.angle,
                 -180,
                 180,
@@ -1309,10 +1440,10 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 0,
                 1,
                 (v) => m.weight = v,
-                value: '${(m.weight * 100).round()}% R',
+                value: '${(m.weight * 100).round()}% ${c.tr('R')}',
               ),
               adjust(
-                'Face',
+                'Facing',
                 m.yaw,
                 -180,
                 180,
@@ -1346,32 +1477,12 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 children: [
                   label('Ball'),
                   const Spacer(),
-                  DropdownButton<Hold>(
-                    value: m.hold,
-                    items: [
-                      for (final h in Hold.values)
-                        DropdownMenuItem(
-                          value: h,
-                          child: Text(
-                            c.tr(
-                              [
-                                'Chest',
-                                'Hip',
-                                'Shot fake',
-                                'Sweep',
-                                'Hook',
-                                'Release',
-                                'No ball',
-                                'Gather',
-                                'Set shot',
-                                'Guard',
-                                'Layup release',
-                              ][h.index],
-                            ),
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) => change(() => m.hold = v!),
+                  picker(
+                    c,
+                    'Ball',
+                    holds,
+                    holds[m.hold.index],
+                    (v) => change(() => m.hold = Hold.values[holds.indexOf(v)]),
                   ),
                 ],
               ),
@@ -1394,11 +1505,6 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 (v) => m.seconds = v,
                 divisions: 288,
                 value: '${m.seconds.toStringAsFixed(2)} s',
-              ),
-              TextButton.icon(
-                onPressed: () => rename(true),
-                icon: const Icon(I.notebookPen, size: 16),
-                label: Text(c.tr('Slide notes')),
               ),
             ],
           ),
@@ -1519,6 +1625,7 @@ class _PadState extends State<_Pad> {
                 painter: _FootMap(
                   widget.m,
                   [?widget.prev, widget.m],
+                  context.language,
                   selected: widget.side,
                   centre: centre,
                   width: 1.94,

@@ -296,6 +296,29 @@ class Exercise {
     return result;
   }
 
+  /// Takes over everything a coach can edit, but not the camera.
+  void restore(Exercise other) {
+    name = other.name;
+    description = other.description;
+    keyPoint = other.keyPoint;
+    mistake = other.mistake;
+    rightHanded = other.rightHanded;
+    steps = other.steps;
+  }
+
+  /// A lesson in the coach's own language, so that copies and videos are too.
+  Exercise speak(String Function(String) tr) {
+    name = tr(name);
+    description = tr(description);
+    keyPoint = tr(keyPoint);
+    mistake = tr(mistake);
+    for (final m in steps) {
+      m.name = tr(m.name);
+      m.note = tr(m.note);
+    }
+    return this;
+  }
+
   double at(int index) => steps.take(index).fold(0.0, (n, m) => n + m.seconds);
   double get duration => at(steps.length);
   int index(double t) {

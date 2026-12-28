@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show FrameTiming;
 import 'dart:convert';
 import 'dart:io';
@@ -323,10 +324,11 @@ class Shortcut extends StatelessWidget {
 Widget choiceMenu(
   String tip,
   IconData glyph,
-  Map<String, IconData> items,
+  Map<String, IconData?> items,
   ValueChanged<String> select, {
   Widget? child,
   String? current,
+  Set<String> on = const {},
 }) => Builder(
   builder: (c) => PopupMenuButton<String>(
     tooltip: c.tr(tip),
@@ -341,14 +343,16 @@ Widget choiceMenu(
           padding: const EdgeInsets.symmetric(horizontal: 11),
           child: Row(
             children: [
-              Icon(
-                e.value,
-                size: 16,
-                color: e.key.startsWith('Delete')
-                    ? context.colors.error
-                    : context.colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
+              if (e.value != null) ...[
+                Icon(
+                  e.value,
+                  size: 16,
+                  color: e.key.startsWith('Delete')
+                      ? context.colors.error
+                      : context.colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Text(
                   context.tr(e.key),
@@ -362,13 +366,74 @@ Widget choiceMenu(
                   ),
                 ),
               ),
-              if (e.key == current)
+              if (e.key == current || on.contains(e.key))
                 Icon(I.check, size: 16, color: context.colors.primary),
             ],
           ),
         ),
     ],
     child: child,
+  ),
+);
+
+/// One of several values, shown on a button that opens the list.
+Widget picker(
+  BuildContext c,
+  String tip,
+  List<String> items,
+  String value,
+  ValueChanged<String> pick,
+) => choiceMenu(
+  tip,
+  I.chevronDown,
+  {for (final item in items) item: null},
+  pick,
+  current: value,
+  child: Container(
+    height: c.touch ? 42 : 36,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: c.colors.outlineVariant),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            c.tr(value),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+        gap,
+        const Icon(I.chevronDown, size: 15),
+      ],
+    ),
+  ),
+);
+
+/// A setting that is on or off, in a row of others.
+Widget chip(
+  BuildContext c,
+  String name,
+  IconData glyph,
+  bool on,
+  VoidCallback tap,
+) => Semantics(
+  toggled: on,
+  child: TextButton.icon(
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      backgroundColor: on ? c.colors.primaryContainer : null,
+      foregroundColor: on
+          ? c.colors.onPrimaryContainer
+          : c.colors.onSurfaceVariant,
+    ),
+    onPressed: tap,
+    icon: Icon(glyph, size: 16),
+    label: Text(c.tr(name)),
   ),
 );
 Color warm(BuildContext c) =>
@@ -442,7 +507,9 @@ Widget label(String text) => Builder(
 class Looks extends StatefulWidget {
   final Look look;
   final Library library;
-  const Looks(this.look, this.library, {super.key});
+  // Side by side where there is room, so that nothing hides below the fold.
+  final bool wide;
+  const Looks(this.look, this.library, {this.wide = false, super.key});
   @override
   State<Looks> createState() => _Looks();
 }
@@ -467,7 +534,8 @@ class _Looks extends State<Looks> {
   Widget build(BuildContext c) {
     final sample = look.copy();
     Widget choice(String name, String floor, VoidCallback? tap) {
-      final on = look.floor == floor && tap != null;
+      final empty = name == 'Your picture' && own.isEmpty;
+      final on = look.floor == floor && !empty;
       return Semantics(
         button: true,
         selected: on,
@@ -492,7 +560,7 @@ class _Looks extends State<Looks> {
                     borderRadius: BorderRadius.circular(9),
                     color: c.colors.surfaceContainerHigh,
                   ),
-                  child: floor == own && own.isEmpty && name == 'Your picture'
+                  child: empty
                       ? Center(
                           child: Icon(
                             busy ? I.hourglass : I.imagePlus,
@@ -529,80 +597,92 @@ class _Looks extends State<Looks> {
     }
 
     void changed() => setState(() {});
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        label('Floor'),
-        gap,
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            choice('Plain color', '', () => setState(() => look.floor = '')),
-            choice(
-              'Wood',
-              Floors.wood,
-              () => setState(() => look.floor = Floors.wood),
-            ),
-            choice(
-              'FIBA',
-              Floors.fiba,
-              () => setState(() => look.floor = Floors.fiba),
-            ),
-            choice(
-              'Your picture',
-              own,
-              busy
-                  ? null
-                  : own.isEmpty || look.floor == own
-                  ? pick
-                  : () => setState(() => look.floor = own),
-            ),
-          ],
-        ),
-        if (own.isNotEmpty && look.floor == own)
-          TextButton.icon(
-            onPressed: busy ? null : pick,
-            icon: const Icon(I.imagePlus, size: 16),
-            label: Text(c.tr('Choose another picture')),
+    final floor = [
+      label('Floor'),
+      gap,
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          choice('Plain color', '', () => setState(() => look.floor = '')),
+          choice(
+            'Wood',
+            Floors.wood,
+            () => setState(() => look.floor = Floors.wood),
           ),
-        if (look.floor.isEmpty) ...[
-          const SizedBox(height: 16),
-          label('Court color'),
-          gap,
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (int i = 0; i < surfaces.length; i++)
-                InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () {
-                    look.tone = i;
-                    changed();
-                  },
-                  child: CircleAvatar(
-                    radius: 19,
-                    backgroundColor: Color(surfaces[i][0]),
-                    child: look.tone == i
-                        ? const Icon(I.check, size: 18, color: pine)
-                        : null,
-                  ),
-                ),
-            ],
+          choice(
+            'FIBA',
+            Floors.fiba,
+            () => setState(() => look.floor = Floors.fiba),
+          ),
+          choice(
+            'Your picture',
+            own,
+            busy
+                ? null
+                : own.isEmpty || look.floor == own
+                ? pick
+                : () => setState(() => look.floor = own),
           ),
         ],
+      ),
+      if (own.isNotEmpty && look.floor == own)
+        TextButton.icon(
+          onPressed: busy ? null : pick,
+          icon: const Icon(I.imagePlus, size: 16),
+          label: Text(c.tr('Choose another picture')),
+        ),
+      if (look.floor.isEmpty) ...[
         const SizedBox(height: 16),
-        label('Arms'),
-        for (final (name, on, set) in [
-          ('Attackers', look.attackArms, (bool v) => look.attackArms = v),
-          ('Defenders', look.defenseArms, (bool v) => look.defenseArms = v),
-        ])
-          toggle(name, on, set),
-        const SizedBox(height: 16),
-        label('3D animation'),
-        toggle('Players in uniform', look.uniforms, (v) => look.uniforms = v),
-        toggle('Stands and fans', look.fans, (v) => look.fans = v),
+        label('Court color'),
+        gap,
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (int i = 0; i < surfaces.length; i++)
+              InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  look.tone = i;
+                  changed();
+                },
+                child: CircleAvatar(
+                  radius: 19,
+                  backgroundColor: Color(surfaces[i][0]),
+                  child: look.tone == i
+                      ? const Icon(I.check, size: 18, color: pine)
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ],
+    ];
+    final players = [
+      label('Arms'),
+      for (final (name, on, set) in [
+        ('Attackers', look.attackArms, (bool v) => look.attackArms = v),
+        ('Defenders', look.defenseArms, (bool v) => look.defenseArms = v),
+      ])
+        toggle(name, on, set),
+      const SizedBox(height: 16),
+      label('3D animation'),
+      toggle('Players in uniform', look.uniforms, (v) => look.uniforms = v),
+      toggle('Stands and fans', look.fans, (v) => look.fans = v),
+    ];
+    Widget column(List<Widget> children) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+    if (!widget.wide)
+      return column([...floor, const SizedBox(height: 16), ...players]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: column(floor)),
+        const SizedBox(width: 32),
+        Expanded(child: column(players)),
       ],
     );
   }
@@ -624,6 +704,7 @@ class _Looks extends State<Looks> {
 
 Future<Look?> defaults(BuildContext c, Library library) {
   final look = library.look.copy();
+  final wide = MediaQuery.sizeOf(c).width >= 760;
   return showDialog<Look>(
     context: c,
     builder: (d) => StatefulBuilder(
@@ -631,7 +712,7 @@ Future<Look?> defaults(BuildContext c, Library library) {
         insetPadding: const EdgeInsets.all(16),
         title: heading(c.tr('Defaults for new plays'), 20, 3),
         content: SizedBox(
-          width: 380,
+          width: wide ? 660 : 380,
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -641,7 +722,7 @@ Future<Look?> defaults(BuildContext c, Library library) {
                   style: TextStyle(color: c.colors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
-                Looks(look, library),
+                Looks(look, library, wide: wide),
               ],
             ),
           ),
@@ -686,6 +767,7 @@ Future<({String name, String notes, Look look})?> details(
         // A keyboard on a sideways phone leaves little room: drop the title.
         final media = MediaQuery.of(c);
         final tight = media.size.height - media.viewInsets.bottom < 330;
+        final wide = stage == null && media.size.width >= 760;
         Widget labelled(String label, Widget field) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -716,7 +798,11 @@ Future<({String name, String notes, Look look})?> details(
                   21,
                 ),
           content: SizedBox(
-            width: tight ? 520 : 380,
+            width: wide
+                ? 660
+                : tight
+                ? 520
+                : 380,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -745,7 +831,7 @@ Future<({String name, String notes, Look look})?> details(
                   ),
                   if (stage == null) ...[
                     const SizedBox(height: 16),
-                    Looks(look, library!),
+                    Looks(look, library!, wide: wide),
                   ],
                 ],
               ),
@@ -924,19 +1010,22 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     await receive(text);
   }
 
-  void practice([Exercise? move]) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => Footwork(lib, initial: move)),
-    );
-  }
+  final footwork = GlobalKey<_Footwork>();
+  bool get moves => section == 'Footwork';
+  void enter(String name) => setState(() {
+    section = name;
+    search.clear();
+  });
 
   Future<void> receive(String text) async {
     try {
       final data = jsonDecode(text);
       if (data is Map && data.containsKey('footwork')) {
         final move = await _receiveMove(context, lib, text);
-        if (mounted && move != null) practice(move);
+        if (!mounted || move == null) return;
+        enter('Footwork');
+        await WidgetsBinding.instance.endOfFrame;
+        await footwork.currentState?.open(move, true);
         return;
       }
     } catch (_) {
@@ -1040,6 +1129,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> create() async {
+    if (moves) return footwork.currentState?.create();
     final data = await details(context, library: lib);
     if (data == null || !mounted) return;
     final p = Play(data.name, description: data.notes, look: data.look);
@@ -1332,11 +1422,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               e.value,
               e.key,
               on: section == e.key,
-              tap: () => setState(() => section = e.key),
+              tap: () => enter(e.key),
             ),
           ],
           const Divider(height: 15, indent: 10, endIndent: 10),
-          entry(I.footprints, 'Footwork', tap: practice),
+          entry(
+            I.footprints,
+            'Footwork',
+            on: moves,
+            tap: () => enter('Footwork'),
+          ),
           const Spacer(),
           Container(
             width: double.infinity,
@@ -1408,7 +1503,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       onPressed: create,
       style: tall,
       icon: const Icon(I.plus, size: 18),
-      label: Text(c.tr('New play')),
+      label: Text(c.tr(moves ? 'New move' : 'New play')),
     );
     final load = OutlinedButton.icon(
       onPressed: import,
@@ -1421,7 +1516,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       focusNode: focus,
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        hintText: c.tr('Search plays'),
+        hintText: c.tr(moves ? 'Search moves' : 'Search plays'),
         hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
         constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
         contentPadding: EdgeInsets.zero,
@@ -1437,6 +1532,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   : null
             : icon(I.x, 'Clear', () => setState(search.clear)),
       ),
+    );
+    // Without a sidebar, this is the way between the two sections.
+    final part = steps(
+      c,
+      const ['Plays', 'Footwork'],
+      moves ? 'Footwork' : 'Plays',
+      (v) => enter(v == 'Plays' ? 'All plays' : v),
     );
     return CallbackShortcuts(
       bindings: {
@@ -1508,171 +1610,202 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         ),
                       ],
                       SizedBox(height: phone ? 8 : 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: rail
-                                      ? heading(c.tr(section), 26)
-                                      : PopupMenuButton<String>(
-                                          onSelected: (v) =>
-                                              setState(() => section = v),
-                                          itemBuilder: (_) => [
-                                            for (final t in [
-                                              'All plays',
-                                              'Starred',
-                                              'Half court',
-                                              'Full court',
-                                            ])
-                                              PopupMenuItem(
-                                                value: t,
-                                                child: Text(c.tr(t)),
-                                              ),
-                                          ],
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Flexible(
-                                                child: FittedBox(
-                                                  fit: BoxFit.scaleDown,
-                                                  child: heading(
-                                                    c.tr(section),
-                                                    20,
-                                                  ),
-                                                ),
-                                              ),
-                                              const Icon(
-                                                I.chevronDown,
-                                                size: 17,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                ),
-                                gap,
-                                quiet(c, '${data.length}'),
-                              ],
-                            ),
+                      if (phone)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: part,
                           ),
-                          if (!rail) icon(I.footprints, 'Footwork', practice),
-                          choiceMenu(
-                            'Sort plays',
-                            I.arrowDownWideNarrow,
-                            {
-                              'Last edited': I.clock,
-                              'Name': I.letterText,
-                              'Most slides': I.layers,
-                            },
-                            (v) => setState(() => sort = v),
-                            current: sort,
-                            child: SizedBox(
-                              height: 40,
+                        ),
+                      if (moves)
+                        Expanded(
+                          child: Footwork(
+                            lib,
+                            query: query,
+                            title: rail
+                                ? heading(c.tr(section), 26)
+                                : phone
+                                ? null
+                                : part,
+                            key: footwork,
+                          ),
+                        )
+                      else ...[
+                        Row(
+                          children: [
+                            Expanded(
                               child: Row(
                                 children: [
-                                  gap,
-                                  Icon(
-                                    I.arrowDownWideNarrow,
-                                    size: 17,
-                                    color: c.colors.onSurfaceVariant,
+                                  Flexible(
+                                    child: rail
+                                        ? heading(c.tr(section), 26)
+                                        : PopupMenuButton<String>(
+                                            onSelected: (v) =>
+                                                setState(() => section = v),
+                                            itemBuilder: (_) => [
+                                              for (final t in [
+                                                'All plays',
+                                                'Starred',
+                                                'Half court',
+                                                'Full court',
+                                              ])
+                                                PopupMenuItem(
+                                                  value: t,
+                                                  child: Text(c.tr(t)),
+                                                ),
+                                            ],
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (!rail && !phone) ...[
+                                                  part,
+                                                  gap,
+                                                  gap,
+                                                ],
+                                                Flexible(
+                                                  child: FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    child: heading(
+                                                      c.tr(section),
+                                                      20,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const Icon(
+                                                  I.chevronDown,
+                                                  size: 17,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                   ),
-                                  if (!phone) ...[
-                                    gap,
-                                    Text(
-                                      c.tr(sort),
-                                      style: TextStyle(
-                                        color: c.colors.onSurfaceVariant,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
                                   gap,
+                                  quiet(c, '${data.length}'),
                                 ],
                               ),
                             ),
-                          ),
-                          for (final (glyph, label, on) in [
-                            (I.layoutGrid, 'Grid view', !list),
-                            (I.list, 'List view', list),
-                          ])
-                            IconButton(
-                              tooltip: c.tr(label),
-                              isSelected: on,
-                              style: IconButton.styleFrom(
-                                backgroundColor: on
-                                    ? c.colors.primaryContainer
-                                    : null,
-                                foregroundColor: on
-                                    ? c.colors.primary
-                                    : c.colors.onSurfaceVariant,
-                              ),
-                              onPressed: () =>
-                                  setState(() => list = label == 'List view'),
-                              icon: Icon(glyph, size: 18),
-                            ),
-                        ],
-                      ),
-                      gap,
-                      Expanded(
-                        child: data.isEmpty
-                            ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
+                            choiceMenu(
+                              'Sort plays',
+                              I.arrowDownWideNarrow,
+                              {
+                                'Last edited': I.clock,
+                                'Name': I.letterText,
+                                'Most slides': I.layers,
+                              },
+                              (v) => setState(() => sort = v),
+                              current: sort,
+                              child: SizedBox(
+                                height: 40,
+                                child: Row(
                                   children: [
-                                    Icon(
-                                      query.isNotEmpty ? I.search : I.bookOpen,
-                                      size: 30,
-                                      color: c.colors.outline,
-                                    ),
                                     gap,
-                                    heading(
-                                      query.isNotEmpty
-                                          ? c.tr('No matching plays')
-                                          : c.tr('No plays here yet'),
-                                      19,
+                                    Icon(
+                                      I.arrowDownWideNarrow,
+                                      size: 17,
+                                      color: c.colors.onSurfaceVariant,
                                     ),
-                                    const SizedBox(height: 4),
-                                    quiet(
-                                      c,
-                                      query.isNotEmpty
-                                          ? c.tr('Try another name')
-                                          : c.tr('New play starts one'),
-                                    ),
+                                    if (!phone) ...[
+                                      gap,
+                                      Text(
+                                        c.tr(sort),
+                                        style: TextStyle(
+                                          color: c.colors.onSurfaceVariant,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                    gap,
                                   ],
                                 ),
-                              )
-                            : LayoutBuilder(
-                                builder: (_, box) {
-                                  final count = list
-                                      ? 1
-                                      : math.max(
-                                          1,
-                                          (box.maxWidth / 320).round(),
-                                        );
-                                  final height = list
-                                      ? 100.0
-                                      : ((box.maxWidth - (count - 1) * 16) /
-                                                    count *
-                                                    .63 +
-                                                76)
-                                            .clamp(230, 355)
-                                            .toDouble();
-                                  return GridView.builder(
-                                    padding: const EdgeInsets.only(bottom: 24),
-                                    gridDelegate:
-                                        SliverGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: count,
-                                          mainAxisExtent: height,
-                                          mainAxisSpacing: 8,
-                                          crossAxisSpacing: 16,
-                                        ),
-                                    itemCount: data.length,
-                                    itemBuilder: (_, i) => tile(data[i]),
-                                  );
-                                },
                               ),
-                      ),
+                            ),
+                            for (final (glyph, label, on) in [
+                              (I.layoutGrid, 'Grid view', !list),
+                              (I.list, 'List view', list),
+                            ])
+                              IconButton(
+                                tooltip: c.tr(label),
+                                isSelected: on,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: on
+                                      ? c.colors.primaryContainer
+                                      : null,
+                                  foregroundColor: on
+                                      ? c.colors.primary
+                                      : c.colors.onSurfaceVariant,
+                                ),
+                                onPressed: () =>
+                                    setState(() => list = label == 'List view'),
+                                icon: Icon(glyph, size: 18),
+                              ),
+                          ],
+                        ),
+                        gap,
+                        Expanded(
+                          child: data.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        query.isNotEmpty
+                                            ? I.search
+                                            : I.bookOpen,
+                                        size: 30,
+                                        color: c.colors.outline,
+                                      ),
+                                      gap,
+                                      heading(
+                                        query.isNotEmpty
+                                            ? c.tr('No matching plays')
+                                            : c.tr('No plays here yet'),
+                                        19,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      quiet(
+                                        c,
+                                        query.isNotEmpty
+                                            ? c.tr('Try another name')
+                                            : c.tr('New play starts one'),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : LayoutBuilder(
+                                  builder: (_, box) {
+                                    final count = list
+                                        ? 1
+                                        : math.max(
+                                            1,
+                                            (box.maxWidth / 320).round(),
+                                          );
+                                    final height = list
+                                        ? 100.0
+                                        : ((box.maxWidth - (count - 1) * 16) /
+                                                      count *
+                                                      .63 +
+                                                  76)
+                                              .clamp(230, 355)
+                                              .toDouble();
+                                    return GridView.builder(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 24,
+                                      ),
+                                      gridDelegate:
+                                          SliverGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: count,
+                                            mainAxisExtent: height,
+                                            mainAxisSpacing: 8,
+                                            crossAxisSpacing: 16,
+                                          ),
+                                      itemCount: data.length,
+                                      itemBuilder: (_, i) => tile(data[i]),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

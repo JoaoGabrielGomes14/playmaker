@@ -59,19 +59,19 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      await tap(find.byTooltip(lang.tr('Footwork')));
-      await tap(find.text('Up and under'));
+      await tap(find.text(lang.tr('Footwork')));
+      await tap(find.text(lang.tr('Up and under')));
       await tap(find.text(lang.tr('Feet')));
       await tap(find.text(lang.tr('Copy & edit')));
       await t.scrollUntilVisible(
-        find.byType(DropdownButton<Hold>),
+        find.byTooltip(lang.tr('Ball')),
         95,
         scrollable: find.byType(Scrollable).last,
       );
-      await t.ensureVisible(find.byType(DropdownButton<Hold>));
+      await t.ensureVisible(find.byTooltip(lang.tr('Ball')));
       await t.pumpAndSettle();
-      await tap(find.byType(DropdownButton<Hold>));
-      await tap(find.text(lang.tr('Chest')));
+      await tap(find.byTooltip(lang.tr('Ball')));
+      await tap(find.text(lang.tr('Chest')).last);
       await tap(find.byTooltip(lang.tr('Precise values')));
       await tap(find.text(lang.tr('Apply')));
       expect(lib.readMoves().single.steps.first.hold, Hold.chest);
@@ -104,10 +104,18 @@ void main() {
 
       Future<void> text(String name) => tap(find.text(name));
       await idle();
-      await tap(desktop ? find.text('Footwork') : find.byTooltip('Footwork'));
+      await text('Footwork');
       for (final (n, name) in ['Jab', 'Defensive reach', 'Post turn'].indexed) {
         await text('New move');
-        await t.enterText(find.byType(TextField).first, name);
+        await t.enterText(
+          find
+              .descendant(
+                of: find.byType(AlertDialog),
+                matching: find.byType(TextField),
+              )
+              .first,
+          name,
+        );
         await text('Save');
         await text('Add slide');
         final pad = find.byKey(const ValueKey('foot pad'));
@@ -133,6 +141,19 @@ void main() {
         );
         await text('Right');
         await text('Pivot');
+        await tap(find.byTooltip('Undo'));
+        expect(
+          lib
+              .readMoves()
+              .singleWhere((m) => m.name == name)
+              .steps
+              .last
+              .feet
+              .last
+              .contact,
+          Contact.planted,
+        );
+        await tap(find.byTooltip('Redo'));
         await text('Feet');
         await text('Watch');
         await text('Mirror');
@@ -171,7 +192,7 @@ void main() {
     await tap(find.text('Footwork'));
     await tap(find.text('Up and under'));
     await tap(find.text('Mirror'));
-    await tap(find.byTooltip('Share'));
+    await tap(find.text('Share'));
     await tap(find.text('Share move'));
     final sent = Exercise.decode(lib.sent.readAsStringSync());
     expect(sent.rightHanded, true);
@@ -183,26 +204,26 @@ void main() {
     await tap(find.text(saved.name));
     expect(find.text('Add slide'), findsOneWidget);
     await tap(find.byTooltip('Footwork'));
-    await tap(find.byTooltip('Import'));
+    await tap(find.text('Import'));
     expect(lib.readMoves(), hasLength(2));
     expect(lib.readMoves().every((m) => m.rightHanded), true);
     await tap(find.byTooltip('Footwork'));
     sent.name = 'Edited on the phone';
     lib.sent.writeAsStringSync(sent.bundle());
-    await tap(find.byTooltip('Import'));
+    await tap(find.text('Import'));
     await tap(find.text('Cancel'));
     expect(lib.readMoves().any((m) => m.name == sent.name), false);
-    await tap(find.byTooltip('Import'));
+    await tap(find.text('Import'));
     await tap(find.text('Update'));
     expect(lib.readMoves().singleWhere((m) => m.id == sent.id).name, sent.name);
     await tap(find.byTooltip('Footwork'));
-    await tap(find.byTooltip('Import'));
+    await tap(find.text('Import'));
     await tap(find.text('Keep both'));
     await tap(find.byTooltip('Footwork'));
     expect(lib.readMoves().map((m) => m.id).toSet().length, 3);
     lib.sent.writeAsStringSync(sent.bundle().substring(0, 120));
-    await tap(find.byTooltip('Import'));
-    expect(find.text('Choose a Playmaker footwork file.'), findsOneWidget);
+    await tap(find.text('Import'));
+    expect(find.text('This file could not be opened.'), findsOneWidget);
     expect(
       lib.readMoves().singleWhere((m) => m.id == sent.id).bundle(),
       sent.bundle(),
@@ -236,7 +257,15 @@ void main() {
     await tap('Footwork');
     await tap('New move');
     final lesson = upUnder();
-    await t.enterText(find.byType(TextField).first, lesson.name);
+    await t.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      lesson.name,
+    );
     await tap('Save');
     for (final (i, step) in lesson.steps.indexed) {
       if (i > 0) await tap('Add slide');
@@ -262,7 +291,7 @@ void main() {
         await t.enterText(find.byType(TextField).at(k), v.toStringAsFixed(2));
       }
       await tap('Apply');
-      await hit(find.byType(DropdownButton<Hold>));
+      await hit(find.byTooltip('Ball'));
       await tap(
         [
           'Chest',
@@ -284,6 +313,7 @@ void main() {
       for (int side = 0; side < 2; side++)
         expect(result.feet[side].toJson(), step.feet[side].toJson());
     }
+    expect(lib.readMoves().single.name, lesson.name);
     expect(lib.readMoves().single.duration, lesson.duration);
   });
 }
