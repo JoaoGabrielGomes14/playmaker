@@ -1576,11 +1576,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       ),
     );
     // Without a sidebar, this is the way between the sections.
-    final part = steps(
-      c,
-      const ['Plays', 'Footwork', 'Ball Handling'],
-      moves || ballwork ? section : 'Plays',
-      (v) => enter(v == 'Plays' ? 'All plays' : v),
+    final part = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: steps(
+        c,
+        const ['Plays', 'Footwork', 'Ball Handling'],
+        moves || ballwork ? section : 'Plays',
+        (v) => enter(v == 'Plays' ? 'All plays' : v),
+      ),
     );
     return CallbackShortcuts(
       bindings: {
@@ -1714,7 +1718,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 if (!rail && !phone) ...[
-                                                  part,
+                                                  Flexible(child: part),
                                                   gap,
                                                   gap,
                                                 ],

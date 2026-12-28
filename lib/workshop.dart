@@ -218,7 +218,13 @@ class _Handling extends State<Handling> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.title case final title?) ...[
-          Row(children: [title, gap, quiet(c, '${data.length}')]),
+          Row(
+            children: [
+              Flexible(child: title),
+              gap,
+              quiet(c, '${data.length}'),
+            ],
+          ),
           const SizedBox(height: 10),
         ],
         SingleChildScrollView(

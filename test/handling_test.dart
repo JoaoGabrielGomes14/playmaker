@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playmaker/handling.dart';
+import 'package:playmaker/language.dart';
 import 'package:playmaker/skills.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
@@ -109,6 +110,22 @@ void main() {
       final m = Motion(r);
       expect(m.troubles, isEmpty, reason: r.name);
       expect(jsonEncode(Routine.decode(jsonEncode(r))), jsonEncode(r));
+    }
+  });
+
+  test('every move and movement speaks every language', () {
+    final words = <String>{
+      for (final s in catalogue) ...[
+        s.name,
+        s.group,
+        s.about,
+        for (final o in s.options) ...[o.label, ...o.names],
+        for (final (_, name) in solve([s.id]).beats(0)) name,
+      ],
+      for (final r in starters()) ...[r.name, r.note],
+    };
+    for (final w in words) {
+      expect(knows(w), true, reason: w);
     }
   });
 

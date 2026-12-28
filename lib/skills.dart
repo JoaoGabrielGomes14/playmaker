@@ -130,7 +130,14 @@ void _dribble(
   }
   final rest = span - down - back;
   if (open) k.hold(from, x, y, z, palm: _top);
-  k.hold(from + rest * .52, x + .01, low, z + .03, palm: _top, beat: 'Push');
+  k.hold(
+    from + rest * .52,
+    x + .01,
+    low,
+    z + .03,
+    palm: _top,
+    beat: 'Push down',
+  );
   k.bounce(from + rest * .52 + down, x + .03, z + .06 + push);
   k.hold(
     from + rest * .52 + down + back,
@@ -272,7 +279,7 @@ Take _cross(Part p, Entry e, {bool quick = false}) {
   k
     ..hold(0, .35, .72, .28, palm: _top)
     ..hold(.11, .41, .62, .26, palm: _v(.55, .85, 0))
-    ..hold(.235, .26, .47, .36, palm: _v(.88, .45, -.1), beat: 'Push')
+    ..hold(.235, .26, .47, .36, palm: _v(.88, .45, -.1), beat: 'Push down')
     ..bounce(.335, -.02, .42)
     ..hold(.48, -.39, .5, .4, other: _v(-.5, .86, -.05), beat: 'Catch')
     ..hold(.76, -.35, .72, .28, other: _v(-.12, 1, -.12))
@@ -304,7 +311,7 @@ Take _between(Part p, Entry e) {
     ..step(1, .84, .12, .08, yaw: 4, ref: .94)
     ..hold(0, .35, .70, .28, palm: _top)
     ..hold(.12, .40, .60, .30, palm: _v(.6, .8, .1))
-    ..hold(.235, .29, .44, .19, palm: _v(.92, .4, .12), beat: 'Push')
+    ..hold(.235, .29, .44, .19, palm: _v(.92, .4, .12), beat: 'Push down')
     ..bounce(.335, .02, .05)
     ..hold(.485, -.33, .45, -.04, other: _v(-.75, .6, -.2), beat: 'Catch')
     ..hold(.84, -.35, .72, .28, other: _v(-.12, 1, -.12))
@@ -339,7 +346,7 @@ Take _behind(Part p, Entry e) {
   k
     ..hold(0, .36, .76, .24, palm: _top)
     ..hold(.15, .41, .78, .0, palm: _v(.55, .55, .6))
-    ..hold(.3, .2, .75, -.30, palm: _v(.8, .35, -.35), beat: 'Push')
+    ..hold(.3, .2, .75, -.30, palm: _v(.8, .35, -.35), beat: 'Push down')
     ..bounce(.42, -.22, -.24)
     ..hold(.585, -.40, .58, .12, other: _v(-.45, .88, -.1), beat: 'Catch')
     ..hold(.88, -.35, .76, .28, other: _v(-.12, 1, -.12))
@@ -376,7 +383,7 @@ Take putDown(Entry e) {
   k
     ..hold(0, .02, 1.0, .33, palm: _v(1, .1, -.3), other: _v(-1, .1, -.3))
     ..hold(.14, .26, .92, .36, palm: _v(.35, .95, -.1), other: null)
-    ..hold(.24, .32, .74, .40, palm: _top, beat: 'Push')
+    ..hold(.24, .32, .74, .40, palm: _top, beat: 'Push down')
     ..bounce(.4, .34, .46)
     ..step(1, .32, .14, .12, ref: .42)
     ..step(0, .62, -.13, .1, ref: .74)
@@ -391,7 +398,7 @@ Take pickUp(Entry e) {
   final k = Take(.78, distance: e.moving ? .75 : .1, leave: 0)..holds = true;
   k
     ..hold(0, .34, .8, .28, palm: _top)
-    ..hold(.1, .33, .68, .32, palm: _top, beat: 'Push')
+    ..hold(.1, .33, .68, .32, palm: _top, beat: 'Push down')
     ..bounce(.24, .22, .40)
     ..hold(.42, .1, .66, .36, palm: _r, other: _l, beat: 'Gather')
     ..hold(.78, .04, 1.0, .33, palm: _r, other: _l)
@@ -488,7 +495,7 @@ Take _run(Part p, Entry e, String kind) {
   final low = euro ? .84 : .98;
   k
     ..hold(0, .34, .78, .32, palm: _top)
-    ..hold(.09, .33, .68, .37, palm: _top, beat: 'Push')
+    ..hold(.09, .33, .68, .37, palm: _top, beat: 'Push down')
     ..bounce(.22, .3, .5)
     ..hold(
       .38,
@@ -692,7 +699,7 @@ Take _shot(Part p, Entry e) {
         jump: true,
       )
       ..hold(0, .34, .78, .3, palm: _top)
-      ..hold(.09, .33, .68, .35, palm: _top, beat: 'Push')
+      ..hold(.09, .33, .68, .35, palm: _top, beat: 'Push down')
       ..bounce(.23, .24, .42);
     k.hold(base - .1, .12, .74, .36, palm: _r, other: _l, beat: 'Gather');
   } else {
@@ -871,7 +878,7 @@ Take _inOut(Part p, Entry e) {
     ..hold(0, .30, .74, .32, palm: _top)
     // The hand rolls over the ball and shows it to the other side.
     ..hold(.14, .05, .68, .45, palm: _v(-.1, 1, -.1), beat: 'Show')
-    ..hold(.27, .22, .52, .42, palm: _v(-.55, .85, 0), beat: 'Push')
+    ..hold(.27, .22, .52, .42, palm: _v(-.55, .85, 0), beat: 'Push down')
     ..bounce(.37, .43, .45)
     ..hold(.56, .42, .58, .32, palm: _v(.3, 1, -.05), beat: 'Catch')
     ..hold(.74, .34, .76, .3, palm: _top)
@@ -902,7 +909,7 @@ Take _hesitate(Part p, Entry e) {
     // The ball floats up in the hand while the body rises.
     ..hold(0, .34, .8, .28, palm: _top)
     ..hold(.3, .37, .96, .26, palm: _v(.4, 1, -.1), beat: 'Freeze')
-    ..hold(.56, .34, .66, .34, palm: _top, beat: 'Push')
+    ..hold(.56, .34, .66, .34, palm: _top, beat: 'Push down')
     ..bounce(.69, .36, .52)
     ..hold(.92, .33, .66, .36, palm: _top, beat: 'Catch')
     ..hold(1.06, .33, .78, .32, palm: _top)
@@ -931,7 +938,7 @@ Take _spin(Part p, Entry e) {
     ..hold(0, .34, .76, .26, palm: _top)
     ..hold(.16, .37, .74, .17, palm: _v(.35, .75, .55))
     ..hold(.34, .36, .72, .13, palm: _v(.3, .45, .85), beat: 'Pull')
-    ..hold(.56, .33, .62, .20, palm: _v(.2, .95, .3), beat: 'Push')
+    ..hold(.56, .33, .62, .20, palm: _v(.2, .95, .3), beat: 'Push down')
     ..bounce(.68, .14, .42)
     ..hold(.88, -.32, .62, .32, other: _v(-.2, 1, -.1), beat: 'Catch')
     ..hold(1.14, -.35, .76, .28, other: _v(-.12, 1, -.12))
@@ -997,7 +1004,7 @@ Take _stepBack(Part p, Entry e) {
       jump: true,
     )
     ..hold(0, .34, .74, .3, palm: _top)
-    ..hold(.18, .36, .60, .36, palm: _v(.2, .9, .35), beat: 'Push')
+    ..hold(.18, .36, .60, .36, palm: _v(.2, .9, .35), beat: 'Push down')
     ..bounce(.33, .34, .26)
     ..hold(.56, .36, .66, .2, palm: _v(.3, .9, .3), beat: 'Catch')
     ..hold(1, .34, .8, .28, palm: _top)

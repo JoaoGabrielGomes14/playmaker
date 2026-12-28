@@ -43,7 +43,19 @@ void main() {
               onPressed: () async {
                 sent = await showDialog<(Orbit, double)>(
                   context: c,
-                  builder: (_) => FootworkExport(scene, .4, 1),
+                  builder: (_) => FootworkExport(
+                    (canvas, size, at, ratio, view) => scene.paint(
+                      canvas,
+                      size,
+                      at * scene.move.duration,
+                      ratio,
+                      preview: view,
+                    ),
+                    scene.move.duration,
+                    scene.recordingView(),
+                    .4,
+                    1,
+                  ),
                 );
               },
               child: const Text('Movie'),

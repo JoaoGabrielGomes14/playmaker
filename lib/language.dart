@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'phrases.dart';
+import 'words.dart';
 
 enum Language {
   english('English', Locale('en')),
@@ -19,7 +20,7 @@ enum Language {
   String tr(String key, [Object? first, Object? second]) {
     final value = this == english
         ? key
-        : (_strings[key] ?? phrases[key])?[index - 1] ?? key;
+        : (_strings[key] ?? phrases[key] ?? moveWords[key])?[index - 1] ?? key;
     if (first == null) return value;
     return value.replaceAllMapped(
       RegExp(r'\{([01])\}'),
@@ -66,7 +67,10 @@ extension Translation on BuildContext {
 // English UI keys, then Portuguese, Simplified Chinese, German and Russian.
 // Interpolate coach text only after looking up the template.
 /// Whether a text has been translated.
-bool knows(String key) => _strings.containsKey(key) || phrases.containsKey(key);
+bool knows(String key) =>
+    _strings.containsKey(key) ||
+    phrases.containsKey(key) ||
+    moveWords.containsKey(key);
 
 const _strings = <String, List<String>>{
   "Language": ["Idioma", "语言", "Sprache", "Язык"],
