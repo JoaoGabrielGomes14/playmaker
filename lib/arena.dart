@@ -11,6 +11,8 @@ import 'floors.dart';
 import 'model.dart';
 import 'video.dart';
 
+part 'stands.dart';
+
 typedef _V = vm.Vector3;
 
 /// The places to watch from, on a map with the top hoop above:
@@ -346,6 +348,13 @@ class Arena {
       _otherHand,
       _thigh,
       _shin;
+  late final _Part _contact, _cord, _trim, _cuff, _sock, _sole;
+  bool get _uniform => play.look.uniforms;
+  _Bleachers? _crowd;
+  bool get hasStands => _crowd != null;
+  void sampleFrame(Duration build, Duration raster) =>
+      _crowd?.sample(build, raster);
+  bool _netResting = false;
   late final _Part _short, _shoe, _ring, _ball, _cone, _disc;
   final _numbers = <Actor, Node>{};
   final _stands = <(Node, double)>[];
@@ -395,36 +404,102 @@ class Arena {
     _scene.antiAliasingMode = AntiAliasingMode.msaa;
     final solid = await loadFmatMaterial('assets/figure.fmat');
     final shade = await loadFmatMaterial('assets/shade.fmat');
+    final pool = _Shape();
+    for (final (i, r) in [0.0, .22, .52, .78, 1.0].indexed) {
+      pool.color = ui.Color.fromARGB(255, [255, 225, 147, 72, 0][i], 0, 0);
+      for (int j = 0; j < 24; j++) {
+        final a = j * math.pi / 12;
+        final k = pool._add(
+          _V(math.sin(a) * r, 0, math.cos(a) * r),
+          _V(0, 1, 0),
+        );
+        final l = j == 23 ? k - 23 : k + 1;
+        if (i > 0) pool.indices.addAll([k - 24, k, l, l, l - 24, k - 24]);
+      }
+    }
+    _contact = _Part(
+      _scene,
+      pool,
+      await loadFmatMaterial('assets/contact.fmat'),
+    );
     await _floor(shade, solid);
     _hoops(solid);
+    if (play.look.fans) {
+      _crowd = _Bleachers(
+        this,
+        solid,
+        await loadFmatMaterial('assets/fans.fmat'),
+      );
+    }
     _Part part(void Function(_Shape s) draw, [bool shadow = true]) {
       final s = _Shape();
       draw(s);
       return _Part(_scene, s, solid, shadow ? shade : null);
     }
 
+    _cord = part((s) => s.tube(_V.zero(), _V(0, -1, 0), .006, sides: 5), false);
     _torso = part(
       (s) => s.rings(
-        const [
-          (.585, .001, .001, 0),
-          (.58, .06, .05, 0),
-          (.559, .113, .071, 0),
-          (.543, .156, .085, 0),
-          (.52, .185, .095, 0),
-          (.49, .202, .105, 0),
-          (.46, .207, .112, 0),
-          (.36, .2, .122, 0),
-          (.29, .187, .119, 0),
-          (.22, .170, .112, 0),
-          (.14, .16, .11, 0),
-          (.08, .157, .108, 0),
-          (-.02, .162, .112, 0),
-          (-.04, .001, .001, 0),
-        ],
+        _uniform
+            ? const [
+                (.58, .001, .001, 0),
+                (.576, .07, .059, 0),
+                (.555, .137, .083, 0),
+                (.536, .183, .095, 0),
+                (.496, .202, .105, 0),
+                (.43, .213, .12, -.002),
+                (.38, .209, .124, -.002),
+                (.31, .196, .12, 0),
+                (.215, .169, .112, 0),
+                (.145, .166, .11, 0),
+                (.113, .17, .115, 0),
+                (.104, .168, .113, 0),
+                (.085, .176, .118, 0),
+                (.057, .168, .116, 0),
+                (.039, .162, .11, 0),
+                (.018, .155, .106, 0),
+                (.016, .001, .001, 0),
+              ]
+            : const [
+                (.585, .001, .001, 0),
+                (.58, .06, .05, 0),
+                (.559, .113, .071, 0),
+                (.543, .156, .085, 0),
+                (.52, .185, .095, 0),
+                (.49, .202, .105, 0),
+                (.46, .207, .112, 0),
+                (.36, .2, .122, 0),
+                (.29, .187, .119, 0),
+                (.22, .170, .112, 0),
+                (.14, .16, .11, 0),
+                (.08, .157, .108, 0),
+                (-.02, .162, .112, 0),
+                (-.04, .001, .001, 0),
+              ],
         sides: 30,
         square: 2.5,
       ),
     );
+    _trim = part((s) {
+      if (_uniform) {
+        // Bound V neck, shoulder tape and a woven waistband.
+        for (final sign in [-1, 1]) {
+          s.tube(_V(0, .456, -.121), _V(sign * .081, .543, -.085), .009);
+          s.tube(_V(sign * .081, .543, -.085), _V(sign * .086, .575, 0), .009);
+          s.tube(_V(sign * .086, .575, 0), _V(sign * .081, .543, .085), .009);
+          s.tube(_V(sign * .081, .543, .085), _V(0, .524, .105), .009);
+          s.tube(_V(sign * .154, .54, -.061), _V(sign * .164, .548, 0), .008);
+          s.tube(_V(sign * .164, .548, 0), _V(sign * .154, .54, .061), .008);
+        }
+      } else {
+        s.torus(.078, .006, at: _V(0, .565, 0));
+      }
+      s.rings(
+        const [(.059, .171, .12, 0), (.045, .17, .12, 0)],
+        sides: 28,
+        square: 2.5,
+      );
+    }, false);
     _pelvis = part(
       (s) => s.rings(
         const [
@@ -443,8 +518,13 @@ class Arena {
       s.rings(const [
         (.055, .058, .06, 0),
         (-.035, .051, .056, 0),
-        (-.111, .069, .069, .005),
+        (-.123, .064, .068, .003),
       ]);
+      if (_uniform) {
+        for (final sign in [-1, 1]) {
+          s.sphere(.015, _V(.096 * sign, .122, .01), 1.85, 12);
+        }
+      }
       // A soft jaw and a rounded crown, with no facial features.
       s.rings(
         const [
@@ -467,19 +547,57 @@ class Arena {
         square: 2.12,
       );
     });
-    _upper = part((s) => s.bone(.3, .064, .045));
+    _upper = part((s) {
+      if (!_uniform) {
+        s.bone(.3, .069, .046);
+        return;
+      }
+      s.rings(const [
+        (.076, .001, .001, 0),
+        (.07, .033, .036, 0),
+        (.056, .054, .056, 0),
+        (.03, .07, .07, 0),
+        (0, .077, .078, 0),
+        (-.048, .074, .077, 0),
+        (-.09, .064, .069, 0),
+        (-.145, .059, .068, -.002),
+        (-.174, .058, .067, -.003),
+        (-.23, .05, .055, 0),
+        (-.274, .047, .046, 0),
+        (-.305, .047, .047, 0),
+        (-.33, .038, .038, 0),
+        (-.347, .001, .001, 0),
+      ], sides: 22);
+    });
     _fore = part((s) => s.bone(.25, .046, .031));
     _Part palm(double sign) => part((s) {
-      s.sphere(.02, _V(sign * .04, .008, .013), 1.85, 12);
+      final thumb = _V(sign * .061, -.023, .028);
+      s.tube(_V(sign * .025, .031, 0), thumb, .014);
+      s.sphere(.014, thumb, 1, 10);
+      if (_uniform) {
+        for (int i = 0; i < 4; i++) {
+          final x = (i - 1.5) * .021 * sign;
+          final tip = _V(x * 1.22, -const [.076, .094, .1, .091][i], .017);
+          final knuckle = _V(x * 1.16, tip.y + .03, .006);
+          s.tube(_V(x, -.009, 0), knuckle, .011, sides: 7);
+          s.tube(knuckle, tip, .01, sides: 7);
+          s.sphere(.01, tip, 1, 8);
+        }
+      }
       s.rings(
-        const [
+        [
           (.075, .012, .014, 0),
           (.057, .032, .025, 0),
           (.02, .047, .026, 0),
-          (-.028, .045, .022, 0),
-          (-.066, .034, .016, .006),
-          (-.082, .012, .009, .012),
-          (-.084, .001, .001, .012),
+          (-.018, .044, .019, 0),
+          if (_uniform)
+            (-.032, .001, .001, 0)
+          else ...const [
+            (-.028, .045, .022, 0),
+            (-.066, .034, .016, .006),
+            (-.082, .012, .009, .012),
+            (-.084, .001, .001, .012),
+          ],
         ],
         sides: 16,
         square: 2.5,
@@ -488,7 +606,52 @@ class Arena {
     _hand = palm(1);
     _otherHand = palm(-1);
     _thigh = part((s) => s.bone(.29, .08, .063));
-    _shin = part((s) => s.bone(.45, .064, .039));
+    _shin = part(
+      (s) => s.rings(const [
+        (.062, .001, .001, 0),
+        (.05, .042, .044, 0),
+        (.028, .057, .058, 0),
+        (.0, .064, .066, 0),
+        (-.055, .061, .063, 0),
+        (-.105, .062, .07, .007),
+        (-.153, .063, .071, .011),
+        (-.194, .058, .066, .013),
+        (-.244, .05, .058, .01),
+        (-.31, .04, .046, .006),
+        (-.39, .035, .038, 0),
+        (-.448, .04, .042, 0),
+        (-.478, .027, .027, 0),
+        (-.487, .001, .001, 0),
+      ], sides: 22),
+    );
+    _sock = part(
+      (s) => s.rings(
+        _uniform
+            ? const [
+                (-.263, .052, .064, .008),
+                (-.27, .052, .064, .008),
+                (-.29, .047, .057, .007),
+                (-.37, .041, .046, 0),
+                (-.416, .044, .046, 0),
+                (-.45, .044, .046, 0),
+              ]
+            : const [
+                (-.378, .04, .044, 0),
+                (-.43, .044, .045, 0),
+                (-.45, .043, .045, 0),
+              ],
+      ),
+      false,
+    );
+    _cuff = part((s) {
+      s.rings(const [(-.25, .107, .114, 0), (-.267, .108, .115, 0)]);
+      if (_uniform) {
+        s.rings(const [(-.272, .107, .115, 0), (-.28, .107, .114, 0)]);
+        for (final sign in [-1, 1]) {
+          s.tube(_V(sign * .094, -.028, 0), _V(sign * .104, -.252, 0), .009);
+        }
+      }
+    }, false);
     _short = part(
       (s) => s.rings(const [
         (.05, .001, .001, 0),
@@ -510,7 +673,7 @@ class Arena {
           (.082, .045, .073, .037),
           (.06, .048, .118, .0),
           (.049, .052, .137, -.003),
-          (.036, .055, .146, -.005),
+          (.036, .056, .146, -.005),
           (.019, .056, .146, -.004),
           (.006, .055, .144, -.003),
           (.0, .05, .133, 0),
@@ -520,13 +683,52 @@ class Arena {
         square: 2.4,
       ),
     );
-    _ring = part((s) => s.washer(.4, .485), false);
+    _sole = part((s) {
+      s.rings(
+        const [
+          (.029, .057, .148, -.004),
+          (.014, .059, .149, -.004),
+          (.006, .057, .146, -.004),
+          (.001, .054, .141, -.003),
+        ],
+        sides: 24,
+        square: 2.5,
+      );
+      if (_uniform) {
+        for (int i = 0; i < 4; i++) {
+          final y = .093 - i * .008, z = -.018 - i * .021;
+          s.tube(_V(-.031, y, z), _V(.031, y, z - .014), .004);
+          s.tube(_V(.031, y, z), _V(-.031, y, z - .014), .004);
+        }
+        for (final sign in [-1, 1]) {
+          s.tube(
+            _V(sign * .051, .036, -.018),
+            _V(sign * .042, .073, .064),
+            .008,
+          );
+        }
+      }
+    }, false);
+    _ring = part((s) => s.washer(.432, .477, sides: 64), false);
     _ball = part((s) {
       s.color = const ui.Color(0xffe8772a);
-      s.sphere(ballSize, null, 1, 32);
-      s.color = const ui.Color(0xff3a2413);
-      for (int axis = 0; axis < 3; axis++) {
-        s.torus(ballSize * .985, .0045, axis: axis);
+      s.sphere(ballSize, null, 1, 40);
+      s.color = const ui.Color(0xff361b10);
+      for (int axis = 0; axis < 2; axis++) {
+        s.torus(ballSize * .987, .0048, axis: axis, sides: 44);
+      }
+      for (final sign in [-1, 1]) {
+        _V seam(int i) {
+          final a = math.pi * i / 24;
+          final y = math.sin(a);
+          final z = sign * (.26 + .54 * y * y);
+          final r = math.sqrt(1 - z * z);
+          return _V(math.cos(a) * r, y * r, z) * (ballSize * .993);
+        }
+
+        for (int i = 0; i < 48; i++) {
+          s.tube(seam(i), seam(i + 1), .0042, sides: 6);
+        }
       }
     });
     _cone = part((s) {
@@ -562,7 +764,7 @@ class Arena {
   Future<void> _floor(FmatMaterial shade, Material solid) async {
     final ground = await Floors.all.load(play.look.floor);
     final area = _area;
-    final k = math.min(125.0, 4096 / area.longestSide);
+    final k = math.min(162.0, 4096 / area.longestSide);
     final w = (area.width * k).round(), h = (area.height * k).round();
     final r = ui.PictureRecorder(), c = ui.Canvas(r);
     c.scale(w / area.width, h / area.height);
@@ -587,14 +789,21 @@ class Arena {
     );
     _scene.add(
       Node(
-        mesh: Mesh(
-          PlaneGeometry(width: area.width, depth: area.height),
-          UnlitMaterial(colorTexture: texture),
-        ),
+        mesh: Mesh(PlaneGeometry(width: area.width, depth: area.height), shade),
       )..position = _V(area.center.dx, 0, area.center.dy),
     );
     final slab = _Shape()..color = Color.lerp(rim, navy, .35)!;
     slab.box(_V(area.left, -.35, area.top), _V(area.right, -.003, area.bottom));
+    slab.color = Color.lerp(rim, navy, .72)!;
+    slab.box(
+      _V(area.left + .045, -.41, area.top + .045),
+      _V(area.right - .045, -.35, area.bottom - .045),
+    );
+    slab.color = Color.lerp(rim, white, .42)!;
+    slab.box(
+      _V(area.left - .003, -.062, area.top - .003),
+      _V(area.right + .003, -.045, area.bottom + .003),
+    );
     _scene.add(Node(mesh: Mesh(slab.build(), solid)));
   }
 
@@ -611,6 +820,19 @@ class Arena {
       stand.tube(_V(7.5, 2, -2), _V(7.5, 3, .95), .035);
       stand.color = const ui.Color(0xff1b6a4d);
       stand.box(_V(7.32, .3, -1.9), _V(7.68, 2.1, -1.76));
+      stand.color = const ui.Color(0xff354956);
+      for (final side in [-1, 1]) {
+        final x = 7.5 + side * .79;
+        stand.tube(_V(7.5, 3.16, .19), _V(x, 3.78, 1.14), .026);
+        stand.tube(_V(7.5, 3.03, .22), _V(x, 3.0, 1.14), .022);
+        stand.box(_V(x - .036, 2.94, 1.115), _V(x + .036, 3.9, 1.166));
+        stand.box(
+          _V(7.5 + side * .24 - .065, .005, -2.53),
+          _V(7.5 + side * .24 + .065, .12, -1.29),
+        );
+      }
+      stand.box(_V(6.56, 2.85, 1.105), _V(8.44, 2.92, 1.226));
+      stand.box(_V(7.335, .14, -1.76), _V(7.665, 1.85, -1.69));
       final board = _Shape()..color = const ui.Color(0xfff7faf9);
       // FIBA: 1.80 by 1.05 m, its lower edge 2.90 m up, 1.20 m inside.
       const front = 1.2, back = 1.17;
@@ -631,23 +853,22 @@ class Arena {
       const centre = 1.575;
       board.torus(.235, .01, at: _V(7.5, rimHeight, centre));
       board.box(_V(7.42, 3.0, 1.19), _V(7.58, 3.06, 1.34));
-      board.color = const ui.Color(0xfff2f4f2);
-      const strands = 12;
-      _V knot(int k, int row) {
-        final a = 2 * math.pi * (k + row / 2) / strands;
-        final r = const [.228, .185, .15, .13][row];
-        return _V(
-          7.5 + r * math.cos(a),
-          rimHeight - .01 - .14 * row,
-          centre + r * math.sin(a),
+      board.box(_V(7.4, 2.965, 1.19), _V(7.6, 3.11, 1.234));
+      for (final sign in [-1, 1]) {
+        board.tube(
+          _V(7.5 + .07 * sign, 2.985, 1.226),
+          _V(7.5 + .152 * sign, 3.05, 1.395),
+          .011,
         );
       }
-
-      for (int k = 0; k < strands; k++) {
-        for (int row = 0; row < 3; row++) {
-          board.tube(knot(k, row), knot(k, row + 1), .005, sides: 4);
-          board.tube(knot(k, row), knot(k - 1, row + 1), .005, sides: 4);
-        }
+      for (int k = 0; k < 12; k++) {
+        final a = k * math.pi / 6;
+        board.sphere(
+          .012,
+          _V(7.5 + .234 * math.cos(a), 3.041, centre + .234 * math.sin(a)),
+          1.28,
+          8,
+        );
       }
       final glass = _Shape();
       glass.quad(
@@ -722,7 +943,7 @@ class Arena {
     for (final (i, a) in people.indexed) {
       final u = (i % columns) / columns, v = (i ~/ columns) / rows;
       final du = 1 / columns, dv = 1 / rows;
-      const size = .125, y = .33, z = .128;
+      const size = .128, y = .326, z = .129;
       final node = Node(
         mesh: Mesh(
           MeshGeometry.fromArrays(
@@ -748,10 +969,62 @@ class Arena {
     }
   }
 
+  // Split each panel diagonally into diamonds. Keep the top twelve
+  // loops pinned, send a pulse down the mesh, then damp the recoil.
+  void _nets(double t) {
+    final hits = acting.makes.where((h) => t >= h.time && t < h.time + 1.05);
+    if (_netResting && hits.isEmpty) return;
+    _netResting = hits.isEmpty;
+    _cord.begin();
+    final cotton = vm.Vector4(.93, .97, 1, 1);
+    void tie(_V a, _V b) {
+      _cord.put(
+        _along(a, b, _V(1, 0, 0))..scaleByDouble(1, (a - b).length, 1, 1),
+        cotton,
+      );
+    }
+
+    for (final h in hoops(play.full)) {
+      final hit = hits.where((m) => m.rim == h).lastOrNull;
+      var last = <_V>[];
+      for (int row = 0; row <= 5; row++) {
+        final depth = row / 5;
+        final dt = hit == null
+            ? 0.0
+            : math.max(0.0, t - hit.time - depth * .047);
+        final pull = math.sin(dt * 19) * math.exp(-dt * 5.8) * depth;
+        final sway = hit == null
+            ? Offset.zero
+            : Offset.fromDirection(hit.direction, pull * .13);
+        final radius =
+            const [.234, .193, .165, .141, .129, .124][row] + .086 * pull;
+        final ring = [
+          for (int j = 0; j < 12; j++)
+            _V(
+              h.dx + sway.dx + math.cos((j + row * .5) * math.pi / 6) * radius,
+              rimHeight - .009 - depth * .417 - .14 * pull,
+              h.dy + sway.dy + math.sin((j + row * .5) * math.pi / 6) * radius,
+            ),
+        ];
+        if (row > 0) {
+          for (int k = 0; k < 12; k++) {
+            tie(last[k], ring[k]);
+            tie(last[k], ring[(k + 11) % 12]);
+            if (row == 5) tie(ring[k], ring[(k + 1) % 12]);
+          }
+        }
+        last = ring;
+      }
+    }
+    _cord.end();
+  }
+
   void _pose(double t) {
     if (_posed == t) return;
     _posed = t;
+    _nets(t);
     final parts = [
+      _contact, _trim, _cuff, _sock, _sole,
       _torso,
       _pelvis,
       _head,
@@ -767,6 +1040,19 @@ class Arena {
       p.begin();
     }
     final white = vm.Vector4(1, 1, 1, 1);
+    void contact(
+      _V at,
+      double x,
+      double z,
+      double opacity, [
+      double angle = 0,
+    ]) {
+      _contact.put(
+        _place(_V(at.x, .012, at.z), angle)..scaleByDouble(x, 1, z, 1),
+        vm.Vector4(opacity, 0, 0, 1),
+      );
+    }
+
     for (final a in acting.actors) {
       final here = a.here(t);
       _numbers[a]?.visible = here;
@@ -787,7 +1073,7 @@ class Arena {
       // Defenders are dark mannequins and attackers light ones, whatever
       // color the coach gave them.
       final body = _linear(
-        coach
+        coach || _uniform
             ? _grey
             : defense
             ? _dark
@@ -795,19 +1081,19 @@ class Arena {
       );
       final cloth = coach ? _linear(_dark) : pants;
       final p = a.pose(t);
+      contact(p.hips, .69, .62, .29);
       final front = _V(math.sin(p.yaw), 0, -math.cos(p.yaw));
       final chestFront = _V(math.sin(p.chestYaw), 0, -math.cos(p.chestYaw));
       final chest = _along(p.hips + p.spine * .53, p.hips, -chestFront)
         ..setTranslation(p.hips);
       _torso.put(chest, shirt);
+      final trim = team.computeLuminance() > .68 ? _linear(_dark) : white;
+      _trim.put(chest, trim);
       _numbers[a]!.localTransform = chest;
       _pelvis.put(_along(p.hips, p.hips - p.spine, -front), cloth);
       _head.put(
-        _along(
-          p.neck + p.spine * .075,
-          p.neck,
-          -_V(math.sin(p.headYaw), 0, -math.cos(p.headYaw)),
-        ),
+        _place(p.neck + p.spine * .072, p.headYaw)
+          ..rotateX(p.gaze - .24 * p.lean),
         body,
       );
       _ring.put(_place(_V(at.dx, .016, at.dy)), shirt);
@@ -825,6 +1111,7 @@ class Arena {
           body,
         );
         final f = p.foot[s];
+        contact(f.sole, .145, .25, .68 / (1 + f.sole.y * 20), f.yaw);
         final knee = -_V(math.sin(f.yaw), 0, -math.cos(f.yaw));
         // Start inside the short leg so the round cap cannot poke through
         // the waistband when the knee drives up.
@@ -832,22 +1119,38 @@ class Arena {
           _along(p.hip[s], p.knee[s], -front)..translateByDouble(0, -.16, 0, 1),
           coach ? cloth : body,
         );
-        _short.put(_along(p.hip[s], p.knee[s], -front), cloth);
-        _shin.put(_along(p.knee[s], f.ankle, knee), coach ? cloth : body);
+        final thigh = _along(p.hip[s], p.knee[s], -front);
+        _short.put(thigh, cloth);
+        _cuff.put(thigh, trim);
+        final shin = _along(p.knee[s], f.ankle, knee);
+        _shin.put(shin, coach ? cloth : body);
+        if (!coach) _sock.put(shin, white);
+        final shoe = _place(f.sole, f.yaw)
+          ..translateByDouble(0, 0, -.15, 1)
+          ..rotateX(-f.pitch)
+          ..translateByDouble(0, 0, .15, 1);
         _shoe.put(
-          _place(f.sole, f.yaw)
-            ..translateByDouble(0, 0, -.15, 1)
-            ..rotateX(-f.pitch)
-            ..translateByDouble(0, 0, .15, 1),
-          defense ? _linear(const ui.Color(0xff14181b)) : white,
+          shoe,
+          _uniform
+              ? shirt
+              : defense
+              ? _linear(const ui.Color(0xff14181b))
+              : white,
         );
+        _sole.put(shoe, _uniform ? white : shirt);
       }
     }
     if (acting.ball(t) case final ball?) {
+      contact(
+        ball,
+        .22,
+        .22,
+        .76 / (1 + math.max(0.0, ball.y - ballSize) * 10),
+      );
       final spin = acting.spin(t);
       _ball.put(
         _place(ball)
-          ..rotateY(.4)
+          ..rotateY(.63)
           ..rotateX(.5 - spin),
         white,
       );
@@ -972,21 +1275,40 @@ class Arena {
     double? pixelRatio,
     PerspectiveCamera? lens,
   }) {
-    c.drawRect(Offset.zero & size, fill(backdrop));
     if (size.isEmpty) return;
+    // Blended by the corners, since Impeller breaks this gradient in two.
+    // The wall behind stays the app's own surface, a little deeper on top.
+    final top = Color.lerp(backdrop, navy, backdrop.r < .5 ? .3 : .14)!;
+    final low = Color.lerp(backdrop, navy, .03)!;
+    c.drawVertices(
+      ui.Vertices(
+        ui.VertexMode.triangleStrip,
+        [
+          Offset.zero,
+          Offset(size.width, 0),
+          Offset(0, size.height),
+          Offset(size.width, size.height),
+        ],
+        colors: [top, top, low, low],
+      ),
+      ui.BlendMode.dst,
+      ui.Paint(),
+    );
     _painting = true;
     try {
       _pose(seconds);
       final (turn, tilt) = angles;
       // From right behind a hoop, only its frame, rim and net stay in the way.
       for (final (node, end) in _stands) {
-        node.visible = -math.cos(turn) * end < .93;
+        node.visible = -math.cos(turn) * end < .78;
       }
+      final view = lens ?? camera(angles, size.aspectRatio);
+      _crowd?.update(view.position, seconds);
       _scene.render(
-        lens ?? camera(angles, size.aspectRatio),
+        view,
         c,
         viewport: Offset.zero & size,
-        pixelRatio: pixelRatio,
+        pixelRatio: pixelRatio == null ? null : math.max(1.25, pixelRatio),
       );
     } finally {
       _painting = false;

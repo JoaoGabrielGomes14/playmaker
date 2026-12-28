@@ -1,3 +1,4 @@
+import 'dart:ui' show FrameTiming;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -592,23 +593,28 @@ class _Looks extends State<Looks> {
           ('Attackers', look.attackArms, (bool v) => look.attackArms = v),
           ('Defenders', look.defenseArms, (bool v) => look.defenseArms = v),
         ])
-          MergeSemantics(
-            child: Row(
-              children: [
-                Expanded(child: Text(c.tr(name))),
-                Switch(
-                  value: on,
-                  onChanged: (v) {
-                    set(v);
-                    changed();
-                  },
-                ),
-              ],
-            ),
-          ),
+          toggle(name, on, set),
+        const SizedBox(height: 16),
+        label('3D animation'),
+        toggle('Players in uniform', look.uniforms, (v) => look.uniforms = v),
+        toggle('Stands and fans', look.fans, (v) => look.fans = v),
       ],
     );
   }
+
+  Widget toggle(String name, bool on, ValueChanged<bool> set) => MergeSemantics(
+    child: Row(
+      children: [
+        Expanded(child: Text(context.tr(name))),
+        Switch(
+          value: on,
+          onChanged: (v) {
+            setState(() => set(v));
+          },
+        ),
+      ],
+    ),
+  );
 }
 
 Future<Look?> defaults(BuildContext c, Library library) {

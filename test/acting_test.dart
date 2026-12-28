@@ -179,7 +179,9 @@ void main() {
       if (!actor.person) return;
       final ball = a.ball(t)!, p = actor.pose(t);
       // While it bounces, the hand waits right above.
-      final d = p.hand[left && ball.y > 1.2 ? 0 : 1] - ball;
+      final bounce = plan.dribble(u);
+      final cross = bounce != null && plan.leftShare(bounce, u) > .5;
+      final d = p.hand[cross || left && ball.y > 1.2 ? 0 : 1] - ball;
       expect(
         sqrt(d.x * d.x + d.z * d.z),
         lessThan(.3),

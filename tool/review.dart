@@ -56,6 +56,7 @@ Play drill(String name) {
       line('Shot', 0, 7.5, 1.575);
       s.lines.last.layup = true;
       play.slides.add(TransitionPlan(s).advance());
+    case 'net':
     case 'shot':
       add(7.5, 7);
       s.owner = 'p0';
@@ -82,6 +83,41 @@ Play drill(String name) {
       s.owner = 'p0';
       line('Move', 1, 7.98, 5);
       line('Handoff', 0, 7.98, 9, to: 1);
+    case 'paces':
+      play.full = true;
+      for (final (i, d) in [2.4, 5.5, 10.5, 16.0].indexed) {
+        add(3.0 + 3 * i, 21);
+        line('Move', i, 3.0 + 3 * i, 21 - d);
+      }
+      s.owner = 'p3';
+      play.slides.add(
+        TransitionPlan(s).advance()
+          ..lines.add(
+            Line(
+              'Pass',
+              [const Offset(12, 5), const Offset(9, 10.5)],
+              from: 'p3',
+              to: 'p2',
+            ),
+          ),
+      );
+    case 'walk':
+    case 'sprint':
+    case 'brake':
+    case 'jumpstop':
+      play.full = true;
+      add(6, 23);
+      if (name == 'jumpstop') s.owner = 'p0';
+      line('Move', 0, 6, name == 'walk' ? 20.4 : 6);
+      play.slides.add(
+        TransitionPlan(s).advance()
+          ..lines.add(
+            Line('Move', [
+              s.lines.first.points.last,
+              s.lines.first.points.last,
+            ], from: 'p0'),
+          ),
+      );
     case 'run':
       add(6, 12);
       s.lines.add(
@@ -92,10 +128,29 @@ Play drill(String name) {
           const Offset(11, 5),
         ], from: 'p0'),
       );
+    case 'cross':
+      add(7, 11);
+      add(8, 7, true);
+      s.owner = 'p0';
+      line('Dribble', 0, 7, 3);
+    case 'guard':
+      add(7, 5, true);
+      add(8, 7);
+      s.owner = 'p1';
+      s.items.first.activeArms = true;
+      line('Move', 0, 7, 2);
+      line('Dribble', 1, 6.6, 3);
     case 'defense':
       add(10, 6, true);
       s.items.first.activeArms = true;
       line('Move', 0, 5, 6);
+    case 'crowded':
+      play.full = true;
+      for (int i = 0; i < 14; i++) {
+        add(3.0 + i % 7 * 1.35, 13 + (i ~/ 7) * 1.24, i >= 7);
+        line('Move', i, i.isEven ? 11 : 3, i < 7 ? 5 : 21);
+      }
+      s.owner = 'p0';
     case 'five':
       return Play.parse(
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
@@ -110,7 +165,43 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final path = args.first, name = args[1], play = drill(name);
-    if (args.length > 2) {
+    play.look.uniforms = args.contains('uniform');
+    play.look.fans = args.contains('fans');
+    if (args.last == 'matrix') {
+      for (final uniform in [false, true]) {
+        for (final fans in [false, true]) {
+          play.look
+            ..uniforms = uniform
+            ..fans = fans;
+          final a = await Arena.open(play, dark: false, film: true);
+          for (final (i, seat) in Seat.all(play.full).indexed) {
+            for (int j = 0; j < 4; j++) {
+              final r = PictureRecorder();
+              a.paint(
+                Canvas(r),
+                const Size(720, 405),
+                a.acting.total * (j + .6) / 4,
+                seat.angles(play.full),
+                pixelRatio: 1,
+              );
+              final p = r.endRecording(), im = await p.toImage(720, 405);
+              File(
+                '$path/$name-${uniform ? 1 : 0}${fans ? 1 : 0}-$i$j.png',
+              ).writeAsBytesSync(
+                (await im.toByteData(
+                  format: ImageByteFormat.png,
+                ))!.buffer.asUint8List(),
+              );
+              im.dispose();
+              p.dispose();
+            }
+          }
+          a.dispose();
+        }
+      }
+      exit(0);
+    }
+    if (args.length > 2 && !['uniform', 'fans', 'still'].contains(args.last)) {
       final scenes = args.last == '2d'
           ? Diagram(play)
           : Stadium(play, Seat.all(play.full)[7]);
@@ -126,7 +217,10 @@ Future<void> main(List<String> args) async {
             : acting.actors.first;
     final start = switch (name) {
       'screen' => 1.96,
-      'run' => .79,
+      'net' => 2.27,
+      'cross' => .48,
+      'jumpstop' || 'brake' => 2.03,
+      'walk' || 'sprint' || 'run' => .79,
       'defense' => .32,
       'handoff' => .8,
       'bounce' => .864,
@@ -138,7 +232,9 @@ Future<void> main(List<String> args) async {
       _ => .0,
     };
     for (final (j, turn)
-        in (name == 'defense'
+        in (name == 'net'
+                ? [2.67, 1.58]
+                : name == 'defense' || name == 'guard'
                 ? [3.13, 1.98]
                 : name == 'handoff'
                 ? [.18, 2.85]
@@ -154,18 +250,26 @@ Future<void> main(List<String> args) async {
         final t =
                 start +
                 i *
-                    (name == 'run'
+                    (name == 'net'
+                        ? .05
+                        : name == 'run'
                         ? .079
                         : name == 'layup' || name == 'left'
                         ? .125
                         : .1),
             at = a.place(t);
-        final target = name == 'handoff'
+        final target = name == 'net'
+            ? Vector3(7.5, 3, 1.575)
+            : name == 'handoff'
             ? Vector3(7.49, 1.08, 7)
             : name == 'bounce'
             ? Vector3(6.6, 1, 7)
             : Vector3(at.dx, 1.23, at.dy);
-        final range = name == 'bounce' ? 15.5 : 4.6;
+        final range = name == 'net'
+            ? 2.65
+            : name == 'bounce'
+            ? 15.5
+            : 4.6;
         final r = PictureRecorder();
         arena.paint(
           Canvas(r),

@@ -169,11 +169,13 @@ class Stage {
 
 // How a play is drawn. New plays copy the app's own defaults.
 class Look {
-  bool attackArms, defenseArms;
+  bool attackArms, defenseArms, uniforms, fans;
   int tone;
   // Empty for the plain court color, 'wood', 'fiba', or a stored picture's name.
   String floor;
   Look({
+    this.fans = false,
+    this.uniforms = false,
     this.attackArms = true,
     this.defenseArms = true,
     this.tone = 0,
@@ -184,6 +186,8 @@ class Look {
     if (tone is! int || tone < 0 || tone >= 6)
       throw const FormatException('Unknown court color');
     return Look(
+      fans: j['fans'] == true,
+      uniforms: j['uniforms'] == true,
       attackArms: j['attackArms'] != false,
       defenseArms: j['defenseArms'] != false,
       tone: tone,
@@ -196,6 +200,8 @@ class Look {
   Json toJson() => {
     'tone': tone,
     'floor': floor,
+    'fans': fans,
+    'uniforms': uniforms,
     'attackArms': attackArms,
     'defenseArms': defenseArms,
   };
@@ -439,8 +445,93 @@ typedef ExchangePose = ({
   bool bounce,
 });
 
+// One floor contact between two touches. Times are slide fractions.
+typedef Bounce = ({
+  String owner,
+  double start,
+  double end,
+  double from,
+  double to,
+  double initialPeak,
+  double peak,
+  bool first,
+  bool last,
+});
+
 class TransitionPlan {
+  final _bounces = <Bounce>[];
+  Bounce? dribble(double t) {
+    for (final b in _bounces) {
+      if (t >= b.start && t <= b.end) return b;
+    }
+    return null;
+  }
+
+  // At a crossover the ball crosses the body at floor level.
+  double leftShare(Bounce b, double t) {
+    final x = ((t - b.start) / (b.end - b.start) - .21) / .58;
+    final u = x.clamp(0.0, 1.0);
+    return b.from + (b.to - b.from) * u * u * (3 - 2 * u);
+  }
+
+  void _carry(String? id, double start, double end, String? next) {
+    final r = tracks[id];
+    if (id == null || r == null || r.length < .4) return;
+    final a = start + (start == 0 ? 100 : 310) / duration;
+    final b =
+        end -
+        (next == 'Shot'
+                ? 560
+                : next == null
+                ? 150
+                : 380) /
+            duration;
+    final span = (b - a) * duration;
+    if (span < 380 || r.rests(b)) return;
+    final speed = r.length * 1000 / duration;
+    final count = max(1, (span / (630 - 34 * min(6.0, speed))).round());
+    double left = 0;
+    for (int k = 1; k <= count; k++) {
+      final t = a + (b - a) * k / count;
+      final yaw = bearing(id, t), right = ahead(yaw + pi / 2);
+      final turn = sin(bearing(id, t + .09) - bearing(id, t - .09));
+      double threat = 0;
+      for (final p in stage.items) {
+        if (p.kind != 'Defense' || p.id == id) continue;
+        final d = tracks[p.id]!.at(t) - r.at(t);
+        final side =
+            (d.dx * right.dx + d.dy * right.dy) *
+            (2.2 - d.distance).clamp(0.0, 1.0);
+        if (side.abs() > threat.abs()) threat = side;
+      }
+      final choice = threat.abs() > .27 ? -threat : turn;
+      final target = k == count
+          ? 0.0
+          : choice.abs() < .26
+          ? left
+          : choice < 0
+          ? 1.0
+          : 0.0;
+      _bounces.add((
+        owner: id,
+        start: a + (b - a) * (k - 1) / count,
+        end: t,
+        from: left,
+        to: target,
+        initialPeak: k == 1 ? 1.08 : _bounces.last.peak,
+        peak:
+            1.04 +
+            .012 * min(speed, 6.0) -
+            .16 * min(1.0, threat.abs() + turn.abs()),
+        first: k == 1,
+        last: k == count,
+      ));
+      left = target;
+    }
+  }
+
   final Stage stage;
+  final retreats = <String>{};
   final slidesLaterally = <String>{};
   final tracks = <String, Track>{};
   final inside = <Line>{};
@@ -454,7 +545,11 @@ class TransitionPlan {
   final double elapsed;
   double armWave(String id, double u, double side) {
     final t = (elapsed + duration * u) / 1000;
-    final phase = t * 4.8 + (id.isEmpty ? 0 : id.codeUnitAt(0) % 7);
+    final phase =
+        t * 4.8 +
+        (id.isEmpty
+            ? 0
+            : id.codeUnits.fold<int>(0, (n, c) => (n * 31 + c) & 255) * .31);
     return .65 * sin(phase) * side + .35 * sin(t * 7.3 + side);
   }
 
@@ -582,7 +677,14 @@ class TransitionPlan {
         final delta = r.at((k + 1) / 12) - r.at(k / 12);
         lateral += (delta.dx * axis.dx + delta.dy * axis.dy).abs();
       }
-      if (lateral > r.length * .72) slidesLaterally.add(p.id);
+      if (lateral > r.length * .72) {
+        slidesLaterally.add(p.id);
+      } else {
+        final d = r.samples.last - r.samples.first, f = ahead(p.bearing);
+        if (d.dx * f.dx + d.dy * f.dy < -.68 * r.length &&
+            r.length < duration * .00265)
+          retreats.add(p.id);
+      }
     }
     // Who holds the ball at the end, and who should hold it on the next slide.
     final last = sends.lastOrNull, taker = next?.find(next!.owner);
@@ -835,6 +937,14 @@ class TransitionPlan {
         bounce: false,
       ));
     }
+    var since = 0.0;
+    holder = initial;
+    for (final f in transfers) {
+      _carry(holder, since, f.start, f.kind);
+      since = f.end;
+      holder = f.to;
+    }
+    _carry(holder, since, 1, null);
   }
 
   // Passer and receiver turn to each other while the ball is on its way.
@@ -883,7 +993,10 @@ class TransitionPlan {
     final track = tracks[id]!;
     var rest = stage.find(id)?.bearing ?? 0;
     final looks = _looks[id] ?? const [];
-    final goes = track.length > .05 && !slidesLaterally.contains(id);
+    final goes =
+        track.length > .05 &&
+        !slidesLaterally.contains(id) &&
+        !retreats.contains(id);
     // About a tenth of a second to turn most of the way.
     final ease = 1 - exp(-duration / _steps / 95);
     var now = facing[id] ?? rest;
@@ -949,6 +1062,15 @@ class TransitionPlan {
     if (track == null || id == null) return fallback;
     final p = track.at(t), angle = bearing(id, t);
     var result = grip(p, angle);
+    final beat = dribble(t);
+    if (beat != null && beat.owner == id) {
+      final share = leftShare(beat, t);
+      if (share > 0)
+        result =
+            result -
+            ahead(angle + pi / 2) * (.7 * share) +
+            ahead(angle) * (1.04 * share * (1 - share));
+    }
     if (exchangePose(id, t) case final x?) {
       final forward = x.offer ?? .32 + (x.sending ? .33 : .218) * x.extension;
       final yaw = angle + x.turn * x.weight;

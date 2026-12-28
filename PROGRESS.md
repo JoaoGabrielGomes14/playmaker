@@ -70,3 +70,26 @@ Known limits: no collision solver, so crowded players and screens can overlap. A
 - [ ] Native speakers should review coaching terms. Error messages stay in English
 
 Next: the user runs Build-Windows.cmd on a Windows PC, then fix what it finds and test video and 3D there. Try the APK on the Redmi, above all crowded plays, video and speed.
+
+# Animation and graphics review (ChatGPT-animations)
+- [x] Linux launch, 110 tests, six examples and three drills at eight seats, two-angle technique sequences before changes.
+
+Baseline observations
+- Fast heels tuck tightly under the seat, slow runners still pump bent arms. Feet narrow in cuts and the torso stays high into stops. Shuffles chatter. Little difference between starting, chasing and settling.
+- Idle players hang their arms straight down after passes. Defenders stare through cutters. The screen arrives late and releases abruptly. Hands bunch during close exchanges, dribbles stay on the right, and follow-through snaps back down.
+- Shoulders and thighs look like separate tubes. Mitten hands, blank shoes, flat shorts and neck holes stand out. The pale player disappears into the wall.
+- Bright void around a flat slab, solid cutout shadows, loud rings, thin flickering court lines. Ball seams read as a grid. Spindly support, faint rigid net, no sense of impact or spectators.
+- [x] Gaits, stops, turns and off-ball reactions. Two views of walk, sprint, cut, jump and stride stops, retreat, screen and slide. Shortened the last stride and lowered heel recovery after review. 20 motion tests.
+- [x] Ball handling and transitions. 22 pose tests and two-angle checks of cross, catch, pass, shot, pull-up, handoff and layup. Moved the low crossover ahead of the knees and anchored the wrist after release.
+- [x] Lighting, contact shadows, floor, ball and hoop. Checked release and net every 50 ms from two views, closed the lower cord and hid obstructing rear braces. 22 tests.
+- [x] Improved default mannequins and optional uniformed grey players. Two-angle sequences, height-aware gaze and narrower finger spacing on second pass. 113 tests then 32 pose and storage checks on the adjustment.
+- [x] Optional six-row stands, GPU fan reactions and automatic row reduction. Both settings through disk, shared files and old plays. 113 tests, analyzer clean.
+- [x] 512 frames across all eight seats, both styles, stands on and off, half and full court (1, 4, 10 and 14 players). Fixed protruding aisle steps.
+- [x] Camera matrix, video, emulator measurements and builds. Signed release APK verified, installed and launched in the read-only emulator. Packages copied to dist/animation.
+
+## For review — ChatGPT-animations
+- See lib/model.dart for shared bounces, lib/acting.dart for pressure, individual gaits, stops and recovery. No change to route timing, action order or the pause after passing.
+- lib/arena.dart, lib/stands.dart and assets/*.fmat contain the original meshes, lighting and crowd. Added vertical gaze, help-side stance, protected crossovers, contact pools and directional net recoil. lib/main.dart and Look expose and persist both options.
+- [x] 113 tests, analyzer, RPM digest and seven decoded H.264s under dist/animation/videos. tool/review.dart accepts a drill and matrix for all combinations.
+- [x] tool/performance.dart, release Pixel 4 emulator (host GPU, 1080×2400, 10 uniformed players). After warmup, off/on 59.76/59.56 fps, p95 build 1.78/1.99 ms and raster 16.92/16.98 ms. Desktop GPU contention during simultaneous exports gave 51.97/38.78 fps.
+- [ ] Physical Redmi and Windows untested. No collision solver. Tight handoffs and arms can overlap, very fast paths can slip, short successive actions look hurried. The net response is procedural. Camera changes can pop whole stands into view.

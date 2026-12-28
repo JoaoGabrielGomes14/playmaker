@@ -34,7 +34,7 @@ class _Spell {
   double spun = 0, descent = 0;
   int? finishHand;
   bool shooting = false, bounce = false;
-  final dribbles = <(double, double, int)>[];
+
   _Spell(this.kind, this.start, this.end, {this.from, this.to, this.spot});
   bool get held => kind == 'Hold';
   bool get loose => kind == 'Loose';
@@ -154,7 +154,6 @@ class Acting {
         s.high = s.shooting || i == 0 && s.length == 0
             ? wanted
             : _mix(s.low, wanted, min(1, s.length / .35));
-        _bounce(s);
       } else if (s.loose) {
         s.descent = before?.kind == "Shot" ? _entry(before!) : 0;
         s.high = _fall(s.low, s.length, s.descent);
@@ -179,31 +178,22 @@ class Acting {
     }
   }
 
+  // Use actual flight endpoints. A shot drawn wide of the rim is not a make.
+  late final makes = [
+    for (final s in _spells)
+      if (s.kind == 'Shot' && s.to == null)
+        for (final h in hoops(play.full))
+          if ((s.spot! - h).distance <= .105)
+            (
+              time: s.end,
+              rim: h,
+              direction: (h - place(max(s.start, s.end - .065))).direction,
+            ),
+  ];
+
   bool hoop(Offset p) => hoops(play.full).any((h) => (h - p).distance < .8);
   double _run(_Spell s) => (place(s.end) - place(s.start)).distance;
   Offset place(double t) => floorBall(t) ?? Offset.zero;
-
-  // Whoever moves with the ball dribbles it, a whole number of bounces each
-  // time, so that a dribble begins and ends in the hand.
-  void _bounce(_Spell s) {
-    for (final (i, plan) in movie.plans.indexed) {
-      final a = max(startOf(i), s.start + (s.low != _held ? .32 : .1)),
-          b = min(
-            endOf(i),
-            s.end -
-                (s.shooting
-                    ? .54
-                    : s.high != _held
-                    ? .37
-                    : .15),
-          );
-      if (b - a < .4 || (plan.tracks[s.to]?.length ?? 0) < .4) continue;
-      // Someone who passes before running holds the ball still.
-      if (plan.tracks[s.to]!.rests((b - startOf(i)) / (endOf(i) - startOf(i))))
-        continue;
-      s.dribbles.add((a, b, max(1, ((b - a) / .58).round())));
-    }
-  }
 
   static double _entry(_Spell s) =>
       min(9, max(0, (4 * s.arc + s.low - s.high) / max(.4, s.length)));
@@ -248,11 +238,17 @@ class Acting {
     double y;
     if (s.held) {
       y = _held;
-      for (final (a, b, n) in s.dribbles) {
-        if (t > a && t < b)
-          y =
-              ballSize +
-              (_held - ballSize) * cos(pi * n * (t - a) / (b - a)).abs();
+      final (i, u) = movie.sample(t * 1000);
+      final plan = movie.plans[i], beat = plan.dribble(u);
+      if (beat != null) {
+        final f = (u - beat.start) / (beat.end - beat.start);
+        final x = (2 * f - 1).abs();
+        final peak = f < .5
+            ? beat.initialPeak
+            : beat.last
+            ? _held
+            : beat.peak;
+        y = ballSize + (peak - ballSize) * x * (2 - x);
       }
       final half = s.length / 2;
       if (s.shooting && s.length > 0 && s.length < .5) {
@@ -324,7 +320,7 @@ class Foot {
 
 /// Everything needed to draw someone at one moment.
 class Pose {
-  late double yaw, chestYaw, lean, headYaw;
+  late double yaw, chestYaw, lean, headYaw, gaze;
   late Vector3 hips, neck;
   late Vector3 spine;
   final hip = <Vector3>[], knee = <Vector3>[], foot = <Foot>[];
@@ -365,6 +361,11 @@ class Actor {
   // Each run is a list of moments: the step at k passes under the body then.
   final _runs = <(List<double>, int)>[];
   late final Float32List _running, _speed, _guard, _screen;
+  // A stable phase per player keeps a replay identical after sharing.
+  late final double phase =
+      id.codeUnits.fold<int>(0, (n, c) => (n * 31 + c) & 255) * 2.39996;
+  final _brakes = <(double, double, bool)>[];
+  late final Float32List _mark, _pressure;
   final _finishes = <double, int>{};
   final _steps = <double>[];
   final _gathers = <double, double>{};
@@ -452,7 +453,7 @@ class Actor {
           if (far == 0) continue;
           final start = a + (b - a) * from, end = a + (b - a) * to;
           final v = far / (end - start);
-          if (!plan.slidesLaterally.contains(id))
+          if (!plan.slidesLaterally.contains(id) && !plan.retreats.contains(id))
             paint(running, start, end, smooth(v / 1.4));
           paint(speed, start, end, v);
         }
@@ -496,6 +497,40 @@ class Actor {
         paint(screen, s.start - .2, s.end, 0);
       }
     }
+    // Sample the nearby offense once, outside the render loop. Blend
+    // attention across a switch instead of snapping to a new nearest man.
+    final mark = Float32List(n), pressure = Float32List(n);
+    if (piece.kind == 'Defense') {
+      for (int k = 0; k < n; k += 6) {
+        final t = k / _rate;
+        if (!here(t)) continue;
+        final (i, u) = _when(t);
+        final plan = movie.plans[i],
+            hereAt = place(t),
+            right = ahead(bearing(t) + pi / 2);
+        double total = 0, turn = 0, close = 0;
+        void notice(Offset target, double importance) {
+          final d = target - hereAt;
+          final w = smooth((3.8 - d.distance) / 3) * importance;
+          total += w;
+          close = max(close, w);
+          turn +=
+              w * (d.dx * right.dx + d.dy * right.dy) / max(.55, d.distance);
+        }
+
+        for (final a in plan.stage.items) {
+          if (a.kind == 'Attack') notice(plan.tracks[a.id]!.at(u), .88);
+        }
+        final ball = plan.ball(u);
+        if (ball != null) notice(ball, 1);
+        for (int j = k; j < min(k + 6, n); j++) {
+          mark[j] = turn / max(1, total);
+          pressure[j] = close;
+        }
+      }
+    }
+    _mark = _soften(mark, 10);
+    _pressure = _soften(pressure, 10);
     _running = _soften(running, 9);
     _speed = _soften(speed, 14);
     _guard = _soften(guard, 12);
@@ -528,7 +563,11 @@ class Actor {
     );
     final wide = set
         ? .204
-        : .13 + max(.135 * _read(_guard, t), .17 * _read(_screen, t));
+        : .13 +
+              max(
+                (.135 + .037 * _read(_pressure, t)) * _read(_guard, t),
+                .17 * _read(_screen, t),
+              );
     final step = side == 0 && _steps.any((r) => t >= r - .15 && t < r + .25);
     final fore = step
         ? .255
@@ -546,7 +585,7 @@ class Actor {
   // Push off the trailing leg. Lead with the foot on the travel side,
   // then recover the wide base without crossing the ankles.
   void _shuffle(double a, double b, double length) {
-    final cycles = (length / .37).ceil();
+    final cycles = (length / (.46 + .045 * sin(phase))).ceil();
     final period = (b - a) / cycles;
     for (int k = 0; k < cycles; k++) {
       final start = a + k * period, end = start + period;
@@ -585,7 +624,7 @@ class Actor {
             plan.slidesLaterally.contains(id),
           ),
     ];
-    var now = from, next = 1;
+    var now = from, next = sin(phase) > 0 ? 1 : 0;
     int i = 0;
     while (true) {
       // The next run, across every slide it lasts.
@@ -610,7 +649,10 @@ class Actor {
         start ??= a;
         if (steps.isEmpty) steps.add(a);
         final v = length / (b - a);
-        final stride = (.385 + .226 * v).clamp(.43, 2.15);
+        final stride = ((.38 + .227 * v) * (1 + .055 * sin(phase))).clamp(
+          .39,
+          2.04,
+        );
         final count = max(1, (length / stride).round());
         for (int k = 1; k <= count; k++) {
           steps.add(a + (b - a) * k / count);
@@ -625,6 +667,18 @@ class Actor {
       if (start == null) return;
       _runs.add((steps, next));
       final last = steps.length - 1;
+      final end = steps.last, step = end - steps[last - 1];
+      final braking = smooth(
+        ((place(end) - place(end - min(.18, step))).distance / min(.18, step) -
+                .7) /
+            4,
+      );
+      final together =
+          braking > .18 &&
+          (_read(_screen, end) > .4 ||
+              _reach(end) > .65 ||
+              _shots.any((r) => r >= end && r - end < .8));
+      _brakes.add((end, braking, together));
       for (int k = 0; k < last; k++) {
         final side = (k + 1 + next) & 1, gap = gaps[k];
         final step = steps[k + 1] - steps[k];
@@ -634,14 +688,20 @@ class Actor {
             ? steps[0]
             : steps[k - 1] + gaps[k - 1] * (steps[k] - steps[k - 1]);
         _prints[side].last.off = max(_prints[side].last.on, lift);
-        if (k + 1 == last && _read(_screen, t) > .5) {
-          _prints[side].add(_stand(side, t));
+        if (k + 1 == last) {
+          final goal = _stand(side, end);
+          final lead = together ? 0.0 : min(.105, step * .21);
+          _prints[side].add(_Print(t - lead, goal.x, goal.z, goal.yaw));
           continue;
         }
         final p = place(t);
         final d = place(min(t + .02, steps[last])) - place(t - .02);
-        final yaw = d.distance < 1e-6 ? bearing(t) : bearingOf(d);
-        final s = side == 0 ? -.09 : .09;
+        final travel = d.distance < 1e-6 ? bearing(t) : bearingOf(d);
+        final yaw = cos(travel - bearing(t)) < -.6 ? bearing(t) : travel;
+        final bank = sin(bearing(t + .16) - bearing(t - .16));
+        // Widen the outside plant on a change of direction.
+        final sign = side == 0 ? -1.0 : 1.0;
+        final s = sign * (.095 + .105 * max(0.0, -bank * sign));
         _prints[side].add(
           _Print(
             t - gap * step,
@@ -652,14 +712,9 @@ class Actor {
           ),
         );
       }
-      // The trailing foot closes up once the body has stopped.
+      // Close the trailing foot at arrival, even on the last slide.
       final side = (last + 1 + next) & 1;
-      final step = steps[last] - steps[last - 1];
-      final sliding = i < legs.length && legs[i].$4;
-      now = min(
-        to,
-        steps[last] + (sliding || _read(_screen, steps[last]) > .5 ? 0 : .2),
-      );
+      now = end;
       _prints[side].last.off = max(
         _prints[side].last.on,
         steps[last - 1] + gaps.last * step,
@@ -706,7 +761,8 @@ class Actor {
     double raise(_Print p, double t) {
       if (!p.running || p.off == double.infinity) return 0;
       final from = p.on + (p.off - p.on) * .45;
-      return .75 * smooth((t - from) / (p.off - from + 1e-9));
+      return (.32 + .4 * smooth((_read(_speed, p.on) - 1) / 3)) *
+          smooth((t - from) / (p.off - from + 1e-9));
     }
 
     if (t <= p.off || lo == list.length - 1) {
@@ -715,7 +771,7 @@ class Actor {
     final q = list[lo + 1], u = (t - p.off) / (q.on - p.off), e = smooth(u);
     final far = sqrt(pow(q.x - p.x, 2) + pow(q.z - p.z, 2));
     final drive = smooth((far - 1.0) / 1.8);
-    final up = .056 + .045 * min(far, 2) + .174 * drive;
+    final up = .036 + .035 * min(far, 2) + (q.running ? .119 : .036) * drive;
     final lift = sin(pi * u);
     final pitch =
         raise(p, p.off) * (1 - e) + lift * (.52 * drive * (1 - u) - .21 * u);
@@ -726,7 +782,7 @@ class Actor {
     final now =
         place(t) +
         Offset.lerp(a, b, e)! -
-        ahead(p.yaw) * (.17 * drive * lift * (1 - u));
+        ahead(p.yaw) * (.27 * drive * lift * (1 - u));
     return Foot(
       Vector3(now.dx, up * lift * (1.34 - .68 * u), now.dy),
       p.yaw + wrap(q.yaw - p.yaw) * e,
@@ -777,17 +833,6 @@ class Actor {
       if (t >= a && t <= b) return 1;
       if (t < a) w = max(w, smooth(1 - (a - t) / before));
       if (t > b) w = max(w, smooth(1 - (t - b) / after));
-    }
-    return w;
-  }
-
-  double _dribbling(double t) {
-    double w = 0;
-    for (final s in acting._spells) {
-      if (!s.held || s.to != id) continue;
-      for (final (a, b, _) in s.dribbles) {
-        w = max(w, smooth(min(t - a, b - t) / .12));
-      }
     }
     return w;
   }
@@ -856,11 +901,41 @@ class Actor {
     final stop = _read(_running, t + .16) * smooth((acting.total - t) / .19);
     final run = _read(_running, t) * (.5 + .25 * (start + stop));
     final curve = sin(bearing(t + .1) - bearing(t - .1)) * run;
-    final drive = smooth((v - 1) / 2.9) * run;
+    final jog = smooth((v - 1.1) / 1.45);
+    final sprint = smooth((v - 3.5) / 3.2);
+    final drive = (.62 * jog + .38 * sprint) * run;
+    double brake = 0, hop = 0;
+    for (final (end, force, together) in _brakes) {
+      final dt = t - end;
+      if (dt < -.36 || dt > .32) continue;
+      brake = max(
+        brake,
+        force * smooth((dt + .36) / .32) * (1 - smooth(dt / .32)),
+      );
+      if (together && dt < 0 && dt > -.17)
+        hop = .064 * force * sin(-pi * dt / .17);
+    }
+
     final guard = _read(_guard, t) * (1 - run * .85);
+    final focus = _read(_mark, t) * guard;
+    final contest = _read(_pressure, t) * guard;
     final screen = _read(_screen, t) * (1 - run);
-    final reach = _reach(t), dribble = _dribbling(t);
-    final jump = _jump(t), ball = acting.ball(t);
+    final (i, u) = _when(t);
+    final plan = acting.movie.plans[i], beat = plan.dribble(u);
+    final handling = beat != null && beat.owner == id;
+    final reach = _reach(t);
+    final dribble = handling
+        ? smooth(
+            min(
+                  beat.first ? u - beat.start : 1.0,
+                  beat.last ? beat.end - u : 1.0,
+                ) *
+                plan.duration /
+                105,
+          )
+        : 0.0;
+    final left = handling ? plan.leftShare(beat, u) : 0.0;
+    final jump = max(_jump(t), hop), ball = acting.ball(t);
     // Signed time from release, including a held follow-through.
     var shot = 10.0;
     int? finish;
@@ -874,10 +949,9 @@ class Actor {
     }
     final set =
         smooth((shot + gather) / (gather * .47)) *
-        (1 - smooth((shot - .26) / .37));
+        (1 - smooth((shot - .25) / .49));
     final snap = smooth((shot + .05) / .145);
-    final (i, u) = _when(t);
-    final pass = acting.movie.plans[i].exchangePose(id, u);
+    final pass = plan.exchangePose(id, u);
     final passWeight = pass?.weight ?? 0;
     final swing =
         _swing(t) *
@@ -887,27 +961,38 @@ class Actor {
         (1 - passWeight);
     p.yaw = bearing(t);
     p.lean =
-        min(.29, .052 * v) * run +
+        (min(.27, .046 * v) + .056 * sprint) * run -
+        .155 * brake +
         .12 * run * (stop - start) +
         .3 * guard +
+        .055 * contest +
         .19 * screen +
         .1 * dribble +
         .05 * reach * (1 - run);
     final crouch =
         .02 +
-        .046 * run * (1 - set) +
+        (.018 + .028 * jog) * run * (1 - set) +
+        .094 * brake +
+        .048 * run * (1 - start) +
         .038 * curve.abs() +
         .035 * run * (1 - stop) +
-        .17 * guard +
+        .152 * guard +
+        .054 * contest +
         .15 * screen +
         .05 * dribble +
         .04 * reach +
         _dip(t);
     // Breathing keeps a waiting player alive.
-    final breath = sin(t * 2.1 + (id.hashCode & 7)) * .006 * (1 - run);
+    final idle = (1 - run) * (1 - reach) * (1 - screen) * (1 - set);
+    final breath = sin(t * (2.1 + .19 * sin(phase)) + phase) * .009 * (1 - run);
+    final shift = sin(t * 1.65 + phase) * idle;
     final front = _front(p.yaw), right = _right(p.yaw);
-    final middle = Vector3(at.dx, 0, at.dy) - front * (.35 * crouch);
-    double height = .955 - crouch + breath + .035 * drive * swing * swing;
+    final middle =
+        Vector3(at.dx, 0, at.dy) -
+        front * min(.1, .32 * crouch) +
+        right * (.042 * shift - .017 * swing);
+    double height =
+        .955 - crouch + breath + (.02 + .032 * drive) * swing * swing;
     for (int side = 0; side < 2; side++) {
       var foot = this.foot(side, t);
       if (finish != null)
@@ -937,7 +1022,10 @@ class Actor {
     for (int side = 0; side < 2; side++) {
       final joint = p.hips + right * (side == 0 ? -.1 : .1);
       final f = p.foot[side];
-      if (jump > 0) f.sole.y += jump;
+      if (jump > 0) {
+        f.sole.y += jump;
+        p.foot[side] = Foot(f.sole, f.yaw, f.pitch, false);
+      }
       final ankle = f.ankle, wanted = ankle.clone();
       p.hip.add(joint);
       p.knee.add(
@@ -954,7 +1042,11 @@ class Actor {
     }
     // The chest turns with the arms, and towards a ball held at the side.
     p.chestYaw =
-        p.yaw + swing * .18 + .5 * reach * (1 - dribble * .8) * (1 - set);
+        p.yaw +
+        shift * .075 +
+        .4 * focus +
+        swing * (.12 + .115 * drive) +
+        .5 * reach * (1 - dribble * .8) * (1 - set);
     if (pass != null) {
       p.chestYaw = _mix(p.chestYaw, p.yaw + pass.turn, pass.weight);
       p.lean +=
@@ -970,7 +1062,7 @@ class Actor {
     p.spine =
         (Vector3(0, cos(p.lean), 0) +
               front * sin(p.lean) +
-              right * (curve * .16))
+              right * (curve * .16 + .079 * focus))
           ..normalize();
     p.neck = p.hips + p.spine * .53;
     final across = _right(p.chestYaw), ahead = _front(p.chestYaw);
@@ -980,7 +1072,15 @@ class Actor {
     final far = ball == null
         ? 0.0
         : smooth((Offset(ball.x, ball.z) - at).distance - .5);
-    p.headYaw = p.yaw + .75 * sin(watch) * far * (1 - run * .4);
+    p.headYaw = p.yaw + focus * .4 + .73 * sin(watch) * far * (1 - run * .4);
+    // Stabilise the head over a leaning torso, track the arc vertically.
+    final sight = ball == null
+        ? 0.0
+        : atan2(
+            ball.y - p.neck.y - .19,
+            max(1.0, (Offset(ball.x, ball.z) - at).distance),
+          );
+    p.gaze = (.72 * sight * far + .23 * set).clamp(-.25, .56);
     if (pass != null) p.headYaw = _mix(p.headYaw, p.chestYaw, pass.weight);
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0;
@@ -988,21 +1088,47 @@ class Actor {
       Vector3 point(double x, double y, double z) =>
           shoulder + across * (x * s) + ahead * z + Vector3(0, y, 0);
       // The arm goes forward with the opposite leg.
-      final sway = (side == 0 ? swing : -swing) * (.5 + .5 * drive);
-      var hand = point(.07, -.57, .07 + breath * 2);
+      final sway = (side == 0 ? swing : -swing) * (.63 + .37 * drive);
+      var hand = point(
+        .065,
+        -.536 + .035 * s * shift,
+        .124 + breath * 2 + .036 * idle * sin(t * 2.7 + phase + s),
+      );
       final pump = point(
         .04 - .09 * max(0, sway),
         -.35 + .19 * sway + .13 * sway * sway,
         .198 + .296 * sway,
       );
-      hand = _blend(hand, pump, run);
+      final walk = point(.042, -.56 + .07 * sway * sway, .095 + .34 * sway);
+      hand = _blend(hand, _blend(walk, pump, jog), run);
+      hand = _blend(hand, point(.09, -.33, .27), brake * .63);
+      // Show a target as the screen opens and keep the hands ready
+      // between the release and the first step of a give-and-go.
+      final roll = max(0.0, _read(_screen, t - .32) - screen);
+      final recover = _steps.fold<double>(
+        0,
+        (w, r) =>
+            max(w, smooth((t - r) / .2) * (1 - smooth((t - r - .25) / .47))),
+      );
+      hand = _blend(
+        hand,
+        point(.02, -.24, .35),
+        max(roll, recover) * (1 - reach),
+      );
       final active = piece.activeArms
           ? acting.movie.plans[i].armWave(id, u, s)
           : 0.0;
       final raise = max(0.0, active);
+      final challenge = piece.activeArms && ball != null
+          ? contest * smooth((ball.y - 1.25) / .8)
+          : 0.0;
       hand = _blend(
         hand,
-        point(.41 - .19 * raise, -.082 + .43 * active, .284 + .09 * raise),
+        point(
+          .41 - .19 * raise,
+          -.082 + .43 * _mix(active, 1, challenge),
+          .284 + .09 * raise,
+        ),
         guard,
       );
       hand = _blend(
@@ -1015,19 +1141,10 @@ class Actor {
       );
       if (ball != null && reach > 0) {
         final grip = ball + across * (.15 * s);
-        if (side == 1) {
-          // On top of the ball while it is near, waiting for it otherwise.
-          final top = Vector3(
-            ball.x,
-            max(ball.y, _held - .27) + ballSize + .035,
-            ball.z,
-          );
-          grip.setFrom(_blend(grip, top, dribble));
-        } else {
-          grip.setFrom(
-            _blend(grip, _blend(point(.02, -.3, .36), pump, run * .6), dribble),
-          );
-        }
+        final contact = side == 0 ? left : 1 - left;
+        final top = Vector3(ball.x, max(ball.y, .77) + ballSize + .029, ball.z);
+        final protect = _blend(point(.09, -.22, .35), pump, run * .42);
+        grip.setFrom(_blend(grip, _blend(protect, top, contact), dribble));
         // Stretch towards a ball that is still far away.
         final way = grip - shoulder, long = way.length;
         if (long > .59) grip.setFrom(shoulder + way * (.59 / long));
@@ -1086,13 +1203,16 @@ class Actor {
         // hand brakes at the side while the shooting wrist folds forward.
         final lift = smooth((shot + .42) / .24);
         final shooting = side == (finish ?? 1);
+        final releaseBall = shot <= 0 ? ball : acting.ball(t - shot) ?? ball;
         final seat = shooting
-            ? ball - ahead * (.124 - .055 * lift) - up * (.048 + .073 * lift)
-            : ball + across * (.14 * s);
+            ? releaseBall -
+                  ahead * (.124 - .055 * lift) -
+                  up * (.048 + .073 * lift)
+            : releaseBall + across * (.14 * s);
         final follow = shooting
             ? point(-.036, .55 - .042 * snap, .24 + .094 * snap)
             : point(-.15, .38, .31);
-        var goal = shot < 0 ? seat : _blend(seat, follow, smooth(shot / .035));
+        var goal = shot < 0 ? seat : _blend(seat, follow, smooth(shot / .078));
         if (finish != null && !shooting) {
           goal = _blend(
             goal,
@@ -1150,6 +1270,8 @@ class Actor {
       if (pass?.offer != null) {
         tips.setFrom(_blend(tips, ahead - across * (s * .37), passWeight));
       }
+      final pressing = dribble * (side == 0 ? left : 1 - left);
+      tips.setFrom(_blend(tips, ahead - up * .3, pressing));
       p.fingers.add(tips..normalize());
       p.palm.add(
         _blend(
@@ -1162,6 +1284,7 @@ class Actor {
           set,
         ),
       );
+      p.palm.last.setFrom(_blend(p.palm.last, -up, pressing));
     }
     return p;
   }

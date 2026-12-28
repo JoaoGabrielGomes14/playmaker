@@ -1,0 +1,7 @@
+material { name: "Contact", shading_model: unlit, blending: alpha, culling: none }
+fragment {
+  void Surface(inout MaterialInputs material) {
+    float a = GetVertexColor().r;
+    material.base_color = vec4(vec3(0.018,0.026,0.045)*a,a);
+  }
+}
