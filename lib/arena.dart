@@ -333,9 +333,15 @@ vm.Matrix4 _along(_V a, _V b, _V front) {
 const _skin = ui.Color(0xffe9e2d8), _dark = ui.Color(0xff3a4147);
 const _grey = ui.Color(0xffa9b0b0), _wall = ui.Color(0xff5b6a70);
 
-/// A play on a 3D court. Draws any moment from any side.
-typedef StudyFrame = ({List<Pose> players, _V? ball, double spin});
+typedef BasketHit = ({double time, Offset rim, double direction});
+typedef StudyFrame = ({
+  List<Pose> players,
+  _V? ball,
+  double spin,
+  BasketHit? hit,
+});
 
+/// A play on a 3D court. Draws any moment from any side.
 class Arena {
   bool _study = false;
   final Play play;
@@ -1019,8 +1025,9 @@ class Arena {
 
   // Split each panel diagonally into diamonds. Keep the top twelve
   // loops pinned, send a pulse down the mesh, then damp the recoil.
-  void _nets(double t) {
-    final hits = acting.makes.where((h) => t >= h.time && t < h.time + 1.05);
+  void _nets(double t, StudyFrame? study) {
+    final makes = study == null ? acting.makes : <BasketHit>[?study.hit];
+    final hits = makes.where((h) => t >= h.time && t < h.time + 1.05);
     if (_netResting && hits.isEmpty) return;
     _netResting = hits.isEmpty;
     _cord.begin();
@@ -1070,7 +1077,7 @@ class Arena {
   void _pose(double t, [StudyFrame? study]) {
     if (study == null && _posed == t) return;
     _posed = t;
-    _nets(t);
+    _nets(t, study);
     final parts = [
       _contact, _trim, _cuff, _sock, _sole,
       _torso,

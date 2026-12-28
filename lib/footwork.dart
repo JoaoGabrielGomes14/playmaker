@@ -601,19 +601,55 @@ class Study {
     final (p, held) = _body(t);
     var ball = held, spin = 0.0;
     double elapsed = 0;
+    double? shot;
     for (final m in move.steps) {
-      final dt = t - elapsed;
-      if (dt < 0) break;
+      if (elapsed > t) break;
+      if (m.hold.released) {
+        shot ??= elapsed;
+      } else if (m.hold != Hold.empty && m.hold != Hold.guard) {
+        shot = null;
+      }
       elapsed += m.seconds;
-      if (!m.hold.released || dt > 1.35) continue;
-      final from = _body(t - dt).$2!;
-      final u = min(1.0, dt / .77);
-      ball = _lerp(from, Vector3(7.5, 3.05, 1.575), u);
-      ball.y += 3.1 * u * (1 - u) - max(0.0, dt - .77) * 5;
-      ball.y = max(ballSize, ball.y);
-      spin = dt * 10;
     }
-    return (players: [p, if (defender) _defender(t)], ball: ball, spin: spin);
+    BasketHit? hit;
+    if (shot != null) {
+      final dt = t - shot;
+      final from = _body(shot).$2!;
+      final rim = hoops(false).first;
+      const flight = .77, gravity = 9.81;
+      hit = (
+        time: shot + flight,
+        rim: rim,
+        direction: (rim - Offset(from.x, from.z)).direction,
+      );
+      final v = (rimHeight - from.y) / flight + .5 * gravity * flight;
+      final fallSpeed = gravity * flight - v;
+      final impact = sqrt(
+        fallSpeed * fallSpeed + 2 * gravity * (rimHeight - ballSize),
+      );
+      final ground = flight + (impact - fallSpeed) / gravity;
+      ball = _lerp(
+        from,
+        Vector3(rim.dx, rimHeight, rim.dy),
+        min(1.0, dt / flight),
+      );
+      ball.y = from.y + dt * (v - .5 * gravity * dt);
+      // A long recovery can outlast the first bounce. Let the ball settle
+      // at the hoop until another possession is explicitly authored.
+      if (dt > ground) {
+        final bounce = dt - ground;
+        ball.y =
+            ballSize +
+            max(0.0, bounce * (.42 * impact - .5 * gravity * bounce));
+      }
+      spin = min(dt, ground + .84 * impact / gravity) * 10;
+    }
+    return (
+      players: [p, if (defender) _defender(t)],
+      ball: ball,
+      spin: spin,
+      hit: hit,
+    );
   }
 }
 

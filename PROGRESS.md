@@ -108,3 +108,4 @@ Baseline observations
 - [x] Tested extreme weight and reach, crossed heels, reversed feet and 180° turns. All 25 Footwork tests passed. Compared the stable pivot camera with the tracking version, then reframed the close-up to retain the landing.
 - [x] tool/performance.dart --dart-define=FOOTWORK=true. Release Pixel 4 emulator at 1080×2400, full-screen Dream Shake with guides and defender. After the hand fix whole body and Feet averaged 60.00 and 59.91 fps, p95 build 1.04 and 1.11 ms, raster 17.05 and 16.96 ms.
 - [x] Cleared wrist artifacts, rounded the fingers and relaxed the arms after landing. Rechecked 192 detailed frames, a release Android capture and 21 motion tests. Analyzer clean.
+- [x] Tested a three-second release, checked rim contact from the rear and side, and verified net response and floor clearance. 22 motion and file tests.

@@ -45,6 +45,22 @@ void main() {
       }
     }
   });
+  test('a long release clears the net and stays out of the hand', () {
+    final move = upUnder()..steps.removeRange(7, 9);
+    move.steps.last.seconds = 3;
+    final study = Study(move);
+    final hit = study.sample(move.at(6)).hit!;
+    final rim = study.sample(hit.time).ball!;
+    expect(rim.y, closeTo(3.05, 1e-5));
+    expect(rim.z, closeTo(hit.rim.dy, 1e-5));
+    for (double dt = 0; dt < 3; dt += .01) {
+      expect(
+        study.sample(move.at(6) + dt).ball!.y,
+        greaterThanOrEqualTo(.11999),
+      );
+    }
+    expect(study.sample(move.duration).ball!.y, closeTo(.12, 1e-5));
+  });
   test('pivot stays on its toe through the fake, step, lift and release', () {
     final move = upUnder();
     for (final mirror in [false, true]) {

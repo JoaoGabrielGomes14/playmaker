@@ -38,6 +38,7 @@ Future<void> main(List<String> args) async {
                 ? ['Front', 'Side', 'Behind']
                 : ['Front', 'Side', 'Feet', 'Above', 'Behind']) {
           studio.orbit.preset(view);
+          if (args.contains('wide')) studio.orbit.zoom = .65;
           studio.orbit.defender = view == 'Side' || view == 'Behind';
           for (int i = 0; i < 32; i++) {
             final im = await studio.draw(

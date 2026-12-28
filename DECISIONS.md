@@ -66,3 +66,4 @@
 - Preserve the chosen side in copied and shared moves. Reversing the shoe marks alone left the ball and lifted knee on the wrong side. Added an explicit shooting hand in the editor.
 - Warn about crossed knees, overlapping heels and two pivot labels. Moving a marked pivot becomes a step. Keep the floor still for compact turns and follow longer finishes. Draw direction on the actual heel arc. Shift the close lens slightly toward the near shoe to keep the toe visible.
 - Footwork alone uses round fingertip pads and thumb joints. Relax the wrists and arms after landing. The full-screen phone capture exposed a duplicate shoe detail block attached to the palm. Removed it and added a high-resolution detail pass to tool/feet.dart.
+- Follow a released ball through the rim and a settling bounce on long holds. Pass the rim time to the same reactive net as plays. A 1.35 s cutoff previously returned the ball to a raised hand.
