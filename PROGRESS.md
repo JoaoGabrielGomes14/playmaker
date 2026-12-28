@@ -109,3 +109,5 @@ Baseline observations
 - [x] tool/performance.dart --dart-define=FOOTWORK=true. Release Pixel 4 emulator at 1080×2400, full-screen Dream Shake with guides and defender. After the hand fix whole body and Feet averaged 60.00 and 59.91 fps, p95 build 1.04 and 1.11 ms, raster 17.05 and 16.96 ms.
 - [x] Cleared wrist artifacts, rounded the fingers and relaxed the arms after landing. Rechecked 192 detailed frames, a release Android capture and 21 motion tests. Analyzer clean.
 - [x] Tested a three-second release, checked rim contact from the rear and side, and verified net response and floor clearance. 22 motion and file tests.
+- [x] 14 editable samples and H.264 exports in dist/footwork/videos. All decoded at 1920×1080, 30 fps. Durations within the last-frame allowance. Inspected seven frames per file.
+- [x] Localized the main controls, tested library, viewing, copying and editing at 320×640 in four additional languages. Eight widget tests passed. Lesson text and on-court annotations remain English.

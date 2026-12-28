@@ -860,7 +860,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
         '${index + 1} / ${move.steps.length}    ·    ${m.seconds.toStringAsFixed(2)} s',
       ),
       gap,
-      heading(m.name.isEmpty ? 'Step ${index + 1}' : m.name, 21, 2),
+      heading(m.name.isEmpty ? c.tr('Step {0}', index + 1) : m.name, 21, 2),
       if (m.note.isNotEmpty) ...[gap, Text(m.note)],
       const Divider(height: 28),
       for (final (name, body) in [
@@ -874,7 +874,10 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
           Text(body),
           const SizedBox(height: 18),
         ],
-      quiet(c, 'Drag to orbit · Pinch or scroll to zoom'),
+      Text(
+        c.tr('Drag to orbit · Pinch or scroll to zoom'),
+        style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
+      ),
     ],
   );
   Widget panel(BuildContext c) => Material(
@@ -1005,15 +1008,17 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (c, redraw) => AlertDialog(
-          title: heading('Precise values', 20),
+          title: heading(c.tr('Precise values'), 20),
           content: SizedBox(
             width: 380,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Toe marks from the starting centre. Positive x goes right and up goes toward the basket.',
+                  Text(
+                    c.tr(
+                      'Toe marks from the starting centre. Positive x goes right and up goes toward the basket.',
+                    ),
                   ),
                   for (final row in [0, 3, 6, 9])
                     Padding(
@@ -1034,7 +1039,7 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                                         signed: true,
                                       ),
                                   decoration: InputDecoration(
-                                    labelText: values.keys.elementAt(k),
+                                    labelText: c.tr(values.keys.elementAt(k)),
                                     isDense: true,
                                   ),
                                 ),
@@ -1131,7 +1136,10 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 child: TextButton.icon(
                   onPressed: append,
                   icon: const Icon(I.plus, size: 16),
-                  label: Text(c.tr('Add slide')),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(c.tr('Add slide')),
+                  ),
                 ),
               ),
               icon(I.slidersHorizontal, 'Precise values', precision),
@@ -1153,7 +1161,13 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(13, 0, 13, 16),
             children: [
-              quiet(c, 'Drag a shoe or tap to place it · Basket ↑'),
+              Text(
+                c.tr('Drag a shoe or tap to place it · Basket ↑'),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: c.colors.onSurfaceVariant,
+                ),
+              ),
               gap,
               _Pad(
                 key: ValueKey(m),
@@ -1249,11 +1263,13 @@ class _Practice extends State<Practice> with SingleTickerProviderStateMixin {
                 0,
                 1,
                 (v) => m.bend = v,
-                value: m.bend > .62
-                    ? 'Low'
-                    : m.bend < .3
-                    ? 'Tall'
-                    : 'Set',
+                value: c.tr(
+                  m.bend > .62
+                      ? 'Low'
+                      : m.bend < .3
+                      ? 'Tall'
+                      : 'Set',
+                ),
               ),
               adjust(
                 'Shoulders',

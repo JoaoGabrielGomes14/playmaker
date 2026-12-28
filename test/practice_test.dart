@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/main.dart';
+import 'package:playmaker/language.dart';
 import 'package:playmaker/footwork.dart';
 import 'package:playmaker/storage.dart';
 
@@ -34,6 +35,43 @@ void main() {
           .load();
     }
   });
+  for (final lang in Language.values.skip(1)) {
+    testWidgets('phone move library, lesson and controls in ${lang.label}', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.reset);
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final lib = Library(dir)
+        ..read('[]')
+        ..setLanguage(lang);
+      await t.pumpWidget(Playmaker(lib));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder item) async {
+        await t.tap(item.first);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.byTooltip(lang.tr('Footwork')));
+      await tap(find.text('Up and under'));
+      await tap(find.text(lang.tr('Feet')));
+      await tap(find.text(lang.tr('Copy & edit')));
+      await t.scrollUntilVisible(
+        find.byType(DropdownButton<Hold>),
+        95,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await t.ensureVisible(find.byType(DropdownButton<Hold>));
+      await t.pumpAndSettle();
+      await tap(find.byType(DropdownButton<Hold>));
+      await tap(find.text(lang.tr('Chest')));
+      await tap(find.byTooltip(lang.tr('Precise values')));
+      await tap(find.text(lang.tr('Apply')));
+      expect(lib.readMoves().single.steps.first.hold, Hold.chest);
+    });
+  }
   for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
     testWidgets('build three moves with $kind', (t) async {
       final desktop = kind == PointerDeviceKind.mouse;
