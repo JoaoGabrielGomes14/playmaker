@@ -85,4 +85,11 @@ Baseline observations
 - [x] Improved default mannequins and optional uniformed grey players. Two-angle sequences, height-aware gaze and narrower finger spacing on second pass. 113 tests then 32 pose and storage checks on the adjustment.
 - [x] Optional six-row stands, GPU fan reactions and automatic row reduction. Both settings through disk, shared files and old plays. 113 tests, analyzer clean.
 - [x] 512 frames across all eight seats, both styles, stands on and off, half and full court (1, 4, 10 and 14 players). Fixed protruding aisle steps.
-- [ ] Camera matrix, video, performance, builds and final review
+- [x] Camera matrix, video, emulator measurements and builds. Signed release APK verified, installed and launched in the read-only emulator. Packages copied to dist/animation.
+
+## For review — ChatGPT-animations
+- See lib/model.dart for shared bounces, lib/acting.dart for pressure, individual gaits, stops and recovery. No change to route timing, action order or the pause after passing.
+- lib/arena.dart, lib/stands.dart and assets/*.fmat contain the original meshes, lighting and crowd. Added vertical gaze, help-side stance, protected crossovers, contact pools and directional net recoil. lib/main.dart and Look expose and persist both options.
+- [x] 113 tests, analyzer, RPM digest and seven decoded H.264s under dist/animation/videos. tool/review.dart accepts a drill and matrix for all combinations.
+- [x] tool/performance.dart, release Pixel 4 emulator (host GPU, 1080×2400, 10 uniformed players). After warmup, off/on 59.76/59.56 fps, p95 build 1.78/1.99 ms and raster 16.92/16.98 ms. Desktop GPU contention during simultaneous exports gave 51.97/38.78 fps.
+- [ ] Physical Redmi and Windows untested. No collision solver. Tight handoffs and arms can overlap, very fast paths can slip, short successive actions look hurried. The net response is procedural. Camera changes can pop whole stands into view.
