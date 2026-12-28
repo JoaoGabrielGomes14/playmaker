@@ -1,10 +1,36 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:playmaker/storage.dart';
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playmaker/footwork.dart';
 import 'package:playmaker/model.dart';
 
 void main() {
+  test('move file and play files remain independent', () {
+    final root = Directory.systemTemp.createTempSync();
+    addTearDown(() => root.deleteSync(recursive: true));
+    final lib = Library(root)..read('[]');
+    final move = upUnder();
+    lib.saveMove(move);
+    lib.load();
+    expect(lib.plays, isEmpty);
+    final restored = lib.readMoves().single;
+    expect(jsonEncode(restored), jsonEncode(move));
+    final sent = Exercise.decode(jsonEncode(restored));
+    expect(sent.id, isNot(move.id));
+    lib.saveMove(sent);
+    lib.deleteMove(restored);
+    expect(lib.readMoves().single.id, sent.id);
+    sent.steps.first.feet.first.toe = const Offset(5, 2);
+    expect(() => Exercise.decode(jsonEncode(sent)), throwsFormatException);
+  });
+  test('warn on a returned pivot with the ball still held', () {
+    final m = upUnder();
+    expect(travelHint(m, 8), isNull);
+    m.steps[5].feet.last.contact = Contact.planted;
+    expect(travelHint(m, 5), contains('travel'));
+  });
   test('pivot stays on its toe through the fake, step, lift and release', () {
     final move = upUnder();
     for (final mirror in [false, true]) {

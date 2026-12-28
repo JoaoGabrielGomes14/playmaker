@@ -503,3 +503,74 @@ class Study {
     return (players: [p, if (defender) _defender(t)], ball: ball, spin: spin);
   }
 }
+
+/// A warning for the authored contacts, not a referee. A moving gather
+/// counts the next landing, not the shoe already down at control.
+String? travelHint(Exercise move, int until) {
+  int? pivot;
+  bool lifted = false, gather = false, holding = false;
+  int landings = 0;
+  for (int i = 0; i <= until; i++) {
+    final m = move.steps[i];
+    if (m.hold == Hold.empty) {
+      holding = false;
+      pivot = null;
+      lifted = false;
+      gather = false;
+      landings = 0;
+      continue;
+    }
+    if (!holding || m.hold == Hold.gather) {
+      holding = true;
+      gather = m.hold == Hold.gather;
+      final down = [
+        for (int j = 0; j < 2; j++)
+          if (!m.feet[j].lifted) j,
+      ];
+      pivot = !gather && down.length == 1 ? down.first : null;
+      continue;
+    }
+    final prev = move.steps[i - 1];
+    final changed = [
+      for (int j = 0; j < 2; j++)
+        (prev.feet[j].toe - m.feet[j].toe).distance > .002,
+    ];
+    final lands = [
+      for (int j = 0; j < 2; j++)
+        if (!m.feet[j].lifted && (changed[j] || prev.feet[j].lifted)) j,
+    ];
+    if (gather && lands.isNotEmpty) {
+      landings++;
+      if (landings == 1) {
+        if (lands.length == 2) {
+          gather = false;
+        } else {
+          pivot = lands.first;
+        }
+        continue;
+      }
+      if (landings > 2 || lands.contains(pivot) && lands.length == 1)
+        return 'Check the gather. Use two different steps, then release before landing again.';
+      if (lands.length == 2) {
+        pivot = null;
+        lifted = true;
+      }
+      gather = false;
+      continue;
+    }
+    if (pivot == null && !lifted) {
+      for (int j = 0; j < 2; j++) {
+        if (changed[j] || m.feet[j].lifted) {
+          pivot = 1 - j;
+          break;
+        }
+      }
+    }
+    if (lifted && lands.isNotEmpty || pivot != null && lands.contains(pivot)) {
+      return 'Possible travel. Keep the pivot on its mark or release before another foot lands.';
+    }
+    if (pivot != null && m.feet[pivot].lifted) lifted = true;
+    if (m.hold == Hold.release) holding = false;
+  }
+  return null;
+}

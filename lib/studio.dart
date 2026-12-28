@@ -117,5 +117,177 @@ class Studio extends Scenes {
       lens: lens,
       study: frame,
     );
+    if (orbit.guides) {
+      final forward = (target - eye)..normalize();
+      final right = forward.cross(Vector3(0, 1, 0))..normalize();
+      final up = right.cross(forward);
+      Offset project(Offset p) {
+        final d = Vector3(origin.dx + p.dx, .018, origin.dy + p.dy) - eye;
+        final scale = area.height / (2 * tan(.325) * max(.08, d.dot(forward)));
+        return area.center(Offset.zero) +
+            Offset(d.dot(right), -d.dot(up)) * scale;
+      }
+
+      canvas.save();
+      canvas.clipRect(Offset.zero & area);
+      drawSteps(
+        canvas,
+        study,
+        t,
+        project,
+        area,
+        (area.shortestSide / 365).clamp(.78, 2.0),
+      );
+      canvas.restore();
+    }
+  }
+}
+
+void drawSteps(
+  Canvas c,
+  Study study,
+  double t,
+  Offset Function(Offset) project,
+  Size area,
+  double scale,
+) {
+  final occupied = <Rect>[];
+  final move = study.move, index = move.index(t);
+  final current = study.moment(index),
+      next = study.moment(min(index + 1, move.steps.length - 1));
+  final u = ((t - move.at(index)) / current.seconds).clamp(0.0, 1.0);
+  final weight = mix(current.weight, next.weight, u * u * (3 - 2 * u));
+  void badge(Offset p, String text, Color color) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 12 * scale,
+          fontWeight: FontWeight.w800,
+          color: const Color(0xffffffff),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final mx = min(area.width / 2, painter.width / 2 + 10 * scale),
+        my = min(area.height / 2, 14 * scale);
+    final request = p;
+    p = Offset(
+      p.dx.clamp(mx, area.width - mx),
+      p.dy.clamp(my, area.height - my),
+    );
+    for (int k = 0; k < 4; k++) {
+      final region = Rect.fromCenter(center: p, width: 2 * mx, height: 2 * my);
+      if (!occupied.any((b) => b.overlaps(region))) break;
+      p += Offset(0, p.dy > area.height / 2 ? -my * 2 : my * 2);
+    }
+    if ((p - request).distance > 8)
+      c.drawLine(
+        request,
+        p,
+        Paint()
+          ..color = color
+          ..strokeWidth = scale * 1.7,
+      );
+    final rect = Rect.fromCenter(
+      center: p,
+      width: painter.width + 14 * scale,
+      height: 22 * scale,
+    );
+    occupied.add(rect);
+    c.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(9 * scale)),
+      Paint()..color = color,
+    );
+    painter.paint(c, p - Offset(painter.width / 2, painter.height / 2));
+    painter.dispose();
+  }
+
+  final counts = [0, 0];
+  int order = 0;
+  for (int k = 0; k <= index; k++) {
+    final m = study.moment(k);
+    final prev = k > 0 ? study.moment(k - 1) : null;
+    for (int side = 0; side < 2; side++) {
+      if (!m.feet[side].lifted &&
+          (prev == null ||
+              prev.feet[side].lifted ||
+              (m.feet[side].toe - prev.feet[side].toe).distance > .002)) {
+        counts[side] = ++order;
+      }
+    }
+  }
+  for (int i = 0; i < 2; i++) {
+    final a = current.feet[i], b = next.feet[i];
+    final color = shoes[i], tag = i == 0 ? 'L' : 'R';
+    final pen = Paint()
+      ..strokeWidth = 2.2 * scale
+      ..style = PaintingStyle.stroke
+      ..color = color
+      ..strokeCap = StrokeCap.round;
+    void printAt(Shoe s, double opacity) {
+      final f = ahead(s.angle * degree), r = ahead(s.angle * degree + pi / 2);
+      final path = Path();
+      for (int j = 0; j <= 32; j++) {
+        final angle = j * pi / 16;
+        final pt = project(
+          s.toe -
+              f * (.15 - .163 * cos(angle)) +
+              r * (.083 * sin(angle) * (1 + .12 * cos(angle))),
+        );
+        if (j == 0) {
+          path.moveTo(pt.dx, pt.dy);
+        } else {
+          path.lineTo(pt.dx, pt.dy);
+        }
+      }
+      c.drawPath(path, Paint()..color = color.withValues(alpha: .21 * opacity));
+      c.drawPath(path, pen..color = color.withValues(alpha: opacity));
+    }
+
+    if (!a.lifted) printAt(a, .86);
+    final foot = study.foot(i, current, next, u);
+    final toe =
+        Offset(foot.sole.x, foot.sole.z) - origin + ahead(foot.yaw) * .15;
+    final dot = project(toe);
+    final pivot = a.contact == Contact.pivot;
+    final pressure = foot.planted ? (i == 0 ? 1 - weight : weight) : 0.0;
+    final side = (i == 0 ? -1.0 : 1.0);
+    final pivotAngle = wrap((b.angle - a.angle) * degree);
+    if (pivot && pivotAngle.abs() > .06) {
+      final arc = Path();
+      for (int j = 0; j <= 24; j++) {
+        final p = project(
+          toe - ahead(a.angle * degree + pivotAngle * j / 24) * .36,
+        );
+        if (j == 0) {
+          arc.moveTo(p.dx, p.dy);
+        } else {
+          arc.lineTo(p.dx, p.dy);
+        }
+      }
+      c.drawPath(arc, pen);
+    }
+    if (!b.lifted && (a.lifted || (a.toe - b.toe).distance > .002)) {
+      printAt(b, .68);
+      final goal = project(b.toe - ahead(b.angle * degree) * .15);
+      c.drawLine(dot, goal, pen..color = color.withValues(alpha: .68));
+      badge(goal, '$tag ${++order}', color);
+    }
+    c.drawCircle(
+      dot,
+      (4 + pressure * 6) * scale,
+      Paint()..color = const Color(0xfffafcfa),
+    );
+    c.drawCircle(dot, (2 + pressure * 6) * scale, Paint()..color = color);
+    final arrow = pivot && pivotAngle.abs() > .06
+        ? (pivotAngle > 0 ? ' ↻' : ' ↺')
+        : '';
+    final label = project(toe + Offset(.23 * side, .02));
+    final caption = foot.planted
+        ? '${counts[i]} ${pivot ? 'Pivot ' : ''}$tag$arrow'
+        : '$tag ↑';
+    badge(label, caption, color);
   }
 }

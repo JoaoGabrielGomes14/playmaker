@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'floors.dart';
+import 'footwork.dart';
 import 'language.dart';
 import 'model.dart';
 
@@ -172,8 +173,11 @@ class Library {
   /// Returns where the file went, or null when there is nothing to report.
   Future<String?> export(List<Play> list) async {
     final title = list.length == 1 ? list.single.name : language.tr('Playbook');
+    return exportText(title, bundle(list));
+  }
+
+  Future<String?> exportText(String title, String text) async {
     final name = '${fileName(title)}.$extension';
-    final text = bundle(list);
     if (Platform.isAndroid) {
       await files.invokeMethod('share', {'name': name, 'text': text});
       return null;
@@ -209,4 +213,45 @@ class Library {
       await film.delete();
     }
   }
+}
+
+/// Only move files live here. Imported data never determines its path.
+extension MoveFiles on Library {
+  Directory get movesDirectory => Directory('${directory.path}/footwork');
+  List<Exercise> readMoves() {
+    if (!movesDirectory.existsSync()) return [];
+    final list =
+        movesDirectory
+            .listSync(followLinks: false)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.move'))
+            .toList()
+          ..sort(
+            (a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()),
+          );
+    final found = <Exercise>[];
+    for (final f in list) {
+      try {
+        final id = f.uri.pathSegments.last.split('.').first;
+        if (RegExp(r'^[a-f0-9]{32}$').hasMatch(id))
+          found.add(Exercise.decode(f.readAsStringSync())..id = id);
+      } catch (_) {
+        continue;
+      }
+    }
+    return found;
+  }
+
+  String _moveFile(Exercise m) {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(m.id))
+      throw const FormatException('Unknown move');
+    return 'footwork/${m.id}.move';
+  }
+
+  void saveMove(Exercise m) {
+    movesDirectory.createSync(recursive: true);
+    write(_moveFile(m), jsonEncode(m));
+  }
+
+  void deleteMove(Exercise m) => file(_moveFile(m)).deleteSync();
 }

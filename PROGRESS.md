@@ -96,6 +96,7 @@ Baseline observations
 
 # Footwork (ChatGPT-footwork from 801fd52)
 - [x] Up-and-under solver and close-up renders. Two passes at four angles. Fixed feet framing, defender stance and wrist recovery. Mirrored contact, reach and timing tests pass.
+- [x] Isolated move storage, JSON and pivot hint. Four tests. Inspected numbered overlays on wood from four cameras.
 - [ ] Separate library, slide editing, transport, guides and sharing. Rebuild first lesson
 - [ ] Lesson set, mirrored contact checks and frame reviews
 - [ ] Mouse and touch creation, file, MP4, regression tests and builds
