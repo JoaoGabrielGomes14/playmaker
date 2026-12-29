@@ -147,3 +147,4 @@ Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork ther
 - [ ] Organize by skill and difficulty. Add actual multi-rep or linked drills, purpose, key points, mistakes and FIBA checks.
 - [ ] Sharp automatic, chosen-view and imported thumbnails, reset and portable sharing.
 - [ ] Full tests including old moves, drills, thumbnails, plays, sharing, MP4, mobile measurements, RPM, APK, library captures, before/after, sources and honest review.
+- [x] Direct floor editing. Drag a toe or tap to place a stance. Draw path fits a curve and adds off-ball steps with one undo. The slide strip and plus stay visible in landscape too. Body adjustments collapse. Checked Fedora captures, both input types, five cameras, portrait and landscape, plus all 12 practice tests and analyzer. The first phone pass scrolled the path button out of reach, now pinned.

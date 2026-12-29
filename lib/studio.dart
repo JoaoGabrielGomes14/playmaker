@@ -20,6 +20,7 @@ class Studio extends Scenes {
   final bool dark;
   Arena? _arena;
   double _framing = 1;
+  FloorView? fixed;
   // A narrow viewer may have pulled back to keep the feet in frame.
   // Bake that offset into the current camera before changing to widescreen.
   Orbit recordingView() => orbit.copy()..zoom = orbit.zoom / _framing;
@@ -77,39 +78,14 @@ class Studio extends Scenes {
     final orbit = preview ?? this.orbit;
     final study = Study(move, mirrored: orbit.mirrored);
     var frame = study.sample(t, defender: orbit.defender);
-    final footFocus = ((orbit.zoom - 1.25) / 1.4).clamp(0.0, 1.0);
-    final yaw = orbit.angle, tilt = orbit.tilt;
-    final feet = frame.players.first.foot;
-    final mid = (feet[0].sole + feet[1].sole) * .5;
-    // Keep floor markings still under short pivots. Ease into tracking
-    // only when the feet travel outside the central area of the shot.
-    Rect? bounds;
-    for (final m in move.steps) {
-      for (final s in m.feet) {
-        final p = s.toe - ahead(s.angle * degree) * .15;
-        final mark = Rect.fromPoints(p, p);
-        bounds = bounds?.expandToInclude(mark) ?? mark;
-      }
-    }
-    final centre = bounds!.center;
-    final start =
-        origin + Offset(orbit.mirrored ? -centre.dx : centre.dx, centre.dy);
-    final span = max(bounds.width, bounds.height);
-    final follow = ((span - 1.08) / .48).clamp(0.0, 1.0);
-    final target = Vector3(
-      mix(start.dx, mid.x, follow),
-      1.14 - 1.02 * footFocus,
-      mix(start.dy, mid.z, follow),
-    );
-    // Leave room for the nearer toe and its label at a low camera angle.
-    target.add(Vector3(sin(yaw), 0, -cos(yaw)) * (.12 * footFocus * cos(tilt)));
-    final base = max(4.45, 3.65 / area.aspectRatio);
-    if (preview == null) _framing = base / 4.45;
-    final distance = base / orbit.zoom;
-    final eye =
-        target +
-        Vector3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt)) *
-            distance;
+    final floor = preview == null && fixed?.area == area
+        ? fixed!
+        : FloorView.at(move, orbit, area, frame);
+    if (preview == null) _framing = floor.framing;
+    final eye = floor.eye,
+        target = floor.target,
+        yaw = orbit.angle,
+        tilt = orbit.tilt;
     // Seen from the hoop, a made shot would drop right in front of the lens.
     if ((frame.hit, frame.ball) case (
       final hit?,
@@ -134,23 +110,13 @@ class Studio extends Scenes {
       study: frame,
     );
     if (orbit.guides || orbit.footprints) {
-      final forward = (target - eye)..normalize();
-      final right = forward.cross(Vector3(0, 1, 0))..normalize();
-      final up = right.cross(forward);
-      Offset project(Offset p) {
-        final d = Vector3(origin.dx + p.dx, .018, origin.dy + p.dy) - eye;
-        final scale = area.height / (2 * tan(.325) * max(.08, d.dot(forward)));
-        return area.center(Offset.zero) +
-            Offset(d.dot(right), -d.dot(up)) * scale;
-      }
-
       canvas.save();
       canvas.clipRect(Offset.zero & area);
       drawSteps(
         canvas,
         study,
         t,
-        project,
+        floor.project,
         area,
         preview == null
             ? (area.shortestSide / 365).clamp(.78, 2.0)
@@ -160,6 +126,74 @@ class Studio extends Scenes {
       );
       canvas.restore();
     }
+  }
+}
+
+/// The same lens projects guides and casts editor touches onto the parquet.
+class FloorView {
+  final Size area;
+  final Vector3 eye, target;
+  final double framing;
+  late final forward = (target - eye)..normalize();
+  late final right = forward.cross(Vector3(0, 1, 0))..normalize();
+  late final up = right.cross(forward);
+  late final focal = area.height / (2 * tan(.325));
+  FloorView(this.area, this.eye, this.target, this.framing);
+  factory FloorView.at(
+    Exercise move,
+    Orbit orbit,
+    Size area,
+    StudyFrame frame,
+  ) {
+    final feet = frame.players.first.foot;
+    final mid = (feet[0].sole + feet[1].sole) * .5;
+    final footFocus = ((orbit.zoom - 1.25) / 1.4).clamp(0.0, 1.0);
+    final yaw = orbit.angle, tilt = orbit.tilt;
+
+    // Keep floor markings still under short pivots. Ease into tracking
+    // only when the feet travel outside the central area of the shot.
+    Rect? bounds;
+    for (final m in move.steps) {
+      for (final s in m.feet) {
+        final p = s.toe - ahead(s.angle * degree) * .15;
+        final mark = Rect.fromPoints(p, p);
+        bounds = bounds?.expandToInclude(mark) ?? mark;
+      }
+    }
+    final centre = bounds!.center;
+    final start =
+        origin + Offset(orbit.mirrored ? -centre.dx : centre.dx, centre.dy);
+    final span = max(bounds.width, bounds.height);
+    final follow = ((span - 1.08) / .48).clamp(0.0, 1.0);
+    final target = Vector3(
+      mix(start.dx, mid.x, follow),
+      1.14 - 1.02 * footFocus,
+      mix(start.dy, mid.z, follow),
+    );
+    // Leave room for the nearer toe and its label at a low camera angle.
+    target.add(Vector3(sin(yaw), 0, -cos(yaw)) * (.12 * footFocus * cos(tilt)));
+    final base = max(4.45, 3.65 / area.aspectRatio);
+
+    final distance = base / orbit.zoom;
+    final eye =
+        target +
+        Vector3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt)) *
+            distance;
+
+    return FloorView(area, eye, target, base / 4.45);
+  }
+  Offset project(Offset p) {
+    final d = Vector3(origin.dx + p.dx, .018, origin.dy + p.dy) - eye;
+    return area.center(Offset.zero) +
+        Offset(d.dot(right), -d.dot(up)) * (focal / max(.08, d.dot(forward)));
+  }
+
+  Offset? ground(Offset point) {
+    final delta = (point - area.center(Offset.zero)) / focal;
+    final ray = forward + right * delta.dx - up * delta.dy;
+    if (ray.y >= -.00001) return null;
+    final p = eye + ray * ((.018 - eye.y) / ray.y);
+    return Offset(p.x, p.z) - origin;
   }
 }
 

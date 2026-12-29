@@ -73,3 +73,5 @@
 - Footwork sits inside the library instead of on a page of its own, so there is one search, one Import and one New button. A drag in its editor is one undo step and is written once it settles.
 - The Footwork defender keeps 1.04 to 1.42 m away, steps one shoe at a time and reacts 0.1 s late. Only the last fake draws a jump. Within 0.3 s of landing the defender can only raise a hand.
 - lib/phrases.dart holds the lesson texts. Lessons are translated when the library opens, so copies, shares and films need no translation of their own.
+- Work inside an ignored linked worktree of the existing branch because the main folder is in use. No separate history.
+- Use the actual camera ray for taps and lock it during a drag. A route creates ordinary off-ball steps using Track.line, one foot at a time. This avoids inventing dribbles or changing the rules for older moves. Keep one fixed add button, copy lessons on add, and fold finer controls under Body.

@@ -447,6 +447,72 @@ Vector3 _point(Offset p, double h) =>
     Vector3(origin.dx + p.dx, h, origin.dy + p.dy);
 Vector3 _lerp(Vector3 a, Vector3 b, double t) => a + (b - a) * t;
 
+Offset stanceCentre(Moment m) => (m.feet[0].toe + m.feet[1].toe) * .5;
+
+/// Turn an ink stroke into ordinary editable step slides. The lead shoe opens
+/// the stance before the trail shoe closes it. A reversal swaps their roles.
+List<Moment> traceSteps(Moment first, List<Offset> ink) {
+  final origin = stanceCentre(first);
+  final knots = [origin];
+  for (final p in ink) {
+    if ((knots.last - p).distance > .095) knots.add(p);
+  }
+  if (knots.length < 2) return [];
+  if ((knots.last - ink.last).distance < .095) knots.last = ink.last;
+  final line = Track.line(knots);
+  final result = <Moment>[];
+  final across = ahead(first.yaw * degree + pi / 2);
+  final forward = ahead(first.yaw * degree);
+  final width = first.hold == Hold.guard ? .27 : .205;
+  var m = first;
+  final n = (line.length / .37).ceil().clamp(1, 100);
+  for (int j = 1; j <= n; j++) {
+    final center = line.at(j / n);
+    final delta = center - stanceCentre(m);
+    final sideways = delta.dx * across.dx + delta.dy * across.dy;
+    final aheadBy = delta.dx * forward.dx + delta.dy * forward.dy;
+    final lead = sideways.abs() > .045
+        ? (sideways > 0 ? 1 : 0)
+        : (m.weight > .5 ? 0 : 1);
+    final goals = [center - across * width, center + across * width];
+    if (goals.any((p) => p.distance > 2.99)) break;
+    for (final i in [lead, 1 - lead]) {
+      final last = j == n && i != lead;
+      final target = goals[i];
+      if ((target - m.feet[i].toe).distance < .01) continue;
+      final span = (target - m.feet[1 - i].toe).distance;
+      if (span > 1.15 || span < .16) return result;
+      final next = m.copy()
+        ..name = ''
+        ..note = ''
+        ..hold = first.hold == Hold.guard ? Hold.guard : Hold.empty
+        ..weight = last
+            ? .5
+            : i == 0
+            ? .3
+            : .7
+        ..bend = last
+            ? .58
+            : first.hold == Hold.guard
+            ? .78
+            : .51
+        ..seconds = last
+            ? .42
+            : (.165 + delta.distance * .19 + (aheadBy < 0 ? .035 : 0))
+        ..twist = last ? 0 : (i == 0 ? 1 : -1) * aheadBy * 22;
+      for (final shoe in next.feet) {
+        shoe.contact = Contact.planted;
+      }
+      next.feet[i]
+        ..toe = target
+        ..angle = wrap((first.yaw + (i == 0 ? -8 : 8)) * degree) / degree;
+      result.add(next);
+      m = next;
+    }
+  }
+  return result;
+}
+
 class Study {
   final Exercise move;
   final bool mirrored;

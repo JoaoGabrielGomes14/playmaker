@@ -1,5 +1,19 @@
 /// The words of the footwork lessons, in the order of the language list.
 const phrases = <String, List<String>>{
+  'Draw path': ['Traçar percurso', '绘制路线', 'Weg zeichnen', 'Рисовать путь'],
+  'Draw an off-ball route on the floor': [
+    'Traça um percurso sem bola no chão',
+    '在地板上绘制无球路线',
+    'Laufweg ohne Ball einzeichnen',
+    'Рисуйте путь без мяча на полу',
+  ],
+  'Tap to move · Drag a toe to step': [
+    'Toca para mover · Arrasta a ponta do pé',
+    '轻点移动 · 拖动脚尖迈步',
+    'Tippen zum Versetzen · Fußspitze ziehen',
+    'Касание для переноса · Тяните носок для шага',
+  ],
+
   'Up and under': ['Up and under', '上晃下钻', 'Up and under', 'Ап-энд-андер'],
   'Counter a defender who jumps at the first shot fake.': [
     'Responde a um defensor que salta à primeira finta de lançamento.',
