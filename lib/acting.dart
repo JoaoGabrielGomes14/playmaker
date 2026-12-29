@@ -1,8 +1,10 @@
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Offset;
-import 'package:vector_math/vector_math.dart' show Vector3;
+import 'package:vector_math/vector_math.dart' show Matrix3, Quaternion, Vector3;
 import 'model.dart';
+
+part 'performer.dart';
 
 // Metres, with y up. The court's x and y become x and z.
 const ballSize = .12, rimHeight = 3.05;
@@ -50,7 +52,12 @@ class Acting {
   final actors = <Actor>[];
   final _spells = <_Spell>[];
   double _tail = 0;
-  Acting(this.play) : movie = Movie(play) {
+
+  /// How high the ball leaves a jump shot and a layup, and how long everyone
+  /// has to come to rest at the end. A style may ask for its own.
+  final double above, finish, settle;
+  Acting(this.play, {this.above = _above, this.finish = 2.39, this.settle = 0})
+    : movie = Movie(play) {
     _follow();
     // Let the last shot drop through the net.
     if (_spells.length > 1 && _spells.last.loose && _spells.last.length == 0)
@@ -79,7 +86,7 @@ class Acting {
   }
 
   /// Seconds at normal speed.
-  double get total => movie.total / 1000 + _tail;
+  double get total => movie.total / 1000 + max(_tail, settle);
   double startOf(int i) => i == 0 ? 0 : movie.ends[i - 1] / 1000;
   double endOf(int i) => movie.ends[i] / 1000;
 
@@ -145,7 +152,7 @@ class Acting {
         final next = i + 1 < _spells.length ? _spells[i + 1] : null;
         s.shooting = next?.kind == "Shot";
         final wanted = switch (next?.kind) {
-          'Shot' => next?.finishHand == null ? _above : 2.39,
+          'Shot' => next?.finishHand == null ? above : finish,
           'Handoff' => _low,
           'Pass' => next!.bounce ? 1.09 : _chest,
           _ => _held,
