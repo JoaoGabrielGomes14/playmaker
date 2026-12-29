@@ -93,7 +93,10 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
       }
 
       debugPrint(
-        'PlaymakerBench $section style=${style.isEmpty ? 'classic' : style} $mode level=$level to ${arena is Cinema ? (arena! as Cinema).simplified : 0} frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
+        'PlaymakerBench $section style=${style.isEmpty ? 'classic' : style} $mode level=$level to ${switch (studio?.arena(studio!.view) ?? arena) {
+          final Cinema c => c.simplified,
+          _ => 0,
+        }} frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
       );
     }
     clock.stop();

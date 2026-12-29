@@ -354,7 +354,7 @@ class ViewBar extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (_, box) {
-        final wide = box.maxWidth > 620;
+        final wide = box.maxWidth > (leading == null ? 420 : 600);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

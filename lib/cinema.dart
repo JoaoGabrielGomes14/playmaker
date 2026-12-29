@@ -138,12 +138,12 @@ class Pace {
   // The first second also prepares the shaders.
   int _frames = -60, _late = 0;
 
-  /// True when a quarter of the last 60 frames came late.
+  /// True when nine of the last 60 frames came late, about 50 a second.
   bool stutters(Duration gap) {
     if (++_frames <= 0) return false;
     if (gap > late) _late++;
     if (_frames < 60) return false;
-    final slow = _late >= 15;
+    final slow = _late >= 9;
     _frames = _late = 0;
     return slow;
   }
