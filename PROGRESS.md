@@ -138,7 +138,13 @@ Likely merge conflicts (dry run against main 4897150)
 - Footwork and Ball Handling on main have scenes of their own, which stay in the first style
 
 Performance (Spain Pick & Roll with ten players, release build, Pixel 4 emulator on this computer's graphics card, 60 Hz)
-PERF
+- Classic: 60 frames a second, with and without fans
+- Cinema at full Android detail with fans: 47 to 49 at first. It then gives up detail by itself, and holds 60 at the lightest level, reached within seconds if needed. Without fans: 53 to 54 at first
+- Building a frame takes 1.2 ms (95%: 1.9 ms) against 1.0 ms. Memory 137 MB. Another program was using the processor in one of the two runs
+- Leaving unused lighting out of the release shaders is what made it usable: the first build started near 45
+- Switching in the debug app without a graphics card: first picture after 20 to 830 ms
+
+Outputs, not in git: dist/native (RPM and signed APK, version still 2.2.2) and dist/comparisons (four MP4s, both styles in one MP4, and pictures beside the reference videos)
 Unfinished or uncertain
 - A real mid-range phone and Windows are untested for this style
 - The camera does not move by itself and there are no arrows or labels as in the videos, so that switching keeps the angle
