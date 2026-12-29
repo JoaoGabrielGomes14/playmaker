@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
+import 'dart:typed_data';
+import 'package:image/image.dart' as jpeg;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart';
 import 'arena.dart';
@@ -213,6 +215,17 @@ class Exercise {
   int level = 0;
   bool drill = false;
   int? example;
+  Uint8List? cover;
+  bool customCover = false;
+  void refreshCover() {
+    if (!customCover) cover = null;
+  }
+
+  void setCover(Uint8List? bytes, {bool custom = true}) {
+    cover = bytes;
+    customCover = custom && bytes != null;
+  }
+
   bool rightHanded;
   Orbit view = Orbit();
   List<Moment> steps;
@@ -230,6 +243,8 @@ class Exercise {
     'id': id,
     if (level > 0) 'level': level,
     if (drill) 'drill': true,
+    if (cover case final bytes?)
+      'cover': {'custom': customCover, 'jpeg': base64Encode(bytes)},
     'settings': view.toJson(),
     'rightHanded': rightHanded,
     'name': name,
@@ -275,6 +290,22 @@ class Exercise {
       rightHanded: legacy ? j['rightHanded'] ?? false : j['rightHanded'],
     );
     if (!legacy) {
+      if (j.containsKey('cover')) {
+        final art = j['cover'] as Json;
+        final code = art['jpeg'] as String;
+        if (code.length > 900000)
+          throw const FormatException('Thumbnail too large');
+        final data = base64Decode(code);
+        final info = jpeg.JpegDecoder().startDecode(data);
+        if (info == null ||
+            info.width != 640 ||
+            info.height != 360 ||
+            data[data.length - 2] != 255 ||
+            data.last != 217) {
+          throw const FormatException('Invalid thumbnail');
+        }
+        move.setCover(data, custom: art['custom']);
+      }
       move.level = j['level'] ?? 0;
       move.drill = j['drill'] ?? false;
       if (move.level < 0 || move.level > 3)
@@ -313,6 +344,8 @@ class Exercise {
     mistake = other.mistake;
     rightHanded = other.rightHanded;
     steps = other.steps;
+    cover = other.cover;
+    customCover = other.customCover;
   }
 
   /// A lesson in the coach's own language, so that copies and videos are too.

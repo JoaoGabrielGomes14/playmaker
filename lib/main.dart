@@ -13,6 +13,7 @@ import 'model.dart';
 import 'arena.dart';
 import 'footwork.dart';
 import 'drills.dart';
+import 'footwork_cover.dart';
 import 'studio.dart';
 import 'court.dart';
 import 'floors.dart';

@@ -141,12 +141,6 @@ Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork ther
 
 # Footwork redesign and drills
 - [x] Isolated the existing ChatGPT-footwork branch in dist/ChatGPT-footwork. Clean b7649cf, Linux launched, all 148 tests passed.
-- [ ] First, direct taps and curved floor paths, fixed slide strip and plus, simpler phone and desktop controls. Test before continuing.
-- [ ] Review Olajuwon, other coaches and both supplied links. Save per-move contact, body, ball, timing and defender observations with evidence and inaccessible clips in the research file. No footage or likenesses in the app.
-- [ ] Research a movement system for all moves. Compare each from multiple views, improve whole-body mechanics and rhythm, and isolate close-up graphics from shared play rendering.
-- [ ] Organize by skill and difficulty. Add actual multi-rep or linked drills, purpose, key points, mistakes and FIBA checks.
-- [ ] Sharp automatic, chosen-view and imported thumbnails, reset and portable sharing.
-- [ ] Full tests including old moves, drills, thumbnails, plays, sharing, MP4, mobile measurements, RPM, APK, library captures, before/after, sources and honest review.
 - [x] Direct floor editing. Drag a toe or tap to place a stance. Draw path fits a curve and adds off-ball steps with one undo. The slide strip and plus stay visible in landscape too. Body adjustments collapse. Checked Fedora captures, both input types, five cameras, portrait and landscape, plus all 12 practice tests and analyzer. The first phone pass scrolled the path button out of reach, now pinned.
 - [x] Studied nine public frame sequences and FIBA 2026 Article 25. FOOTWORK_RESEARCH.md separates observed frames from authored teaching beats. The two Instagram reels and the coaching session videos were inaccessible.
 - [x] Dream Shake. Inspected both shows, pivot sweep and recovery across four cameras. Added continuous pressure and stance curves, torso counterbalance, a leading gaze, shoulder lift, hand offsets and breathing to the editor solver. All 27 model tests passed, including dense ball and shoulder samples.
@@ -154,3 +148,6 @@ Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork ther
 - [x] Second-angle review of the post family and both pivots. Wind the heel before turning, extend hooks beside the head and keep the two Shake openings matched. Checked feet and upper bodies before and after, 28 tests passed.
 - [x] Rechecked each jab, slide, stop and finish from the side and at the feet. Adjusted jab recovery, second-foot cushioning, defensive level and Euro ball sweep. Compared all 14 against originals, 28 tests passed. The ball can leave a low close crop after release.
 - [x] 14 individual moves plus eight editable drills, with a Drills filter and three levels. Rendered 600 frames across five cameras in the first drill pass, sampled front, side and foot strips and revised the defensive turns. Nine drill tests and 12 practice tests passed.
+
+- [x] Thumbnails. Rendered and inspected 22 lesson pictures, corrected phone card proportions, checked the desktop and phone library, 16 thumbnail and practice tests and clean analysis. A move can carry the current camera and time as a still or a photo cropped from the device. Automatic regenerates after edits. Old moves open without a picture.
+- [ ] Recheck all tests, sharing, MP4, mobile measurements, RPM, APK, before/after and final review.

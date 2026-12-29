@@ -25,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/footwork/
     - flutter_scene_generated/
     - path: flutter_scene_generated/opengl_es_vulkan/
       platforms:

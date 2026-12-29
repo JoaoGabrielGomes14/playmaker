@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:playmaker/footwork_cover.dart';
 import 'package:playmaker/drills.dart';
 import 'package:playmaker/studio.dart';
 import 'package:playmaker/video.dart';
@@ -20,6 +22,21 @@ Future<void> main(List<String> args) async {
         ..speed = args.contains('slow') ? .5 : 1;
       if (args.contains('close')) move.view.preset('Feet');
       if (args.contains('file')) {
+        if (args.contains('mirror')) {
+          final preview = Studio(move, move.view);
+          await preview.prepare();
+          try {
+            move.setCover(await renderCover(preview), custom: false);
+          } finally {
+            preview.dispose();
+          }
+        } else {
+          final art = await rootBundle.load(lessonArt(n));
+          move.setCover(
+            art.buffer.asUint8List(art.offsetInBytes, art.lengthInBytes),
+            custom: false,
+          );
+        }
         File(
           '${out.path}/${move.name}.footwork',
         ).writeAsStringSync(move.bundle());

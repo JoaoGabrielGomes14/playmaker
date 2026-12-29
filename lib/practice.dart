@@ -6,6 +6,7 @@ Future<Exercise?> _receiveMove(
   String text,
 ) async {
   final m = Exercise.decode(text);
+  if (m.cover case final bytes?) validateCover(bytes);
   if (lib.hasMove(m)) {
     final replace = await showDialog<bool>(
       context: context,
@@ -102,6 +103,36 @@ class _Footwork extends State<Footwork> {
   Library get lib => widget.library;
   late List<Exercise> lessons;
   late List<Exercise> mine = lib.readMoves();
+  int generation = 0;
+
+  // Serialize uncached renders. Navigation invalidates pending writes so
+  // a background picture can never overwrite a later edit or deletion.
+  Future<void> pictures() async {
+    final token = ++generation;
+    for (final m in mine.where((m) => m.cover == null)) {
+      if (!mounted ||
+          token != generation ||
+          ModalRoute.of(context)?.isCurrent != true)
+        return;
+      final before = jsonEncode(m);
+      final studio = Studio(m, m.view);
+      bool loaded = false;
+      try {
+        await studio.prepare();
+        loaded = true;
+        final bytes = await renderCover(studio);
+        if (!mounted || token != generation || !mine.contains(m)) return;
+        if (!lib.cacheCover(m, before, bytes)) continue;
+        setState(() {});
+      } catch (_) {
+        // Keep the contact diagram when the platform cannot render 3D.
+        return;
+      } finally {
+        if (loaded) studio.dispose();
+      }
+    }
+  }
+
   String filter = 'All';
   int level = 0;
   static const levels = ['All levels', 'Beginner', 'Intermediate', 'Advanced'];
@@ -109,15 +140,22 @@ class _Footwork extends State<Footwork> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     lessons = [for (final m in footworkLessons()) m.speak(context.tr)];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) pictures();
+    });
   }
 
   Future<void> open(Exercise m, bool edit) async {
+    generation++;
     FocusManager.instance.primaryFocus?.unfocus();
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => Practice(lib, m, editable: edit)),
     );
-    if (mounted) setState(() => mine = lib.readMoves());
+    if (mounted) {
+      setState(() => mine = lib.readMoves());
+      pictures();
+    }
   }
 
   void keep(Exercise m) {
@@ -157,14 +195,34 @@ class _Footwork extends State<Footwork> {
                   child: ColoredBox(
                     color: c.colors.surfaceContainerHigh,
                     child: SizedBox.expand(
-                      child: CustomPaint(
-                        painter: _FootMap(
-                          m.steps.last,
-                          m.steps,
-                          c.language,
-                          preview: true,
-                        ),
-                      ),
+                      child: m.example != null
+                          ? Image.asset(
+                              lessonArt(m.example!),
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.medium,
+                            )
+                          : m.cover != null
+                          ? Image.memory(
+                              m.cover!,
+                              errorBuilder: (_, _, _) => CustomPaint(
+                                painter: _FootMap(
+                                  m.steps.last,
+                                  m.steps,
+                                  c.language,
+                                  preview: true,
+                                ),
+                              ),
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.medium,
+                            )
+                          : CustomPaint(
+                              painter: _FootMap(
+                                m.steps.last,
+                                m.steps,
+                                c.language,
+                                preview: true,
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -327,18 +385,23 @@ class _Footwork extends State<Footwork> {
                   ),
                 )
               : LayoutBuilder(
-                  builder: (_, box) => GridView.builder(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: math.max(1, (box.maxWidth / 320).round()),
-                      mainAxisExtent: 236,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 16,
-                    ),
-                    itemCount: data.length,
-                    itemBuilder: (_, i) =>
-                        card(data[i], mine.contains(data[i])),
-                  ),
+                  builder: (_, box) {
+                    final columns = math.max(1, (box.maxWidth / 320).round());
+                    final imageWidth =
+                        (box.maxWidth - 16 * (columns - 1)) / columns - 12;
+                    return GridView.builder(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisExtent: 54 + 12 + imageWidth * 9 / 16,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 16,
+                      ),
+                      itemCount: data.length,
+                      itemBuilder: (_, i) =>
+                          card(data[i], mine.contains(data[i])),
+                    );
+                  },
                 ),
         ),
       ],
@@ -680,7 +743,7 @@ class _Practice extends State<Practice>
     }
   }
 
-  void change(VoidCallback update, {bool drag = false}) {
+  void change(VoidCallback update, {bool drag = false, bool artwork = false}) {
     pause();
     final now = DateTime.now();
     final same =
@@ -691,6 +754,7 @@ class _Practice extends State<Practice>
     }
     future.clear();
     dragged = drag ? now : DateTime(0);
+    if (!artwork) move.refreshCover();
     setState(update);
     clock.value = move.at(index) / move.duration;
     drag ? later() : save();
@@ -748,6 +812,38 @@ class _Practice extends State<Practice>
     });
   }
 
+  Future<void> cover() async {
+    pause();
+    final selected = await _ask(context, context.tr('Thumbnail'), const [
+      ('pose', I.camera, 'Use current view', 'Save this moment and camera'),
+      ('file', I.image, 'Choose image', 'Crop a picture from this device'),
+      ('auto', I.sparkles, 'Automatic', 'Select a frame as the move changes'),
+    ]);
+    if (!mounted || selected == null) return;
+    try {
+      if (selected == 'auto') {
+        change(() => move.setCover(null), artwork: true);
+      } else {
+        if (selected == 'pose' && !ready) {
+          context.message('The 3D view is not ready.');
+          return;
+        }
+        final data = selected == 'pose'
+            ? await renderCover(
+                studio,
+                time: clock.value * move.duration,
+                camera: studio.recordingView(),
+              )
+            : await chooseCover();
+        if (data == null || !mounted) return;
+        change(() => move.setCover(data), artwork: true);
+      }
+      if (mounted) context.message(context.tr('Thumbnail updated'));
+    } catch (_) {
+      if (mounted) context.message(context.tr('Could not use that image.'));
+    }
+  }
+
   Future<void> send() async {
     pause();
     flush();
@@ -780,6 +876,21 @@ class _Practice extends State<Practice>
       );
     } else {
       try {
+        if (move.cover == null) {
+          if (move.example != null && !orbit.mirrored) {
+            final art = await rootBundle.load(lessonArt(move.example!));
+            move.setCover(
+              art.buffer.asUint8List(art.offsetInBytes, art.lengthInBytes),
+              custom: false,
+            );
+          } else if (ready) {
+            final data = await renderCover(studio);
+            if (!mounted) return;
+            move.setCover(data, custom: false);
+            if (widget.editable) save();
+          }
+        }
+        if (!mounted) return;
         final path = await widget.library.exportText(
           move.name,
           move.bundle(),
@@ -801,6 +912,7 @@ class _Practice extends State<Practice>
         ..note = '';
       if (slide.hold.released) slide.hold = Hold.empty;
       if (slide.hold == Hold.gather) slide.hold = Hold.chest;
+      copy.refreshCover();
       copy.steps.insert(index + 1, slide);
     }
     widget.library.saveMove(copy);
@@ -1085,6 +1197,7 @@ class _Practice extends State<Practice>
                 orbit.mirrored,
                 () {
                   orbit.mirrored = !orbit.mirrored;
+                  move.refreshCover();
                   if (orbit.mirrored) {
                     editing = false;
                     pathMode = false;
@@ -1652,6 +1765,7 @@ class _Practice extends State<Practice>
                   ),
                 ),
               ),
+              icon(I.image, 'Thumbnail', cover),
               icon(I.slidersHorizontal, 'Precise values', precision),
               icon(I.notebookPen, 'Slide notes', () => rename(true)),
               icon(

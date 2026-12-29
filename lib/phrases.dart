@@ -1,5 +1,49 @@
 /// The words of the footwork lessons, in the order of the language list.
 const phrases = <String, List<String>>{
+  "Thumbnail": ["Miniatura", "缩略图", "Vorschaubild", "Миниатюра"],
+  "Use current view": [
+    "Usar vista atual",
+    "使用当前视角",
+    "Aktuelle Ansicht verwenden",
+    "Использовать текущий вид",
+  ],
+  "Save this moment and camera": [
+    "Guardar este momento e ângulo",
+    "保存此刻和视角",
+    "Diesen Moment und Blickwinkel speichern",
+    "Сохранить этот момент и ракурс",
+  ],
+  "Choose image": [
+    "Escolher imagem",
+    "选择图片",
+    "Bild auswählen",
+    "Выбрать изображение",
+  ],
+  "Crop a picture from this device": [
+    "Recortar uma imagem do dispositivo",
+    "裁剪本机图片",
+    "Ein Bild vom Gerät zuschneiden",
+    "Обрезать изображение с устройства",
+  ],
+  "Automatic": ["Automática", "自动", "Automatisch", "Автоматически"],
+  "Select a frame as the move changes": [
+    "Escolher um fotograma ao alterar o movimento",
+    "随动作变化自动选帧",
+    "Bei Änderungen ein Bild auswählen",
+    "Обновлять кадр при изменении движения",
+  ],
+  "Thumbnail updated": [
+    "Miniatura atualizada",
+    "缩略图已更新",
+    "Vorschaubild aktualisiert",
+    "Миниатюра обновлена",
+  ],
+  "Could not use that image.": [
+    "Não foi possível usar esta imagem.",
+    "无法使用该图片。",
+    "Das Bild konnte nicht verwendet werden.",
+    "Не удалось использовать изображение.",
+  ],
   "All levels": ["Todos os níveis", "全部难度", "Alle Stufen", "Все уровни"],
   "Beginner": ["Inicial", "初级", "Einstieg", "Начальный"],
   "Intermediate": ["Intermédio", "中级", "Mittel", "Средний"],
