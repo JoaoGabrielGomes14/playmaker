@@ -166,3 +166,4 @@ Standalone files in plays/. Checked items passed test/play_library_test.dart inc
 - App issue for review. The editor clamps dragged players to the lines (lib/editor.dart, clamp). Imported throwers can start outside, but dragging them loses that spot and the 2D margin clips part of the circle. Left shared code alone.
 - [x] 07 Baseline Box · Cross Screen. Adjusted the chase around the screen. The rim is covered, so 4 continues to a short jumper. [Box plays](https://www.breakthroughbasketball.com/plays/baseline-box-plays)
 - [x] 08 Sideline · Inbounder Cut. Curved the chase and corner fill to keep X1 clear of 2. [Sideline throw-in](https://www.breakthroughbasketball.com/playcreator/view.asp?ID=32&type=play)
+- [x] 09 Hammer · Late Corner Three. Shooter arrives before the pass, release inside six seconds. [Spurs Hammer](https://www.breakthroughbasketball.com/plays/spurshammer)
