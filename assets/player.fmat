@@ -6,6 +6,7 @@ material {
     { name: "trim", type: vec4, default: [0.9, 0.9, 0.9, 1.0] },
     { name: "body", type: vec4, default: [0.4, 0.4, 0.4, 1.0] },
     { name: "shoe", type: vec4, default: [0.9, 0.9, 0.9, 1.0] },
+    { name: "other", type: vec4, default: [0.0, 0.0, 0.0, 0.0] },
     { name: "sole", type: vec4, default: [0.9, 0.9, 0.9, 1.0] },
     { name: "cell", type: vec4, default: [0.0, 0.0, 1.0, 1.0] },
     { name: "ink", type: vec4, default: [1.0, 1.0, 1.0, 0.0] },
@@ -62,6 +63,8 @@ fragment {
       rough = .9;
     } else if (part < 4.5) {
       color = material_params.shoe.rgb;
+      // The right shoe may have a color of its own.
+      color = mix(color, material_params.other.rgb, material_params.other.w * step(0.0, at.x));
       rough = .46;
     } else {
       color = material_params.sole.rgb;

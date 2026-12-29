@@ -124,14 +124,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     tool = s.draft?.kind ?? 'Select';
     straight = s.draft?.straight ?? false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (strip.hasClients)
-        strip.animateTo(
-          (index * 100 - strip.position.viewportDimension / 2 + 50)
-              .clamp(0, strip.position.maxScrollExtent)
-              .toDouble(),
-          duration: const Duration(milliseconds: 135),
-          curve: Curves.easeOut,
-        );
+      SlideStrip.follow(strip, index);
     });
   }
 
@@ -1136,88 +1129,25 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         if (index < p.slides.length - 1) 'Move later': I.arrowRight,
         if (p.slides.length > 1) 'Delete slide': I.trash2,
       }, slideOp),
-      if (!narrow)
-        OutlinedButton.icon(
-          onPressed: () => slideOp('Add slide'),
-          icon: const Icon(I.plus, size: 17),
-          label: Text(context.tr('Add slide')),
-        )
-      else
-        icon(
-          I.plus,
-          'Add slide',
-          () => slideOp('Add slide'),
-          color: context.colors.primary,
-        ),
     ];
-    final touch = context.touch;
-    final slides = ReorderableListView.builder(
-      scrollController: strip,
-      buildDefaultDragHandles: false,
-      onReorderItem: reorder,
-      proxyDecorator: (child, _, _) =>
-          Material(color: Colors.transparent, child: child),
-      itemCount: p.slides.length,
-      scrollDirection: side ? Axis.vertical : Axis.horizontal,
-      itemExtent: side ? 74 : 100,
-      itemBuilder: (c, i) {
-        final stage = p.slides[i];
-        final drag = touch
-            ? ReorderableDelayedDragStartListener.new
-            : ReorderableDragStartListener.new;
-        return drag(
-          key: ObjectKey(stage),
-          index: i,
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: () => setState(() {
-                index = i;
-                resume();
-              }),
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    width: 2,
-                    color: index == i ? c.colors.primary : Colors.transparent,
-                  ),
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    diagram(
-                      Board(
-                        p,
-                        TransitionPlan(stage),
-                        preview: true,
-                        dark: c.dark,
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 2,
-                      left: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        decoration: BoxDecoration(
-                          color: navy.withValues(alpha: .77),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '${i + 1}',
-                          style: const TextStyle(color: white, fontSize: 11),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    final slides = SlideStrip(
+      scroll: strip,
+      count: p.slides.length,
+      index: index,
+      id: (i) => p.slides[i],
+      picture: (i) => Builder(
+        builder: (c) => diagram(
+          Board(p, TransitionPlan(p.slides[i]), preview: true, dark: c.dark),
+        ),
+      ),
+      pick: (i) => setState(() {
+        index = i;
+        resume();
+      }),
+      reorder: reorder,
+      add: () => slideOp('Add slide'),
+      height: narrow ? 62 : 76,
+      upright: side,
     );
     return Container(
       width: side ? 160 : null,
@@ -1227,10 +1157,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         children: [
           side ? Wrap(children: controls) : Row(children: controls),
-          if (side)
-            Expanded(child: slides)
-          else
-            SizedBox(height: narrow ? 56 : 72, child: slides),
+          side ? Expanded(child: slides) : slides,
         ],
       ),
     );

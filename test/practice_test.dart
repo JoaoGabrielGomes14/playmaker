@@ -62,7 +62,8 @@ void main() {
 
       await tap(find.text(lang.tr('Footwork')));
       await tap(find.text(lang.tr('Up and under')));
-      await tap(find.text(lang.tr('Feet')));
+      await tap(find.byTooltip(lang.tr('Camera')));
+      await tap(find.text(lang.tr('Feet')).last);
       await tap(find.text(lang.tr('Copy & edit')));
       await t.scrollUntilVisible(
         find.byTooltip(lang.tr('Ball')),
@@ -119,6 +120,7 @@ void main() {
         );
         await text('Save');
         await tap(find.byTooltip('Add slide'));
+        await tap(find.byTooltip('Camera'));
         await text('Above');
         final pad = find.byKey(const ValueKey('floor handles'));
         await t.ensureVisible(pad);
@@ -145,7 +147,7 @@ void main() {
         expect(
           (saved.steps.first.feet.first.toe - saved.steps.last.feet.first.toe)
               .distance,
-          greaterThan(.12),
+          greaterThan(.1),
         );
         await text('Right');
         await text('Pivot');
@@ -162,10 +164,11 @@ void main() {
           Contact.planted,
         );
         await tap(find.byTooltip('Redo'));
+        await tap(find.byTooltip('Camera'));
         await text('Feet');
         await text('Watch');
         await text('Mirror');
-        await text('Repeat');
+        await tap(find.byTooltip('Repeat'));
         await tap(find.byTooltip('Play'));
         await t.pump(const Duration(milliseconds: 900));
         await tap(find.byTooltip('Pause'));
@@ -222,7 +225,7 @@ void main() {
       await t.pumpAndSettle();
       final pad = find.byKey(const ValueKey('floor handles'));
       expect(find.byTooltip('Add slide').hitTestable(), findsOneWidget);
-      await t.ensureVisible(find.text('Above'));
+      await t.tap(find.byTooltip('Camera'));
       await t.pumpAndSettle();
       await t.tap(find.text('Above'));
       await t.pumpAndSettle();

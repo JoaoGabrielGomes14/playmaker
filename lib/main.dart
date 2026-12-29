@@ -29,6 +29,7 @@ part 'editor.dart';
 part 'share.dart';
 part 'practice.dart';
 part 'footwork_export.dart';
+part 'strip.dart';
 part 'workshop.dart';
 
 typedef I = lucide.LucideIcons;

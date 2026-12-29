@@ -1,25 +1,20 @@
 import 'dart:math';
-import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter/painting.dart';
 import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart' show smooth;
-import 'arena.dart';
-import 'footwork.dart' show Orbit;
 import 'handling.dart';
 import 'model.dart';
-import 'video.dart';
+import 'closeup.dart';
+export 'closeup.dart' show Orbit, Sight, Closeup;
 
 /// Films a [Routine]. The camera travels with the player.
-class Courtside extends Scenes {
+class Courtside extends Closeup {
   Routine routine;
-  final double speed;
-  final bool dark;
+  @override
   Orbit view;
-  Arena? _arena;
   Motion motion;
-  Courtside(this.routine, {Orbit? view, this.speed = 1, this.dark = false})
+  Courtside(this.routine, {Orbit? view, super.speed, super.dark})
     : view = view ?? routine.view,
       motion = Motion(routine) {
     frame = area();
@@ -47,11 +42,22 @@ class Courtside extends Scenes {
     return Rect.fromCenter(center: box.center, width: wide, height: deep);
   }
 
-  bool get ready => _arena != null;
-  Listenable? get wake => _arena?.wake;
-  void refresh() => motion = Motion(routine);
+  void refresh() {
+    motion = Motion(routine);
+    site = _site();
+  }
+
   @override
-  Future<void> prepare({bool live = false}) async {
+  late (Offset, double) site = _site();
+  (Offset, double) _site() {
+    final box = area();
+    return (box.center, box.longestSide / 2 + 1.5);
+  }
+
+  @override
+  double get length => motion.total;
+  @override
+  Play get cast {
     final play = Play(
       'Ball Handling',
       look: Look(uniforms: true, floor: 'wood'),
@@ -59,24 +65,8 @@ class Courtside extends Scenes {
     play.slides.first.items = [
       Piece('Attack', const Offset(7.5, 7), key: 'lead', fill: 0xff185b61),
     ];
-    _arena = await Arena.open(play, dark: dark, film: !live, study: true);
+    return play;
   }
-
-  @override
-  Size get size => const Size(1920, 1080);
-  @override
-  double get seconds => motion.total / speed;
-  @override
-  Future<ui.Image> draw(double t, int width, int height) async {
-    final r = ui.PictureRecorder();
-    paint(Canvas(r), Size(width + .0, height + .0), t * motion.total, 1);
-    final p = r.endRecording(), image = await p.toImage(width, height);
-    p.dispose();
-    return image;
-  }
-
-  @override
-  void dispose() => _arena?.dispose();
 
   /// Averages the path, so that the camera glides instead of shaking.
   Vector3 _follow(double t) {
@@ -156,13 +146,7 @@ class Courtside extends Scenes {
     final eye =
         target +
         Vector3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt)) * base;
-    return PerspectiveCamera(
-      position: eye,
-      target: target,
-      fovRadiansY: .65,
-      fovNear: .04,
-      fovFar: 90,
-    );
+    return lensAt(eye, target);
   }
 
   /// The camera keeps its distance when a narrow picture becomes wide.
@@ -178,6 +162,7 @@ class Courtside extends Scenes {
   Sight sight(double t, Size area) => Sight(lens(t, area), area);
   Offset project(Vector3 p, double t, Size area) => sight(t, area).show(p);
 
+  @override
   void paint(
     Canvas canvas,
     Size area,
@@ -186,7 +171,7 @@ class Courtside extends Scenes {
     Orbit? preview,
   }) {
     final v = preview ?? view;
-    _arena!.paint(
+    lit(v).paint(
       canvas,
       area,
       t,
@@ -195,60 +180,6 @@ class Courtside extends Scenes {
       lens: lens(t, area, preview),
       study: motion.sample(t),
     );
-  }
-}
-
-/// Where things of the scene are in a picture, and what a finger points at.
-class Sight {
-  final Size area;
-  final Vector3 eye;
-  late final Vector3 forward, right, up;
-  late final double scale = area.height / (2 * tan(.325));
-  Sight(PerspectiveCamera lens, this.area) : eye = lens.position {
-    forward = (lens.target - eye)..normalize();
-    right = forward.cross(Vector3(0, 1, 0))..normalize();
-    up = right.cross(forward);
-  }
-  double depth(Vector3 p) => (p - eye).dot(forward);
-  Offset show(Vector3 p) {
-    final d = p - eye, k = scale / max(.05, d.dot(forward));
-    return area.center(Offset.zero) + Offset(d.dot(right), -d.dot(up)) * k;
-  }
-
-  /// A spot on the floor, or null behind the camera.
-  Offset? spot(Offset p) {
-    final v = Vector3(p.dx, .012, p.dy);
-    return depth(v) < .3 ? null : show(v);
-  }
-
-  /// How many points one metre takes there.
-  double metre(Offset p) => scale / max(.3, depth(Vector3(p.dx, 0, p.dy)));
-  Vector3 _ray(Offset at) {
-    final c = at - area.center(Offset.zero);
-    return forward + (right * c.dx - up * c.dy) / scale;
-  }
-
-  /// The place on the floor under a finger, or null in the sky.
-  Offset? floor(Offset at) {
-    final ray = _ray(at);
-    if (ray.y > -.02) return null;
-    final p = eye + ray * (-eye.y / ray.y);
-    return Offset(p.x, p.z);
-  }
-
-  /// How far a drag in the picture moves something at [p]: along the floor,
-  /// or facing the camera.
-  Vector3 drag(Vector3 p, Offset by, {bool floor = false}) {
-    final deep = depth(p);
-    if (!floor) return (right * by.dx - up * by.dy) * (deep / scale);
-    Vector3 hit(Offset o) {
-      final ray = _ray(o);
-      if (ray.y > -.04) ray.y = -.04;
-      return eye + ray * ((p.y - eye.y) / ray.y);
-    }
-
-    final at = show(p), moved = hit(at + by) - hit(at);
-    return moved.length > .6 ? moved * (.6 / moved.length) : moved;
   }
 }
 

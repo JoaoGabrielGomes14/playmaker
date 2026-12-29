@@ -1,24 +1,19 @@
 import 'dart:math';
-import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
-import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
 import 'package:vector_math/vector_math.dart' show Vector3;
-import 'arena.dart';
+import 'arena.dart' show StudyFrame, shoeColors;
 import 'footwork.dart';
 import 'language.dart';
 import 'model.dart';
-import 'video.dart';
-export 'footwork.dart' show Orbit;
+import 'closeup.dart';
+export 'closeup.dart' show Orbit, Closeup;
 
-const shoes = [Color(0xff087c76), Color(0xffc65929)];
+const shoes = shoeColors;
 
-class Studio extends Scenes {
+class Studio extends Closeup {
   final Exercise move;
   final Orbit orbit;
-  final double speed;
   final Language language;
-  final bool dark;
-  Arena? _arena;
   double _framing = 1;
   FloorView? fixed;
   // A narrow viewer may have pulled back to keep the feet in frame.
@@ -27,12 +22,18 @@ class Studio extends Scenes {
   Studio(
     this.move,
     this.orbit, {
-    this.speed = 1,
+    super.speed,
     this.language = Language.english,
-    this.dark = false,
+    super.dark,
   });
   @override
-  Future<void> prepare({bool live = false}) async {
+  Orbit get view => orbit;
+  @override
+  double get length => move.duration;
+  @override
+  (Offset, double) get site => (origin, 6);
+  @override
+  Play get cast {
     final play = Play('Footwork', look: Look(uniforms: true, floor: 'wood'));
     play.slides.first.items = [
       Piece('Attack', origin, key: 'lead', fill: 0xff185b61),
@@ -43,31 +44,10 @@ class Studio extends Scenes {
         fill: 0xff794251,
       ),
     ];
-    _arena = await Arena.open(play, dark: dark, film: !live, study: true);
+    return play;
   }
 
   @override
-  Size get size => const Size(1920, 1080);
-  @override
-  double get seconds => move.duration / speed;
-  @override
-  Future<ui.Image> draw(double t, int width, int height) async {
-    final r = ui.PictureRecorder();
-    paint(
-      Canvas(r),
-      Size(width.toDouble(), height.toDouble()),
-      t * move.duration,
-      1,
-    );
-    final p = r.endRecording();
-    final image = await p.toImage(width, height);
-    p.dispose();
-    return image;
-  }
-
-  @override
-  void dispose() => _arena?.dispose();
-
   void paint(
     Canvas canvas,
     Size area,
@@ -82,31 +62,20 @@ class Studio extends Scenes {
         ? fixed!
         : FloorView.at(move, orbit, area, frame);
     if (preview == null) _framing = floor.framing;
-    final eye = floor.eye,
-        target = floor.target,
-        yaw = orbit.angle,
-        tilt = orbit.tilt;
     // Seen from the hoop, a made shot would drop right in front of the lens.
     if ((frame.hit, frame.ball) case (
       final hit?,
       final ball?,
-    ) when t >= hit.time && (ball - eye).length < 3.2) {
+    ) when t >= hit.time && (ball - floor.eye).length < 3.2) {
       frame = (players: frame.players, ball: null, spin: 0, hit: frame.hit);
     }
-    final lens = PerspectiveCamera(
-      position: eye,
-      target: target,
-      fovRadiansY: .65,
-      fovNear: .04,
-      fovFar: 90,
-    );
-    _arena!.paint(
+    lit(orbit).paint(
       canvas,
       area,
       t,
-      (yaw, tilt),
+      (orbit.angle, orbit.tilt),
       pixelRatio: ratio,
-      lens: lens,
+      lens: lensAt(floor.eye, floor.target),
       study: frame,
     );
     if (orbit.guides || orbit.footprints) {
@@ -130,15 +99,11 @@ class Studio extends Scenes {
 }
 
 /// The same lens projects guides and casts editor touches onto the parquet.
-class FloorView {
-  final Size area;
-  final Vector3 eye, target;
+class FloorView extends Sight {
+  final Vector3 target;
   final double framing;
-  late final forward = (target - eye)..normalize();
-  late final right = forward.cross(Vector3(0, 1, 0))..normalize();
-  late final up = right.cross(forward);
-  late final focal = area.height / (2 * tan(.325));
-  FloorView(this.area, this.eye, this.target, this.framing);
+  FloorView(Size area, Vector3 eye, this.target, this.framing)
+    : super(lensAt(eye, target), area);
   factory FloorView.at(
     Exercise move,
     Orbit orbit,
@@ -182,18 +147,14 @@ class FloorView {
 
     return FloorView(area, eye, target, base / 4.45);
   }
-  Offset project(Offset p) {
-    final d = Vector3(origin.dx + p.dx, .018, origin.dy + p.dy) - eye;
-    return area.center(Offset.zero) +
-        Offset(d.dot(right), -d.dot(up)) * (focal / max(.08, d.dot(forward)));
-  }
+  // Steps are counted from the middle of the teaching spot.
+  Offset project(Offset p) =>
+      show(Vector3(origin.dx + p.dx, .012, origin.dy + p.dy));
 
+  /// The place under a finger, or null in the sky.
   Offset? ground(Offset point) {
-    final delta = (point - area.center(Offset.zero)) / focal;
-    final ray = forward + right * delta.dx - up * delta.dy;
-    if (ray.y >= -.00001) return null;
-    final p = eye + ray * ((.018 - eye.y) / ray.y);
-    return Offset(p.x, p.z) - origin;
+    final p = floor(point);
+    return p == null ? null : p - origin;
   }
 }
 
@@ -269,7 +230,7 @@ void drawSteps(
   final right = (weight * 100).round();
   if (orbit.guides)
     badge(
-      Offset(63, 20) * scale,
+      Offset(75 * scale, area.height - 26 * scale),
       feet.every((f) => !f.planted)
           ? language.tr('Airborne')
           : '${names[0]} ${100 - right}%   ·   $right% ${names[1]}',

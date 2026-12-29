@@ -630,6 +630,11 @@ class _Practice extends State<Practice>
             return;
           }
           setState(() => ready = true);
+          Future.delayed(const Duration(milliseconds: 600), studio.warm).then((
+            _,
+          ) {
+            if (mounted) setState(() {});
+          });
         })
         .catchError((Object error) {
           if (mounted) setState(() => failed = true);
@@ -678,15 +683,7 @@ class _Practice extends State<Practice>
 
   void track() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !strip.hasClients) return;
-      strip.animateTo(
-        (index * 124.0 - strip.position.viewportDimension * .35).clamp(
-          0,
-          strip.position.maxScrollExtent,
-        ),
-        duration: const Duration(milliseconds: 170),
-        curve: Curves.easeOut,
-      );
+      if (mounted) SlideStrip.follow(strip, index);
     });
   }
 
@@ -805,6 +802,17 @@ class _Practice extends State<Practice>
     change(() {
       move.steps.insert(index + 1, copy);
       index++;
+    });
+    track();
+  }
+
+  void reorder(int from, int to) {
+    if (from == to) return;
+    studio.fixed = null;
+    change(() {
+      final open = m;
+      move.steps.insert(to, move.steps.removeAt(from));
+      index = move.steps.indexOf(open);
     });
     track();
   }
@@ -959,58 +967,51 @@ class _Practice extends State<Practice>
     );
   }
 
-  Widget toolbar(BuildContext c) => SizedBox(
-    height: 44,
-    child: Row(
-      children: [
-        if (editing)
-          chip(c, 'Draw path', I.route, pathMode, () {
-            select(index);
-            changeView(() {
-              pathMode = !pathMode;
-              if (pathMode) {
-                orbit.preset('Above');
-                orbit.zoom = .78;
-              }
-            });
-          }),
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final (name, glyph) in [
-                  ('Front', I.user),
-                  ('Feet', I.footprints),
-                  ('Above', I.scan),
-                  ('Side', I.moveRight),
-                  ('Behind', I.rotateCw),
-                ])
-                  TextButton.icon(
-                    icon: Icon(glyph, size: 15),
-                    onPressed: () => changeView(() => orbit.preset(name)),
-                    label: Text(c.tr(name)),
-                  ),
-                icon(
-                  I.zoomOut,
-                  'Zoom out',
-                  () => changeView(
-                    () => orbit.zoom = math.max(.65, orbit.zoom / 1.16),
-                  ),
-                ),
-                icon(
-                  I.zoomIn,
-                  'Zoom in',
-                  () => changeView(
-                    () => orbit.zoom = math.min(3.6, orbit.zoom * 1.16),
-                  ),
-                ),
-              ],
-            ),
-          ),
+  /// The same moment and place in the other style, still running if it was.
+  void restyle(String style) => changeView(() {
+    orbit.style = style;
+    move.refreshCover();
+  });
+
+  Widget cameras(BuildContext c) => ViewBar(
+    studio,
+    change: changeView,
+    look: (name) => changeView(() => orbit.preset(name)),
+    restyle: restyle,
+    cameras: const {
+      'Front': I.user,
+      'Side': I.moveRight,
+      'Behind': I.rotateCw,
+      'Above': I.scan,
+      'Feet': I.footprints,
+    },
+    leading: editing
+        ? plate(
+            c,
+            chip(c, 'Draw path', I.route, pathMode, () {
+              select(index);
+              changeView(() {
+                pathMode = !pathMode;
+                if (pathMode) {
+                  orbit.preset('Above');
+                  orbit.zoom = .78;
+                }
+              });
+            }),
+          )
+        : null,
+    actions: [
+      IconButton(
+        tooltip: c.tr('Footprints'),
+        isSelected: orbit.footprints,
+        onPressed: () => changeView(() => orbit.footprints = !orbit.footprints),
+        icon: Icon(
+          I.footprints,
+          size: 19,
+          color: orbit.footprints ? c.colors.primary : null,
         ),
-      ],
-    ),
+      ),
+    ],
   );
   bool pathMode = false, inStroke = false, bodyOpen = false;
   Offset grab = Offset.zero;
@@ -1144,61 +1145,59 @@ class _Practice extends State<Practice>
     borderRadius: BorderRadius.circular(16),
     child: ColoredBox(
       color: c.colors.surfaceContainerHigh,
-      child: Listener(
-        onPointerSignal: (e) {
-          if (e is PointerScrollEvent)
-            changeView(
-              () => orbit.zoom =
-                  (orbit.zoom * math.exp(-e.scrollDelta.dy * .0019)).clamp(
-                    .65,
-                    3.6,
-                  ),
-            );
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          key: stage,
-          onTapUp: (d) => place(d.localPosition),
-          onScaleEnd: (_) => finishStroke(),
-          onScaleStart: beginStroke,
-          dragStartBehavior: DragStartBehavior.down,
-          onScaleUpdate: stroke,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (ready)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    painter: StudyLens(
-                      studio,
-                      clock,
-                      math.min(2, MediaQuery.devicePixelRatioOf(c)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Listener(
+            onPointerSignal: (e) {
+              if (e is PointerScrollEvent)
+                changeView(
+                  () => orbit.zoom =
+                      (orbit.zoom * math.exp(-e.scrollDelta.dy * .0019)).clamp(
+                        .65,
+                        3.6,
+                      ),
+                );
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              key: stage,
+              onTapUp: (d) => place(d.localPosition),
+              onScaleEnd: (_) => finishStroke(),
+              onScaleStart: beginStroke,
+              dragStartBehavior: DragStartBehavior.down,
+              onScaleUpdate: stroke,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (ready)
+                    CloseupView(studio, clock)
+                  else
+                    Center(
+                      child: failed
+                          ? label('This device cannot show 3D')
+                          : const CircularProgressIndicator(),
                     ),
-                  ),
-                )
-              else
-                Center(
-                  child: failed
-                      ? label('This device cannot show 3D')
-                      : const CircularProgressIndicator(),
-                ),
-              if (editing && !playing)
-                IgnorePointer(
-                  child: CustomPaint(
-                    key: const ValueKey('floor handles'),
-                    painter: _FloorHandles(
-                      move,
-                      index,
-                      side,
-                      studio.fixed,
-                      pathMode,
-                      [...ink],
+                  if (editing && !playing)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        key: const ValueKey('floor handles'),
+                        painter: _FloorHandles(
+                          move,
+                          index,
+                          side,
+                          studio.fixed,
+                          pathMode,
+                          [...ink],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
-        ),
+          Positioned(left: 8, right: 8, top: 8, child: cameras(c)),
+        ],
       ),
     ),
   );
@@ -1233,21 +1232,6 @@ class _Practice extends State<Practice>
                     pathMode = false;
                   }
                 },
-              ),
-              (
-                'Repeat',
-                I.repeat,
-                loop,
-                () {
-                  pause();
-                  orbit.loop = !loop;
-                },
-              ),
-              (
-                'Footprints',
-                I.footprints,
-                orbit.footprints,
-                () => orbit.footprints = !orbit.footprints,
               ),
             ])
           Padding(
@@ -1307,6 +1291,10 @@ class _Practice extends State<Practice>
                   Slider(value: clock.value, onChanged: seek),
             ),
           ),
+          repeatButton(c, loop, () {
+            pause();
+            changeView(() => orbit.loop = !loop);
+          }),
           rates(speed, (v) {
             changeView(() => orbit.speed = v);
             if (playing) play();
@@ -1316,95 +1304,37 @@ class _Practice extends State<Practice>
       if (stripVisible) slides(c),
     ],
   );
-  Widget slides(BuildContext c) => SizedBox(
-    height: 56,
-    child: Row(
-      children: [
-        Expanded(
-          child: ListView.builder(
-            controller: strip,
-            scrollDirection: Axis.horizontal,
-            itemCount: move.steps.length,
-            itemExtent: 124,
-            itemBuilder: (_, i) {
-              final active = index == i, m = move.steps[i];
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(0, 3, 6, 3),
-                child: Material(
-                  color: active ? c.colors.primary : c.colors.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    hoverColor: active ? c.colors.primary : null,
-                    onTap: () => select(i),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 36,
-                          height: 38,
-                          child: CustomPaint(
-                            painter: _FootMap(
-                              m,
-                              [m],
-                              c.language,
-                              arrow: active
-                                  ? c.colors.onPrimary
-                                  : c.colors.primary,
-                              selected: side,
-                              centre: stanceCentre(m),
-                              width: 1.04,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: Text(
-                              '${i + 1}  ${m.name.isEmpty ? '${m.seconds.toStringAsFixed(2)} s' : m.name}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: active
-                                    ? c.colors.onPrimary
-                                    : c.colors.onSurface,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 4),
-        Tooltip(
-          message: c.tr('Add slide'),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 46),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            onPressed: move.steps.length >= 500
-                ? null
-                : !widget.editable || orbit.mirrored
-                ? () => duplicate(add: true)
-                : () {
-                    setState(() => editing = true);
-                    append();
-                  },
-            icon: const Icon(I.plus, size: 20),
-            label: MediaQuery.sizeOf(c).width >= 750
-                ? Text(c.tr('Add slide'))
-                : const SizedBox.shrink(),
-          ),
-        ),
-      ],
+  Widget slides(BuildContext c, {double height = 76}) => SlideStrip(
+    scroll: strip,
+    count: move.steps.length,
+    index: index,
+    id: (i) => move.steps[i],
+    name: (i) {
+      final m = move.steps[i];
+      return m.name.isEmpty ? '${m.seconds.toStringAsFixed(2)} s' : m.name;
+    },
+    picture: (i) => CustomPaint(
+      painter: _FootMap(
+        move.steps[i],
+        [move.steps[i]],
+        c.language,
+        arrow: c.colors.primary,
+        selected: side,
+        centre: stanceCentre(move.steps[i]),
+        width: 1.04,
+      ),
     ),
+    pick: select,
+    reorder: editing && !orbit.mirrored ? reorder : null,
+    height: height,
+    add: move.steps.length >= 500
+        ? null
+        : !widget.editable || orbit.mirrored
+        ? () => duplicate(add: true)
+        : () {
+            setState(() => editing = true);
+            append();
+          },
   );
   Widget notes(BuildContext c) => ListView(
     padding: const EdgeInsets.all(16),
@@ -1571,7 +1501,6 @@ class _Practice extends State<Practice>
       final small = box.maxHeight < 470;
       final main = Column(
         children: [
-          if (!small) toolbar(c),
           Expanded(child: lens(c)),
           gap,
           toggles(c),
@@ -1596,7 +1525,6 @@ class _Practice extends State<Practice>
                     width: math.min(box.maxWidth * .49, 326),
                     child: Column(
                       children: [
-                        toolbar(c),
                         toggles(c),
                         Expanded(child: panel(c)),
                       ],
@@ -1605,7 +1533,7 @@ class _Practice extends State<Practice>
                 ],
               ),
             ),
-            slides(c),
+            slides(c, height: 62),
           ],
         );
       }
@@ -1970,21 +1898,6 @@ class _Practice extends State<Practice>
       ],
     );
   }
-}
-
-class StudyLens extends CustomPainter {
-  final Studio studio;
-  final AnimationController clock;
-  final double ratio;
-  StudyLens(this.studio, this.clock, this.ratio) : super(repaint: clock);
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.shortestSide > 1)
-      studio.paint(canvas, size, clock.value * studio.move.duration, ratio);
-  }
-
-  @override
-  bool shouldRepaint(StudyLens old) => true;
 }
 
 class _FloorHandles extends CustomPainter {

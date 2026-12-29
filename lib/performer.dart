@@ -152,6 +152,131 @@ class Figure {
       turn[Bone.hand + side].getColumn(0) * ((side == 0 ? -1 : 1) * .02);
 }
 
+/// Dresses a pose that was solved elsewhere, as in Footwork and Ball Handling,
+/// in the bones of the sculpted body. Shoes stay exactly where they stand and
+/// palms stay on the [ball].
+Figure figureOf(Pose p, Vector3? ball) {
+  final fig = Figure(), up = Vector3(0, 1, 0);
+  void bone(int k, Vector3 at, Matrix3 turn) {
+    fig.at[k].setFrom(at);
+    fig.turn[k].setFrom(turn);
+  }
+
+  // Shoes first, and the hips as low as the legs need them to be.
+  final ankles = [
+    for (final f in p.foot) Performer._ankleOver(f.sole, f.yaw, f.pitch),
+  ];
+  final hip = (p.hip[0] + p.hip[1]) * .5;
+  final pelvis = Performer._axes(p.hip[1] - p.hip[0], _blend(up, p.spine, .45));
+  Vector3 joint(int s) =>
+      hip + pelvis.transformed(Vector3(s == 0 ? -.092 : .092, 0, 0));
+  const full = Performer.leg * .996;
+  for (int s = 0; s < 2; s++) {
+    final d = ankles[s] - joint(s), flat = d.x * d.x + d.z * d.z;
+    final drop = -d.y - sqrt(max(.2, full * full - flat));
+    if (drop > 0) hip.y -= min(drop, .08);
+  }
+
+  // The trunk keeps its shape between the hips and the neck.
+  final line = p.neck - hip, k = line.length / .55;
+  final across = _right(p.chestYaw);
+  final chest = Performer._axes(across, p.spine);
+  final belly = Performer._between(pelvis, chest, .5);
+  final low = hip + pelvis.getColumn(1) * (.1 * k);
+  final ribs = p.neck - chest.getColumn(1) * (.28 * k);
+  bone(Bone.pelvis, hip, pelvis);
+  bone(Bone.belly, _blend(low, hip + line * (.1 / .55), .4), belly);
+  bone(Bone.chest, ribs, chest);
+
+  final skull = p.neck + _blend(chest.getColumn(1), up, .35).normalized() * .1;
+  final head =
+      Performer._yawed(p.headYaw) * Matrix3.rotationX(p.gaze - .24 * p.lean)
+          as Matrix3;
+  bone(Bone.neck, p.neck, Performer._between(chest, head, .45));
+  bone(Bone.head, skull, head);
+
+  for (int s = 0; s < 2; s++) {
+    final f = p.foot[s], from = joint(s), to = ankles[s].clone();
+    final bend = p.knee[s] - (p.hip[s] + f.ankle) * .5;
+    if (bend.length < .02) bend.add(_front(f.yaw) * .05);
+    final mid = bendJoint(from, to, Performer.thigh, Performer.shin, bend);
+    final turnA = Performer._hang(from, mid, -bend);
+    final turnB = Performer._hang(mid, to, -bend);
+    bone(Bone.thigh + s, from, turnA);
+    bone(Bone.knee + s, mid, Performer._between(turnA, turnB, .5));
+    bone(Bone.shin + s, mid, turnB);
+    final flat = Performer._yawed(f.yaw);
+    final foot = flat * Matrix3.rotationX(-f.pitch) as Matrix3;
+    bone(Bone.foot + s, to, foot);
+    bone(
+      Bone.toe + s,
+      to + foot.transformed(Vector3(0, .025 - Performer.ankle, -.14)),
+      f.pitch <= 0
+          ? foot
+          : flat * Matrix3.rotationX(-f.pitch * (f.planted ? 0 : .55))
+                as Matrix3,
+    );
+    fig.sole[s].setFrom(f.sole);
+    fig.planted[s] = f.planted;
+  }
+
+  for (int s = 0; s < 2; s++) {
+    final sign = s == 0 ? -1.0 : 1.0;
+    // Raised arms lift the shoulder with them, as solved.
+    final level = p.neck + chest.transformed(Vector3(.185 * sign, -.055, 0));
+    final lift = (p.shoulder[s] - level).dot(chest.getColumn(1));
+    final shoulder = level + chest.getColumn(1) * lift.clamp(-.02, .07);
+    final tips = p.fingers[s].normalized();
+    var palm = p.palm[s] - tips * p.palm[s].dot(tips);
+    if (palm.length < .05) palm = across * -sign;
+    palm.normalize();
+    // The knuckles of both bodies meet, whatever their wrists do.
+    var wrist = p.hand[s] - tips * .075, hold = 0.0;
+    if (ball != null) {
+      final middle = wrist + tips * Performer.grip, off = middle - ball;
+      final gap = off.length;
+      hold = 1 - smooth((gap - ballSize - .045) / .05);
+      if (gap > .02 && hold > 0) {
+        final wanted = off * ((ballSize + .022) / gap);
+        wrist += (wanted - off) * hold;
+        palm = _blend(palm, -off / gap, .6 * hold);
+        palm = (palm - tips * palm.dot(tips))..normalize();
+      }
+    }
+    final pole = p.elbow[s] - (p.shoulder[s] + p.hand[s]) * .5;
+    if (pole.length < .02) pole.add(chest.getColumn(2) * .05);
+    final mid = bendJoint(
+      shoulder,
+      wrist,
+      Performer.upperArm,
+      Performer.foreArm,
+      pole,
+    );
+    final turnA = Performer._hang(shoulder, mid, pole);
+    final fore = Performer._hang(mid, wrist, pole);
+    final hand = Performer._axes(palm * -sign, tips * -1.0);
+    // The forearm shares the twist of the hand.
+    final turnB = Performer._hang(
+      mid,
+      wrist,
+      _blend(fore.getColumn(2), hand.getColumn(2), .5),
+    );
+    bone(
+      Bone.clavicle + s,
+      p.neck + chest.transformed(Vector3(.03 * sign, -.05, 0)),
+      chest,
+    );
+    bone(Bone.upper + s, shoulder, turnA);
+    bone(Bone.elbow + s, mid, Performer._between(turnA, turnB, .5));
+    bone(Bone.fore + s, mid, turnB);
+    bone(Bone.hand + s, wrist, hand);
+    final bent =
+        hand * Matrix3.rotationZ(-_mix(.42, .3, hold) * sign) as Matrix3;
+    bone(Bone.fingers + s, wrist - hand.getColumn(1) * .09, bent);
+  }
+  return fig;
+}
+
 class _Body {
   final Vector3 middle;
   final double yaw;

@@ -2,7 +2,8 @@ material {
   name: "FootworkParquet", shading_model: unlit, blending: opaque, culling: none,
   parameters: [
     { name: "ground", type: sampler2D, hint: default_white },
-    { name: "area", type: vec4, default: [0.0, 0.0, 1.0, 1.0] }
+    { name: "area", type: vec4, default: [0.0, 0.0, 1.0, 1.0] },
+    { name: "spot", type: vec4, default: [7.5, 4.6, 0.165, 0.0] }
   ]
 }
 fragment {
@@ -12,7 +13,7 @@ fragment {
     vec3 maple=pow(texture(ground,uv).rgb,vec3(2.2));
     float luma=dot(maple,vec3(.21,.72,.07));
     vec3 wood=mix(maple,vec3(luma),.27);
-    vec2 radius=(p.xz-vec2(7.5,4.6))*.165;
+    vec2 radius=(p.xz-material_params.spot.xy)*material_params.spot.z;
     vec3 light=mix(vec3(1.05,1.08,1.14),vec3(.39,.48,.56),smoothstep(.0,1.6,dot(radius,radius)));
     vec3 ray=normalize(GetViewDirection());
     vec2 ceiling=p.xz-ray.xz*(6.8/max(.21,ray.y));

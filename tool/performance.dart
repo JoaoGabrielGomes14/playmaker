@@ -3,7 +3,7 @@ import 'dart:ui' show FrameTiming, FramePhase;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:playmaker/arena.dart';
-import 'package:playmaker/main.dart' show ArenaView, StudyLens;
+import 'package:playmaker/main.dart' show ArenaView, CloseupView;
 import 'package:playmaker/studio.dart';
 import 'package:playmaker/drills.dart';
 import 'package:playmaker/model.dart';
@@ -63,7 +63,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
       } else {
         // Footwork: the whole body and the feet.
         mode = second ? 'feet' : 'body';
-        final lens = Orbit(defender: true);
+        final lens = Orbit(defender: true, style: style);
         if (second) lens.preset('Feet');
         final ready = Studio(
           footworkLessons().singleWhere((m) => m.name == 'Dream Shake'),
@@ -101,7 +101,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => studio != null
-      ? CustomPaint(painter: StudyLens(studio!, clock, 2))
+      ? CloseupView(studio!, clock)
       : arena == null
       ? const SizedBox()
       : ArenaView(arena!, clock, Seat.all(false)[7]);

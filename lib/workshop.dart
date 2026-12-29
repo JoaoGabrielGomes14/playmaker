@@ -1,7 +1,5 @@
 part of 'main.dart';
 
-const _left = Color(0xff087c76), _rightHand = Color(0xffc65929);
-
 /// Opens a movement that came from a file.
 Future<Routine?> _receiveRoutine(
   BuildContext context,
@@ -361,7 +359,7 @@ class PathMap extends CustomPainter {
         ..color = const Color(0xffd86a2b),
     );
     final live = selected != null;
-    final teal = dark ? const Color(0xff27aba2) : _left;
+    final teal = dark ? const Color(0xff27aba2) : leftColor;
     for (final part in motion.clips) {
       final path = Path();
       for (double t = part.start; ; t += .04) {
@@ -377,7 +375,7 @@ class PathMap extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
           ..strokeWidth = on ? 4 : 3
-          ..color = (part.sign > 0 ? _rightHand : teal).withValues(
+          ..color = (part.sign > 0 ? rightColor : teal).withValues(
             alpha: on ? 1 : .55,
           ),
       );
@@ -392,7 +390,7 @@ class PathMap extends CustomPainter {
       dot(
         at(motion.root(part.end)),
         live && part.index == selected ? 6.5 : 4,
-        part.sign * (part.take.switches ? -1 : 1) > 0 ? _rightHand : teal,
+        part.sign * (part.take.switches ? -1 : 1) > 0 ? rightColor : teal,
       );
     }
     final start = at(motion.begin);
@@ -499,7 +497,7 @@ class _Glyph extends CustomPainter {
         ),
         fill(
           Color.lerp(
-            s == 0 ? _left : _rightHand,
+            s == 0 ? leftColor : rightColor,
             ink,
             .12,
           )!.withValues(alpha: .72),
@@ -646,6 +644,9 @@ class _Workshop extends State<Workshop>
         await court.prepare(live: true);
         if (!mounted) return court.dispose();
         setState(() => ready = true);
+        await Future.delayed(const Duration(milliseconds: 600));
+        await court.warm();
+        if (mounted) setState(() {});
       } catch (_) {
         if (mounted) setState(() => failed = true);
       }
@@ -688,15 +689,7 @@ class _Workshop extends State<Workshop>
   }
 
   void track() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted || !strip.hasClients) return;
-    strip.animateTo(
-      (index * _card - strip.position.viewportDimension * .35).clamp(
-        0,
-        strip.position.maxScrollExtent,
-      ),
-      duration: const Duration(milliseconds: 170),
-      curve: Curves.easeOut,
-    );
+    if (mounted) SlideStrip.follow(strip, index);
   });
 
   void run(double seconds) {
@@ -794,6 +787,9 @@ class _Workshop extends State<Workshop>
       frame(at: court.area(), jump: true);
     }
   }
+
+  /// The same moment and place in the other style, still running if it was.
+  void restyle(String style) => changeView(() => orbit.style = style);
 
   /// Slides the wide camera to a part of the floor.
   void frame({Rect? at, bool jump = false}) {
@@ -1770,87 +1766,40 @@ class _Workshop extends State<Workshop>
     );
   }
 
-  /// A small plate over the 3D view.
-  Widget plate(BuildContext c, Widget child) => Material(
-    color: c.colors.surface.withValues(alpha: .94),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: c.colors.outlineVariant),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: child,
-  );
-
   Widget cameras(BuildContext c) {
-    final court = orbit.focus == 'court';
-    return Row(
-      children: [
-        Flexible(
-          flex: 100,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: steps(
-              c,
-              const ['Court', 'Player'],
-              court ? 'Court' : 'Player',
-              (v) => look(v == 'Court' ? 'Court' : 'Front'),
+    final far = orbit.focus == 'court';
+    return ViewBar(
+      court,
+      change: changeView,
+      look: look,
+      restyle: restyle,
+      cameras: const {
+        'Front': I.user,
+        'Side': I.moveRight,
+        'Behind': I.rotateCw,
+        'Above': I.scan,
+        'Feet': I.footprints,
+        'Hands': I.hand,
+      },
+      leading: steps(
+        c,
+        const ['Court', 'Player'],
+        far ? 'Court' : 'Player',
+        (v) => look(v == 'Court' ? 'Court' : 'Front'),
+      ),
+      actions: [
+        if (!far)
+          IconButton(
+            tooltip: c.tr('Path and steps'),
+            isSelected: orbit.footprints,
+            onPressed: () =>
+                changeView(() => orbit.footprints = !orbit.footprints),
+            icon: Icon(
+              I.footprints,
+              size: 19,
+              color: orbit.footprints ? c.colors.primary : null,
             ),
           ),
-        ),
-        const SizedBox(width: 6),
-        plate(
-          c,
-          SizedBox(
-            height: c.touch ? 42 : 36,
-            child: choiceMenu('Camera', I.video, const {
-              'Front': I.user,
-              'Side': I.moveRight,
-              'Behind': I.rotateCw,
-              'Above': I.scan,
-              'Feet': I.footprints,
-              'Hands': I.hand,
-            }, look),
-          ),
-        ),
-        const Spacer(),
-        plate(
-          c,
-          SizedBox(
-            height: c.touch ? 42 : 36,
-            child: Row(
-              children: [
-                if (!c.touch) ...[
-                  icon(
-                    I.zoomOut,
-                    'Zoom out',
-                    () => changeView(
-                      () => orbit.zoom = math.max(.65, orbit.zoom / 1.2),
-                    ),
-                  ),
-                  icon(
-                    I.zoomIn,
-                    'Zoom in',
-                    () => changeView(
-                      () => orbit.zoom = math.min(3.6, orbit.zoom * 1.2),
-                    ),
-                  ),
-                ],
-                if (!court)
-                  IconButton(
-                    tooltip: c.tr('Path and steps'),
-                    isSelected: orbit.footprints,
-                    onPressed: () =>
-                        changeView(() => orbit.footprints = !orbit.footprints),
-                    icon: Icon(
-                      I.footprints,
-                      size: 19,
-                      color: orbit.footprints ? c.colors.primary : null,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -1985,15 +1934,7 @@ class _Workshop extends State<Workshop>
                             )
                           : null,
                       child: ready
-                          ? RepaintBoundary(
-                              child: CustomPaint(
-                                painter: _CourtLens(
-                                  court,
-                                  clock,
-                                  math.min(2, MediaQuery.devicePixelRatioOf(c)),
-                                ),
-                              ),
-                            )
+                          ? CloseupView(court, clock)
                           : Center(
                               child: failed
                                   ? label('This device cannot show 3D')
@@ -2009,7 +1950,12 @@ class _Workshop extends State<Workshop>
                 Align(
                   alignment: Alignment.topCenter,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 58, 10, 10),
+                    padding: EdgeInsets.fromLTRB(
+                      10,
+                      box.maxWidth > 636 ? 58 : 104,
+                      10,
+                      10,
+                    ),
                     child: plate(
                       c,
                       Padding(
@@ -2091,17 +2037,10 @@ class _Workshop extends State<Workshop>
       icon(I.chevronRight, 'One frame forward', () => seek(now + 1 / 30)),
     ];
     final options = [
-      IconButton(
-        tooltip: c.tr('Repeat'),
-        isSelected: orbit.loop,
-        style: IconButton.styleFrom(
-          backgroundColor: orbit.loop ? c.colors.primaryContainer : null,
-          foregroundColor: orbit.loop
-              ? c.colors.primary
-              : c.colors.onSurfaceVariant,
-        ),
-        onPressed: () => changeView(() => orbit.loop = !orbit.loop),
-        icon: const Icon(I.repeat, size: 18),
+      repeatButton(
+        c,
+        orbit.loop,
+        () => changeView(() => orbit.loop = !orbit.loop),
       ),
       rates(orbit.speed, (v) {
         final going = playing;
@@ -2152,178 +2091,34 @@ class _Workshop extends State<Workshop>
     );
   }
 
-  static const _card = 118.0;
-
-  /// The slides, as below a play: a picture and a number each, dragged into
-  /// another order, with a plus that is always there.
   Widget sequence(BuildContext c) {
     final parts = routine.parts;
-    Widget card(int i) {
-      final p = parts[i], on = i == index, clip = motion.clip(i);
-      final bad = motion.troubles.any((t) => t.index == i) || clip == null;
-      final edge = bad
+    return SlideStrip(
+      scroll: strip,
+      count: parts.length,
+      index: index,
+      id: (i) => parts[i],
+      name: (i) =>
+          parts[i].name.isEmpty ? c.tr(parts[i].kind.name) : parts[i].name,
+      picture: (i) => motion.clip(i) == null
+          ? const SizedBox()
+          : CustomPaint(
+              painter: parts[i].way.isEmpty
+                  ? _Glyph.of(
+                      Part(parts[i].skill, set: {...parts[i].set}),
+                      c.colors.onSurface,
+                    )
+                  : _Glyph(motion, c.colors.onSurface, i),
+            ),
+      alarm: (i) =>
+          motion.clip(i) == null || motion.troubles.any((t) => t.index == i)
           ? warm(c)
-          : on
-          ? c.colors.primary
-          : Colors.transparent;
-      final face = Padding(
-        padding: const EdgeInsets.all(3),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => select(i),
-          child: Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: c.colors.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(width: 2, color: edge),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (clip != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 5, 8, 21),
-                    child: CustomPaint(
-                      painter: p.way.isEmpty
-                          ? _Glyph.of(
-                              Part(p.skill, set: {...p.set}),
-                              c.colors.onSurface,
-                            )
-                          : _Glyph(motion, c.colors.onSurface, i),
-                    ),
-                  ),
-                Positioned(
-                  top: 3,
-                  left: 3,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: on
-                          ? c.colors.primary
-                          : navy.withValues(alpha: .77),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      '${i + 1}',
-                      style: TextStyle(
-                        color: on ? c.colors.onPrimary : white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                if (p.edited)
-                  Positioned(
-                    top: 5,
-                    right: 5,
-                    child: Icon(
-                      I.pencil,
-                      size: 11,
-                      color: c.colors.onSurfaceVariant,
-                    ),
-                  ),
-                Positioned(
-                  left: 6,
-                  right: 6,
-                  bottom: 3,
-                  child: Text(
-                    p.name.isEmpty ? c.tr(p.kind.name) : p.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      final drag = c.touch
-          ? ReorderableDelayedDragStartListener.new
-          : ReorderableDragStartListener.new;
-      return drag(
-        key: ObjectKey(p),
-        index: i,
-        enabled: !detail,
-        child: SizedBox(width: _card, child: face),
-      );
-    }
-
-    final plus = Padding(
-      padding: const EdgeInsets.all(3),
-      child: Tooltip(
-        message: c.tr('Add slide'),
-        child: Material(
-          color: c.colors.primary,
-          borderRadius: BorderRadius.circular(10),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: addSlide,
-            hoverColor: Colors.white24,
-            focusColor: Colors.white24,
-            child: SizedBox(
-              width: 74,
-              height: double.infinity,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(I.plus, size: 21, color: c.colors.onPrimary),
-                  const SizedBox(height: 2),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        c.tr('Add slide'),
-                        style: TextStyle(
-                          color: c.colors.onPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return SizedBox(
-      height: 76,
-      child: Row(
-        children: [
-          Flexible(
-            child: parts.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      c.tr('Your slides line up here'),
-                      style: TextStyle(color: c.colors.onSurfaceVariant),
-                    ),
-                  )
-                : ReorderableListView.builder(
-                    shrinkWrap: true,
-                    scrollController: strip,
-                    scrollDirection: Axis.horizontal,
-                    buildDefaultDragHandles: false,
-                    proxyDecorator: (child, _, _) =>
-                        Material(color: Colors.transparent, child: child),
-                    onReorderItem: move,
-                    itemCount: parts.length,
-                    itemExtent: _card,
-                    itemBuilder: (_, i) => card(i),
-                  ),
-          ),
-          plus,
-        ],
-      ),
+          : null,
+      changed: (i) => parts[i].edited,
+      pick: select,
+      reorder: detail ? null : move,
+      add: addSlide,
+      empty: 'Your slides line up here',
     );
   }
 
@@ -3370,7 +3165,7 @@ class _Marks extends CustomPainter {
       }
       if (!whole) continue;
       path.close();
-      final on = f.order == foot, color = f.side == 0 ? _left : _rightHand;
+      final on = f.order == foot, color = f.side == 0 ? leftColor : rightColor;
       c.drawPath(path, fill(color.withValues(alpha: on ? 1 : .86)));
       c.drawPath(
         path,
@@ -3433,19 +3228,6 @@ class _Marks extends CustomPainter {
   bool shouldRepaint(_Marks old) => true;
 }
 
-class _CourtLens extends CustomPainter {
-  final Courtside court;
-  final AnimationController clock;
-  final double ratio;
-  _CourtLens(this.court, this.clock, this.ratio)
-    : super(repaint: Listenable.merge([clock, court.wake]));
-  @override
-  void paint(Canvas canvas, Size size) =>
-      court.paint(canvas, size, clock.value * court.motion.total, ratio);
-  @override
-  bool shouldRepaint(_CourtLens old) => true;
-}
-
 /// The dots a coach can drag, on top of the player.
 class _Handles extends CustomPainter {
   final Courtside court;
@@ -3469,9 +3251,9 @@ class _Handles extends CustomPainter {
       final color = name == 'ball' || name == 'bounce'
           ? const Color(0xffd86a2b)
           : name.endsWith('0')
-          ? _left
+          ? leftColor
           : name.endsWith('1')
-          ? _rightHand
+          ? rightColor
           : pine;
       final r = on ? 8.0 : 5.5;
       if (on)

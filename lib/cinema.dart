@@ -208,7 +208,8 @@ class Cinema extends Arena {
       intensity: 3.5,
       castsShadow: true,
       shadowCascadeCount: 1,
-      shadowMaxDistance: 46,
+      // Close views of one or two people need fine shadows, not far ones.
+      shadowMaxDistance: _study ? 16 : 46,
       shadowMapResolution: small ? 1536 : 4096,
       shadowSoftness: .055,
       shadowStrength: .96,
@@ -353,6 +354,12 @@ class Cinema extends Arena {
     );
   }
 
+  @override
+  void light(Offset at, double reach) => _boards.parameters.setVec4(
+    'pool',
+    vm.Vector4(at.dx, at.dy, math.max(6.5, reach * 1.15), 1),
+  );
+
   Future<void> _dress() async {
     final people = acting.actors.where((a) => a.person).toList();
     if (people.isEmpty) return;
@@ -386,6 +393,11 @@ class Cinema extends Arena {
         'sole',
         _linear(_uniform || defense ? const ui.Color(0xffe9e7e2) : team),
       );
+      if (_study && !defense) {
+        // Left and right are told apart by color, as in the guides.
+        set('shoe', _linear(shoeColors[0]));
+        set('other', _linear(shoeColors[1]));
+      }
       set(
         'cell',
         vm.Vector4(
@@ -427,8 +439,9 @@ class Cinema extends Arena {
       );
     }
 
-    for (final a in acting.actors) {
-      final here = a.here(t), at = a.place(t), star = _cast[a];
+    for (final (index, a) in acting.actors.indexed) {
+      final here = study == null ? a.here(t) : index < study.players.length;
+      final at = a.place(t), star = _cast[a];
       star?.body.visible = here;
       if (!here) continue;
       if (star == null) {
@@ -438,7 +451,9 @@ class Cinema extends Arena {
         );
         continue;
       }
-      final f = star.role.pose(t);
+      final f = study == null
+          ? star.role.pose(t)
+          : figureOf(study.players[index], study.ball);
       for (int i = 0; i < Bone.count; i++) {
         star.bones[i].localTransform = _matrix(f.at[i], f.turn[i]);
       }
@@ -455,12 +470,12 @@ class Cinema extends Arena {
         );
       }
     }
-    if (acting.ball(t) case final ball?) {
+    if ((study == null ? acting.ball(t) : study.ball) case final ball?) {
       contact(ball, .16, .16, .7 / (1 + math.max(0.0, ball.y - ballSize) * 11));
       _ball.put(
         _place(ball)
           ..rotateY(.63)
-          ..rotateX(.5 - acting.spin(t)),
+          ..rotateX(.5 - (study?.spin ?? acting.spin(t))),
         white,
       );
     }

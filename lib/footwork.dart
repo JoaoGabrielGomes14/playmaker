@@ -133,7 +133,11 @@ class Orbit {
 
   /// What a close view looks at.
   String focus;
+
+  /// How the 3D view looks: empty for the first style, as in [Look].
+  String style;
   Orbit({
+    this.style = '',
     this.focus = 'feet',
     this.speed = 1,
     this.start = 0,
@@ -160,6 +164,7 @@ class Orbit {
     'end': end,
     'loop': loop,
     if (focus != 'feet') 'focus': focus,
+    if (style.isNotEmpty) 'style': style,
   };
   factory Orbit.parse(Json j) {
     final view = Orbit(
@@ -177,6 +182,7 @@ class Orbit {
       focus: const ['hands', 'court'].contains(j['focus'])
           ? j['focus']
           : 'feet',
+      style: Look.known(j['style']),
     );
     if (!viewSpeeds.contains(view.speed) || view.end - view.start < .025)
       throw const FormatException('Invalid playback settings');
@@ -195,6 +201,7 @@ class Orbit {
     defender: defender,
     mirrored: mirrored,
     focus: focus,
+    style: style,
   );
   void cameraFrom(Orbit source) {
     angle = source.angle;

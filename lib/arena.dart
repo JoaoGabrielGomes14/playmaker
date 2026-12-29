@@ -338,6 +338,10 @@ vm.Matrix4 _along(_V a, _V b, _V front) {
 const _skin = ui.Color(0xffe9e2d8), _dark = ui.Color(0xff3a4147);
 const _grey = ui.Color(0xffa9b0b0), _wall = ui.Color(0xff5b6a70);
 
+/// The left and the right shoe in close views and in the guides.
+const leftColor = Color(0xff087c76), rightColor = Color(0xffc65929);
+const shoeColors = [leftColor, rightColor];
+
 typedef BasketHit = ({double time, Offset rim, double direction});
 typedef StudyFrame = ({
   List<Pose> players,
@@ -412,6 +416,13 @@ _Shape _pool() {
 class Arena {
   bool _study = false;
   _Part? _joints;
+  FmatMaterial? _boardsLit;
+
+  /// Lights the part of the floor a close view is about.
+  void light(Offset at, double reach) => _boardsLit?.parameters.setVec4(
+    'spot',
+    vm.Vector4(at.dx, at.dy, .99 / math.max(6, reach), 0),
+  );
   final Play play;
   final Acting acting;
   final Scene _scene = Scene();
@@ -508,6 +519,7 @@ class Arena {
     final shade = await loadFmatMaterial(
       _study ? 'assets/footwork_parquet.fmat' : 'assets/shade.fmat',
     );
+    if (_study) _boardsLit = shade;
     _contact = _Part(
       _scene,
       _pool(),
@@ -1228,9 +1240,7 @@ class Arena {
         _shoe.put(
           shoe,
           _study && !defense
-              ? _linear(
-                  s == 0 ? const Color(0xff087c76) : const Color(0xffc65929),
-                )
+              ? _linear(shoeColors[s])
               : _uniform
               ? shirt
               : defense

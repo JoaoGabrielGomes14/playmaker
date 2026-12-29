@@ -176,6 +176,9 @@ class Look {
 
   /// How the 3D view looks and moves: empty for the first style.
   static const cinema = 'cinema';
+
+  /// A style from a later version falls back to the first one.
+  static String known(Object? style) => style == cinema ? cinema : '';
   String style;
   Look({
     this.style = '',
@@ -197,8 +200,7 @@ class Look {
       defenseArms: j['defenseArms'] != false,
       tone: tone,
       floor: j['floor'] is String ? j['floor'] : '',
-      // A style from a later version falls back to the first one.
-      style: j['style'] == cinema ? cinema : '',
+      style: known(j['style']),
     );
   }
   Look copy() => Look.parse(toJson());
