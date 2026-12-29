@@ -1,6 +1,8 @@
 import 'package:playmaker/acting.dart';
 import 'package:playmaker/language.dart';
 import 'dart:convert';
+import 'package:vector_math/vector_math.dart' show Vector3;
+import 'package:playmaker/footwork_grip.dart';
 import 'dart:io';
 import 'package:playmaker/storage.dart';
 import 'dart:math';
@@ -283,6 +285,18 @@ void main() {
       expect((a.neck - b.neck).length, inInclusiveRange(.001, .025));
     },
   );
+  test('finger pads curl along the ball and open on release', () {
+    for (final side in [0, 1]) {
+      final ball = Vector3(0, -.013, .139);
+      final closed = gripJoints(side, ball, .7).toList();
+      final open = gripJoints(side, null, .7).toList();
+      expect(closed.length, 12);
+      for (final (_, end, r) in closed) {
+        expect((end - ball).length, greaterThanOrEqualTo(.119 + r - .000001));
+      }
+      expect(closed[5].$2.z, greaterThan(open[5].$2.z));
+    }
+  });
   test('the defender never teleports, skates or crowds, in any move', () {
     final random = Random(7);
     final moves = [
