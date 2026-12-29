@@ -1,3 +1,15 @@
+WHAT HOLDS TODAY
+
+The user's briefs follow below, word for word, in the order they came. Where two differ, the later one wins. This list says what that means now.
+- One native, offline Flutter app for Fedora, Windows and Android with three sections in one library: Plays, Footwork and Ball Handling. They look and work alike: the same cards with pictures, slides with a plus that is always in sight, sharing, video dialog and files.
+- Two 3D styles, Classic and Cinema, in all three sections with the same switch. Classic is the default, and older files open in it.
+- Plays and movements travel as .playmaker files, footwork moves as .footwork files. Every version of either still opens.
+- In Ball Handling the floor of the main view is the editor: tap it or draw a curve. There is no separate map.
+- The separation rules of the parallel branches (work only on this branch, keep Footwork apart, leave plays as they are) ended with the last brief, which unified them. "Never force push", private signing material and never touching Alcove still hold.
+- The Windows installer is built by the user with Build-Windows.cmd. No GitHub run is spent on it.
+
+THE FIRST BRIEF
+
 Build a complete basketball play-designer app for coaches. It must run on Windows as an installable desktop app and on Android as an installable APK, for both phones and tablets. Do the whole project end to end, not a prototype or a mockup.
 
 Think thoroughly before writing code. Choose the stack yourself, and plan the data model, drawing system and animation system first, because everything depends on them. Don't stop to ask me questions: make sensible decisions and record them. Make no mistakes: test your work as you go and fix what you find.
@@ -491,3 +503,112 @@ Add a section called Ball Handling directly below Footwork. It is about the whol
 - Planted feet never slide, the ball never passes through the body, the hand meets the ball in time with the steps, finishes use the correct foot and hand, no pops between moves.
 - Alcove style in light and dark, no clutter, no technical terms, no scores or game features. Ready-made movements to start from. Comfortable on a PC, good by touch.
 - Play, pause, loop, slow motion, frame by frame, free camera and useful angles. Save, reopen, rename, duplicate and export MP4 with the existing exporter.
+
+FOOTWORK REDESIGN, RESEARCH AND DRILLS
+
+My usage limit has reset, and you have internet access and live web search. Continue on ChatGPT-footwork with the same rules: work only in this folder and on this branch, never merge or touch other branches, and leave the plays section as it is. Check git status and PROGRESS.md first, and add everything below to SPEC.md and PROGRESS.md.
+
+Really think about this one. I want the Footwork section to be beautiful, extremely detailed and correct.
+
+1. FINISH THE REDESIGN FIRST
+Finish what I already asked for: moving the player directly on the floor by tapping or with a curved path, always-visible slides with a clear plus button, and a simpler interface. Do not move on until it no longer feels janky.
+
+2. INVESTIGATE REAL FOOTWORK VIDEOS
+- Search for real footage and detailed breakdowns of great footwork, starting with Hakeem Olajuwon: the Dream Shake, his post moves, counters and the sessions where he taught other players. Then find other excellent players and coaches for the moves he does not cover.
+- Also study my own reference videos, in: /home/joao/Desktop/basketball app/reference_videos/references links.txt
+- Look at the actual movement, not only titles and descriptions. If you cannot play a video, study closely spaced frames, photo sequences and written breakdowns. If a site blocks access, do not work around it. Give me the links and tell me which clips to put in the folder, and continue with other sources.
+- Never claim you watched something you could not see.
+- For each move, write down frame by frame: foot order, angle and contact, pivot, weight, knees, hips, shoulders, head, arms, hands, ball, rhythm, speed changes, the fake, and the defender's reaction. Save these notes and the source links in a research file, and use them while animating.
+- Use the footage only to learn the movement. Do not add videos to git or the app, and do not recreate real people, names, logos or team brands.
+
+3. MAKE THE ANIMATION BEAUTIFUL AND DETAILED
+- Build whatever system is needed to reach this quality, for both ready-made and user-made moves. Do not only adjust the numbers of the current one if it is not good enough. Research the best approach first and record the decision.
+- Detail the entire body, not only the feet: ankles, knees, hips, spine, shoulders, neck, arms, wrists, fingers, breathing, balance and small corrections.
+- Clothing, shoes, ball, shadows, floor contact and lighting must also look excellent, especially up close.
+- Every part of a move flows into the next with believable weight, momentum and rhythm.
+- The characters stay faceless, with grey bodies.
+- Another agent is building a new graphics style for plays on the branch Claude-animations. Put your visual improvements in separate Footwork files, without changing shared models, materials or lighting. Keep movement separate from appearance, so that style can also be applied here later.
+
+4. EXAMPLE DRILLS
+- Create a large, polished collection of ready-to-use footwork moves and drills, based on your research. Organize it clearly, for example by post moves, pivots, fakes, stops, finishes, perimeter and defense, and by difficulty.
+- Drills are practice routines, with repetitions, both sides, or several moves linked together. They are not just single moves with another name.
+- Each one has a clear name, purpose, key points and common mistakes, and follows FIBA traveling rules.
+- Every example must be excellent. Finish a few perfectly before adding more, and do not add weak ones to increase the number.
+
+5. THUMBNAILS
+- Every example has its own beautiful thumbnail, showing a recognizable moment of that move, not a generic default image.
+- The user's own moves automatically get a good thumbnail from the move. The user can choose another moment and angle, use an image from their device, or go back to the automatic one.
+- Thumbnails look consistent and sharp in the library, load quickly, and are included when a move is shared.
+
+HOW TO WORK
+Do one move at a time: research, animate, compare with the references side by side from several angles and up close, fix, and repeat until it is truly good. Be your own harshest critic. Work on one thing at a time, test it, update PROGRESS.md and commit. Only stop if you are truly blocked.
+
+BEFORE YOU FINISH
+- Run all the tests, and add tests for thumbnails, drills and older saved moves. Confirm that sharing, MP4 export and plays still work, and that playback stays smooth on a mid-range Android phone.
+- Build the Fedora package and the APK. Commit to ChatGPT-footwork and do not merge.
+
+At the end, show me the library, before and after videos, and the sources you used. Tell me honestly which moves are excellent, which still look weak, and which videos you could not actually see.
+
+BALL HANDLING, SECOND BRIEF (takes precedence for that section)
+
+Work only on the ball-handling branch, never merge, keep changes to shared files small, leave plays exactly as they are. Rethink the parts below instead of patching them.
+- Moving the player: tap the main floor where the player should go. Press several points for a smooth curve, like movement lines in plays. Points can be dragged afterwards. The app works out natural steps (number, length, order, direction, first foot) and any foot can be dragged. Show the start, the way and where each foot lands. No detours, crossed legs, tiny shuffles or sudden turns. A small map is never the main way to work and never covers the view.
+- Slides: always visible with an obvious plus, while watching too, which leads straight into editing. Changing a ready-made movement makes the user's own copy automatically and says so. Selecting, adding, duplicating, reordering and deleting work as in plays. Watching and editing need not be two places.
+- Interface: a simple movement in under a minute without instructions. Common actions first, details out of the way. Smooth on a computer, tablet and phone.
+- Animation: one continuous action. Momentum, weight and rhythm carry through the slides, also in movements made with a few taps. Pauses only where the move needs them. Compare with real references.
+- Finish: five movements from nothing with mouse and touch (straight, curved, pivot, fake, many slides), number of actions, everything old still works, Fedora package and APK, before and after pictures and videos.
+
+SECOND 3D STYLE FROM REFERENCE VIDEOS (branch Claude-animations, takes precedence)
+
+Add a new animation and graphics style to the 3D view, based on the user's two reference videos. The user can switch between the style we have now and the new one at any time.
+- Work only in the separate worktree on Claude-animations. Another agent works on the Footwork section in the main folder. Never edit its folder or any other branch, never merge, rebase or force push. Prefer new files and small changes to shared ones, and list every shared file changed, with the reason, in PROGRESS.md. Use an own emulator and separate test data. Never create a signing key or commit the existing one.
+- A clear, easy switch in the 3D view. It works instantly, even during playback, and keeps the same moment and camera angle.
+- The current style stays exactly as it is and remains the default for existing plays.
+- The new style must truly have the feel, smoothness and graphics quality of the videos, not be the current style with small changes. Do not copy real people, logos, team brands or characters. Characters stay faceless and without skin color.
+- Any way of animating is allowed, including motion capture and blending. Downloads must be free to use and redistribute, with source and license in DECISIONS.md. Never add the reference videos to git.
+- Both styles work for any play, with any number of players, slides, paths and actions. Positions, paths, order and timing come from the shared logic and match 2D. Everyone still arrives together and passing then moving still works.
+- Every feature works in both styles: all actions, layups, bounce passes, active arms, character types, floors, fans, cameras, speeds, saving, sharing and MP4 export.
+- Modular: styles share the play logic, and another can be added later without rewriting it.
+- Native, offline and smooth on a mid-range Android phone. Reduce detail automatically on slower devices and report real performance numbers.
+- First make running, stopping, catching and shooting excellent, compare closely spaced frames with the videos from the same kind of angle, then expand to every movement. Fix stiffness, sliding feet, snapping, bad joints, poor lighting and a ball away from the hands.
+- Test many plays from every angle in both styles, switching during playback. Test the switch, saving, sharing and older plays. Export MP4s of the same plays in both styles and comparisons with the videos. Build the RPM and APK in this folder. Add a "For review" section with changes, likely conflicts and what is unfinished. Commit, do not merge.
+
+UNIFYING THE BRANCHES (takes precedence)
+
+Three agents worked on Playmaker overnight on separate branches, and I don't remember everything they were doing. Find out, tell me, and then unify it all into one finished app.
+
+THE WORK
+Run git worktree list and git branch -a. I expect:
+- Claude-animations: a second, switchable 3D animation and graphics style based on my reference videos.
+- ChatGPT-footwork: the Footwork section, with its editor, drills, thumbnails, .footwork files and video export.
+- ball-handling: a section for building ball movements such as dribbles, crossovers and finishes.
+- ChatGPT-animations: earlier 3D improvements that the others may already contain.
+Check for anything I forgot.
+
+1. UNDERSTAND
+- For each branch, read its PROGRESS.md, DECISIONS.md, commits, differences and uncommitted changes. Run it and its tests. Check what really works instead of trusting the notes.
+- Commit finished but uncommitted work on its own branch. Never discard anything.
+- Send me a short, simple summary: what each branch added, what is good, what is unfinished, and where they conflict. Then continue without waiting.
+
+2. UNIFY
+- Create a branch called unified from main and merge the branches one at a time, starting with the one the others depend on. Run the app and tests after each merge.
+- Resolve conflicts by understanding both sides. Keep every feature. Never simply choose one side.
+- Remove duplicates: shared characters, movement, camera, slides, export and file handling should have one good version that every section uses.
+- The app must feel like one product. Plays, Footwork and Ball Handling should look and work alike, including libraries, slides, thumbnails, sharing and video export.
+- Both animation styles should be available in all three sections, with the same switch.
+- Combine SPEC.md, PROGRESS.md and DECISIONS.md into one accurate version of each.
+
+3. FIX
+- When I tried Ball Handling, the map in the bottom right was awkward, the paths were janky, and it was not clear how to add a slide. If this is still true, fix it: let the user tap the floor or draw a curved path like in plays, and always show the slides with a clear plus button.
+- Fix other bugs, unfinished parts and visual inconsistencies you find. Do not add unrelated features.
+
+4. TEST
+- Test every section with mouse and touch, both animation styles, saving, older files, sharing, .playmaker and .footwork files, and MP4 export.
+- Look at screenshots and closely spaced frames yourself. Check performance on a mid-range Android phone configuration.
+- Run only one heavy build or emulator at a time, because my PC froze before.
+
+5. FINISH
+- When everything works, merge unified into main, run all the tests again, and build the Fedora package and signed APK with a higher version number, so they update my current app without losing my saved plays.
+- Never force push. Check for secrets, confirm that the GitHub repository is private, then push. Keep all branches and folders until I say they can be deleted.
+
+Think thoroughly, make no mistakes, commit often, and only stop if you are truly blocked. At the end, tell me briefly what is in the app now, how to install it, what I should try first, and what is still weak.

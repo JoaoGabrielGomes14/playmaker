@@ -1,7 +1,7 @@
 [Setup]
 AppId=org.playmaker
 AppName=Playmaker
-AppVersion=2.4.0
+AppVersion=2.6.0
 DefaultDirName={localappdata}\Programs\Playmaker
 DefaultGroupName=Playmaker
 PrivilegesRequired=lowest

@@ -2,7 +2,7 @@ part of 'main.dart';
 
 /// The editor clock is paused while this dialog borrows its loaded court.
 /// Only the returned snapshot is used to prepare the offline recording.
-class FootworkExport extends StatefulWidget {
+class FilmDialog extends StatefulWidget {
   /// Draws the scene at a moment, from 0 to 1, as it will be in the video.
   final void Function(Canvas c, Size size, double at, double ratio, Orbit view)
   draw;
@@ -10,21 +10,25 @@ class FootworkExport extends StatefulWidget {
   final Orbit view;
   final bool guides;
   final List<String> cameras;
-  const FootworkExport(
+
+  /// The styles the preview can show.
+  final bool Function(String)? ready;
+  const FilmDialog(
     this.draw,
     this.length,
     this.view,
     this.position,
     this.speed, {
     this.guides = true,
+    this.ready,
     this.cameras = const ['Front', 'Feet', 'Side', 'Behind', 'Above'],
     super.key,
   });
   @override
-  State<FootworkExport> createState() => _FootworkExport();
+  State<FilmDialog> createState() => _FilmDialog();
 }
 
-class _FootworkExport extends State<FootworkExport>
+class _FilmDialog extends State<FilmDialog>
     with SingleTickerProviderStateMixin {
   late final current = widget.view;
   late final view = current.copy();
@@ -135,6 +139,14 @@ class _FootworkExport extends State<FootworkExport>
                     speeds: viewSpeeds,
                   ),
                 ],
+              ),
+              gap,
+              Center(
+                child: Styles(
+                  view.style,
+                  (v) => setState(() => view.style = v),
+                  ready: widget.ready,
+                ),
               ),
               if (widget.guides) ...[
                 gap,

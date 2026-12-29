@@ -114,10 +114,74 @@ class _Plan extends CustomPainter {
   bool shouldRepaint(_Plan old) => old.line != line || old.full != full;
 }
 
-/// Asks where the camera of a 3D video stands.
-Future<Seat?> askSeat(BuildContext c, bool full) {
-  var view = Seat.first(full);
-  return showDialog<Seat>(
+/// The looks of the 3D view, by name.
+const styles = [('Classic', ''), ('Cinema', Look.cinema)];
+
+/// Switches between the looks of the 3D view.
+class Styles extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> pick;
+
+  /// Whether a look can be shown right away.
+  final bool Function(String)? ready;
+
+  /// Flat enough for a bar.
+  final bool low;
+  const Styles(
+    this.value,
+    this.pick, {
+    this.ready,
+    this.low = false,
+    super.key,
+  });
+  @override
+  Widget build(BuildContext c) => Padding(
+    padding: const EdgeInsets.all(3),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (name, id) in styles)
+          Semantics(
+            button: true,
+            selected: id == value,
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: ready == null || ready!(id) ? () => pick(id) : null,
+              child: Container(
+                constraints: BoxConstraints(
+                  minHeight: low ? (c.touch ? 36 : 30) : 40,
+                  minWidth: 72,
+                ),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: ShapeDecoration(
+                  shape: const StadiumBorder(),
+                  color: id == value ? c.colors.primary : Colors.transparent,
+                ),
+                child: Text(
+                  c.tr(name),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: id == value
+                        ? c.colors.onPrimary
+                        : c.colors.onSurface.withValues(
+                            alpha: ready == null || ready!(id) ? 1 : .45,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Asks where the camera of a 3D video stands, and which look it shows.
+Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
+  final full = play.full;
+  var view = Seat.first(full), style = play.look.style;
+  return showDialog<(Seat, String)>(
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
@@ -129,6 +193,8 @@ Future<Seat?> askSeat(BuildContext c, bool full) {
               Seats(full, view, (v) => set(() => view = v), cell: 64),
               const SizedBox(height: 12),
               label(view.name),
+              const SizedBox(height: 16),
+              Styles(style, (v) => set(() => style = v)),
             ],
           ),
         ),
@@ -138,7 +204,7 @@ Future<Seat?> askSeat(BuildContext c, bool full) {
             child: Text(c.tr('Cancel')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(d, view),
+            onPressed: () => Navigator.pop(d, (view, style)),
             child: Text(c.tr('Make video')),
           ),
         ],
@@ -148,6 +214,195 @@ Future<Seat?> askSeat(BuildContext c, bool full) {
 }
 
 /// The 3D picture of a [Playback], with a camera that glides between seats.
+/// Lets a scene grow simpler on a device that cannot keep up.
+mixin _Paced<T extends StatefulWidget> on State<T> {
+  Arena? get scene;
+  bool get running;
+
+  /// When the last frame of a running playback was shown, and of which scene.
+  int? _shown;
+  Arena? _of;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addTimingsCallback(_timings);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeTimingsCallback(_timings);
+    super.dispose();
+  }
+
+  void _timings(List<FrameTiming> frames) {
+    final arena = scene;
+    if (!mounted || arena == null || !arena.adapts) return;
+    if (_of != arena) _shown = null;
+    _of = arena;
+    for (final frame in frames) {
+      final at = frame.timestampInMicroseconds(FramePhase.vsyncStart);
+      final before = _shown;
+      _shown = running ? at : null;
+      arena.sampleFrame(
+        frame.buildDuration,
+        frame.rasterDuration,
+        before == null || _shown == null
+            ? null
+            : Duration(microseconds: at - before),
+      );
+    }
+  }
+}
+
+/// The close view of Footwork and Ball Handling, following a clock.
+class CloseupView extends StatefulWidget {
+  final Closeup stage;
+  final AnimationController clock;
+  const CloseupView(this.stage, this.clock, {super.key});
+  @override
+  State<CloseupView> createState() => _CloseupView();
+}
+
+class _CloseupView extends State<CloseupView> with _Paced {
+  @override
+  Arena get scene => widget.stage.arena(widget.stage.view);
+  @override
+  bool get running => widget.clock.isAnimating;
+  @override
+  Widget build(BuildContext c) => RepaintBoundary(
+    child: CustomPaint(
+      size: Size.infinite,
+      painter: _CloseupLens(
+        widget.stage,
+        widget.clock,
+        math.min(2, MediaQuery.devicePixelRatioOf(c)),
+      ),
+    ),
+  );
+}
+
+class _CloseupLens extends CustomPainter {
+  final Closeup stage;
+  final AnimationController clock;
+  final double ratio;
+  _CloseupLens(this.stage, this.clock, this.ratio)
+    : super(repaint: Listenable.merge([clock, stage.wake]));
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.shortestSide > 1)
+      stage.paint(canvas, size, clock.value * stage.length, ratio);
+  }
+
+  @override
+  bool shouldRepaint(_CloseupLens old) => true;
+}
+
+/// Plays again from the start.
+Widget repeatButton(BuildContext c, bool on, VoidCallback tap) => IconButton(
+  tooltip: c.tr('Repeat'),
+  isSelected: on,
+  style: IconButton.styleFrom(
+    backgroundColor: on ? c.colors.primaryContainer : null,
+    foregroundColor: on ? c.colors.primary : c.colors.onSurfaceVariant,
+  ),
+  onPressed: tap,
+  icon: const Icon(I.repeat, size: 18),
+);
+
+/// A small plate over a 3D view.
+Widget plate(BuildContext c, Widget child) => Material(
+  color: c.colors.surface.withValues(alpha: .94),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+    side: BorderSide(color: c.colors.outlineVariant),
+  ),
+  clipBehavior: Clip.antiAlias,
+  child: child,
+);
+
+/// The cameras, the zoom and the two styles over a close view. Narrow screens
+/// put the styles below.
+class ViewBar extends StatelessWidget {
+  final Closeup stage;
+
+  /// Every change of the view goes through here, so that it is kept.
+  final void Function(VoidCallback) change;
+  final Map<String, IconData> cameras;
+  final ValueChanged<String> look;
+  final ValueChanged<String> restyle;
+  final Widget? leading;
+  final List<Widget> actions;
+  const ViewBar(
+    this.stage, {
+    required this.change,
+    required this.cameras,
+    required this.look,
+    required this.restyle,
+    this.leading,
+    this.actions = const [],
+    super.key,
+  });
+  @override
+  Widget build(BuildContext c) {
+    final view = stage.view, high = c.touch ? 42.0 : 36.0;
+    void zoom(double by) =>
+        change(() => view.zoom = (view.zoom * by).clamp(.65, 3.6));
+    final look = plate(
+      c,
+      // A choice made while the other style still loads shows once it is ready.
+      Styles(view.style, restyle, low: true),
+    );
+    return LayoutBuilder(
+      builder: (_, box) {
+        final wide = box.maxWidth > (leading == null ? 420 : 600);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                if (leading case final first?) ...[
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .48),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: first),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                plate(
+                  c,
+                  SizedBox(
+                    height: high,
+                    child: choiceMenu('Camera', I.video, cameras, this.look),
+                  ),
+                ),
+                if (wide) ...[const SizedBox(width: 6), look],
+                const Spacer(),
+                if (!c.touch || actions.isNotEmpty)
+                  plate(
+                    c,
+                    SizedBox(
+                      height: high,
+                      child: Row(
+                        children: [
+                          if (!c.touch) ...[
+                            icon(I.zoomOut, 'Zoom out', () => zoom(1 / 1.2)),
+                            icon(I.zoomIn, 'Zoom in', () => zoom(1.2)),
+                          ],
+                          ...actions,
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (!wide) ...[const SizedBox(height: 6), look],
+          ],
+        );
+      },
+    );
+  }
+}
+
 class ArenaView extends StatefulWidget {
   final Arena arena;
   final Animation<double> clock;
@@ -157,7 +412,12 @@ class ArenaView extends StatefulWidget {
   State<ArenaView> createState() => _ArenaView();
 }
 
-class _ArenaView extends State<ArenaView> with SingleTickerProviderStateMixin {
+class _ArenaView extends State<ArenaView>
+    with SingleTickerProviderStateMixin, _Paced {
+  @override
+  Arena get scene => widget.arena;
+  @override
+  bool get running => widget.clock.isAnimating;
   late final glide = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -167,19 +427,6 @@ class _ArenaView extends State<ArenaView> with SingleTickerProviderStateMixin {
   (double, double) get now {
     final t = Curves.easeInOutCubic.transform(glide.value);
     return (from.$1 + (to.$1 - from.$1) * t, from.$2 + (to.$2 - from.$2) * t);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addTimingsCallback(_timings);
-  }
-
-  void _timings(List<FrameTiming> frames) {
-    if (!mounted || !widget.arena.hasStands) return;
-    for (final frame in frames) {
-      widget.arena.sampleFrame(frame.buildDuration, frame.rasterDuration);
-    }
   }
 
   @override
@@ -195,7 +442,6 @@ class _ArenaView extends State<ArenaView> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeTimingsCallback(_timings);
     glide.dispose();
     super.dispose();
   }

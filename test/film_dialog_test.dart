@@ -43,7 +43,7 @@ void main() {
               onPressed: () async {
                 sent = await showDialog<(Orbit, double)>(
                   context: c,
-                  builder: (_) => FootworkExport(
+                  builder: (_) => FilmDialog(
                     (canvas, size, at, ratio, view) => scene.paint(
                       canvas,
                       size,

@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "id": "clinic-05-three-lanes",
+  "name": "Three Lanes · 3-on-2",
+  "description": "Run after a turnover with two defenders back. Make the first one stop the middle and the second one choose a wing.",
+  "tone": 2,
+  "full": true,
+  "attackArms": true,
+  "defenseArms": true,
+  "uniforms": true,
+  "speed": 1,
+  "slides": [
+    {
+      "name": "Fill three lanes",
+      "description": "1 pushes straight up the middle. 2 and 3 run ahead outside the lane lines. Both wings turn to see the ball.",
+      "speed": 1.5,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":7.35,"y":20.2,"angle":0},
+        {"id":"a2","kind":"Attack","num":"2","x":11.55,"y":18.75,"angle":-39},
+        {"id":"a3","kind":"Attack","num":"3","x":3.3,"y":18.4,"angle":41},
+        {"id":"x1","kind":"Defense","num":"1","x":7.85,"y":12.9,"angle":-176,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":7.37,"y":8.5,"angle":167,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":7.35,"y":20.2},
+            {"x":7.4,"y":11.35}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":11.55,"y":18.75},
+            {"x":13.13,"y":13.8},
+            {"x":12.83,"y":8.98}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":3.3,"y":18.4},
+            {"x":1.53,"y":13.1},
+            {"x":1.82,"y":8.98}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":7.85,"y":12.9},
+            {"x":7.36,"y":8.5}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":7.37,"y":8.5},
+            {"x":7.25,"y":4.32}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Commit the top defender",
+      "description": "As X1 stops the ball, 1 passes to the right. 3 keeps running. If X1 jumps the pass, 1 can attack the gap.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":7.4,"y":11.35,"angle":1},
+        {"id":"a2","kind":"Attack","num":"2","x":12.83,"y":8.98,"angle":-79},
+        {"id":"a3","kind":"Attack","num":"3","x":1.82,"y":8.98,"angle":79},
+        {"id":"x1","kind":"Defense","num":"1","x":7.36,"y":8.5,"angle":179,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":7.25,"y":4.32,"angle":149,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":12.83,"y":8.98},
+            {"x":11.72,"y":5.08}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":1.82,"y":8.98},
+            {"x":2.31,"y":5.73}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":7.36,"y":8.5},
+            {"x":7.82,"y":9.87}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":7.25,"y":4.32},
+            {"x":9.63,"y":2.9}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a1",
+          "to": "a2",
+          "points": [
+            {"x":7.4,"y":11.35},
+            {"x":12.83,"y":8.98}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "One more pass",
+      "description": "X2 runs at 2. Fire across the lane to 3 cutting behind the help. If X2 stays home, 2 takes the open shot.",
+      "speed": 2,
+      "owner": "a2",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":7.4,"y":11.35,"angle":21},
+        {"id":"a2","kind":"Attack","num":"2","x":11.72,"y":5.08,"angle":-50},
+        {"id":"a3","kind":"Attack","num":"3","x":2.31,"y":5.73,"angle":77},
+        {"id":"x1","kind":"Defense","num":"1","x":7.82,"y":9.87,"angle":52,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":9.63,"y":2.9,"angle":136,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":2.31,"y":5.73},
+            {"x":3.8,"y":3.04},
+            {"x":5.91,"y":2.4}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":9.63,"y":2.9},
+            {"x":11.49,"y":3.73}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":7.82,"y":9.87},
+            {"x":7.9,"y":6.42}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":7.4,"y":11.35},
+            {"x":8.23,"y":8.48}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a2",
+          "to": "a3",
+          "points": [
+            {"x":11.72,"y":5.08},
+            {"x":2.31,"y":5.73}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Protect the finish",
+      "description": "3 finishes left. 2 follows for a miss on the far side. 1 stops above the arc to protect against a quick outlet.",
+      "speed": 2,
+      "owner": "a3",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":8.23,"y":8.48,"angle":-15},
+        {"id":"a2","kind":"Attack","num":"2","x":11.72,"y":5.08,"angle":-61},
+        {"id":"a3","kind":"Attack","num":"3","x":5.91,"y":2.4,"angle":63},
+        {"id":"x1","kind":"Defense","num":"1","x":7.9,"y":6.42,"angle":-58,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.49,"y":3.73,"angle":-98,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":11.72,"y":5.08},
+            {"x":10.23,"y":3.54}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":7.9,"y":6.42},
+            {"x":7.35,"y":3.5}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.49,"y":3.73},
+            {"x":8.98,"y":2.71}
+          ]
+        },
+        {
+          "kind": "Shot",
+          "from": "a3",
+          "to": null,
+          "points": [
+            {"x":5.91,"y":2.4},
+            {"x":7.5,"y":1.575}
+          ],
+          "layup": true
+        }
+      ]
+    }
+  ]
+}

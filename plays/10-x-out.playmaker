@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "id": "clinic-10-x-out",
+  "name": "Baseline Help · X-Out",
+  "description": "Teach weak-side rotation against a baseline drive. Stop the layup, exchange the corner and wing assignments, then contest the extra pass.",
+  "tone": 2,
+  "full": false,
+  "attackArms": true,
+  "defenseArms": true,
+  "uniforms": true,
+  "speed": 1,
+  "slides": [
+    {
+      "name": "Call the drive",
+      "description": "1 beats X1 on the left baseline. X4 calls help and gets across the lane. X3 drops between the two weak-side shooters.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":2.04,"y":5.82,"angle":52},
+        {"id":"a2","kind":"Attack","num":"2","x":4.66,"y":8.94,"angle":-9},
+        {"id":"a3","kind":"Attack","num":"3","x":13.46,"y":6.53,"angle":-77},
+        {"id":"a4","kind":"Attack","num":"4","x":14.46,"y":1.58,"angle":-105},
+        {"id":"a5","kind":"Attack","num":"5","x":9.2,"y":9.23,"angle":-47},
+        {"id":"x1","kind":"Defense","num":"1","x":3.48,"y":5.94,"angle":-85,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":5.16,"y":7.53,"angle":-96,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":10.78,"y":5.52,"angle":-111,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":8.95,"y":2.52,"angle":144,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.43,"y":7.48,"angle":-100,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":2.04,"y":5.82},
+            {"x":1.77,"y":4.35},
+            {"x":2.84,"y":2.23}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":3.48,"y":5.94},
+            {"x":3.21,"y":3.98}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":8.95,"y":2.52},
+            {"x":6.45,"y":2.19}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":10.78,"y":5.52},
+            {"x":10.7,"y":3.8}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.43,"y":7.48},
+            {"x":8.26,"y":6.21}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":5.16,"y":7.53},
+            {"x":4.11,"y":6.09}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Protect the rim",
+      "description": "X4 stops the drive outside the restricted area. X1 recovers to the inside shoulder. X5 drops to cover a cut through the lane.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":2.84,"y":2.23,"angle":82},
+        {"id":"a2","kind":"Attack","num":"2","x":4.66,"y":8.94,"angle":-2},
+        {"id":"a3","kind":"Attack","num":"3","x":13.46,"y":6.53,"angle":-63},
+        {"id":"a4","kind":"Attack","num":"4","x":14.46,"y":1.58,"angle":-92},
+        {"id":"a5","kind":"Attack","num":"5","x":9.2,"y":9.23,"angle":-33},
+        {"id":"x1","kind":"Defense","num":"1","x":3.21,"y":3.98,"angle":-12,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":4.11,"y":6.09,"angle":-133,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":10.7,"y":3.8,"angle":-124,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":6.45,"y":2.19,"angle":84,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.26,"y":6.21,"angle":-98,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":2.84,"y":2.23},
+            {"x":4.78,"y":1.08}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":3.21,"y":3.98},
+            {"x":4.19,"y":2.86}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":6.45,"y":2.19},
+            {"x":6.03,"y":1.86}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":10.7,"y":3.8},
+            {"x":10.95,"y":3.39}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.26,"y":6.21},
+            {"x":8.62,"y":5.11}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":4.66,"y":8.94},
+            {"x":2.94,"y":7.86}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "X3 takes the corner",
+      "description": "On the pass to 4, X3 calls the switch and closes from above. X4 starts back toward 3 as X1 takes the driver again.",
+      "speed": 1.5,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":4.78,"y":1.08,"angle":100},
+        {"id":"a2","kind":"Attack","num":"2","x":2.94,"y":7.86,"angle":23},
+        {"id":"a3","kind":"Attack","num":"3","x":13.46,"y":6.53,"angle":-56},
+        {"id":"a4","kind":"Attack","num":"4","x":14.46,"y":1.58,"angle":-88},
+        {"id":"a5","kind":"Attack","num":"5","x":9.2,"y":9.23,"angle":-23},
+        {"id":"x1","kind":"Defense","num":"1","x":4.19,"y":2.86,"angle":18,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":4.11,"y":6.09,"angle":-25,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":10.95,"y":3.39,"angle":63,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":6.03,"y":1.86,"angle":-58,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.62,"y":5.11,"angle":-126,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":10.95,"y":3.39},
+            {"x":12.77,"y":2.58}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":6.03,"y":1.86},
+            {"x":7.97,"y":3.49},
+            {"x":9.58,"y":4.72}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":4.19,"y":2.86},
+            {"x":5.58,"y":2.08}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.62,"y":5.11},
+            {"x":8.94,"y":6.48}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":4.11,"y":6.09},
+            {"x":3.92,"y":6.75}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a1",
+          "to": "a4",
+          "points": [
+            {"x":4.78,"y":1.08},
+            {"x":14.46,"y":1.58}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "X4 takes the wing",
+      "description": "4 makes the extra pass. X4 sprints out to 3 with a high hand. X3 stays with 4. If 4 drives, X3 contains and X5 helps.",
+      "speed": 2,
+      "owner": "a4",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":4.78,"y":1.08,"angle":94},
+        {"id":"a2","kind":"Attack","num":"2","x":2.94,"y":7.86,"angle":55},
+        {"id":"a3","kind":"Attack","num":"3","x":13.46,"y":6.53,"angle":-16},
+        {"id":"a4","kind":"Attack","num":"4","x":14.46,"y":1.58,"angle":-90},
+        {"id":"a5","kind":"Attack","num":"5","x":9.2,"y":9.23,"angle":20},
+        {"id":"x1","kind":"Defense","num":"1","x":5.58,"y":2.08,"angle":75,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":3.92,"y":6.75,"angle":69,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":12.77,"y":2.58,"angle":59,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":9.58,"y":4.72,"angle":115,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.94,"y":6.48,"angle":83,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":9.58,"y":4.72},
+            {"x":12.05,"y":5.67}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":12.77,"y":2.58},
+            {"x":13.25,"y":1.62}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.94,"y":6.48},
+            {"x":9.6,"y":7.38}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":4.78,"y":1.08},
+            {"x":3.06,"y":2.68}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":5.58,"y":2.08},
+            {"x":4.37,"y":3.32}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a4",
+          "to": "a3",
+          "points": [
+            {"x":14.46,"y":1.58},
+            {"x":13.46,"y":6.53}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Contest and find a body",
+      "description": "X4 brakes short of the shooter’s landing space. X3 boxes out 4. X1 finds 1 on the weak side. Judge the defense by the shot it allowed.",
+      "speed": 1.5,
+      "owner": "a3",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":3.06,"y":2.68,"angle":104},
+        {"id":"a2","kind":"Attack","num":"2","x":2.94,"y":7.86,"angle":70},
+        {"id":"a3","kind":"Attack","num":"3","x":13.46,"y":6.53,"angle":-50},
+        {"id":"a4","kind":"Attack","num":"4","x":14.46,"y":1.58,"angle":-136},
+        {"id":"a5","kind":"Attack","num":"5","x":9.2,"y":9.23,"angle":26},
+        {"id":"x1","kind":"Defense","num":"1","x":4.37,"y":3.32,"angle":108,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":3.92,"y":6.75,"angle":100,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":13.25,"y":1.62,"angle":88,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":12.05,"y":5.67,"angle":121,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":9.6,"y":7.38,"angle":121,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":12.05,"y":5.67},
+            {"x":12.32,"y":6.18}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a4",
+          "points": [
+            {"x":14.46,"y":1.58},
+            {"x":11.4,"y":2.25}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":13.25,"y":1.62},
+            {"x":10.03,"y":2.22}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":3.06,"y":2.68},
+            {"x":4.7,"y":2.52}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":4.37,"y":3.32},
+            {"x":5.91,"y":2.73}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":9.6,"y":7.38},
+            {"x":9.05,"y":5.97}
+          ]
+        },
+        {
+          "kind": "Shot",
+          "from": "a3",
+          "to": null,
+          "points": [
+            {"x":13.46,"y":6.53},
+            {"x":7.5,"y":1.575}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -124,14 +124,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     tool = s.draft?.kind ?? 'Select';
     straight = s.draft?.straight ?? false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (strip.hasClients)
-        strip.animateTo(
-          (index * 100 - strip.position.viewportDimension / 2 + 50)
-              .clamp(0, strip.position.maxScrollExtent)
-              .toDouble(),
-          duration: const Duration(milliseconds: 135),
-          curve: Curves.easeOut,
-        );
+      SlideStrip.follow(strip, index);
     });
   }
 
@@ -201,9 +194,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     return best;
   }
 
-  Offset clamp(Offset q) => Offset(
-    q.dx.clamp(0, 15).toDouble(),
-    q.dy.clamp(0, p.full ? 28 : 14).toDouble(),
+  /// Keeps a point on the court, or up to [room] metres outside its lines.
+  /// The halfway line is no edge to stand behind.
+  Offset clamp(Offset q, [double room = 0]) => Offset(
+    q.dx.clamp(-room, 15 + room).toDouble(),
+    q.dy.clamp(-room, p.full ? 28 + room : 14).toDouble(),
   );
   void finish() {
     final l = s.draft;
@@ -366,9 +361,10 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
 
   void down(Offset q, CourtView v) {
     keys.requestFocus();
+    final press = q;
     q = clamp(q);
     final radius = math.max(.68, math.min(1.1, 17 / v.scale));
-    final hit = near(q, radius: radius);
+    final hit = near(press, radius: radius);
     if (actions.contains(tool)) {
       if (s.draft == null) {
         final before = snapshot();
@@ -411,6 +407,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       }, sync: true);
       return;
     }
+    // What is already there may stand outside the lines.
+    q = press;
     final plan = TransitionPlan(s);
     handle = -1;
     turning = dragging = false;
@@ -469,8 +467,10 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     // A tap that trembles is still a tap.
     if (!dragging && (q - grab!).distance < slop) return;
     dragging = true;
-    final pos = clamp(origin! + (q - grab!));
     final obj = selected;
+    // A player may stand behind the line to throw the ball in.
+    final out = obj is Piece && player(obj.kind) ? .45 : 0.0;
+    final pos = clamp(origin! + (q - grab!), out);
     if (obj is Piece) {
       obj.pos = pos;
       obj.manual = true;
@@ -1136,88 +1136,25 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         if (index < p.slides.length - 1) 'Move later': I.arrowRight,
         if (p.slides.length > 1) 'Delete slide': I.trash2,
       }, slideOp),
-      if (!narrow)
-        OutlinedButton.icon(
-          onPressed: () => slideOp('Add slide'),
-          icon: const Icon(I.plus, size: 17),
-          label: Text(context.tr('Add slide')),
-        )
-      else
-        icon(
-          I.plus,
-          'Add slide',
-          () => slideOp('Add slide'),
-          color: context.colors.primary,
-        ),
     ];
-    final touch = context.touch;
-    final slides = ReorderableListView.builder(
-      scrollController: strip,
-      buildDefaultDragHandles: false,
-      onReorderItem: reorder,
-      proxyDecorator: (child, _, _) =>
-          Material(color: Colors.transparent, child: child),
-      itemCount: p.slides.length,
-      scrollDirection: side ? Axis.vertical : Axis.horizontal,
-      itemExtent: side ? 74 : 100,
-      itemBuilder: (c, i) {
-        final stage = p.slides[i];
-        final drag = touch
-            ? ReorderableDelayedDragStartListener.new
-            : ReorderableDragStartListener.new;
-        return drag(
-          key: ObjectKey(stage),
-          index: i,
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: () => setState(() {
-                index = i;
-                resume();
-              }),
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    width: 2,
-                    color: index == i ? c.colors.primary : Colors.transparent,
-                  ),
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    diagram(
-                      Board(
-                        p,
-                        TransitionPlan(stage),
-                        preview: true,
-                        dark: c.dark,
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 2,
-                      left: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        decoration: BoxDecoration(
-                          color: navy.withValues(alpha: .77),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '${i + 1}',
-                          style: const TextStyle(color: white, fontSize: 11),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    final slides = SlideStrip(
+      scroll: strip,
+      count: p.slides.length,
+      index: index,
+      id: (i) => p.slides[i],
+      picture: (i) => Builder(
+        builder: (c) => diagram(
+          Board(p, TransitionPlan(p.slides[i]), preview: true, dark: c.dark),
+        ),
+      ),
+      pick: (i) => setState(() {
+        index = i;
+        resume();
+      }),
+      reorder: reorder,
+      add: () => slideOp('Add slide'),
+      height: narrow ? 62 : 76,
+      upright: side,
     );
     return Container(
       width: side ? 160 : null,
@@ -1227,10 +1164,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         children: [
           side ? Wrap(children: controls) : Row(children: controls),
-          if (side)
-            Expanded(child: slides)
-          else
-            SizedBox(height: narrow ? 56 : 72, child: slides),
+          side ? Expanded(child: slides) : slides,
         ],
       ),
     );
@@ -1385,7 +1319,10 @@ class _Playback extends State<Playback>
   late final Movie movie = Movie(widget.play);
   late final AnimationController clock = AnimationController(vsync: this);
   final keys = FocusNode(debugLabel: 'playback');
-  Arena? arena;
+  // The styles that are ready. Both follow the same clock.
+  final arenas = <String, Arena>{};
+  late String style = widget.play.look.style;
+  Arena? get arena => arenas[style];
   bool failed = false, seats = true, closed = false;
   late Seat view = Seat.first(widget.play.full);
   // Milliseconds. In 3D a last shot also drops through the net.
@@ -1397,47 +1334,100 @@ class _Playback extends State<Playback>
     widget.solid ? enter() : start();
   }
 
+  /// Counts how often the scenes were asked for, so that a slow one of an
+  /// earlier look is thrown away.
+  int wave = 0;
   Future<void> enter() async {
     // Let the page slide in first, since loading takes a moment.
     await Future.delayed(const Duration(milliseconds: 320));
     if (!mounted) return;
+    if (await load()) start();
+  }
+
+  /// Opens the chosen style, then the other one behind the scenes, so that
+  /// switching is instant.
+  Future<bool> load() async {
+    final mine = ++wave;
     try {
-      final ready = await Arena.open(widget.play, dark: context.dark);
-      if (closed) return ready.dispose();
-      setState(() => arena = ready);
-      start();
+      try {
+        await prepare(style, mine);
+      } catch (e) {
+        // A device that cannot show the heavier style still has the first.
+        if (style.isEmpty) rethrow;
+        debugPrint('$style could not start: $e');
+        style = '';
+        await prepare(style, mine);
+      }
     } catch (e) {
       debugPrint('3D could not start: $e');
       if (mounted) setState(() => failed = true);
+      return false;
     }
+    if (!mounted || mine != wave) return false;
+    unawaited(warm(mine));
+    return true;
+  }
+
+  Future<void> warm(int mine) async {
+    try {
+      await Future.delayed(const Duration(milliseconds: 600));
+      for (final (_, other) in styles) {
+        if (mounted && mine == wave && !arenas.containsKey(other))
+          await prepare(other, mine);
+      }
+    } catch (e) {
+      debugPrint('The other 3D style could not start: $e');
+    }
+  }
+
+  Future<void> prepare(String wanted, int mine) async {
+    final ready = await Arena.open(
+      widget.play,
+      dark: context.dark,
+      style: wanted,
+    );
+    await ready.rehearse();
+    if (closed || mine != wave) return ready.dispose();
+    setState(() => arenas[wanted] = ready);
+  }
+
+  void keep() {
+    try {
+      widget.library.save(widget.play, touch: false);
+    } catch (_) {
+      context.message('Save failed. Check available storage.');
+    }
+  }
+
+  /// Shows the same moment in another style, still running if it was.
+  void restyle(String wanted) {
+    if (wanted == style || !arenas.containsKey(wanted)) return;
+    final moment = length * clock.value, running = clock.isAnimating;
+    clock.stop();
+    setState(() => style = wanted);
+    clock.value = (moment / length).clamp(0.0, 1.0);
+    if (running) start();
+    widget.play.look.style = wanted;
+    keep();
   }
 
   // The same settings as in the look of the play, tried on the spot.
   Future<void> dress(String name) async {
-    final p = widget.play, look = p.look, old = arena;
+    final look = widget.play.look;
     if (name == 'Stands and fans') {
       look.fans = !look.fans;
     } else {
       look.uniforms = !look.uniforms;
     }
-    try {
-      widget.library.save(p, touch: false);
-    } catch (_) {
-      context.message('Save failed. Check available storage.');
-    }
-    final running = clock.isAnimating;
+    keep();
+    final running = clock.isAnimating, old = [...arenas.values];
     clock.stop();
-    setState(() => arena = null);
-    try {
-      final ready = await Arena.open(p, dark: context.dark);
-      if (closed) return ready.dispose();
-      setState(() => arena = ready);
-      if (running) start();
-    } catch (_) {
-      if (mounted) setState(() => failed = true);
-    } finally {
-      old?.dispose();
+    setState(arenas.clear);
+    final ready = await load();
+    for (final a in old) {
+      a.dispose();
     }
+    if (ready && running) start();
   }
 
   void start() {
@@ -1470,7 +1460,9 @@ class _Playback extends State<Playback>
     clock.dispose();
     keys.dispose();
     closed = true;
-    arena?.dispose();
+    for (final a in arenas.values) {
+      a.dispose();
+    }
     super.dispose();
   }
 
@@ -1510,6 +1502,15 @@ class _Playback extends State<Playback>
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: ArenaView(ready, clock, view),
+          ),
+        ),
+        Positioned(
+          left: 8,
+          top: 8,
+          child: Material(
+            color: c.colors.surface.withValues(alpha: .86),
+            shape: const StadiumBorder(),
+            child: Styles(style, restyle, ready: arenas.containsKey),
           ),
         ),
         if (seats)

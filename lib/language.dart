@@ -76,6 +76,12 @@ const _strings = <String, List<String>>{
   "Language": ["Idioma", "语言", "Sprache", "Язык"],
   "About": ["Sobre", "关于", "Über Playmaker", "О приложении"],
   "Made by": ["Criado por", "作者", "Entwickelt von", "Автор"],
+  "Movement data": [
+    "Dados de movimento",
+    "动作数据",
+    "Bewegungsdaten",
+    "Данные движений",
+  ],
   "Options": ["Opções", "设置", "Einstellungen", "Настройки"],
   "Share all plays": [
     "Partilhar todas as jogadas",
@@ -237,6 +243,8 @@ const _strings = <String, List<String>>{
     "Spieler im Trikot",
     "Игроки в форме",
   ],
+  "Classic": ["Clássico", "经典", "Klassisch", "Классический"],
+  "Cinema": ["Cinema", "影院", "Kino", "Кино"],
   "Stands and fans": [
     "Bancadas e adeptos",
     "看台和观众",
@@ -283,18 +291,6 @@ const _strings = <String, List<String>>{
     "分享动作",
     "Bewegung teilen",
     "Поделиться движением",
-  ],
-  "An editable Playmaker file": [
-    "Um ficheiro editável do Playmaker",
-    "可编辑的 Playmaker 文件",
-    "Eine bearbeitbare Playmaker-Datei",
-    "Редактируемый файл Playmaker",
-  ],
-  "Preview the camera, speed and guides": [
-    "Pré-visualizar câmara, velocidade e guias",
-    "预览视角、速度和标记",
-    "Kamera, Tempo und Hilfen prüfen",
-    "Просмотр ракурса, скорости и меток",
   ],
   "Current view": ["Vista atual", "当前视角", "Aktuelle Ansicht", "Текущий вид"],
   "Footprints": ["Pegadas", "脚印", "Fußspuren", "Следы"],

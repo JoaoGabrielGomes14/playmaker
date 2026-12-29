@@ -605,6 +605,25 @@ void main() {
     await t.tap(find.byTooltip('Rotate attacker'));
     await t.pumpAndSettle();
     expect(who.angle, 120);
+
+    // Someone who throws the ball in stands behind the line, and a second
+    // small drag moves them from there instead of snapping them back.
+    Future<void> carry(Offset from, Offset to) async {
+      final hold = await t.startGesture(at(from));
+      await hold.moveTo(at(to));
+      await hold.up();
+      await t.pumpAndSettle();
+    }
+
+    await carry(who.pos, const Offset(-3, 6));
+    expect(who.pos.dx, closeTo(-.45, .001));
+    expect(who.pos.dy, closeTo(6, .01));
+    await carry(who.pos, who.pos + const Offset(.1, 1));
+    expect(who.pos.dx, closeTo(-.35, .01));
+    expect(who.pos.dy, closeTo(7, .01));
+    // The halfway line is not an edge to stand behind.
+    await carry(who.pos, const Offset(4, 17));
+    expect(who.pos.dy, 14);
   });
 
   testWidgets('without 3D the app says so and offers 2D', (t) async {

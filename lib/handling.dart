@@ -4,7 +4,7 @@ import 'dart:ui' show Offset;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart';
 import 'arena.dart' show BasketHit, StudyFrame;
-import 'footwork.dart' show Exercise, Orbit, degree, number;
+import 'footwork.dart' show Work, Exercise, Orbit, degree, number;
 import 'model.dart';
 import 'skills.dart';
 
@@ -53,6 +53,106 @@ double _hermite(double a, double da, double b, double db, double u) {
       db * (w - v);
 }
 
+/// A smooth way over the court through the points a coach pressed, measured
+/// in metres along it.
+class Bend {
+  final points = <Offset>[];
+  final _far = <double>[0], _heads = <double>[];
+  double get length => _far.last;
+
+  /// [lead] is the way a running player already goes. The curve grows out of
+  /// it instead of turning a corner.
+  Bend(List<Offset> through, [Offset? lead]) {
+    final p = [through.first];
+    for (final q in through.skip(1)) {
+      if ((q - p.last).distance > .12) p.add(q);
+    }
+    if (p.length == 1) p.add(p.first + (lead ?? const Offset(0, -1)) * .12);
+    final chord = [
+      for (int i = 1; i < p.length; i++) (p[i] - p[i - 1]).distance,
+    ];
+    Offset inner(int i) {
+      final a = chord[i - 1], b = chord[i];
+      return ((p[i] - p[i - 1]) * (b / a) + (p[i + 1] - p[i]) * (a / b)) /
+          (a + b);
+    }
+
+    points.add(p.first);
+    for (int i = 1; i < p.length; i++) {
+      final a = p[i - 1], b = p[i], d = chord[i - 1];
+      var m = i == 1 ? Offset.zero : inner(i - 1) * d;
+      var n = i == p.length - 1 ? Offset.zero : inner(i) * d;
+      if (i == p.length - 1) n = ((b - a) * 3 - m) / 2;
+      if (i == 1) {
+        m = lead == null ? ((b - a) * 3 - n) / 2 : lead * d;
+        if (i == p.length - 1) n = lead == null ? b - a : ((b - a) * 3 - m) / 2;
+      }
+      final steps = max(8, (d * 24).ceil());
+      for (int j = 1; j <= steps; j++) {
+        final t = j / steps;
+        points.add(
+          a +
+              (b - a) * (t * t * (3 - 2 * t)) +
+              (m * (1 - t) - n * t) * (t * (1 - t)),
+        );
+      }
+    }
+    _measure();
+  }
+  void _measure() {
+    _far
+      ..clear()
+      ..add(0);
+    _heads.clear();
+    for (int i = 1; i < points.length; i++) {
+      final d = points[i] - points[i - 1];
+      _far.add(_far.last + d.distance);
+      final h = atan2(d.dx, -d.dy);
+      _heads.add(_heads.isEmpty ? h : _heads.last + wrap(h - _heads.last));
+    }
+  }
+
+  /// Ends the way [much] metres earlier.
+  void shorten(double much) {
+    final keep = max(.3, length - much);
+    final end = at(keep);
+    while (points.length > 2 && _far[points.length - 1] > keep) {
+      points.removeLast();
+    }
+    points.add(end);
+    _measure();
+  }
+
+  (int, double) _find(double d) {
+    int lo = 0, hi = points.length - 1;
+    while (hi - lo > 1) {
+      final mid = (lo + hi) ~/ 2;
+      _far[mid] <= d ? lo = mid : hi = mid;
+    }
+    final gap = _far[hi] - _far[lo];
+    return (lo, gap < 1e-9 ? 0 : ((d - _far[lo]) / gap).clamp(0.0, 1.0));
+  }
+
+  Offset at(double d) {
+    final (i, u) = _find(d);
+    return Offset.lerp(points[i], points[i + 1], u)!;
+  }
+
+  /// The direction at a distance, without jumps over a full turn.
+  double head(double d) {
+    final (i, u) = _find(d);
+    if (u < .5) return _mix(_heads[max(0, i - 1)], _heads[i], .5 + u);
+    return _mix(_heads[i], _heads[min(_heads.length - 1, i + 1)], u - .5);
+  }
+
+  /// How sharply it bends there, as one over the radius.
+  double tight(double d) {
+    const w = .3;
+    final a = max(0.0, d - w), b = min(length, d + w);
+    return b - a < .05 ? 0 : (head(b) - head(a)).abs() / (b - a);
+  }
+}
+
 /// One move of a sequence: what it is, how it is set and what was changed by
 /// hand. Edits are offsets from the normal move, mirrored with its hand.
 class Part {
@@ -64,17 +164,28 @@ class Part {
 
   /// Key moment → how much longer the stretch before it takes.
   final Map<int, double> pace;
+
+  /// Points on the court this move goes through, in metres. The last one is
+  /// where it ends. Empty for a move with a distance of its own.
+  List<Offset> way;
+
+  /// Landing of a foot → sideways, forward (m) and turned (°) by the coach.
+  final Map<int, List<double>> steps;
   Part(
     this.skill, {
     this.name = '',
     Map<String, double>? set,
     Map<int, Map<String, List<double>>>? edits,
     Map<int, double>? pace,
-  }) : set = set ?? {},
+    List<Offset>? way,
+    Map<int, List<double>>? steps,
+  }) : way = way ?? [],
+       steps = steps ?? {},
+       set = set ?? {},
        edits = edits ?? {},
        pace = pace ?? {};
   Skill get kind => skills[skill]!;
-  bool get edited => edits.isNotEmpty || pace.isNotEmpty;
+  bool get edited => edits.isNotEmpty || pace.isNotEmpty || steps.isNotEmpty;
   double get(String key) => set[key] ?? kind.option(key)?.normal ?? 0;
   Part copy() => Part.parse(jsonDecode(jsonEncode(this)));
   void edit(int beat, String part, List<double>? value) {
@@ -94,6 +205,12 @@ class Part {
       'edits': {for (final e in edits.entries) '${e.key}': e.value},
     if (pace.isNotEmpty)
       'pace': {for (final e in pace.entries) '${e.key}': e.value},
+    if (way.isNotEmpty)
+      'way': [
+        for (final p in way) [p.dx, p.dy],
+      ],
+    if (steps.isNotEmpty)
+      'steps': {for (final e in steps.entries) '${e.key}': e.value},
   };
   factory Part.parse(Json j) {
     final kind = skills[j['skill']];
@@ -122,8 +239,46 @@ class Part {
         for (final e in ((j['pace'] ?? {}) as Map).entries)
           int.parse(e.key): (e.value as num).toDouble().clamp(.4, 3.0),
       },
+      way: [
+        if (kind.follows)
+          for (final p in ((j['way'] ?? []) as List).take(60))
+            onCourt(Offset((p[0] as num) + .0, (p[1] as num) + .0)),
+      ],
+      steps: {
+        for (final e in ((j['steps'] ?? {}) as Map).entries)
+          int.parse(e.key): [
+            for (int i = 0; i < 3; i++)
+              (e.value[i] as num).toDouble().clamp(-90.0, 90.0),
+          ],
+      },
     );
   }
+}
+
+/// The nearest spot with room for a player inside the lines.
+Offset onCourt(Offset p) => Offset(p.dx.clamp(.4, 14.6), p.dy.clamp(.5, 27.5));
+
+/// The few points that keep the shape of a line drawn with a finger.
+List<Offset> thin(List<Offset> line, {double off = .16}) {
+  if (line.length < 3) return [...line];
+  final a = line.first, b = line.last, d = b - a;
+  var far = 0.0, at = 0;
+  for (int i = 1; i < line.length - 1; i++) {
+    final p = line[i] - a;
+    final u = d.distanceSquared < 1e-9
+        ? 0.0
+        : ((p.dx * d.dx + p.dy * d.dy) / d.distanceSquared).clamp(0.0, 1.0);
+    final gap = (p - d * u).distance;
+    if (gap > far) {
+      far = gap;
+      at = i;
+    }
+  }
+  if (far < off) return [a, b];
+  return [
+    ...thin(line.sublist(0, at + 1), off: off)..removeLast(),
+    ...thin(line.sublist(at), off: off),
+  ];
 }
 
 /// What can be moved by hand. 1 is the side the ball starts on, 0 the other.
@@ -133,15 +288,23 @@ const bodyParts = {
 };
 
 /// A whole movement of one player with the ball.
-class Routine {
-  String id = uid(), name, note;
+class Routine extends Work {
+  String note;
   List<Part> parts;
 
   /// Where the player starts and faces, or null to fit the finish.
   Offset? start;
   double facing;
+  @override
   Orbit view = Orbit(guides: false, footprints: false);
-  Routine(this.name, this.parts, {this.note = '', this.start, this.facing = 0});
+  Routine(
+    super.name,
+    this.parts, {
+    this.note = '',
+    this.start,
+    this.facing = 0,
+  });
+  @override
   Json toJson() => {
     'handling': 1,
     'id': id,
@@ -150,6 +313,7 @@ class Routine {
     if (start != null) 'start': [start!.dx, start!.dy],
     'facing': facing,
     'view': view.toJson(),
+    ...art,
     'parts': [for (final p in parts) p.toJson()],
   };
   factory Routine.decode(String text) {
@@ -176,7 +340,8 @@ class Routine {
         throw const FormatException('Invalid identifier');
       return routine
         ..id = j['id']
-        ..view = Orbit.parse(j['view']);
+        ..view = Orbit.parse(j['view'])
+        ..readArt(j);
     } on FormatException {
       rethrow;
     } catch (_) {
@@ -192,7 +357,8 @@ class Routine {
     if (count == null || far == null || far.normal == 0) return;
     final each = far.normal / count.normal;
     if (key == 'count') {
-      p.set['distance'] = (each * value).clamp(far.low, far.high);
+      // The dribbles decide how far it goes.
+      p.set.remove('distance');
     } else if (key == 'distance') {
       p.set['count'] = (value / each).roundToDouble().clamp(1, count.high);
     }
@@ -218,6 +384,7 @@ class Routine {
     parts = o.parts;
     start = o.start;
     facing = o.facing;
+    setCover(o.cover, custom: o.customCover);
   }
 }
 
@@ -251,6 +418,9 @@ class Fall {
   double lift = double.infinity;
   Offset spot = Offset.zero;
   double angle = 0;
+
+  /// The move it belongs to and its place among that move's landings.
+  int owner = -1, order = -1;
   Fall(
     this.foot,
     this.t,
@@ -291,6 +461,13 @@ class Take {
 
   /// The mark a turning body circles.
   Offset? orbit;
+
+  /// A way over the court to follow, with the speed along it over time, how
+  /// long the body takes to turn into it, and whether it goes backwards.
+  Bend? course;
+  var speeds = <(double, double)>[];
+  double swing = .35;
+  bool back = false;
   Take(
     this.seconds, {
     this.distance = 0,
@@ -374,6 +551,7 @@ class Take {
       marks[i] = (f(m.$1), m.$2);
     }
     tracks.updateAll((_, k) => [for (final (t, v) in k) (f(t), v)]);
+    speeds = [for (final (t, v) in speeds) (f(t), v)];
     shape = shape == null ? null : [for (final (t, v) in shape!) (f(t), v)];
     rimAt = f(rimAt);
     turnFrom = f(turnFrom * seconds) / f(seconds);
@@ -382,13 +560,34 @@ class Take {
   }
 }
 
+/// A foot on the floor as the coach sees it: which one, where and when.
+class Print {
+  final int side, order;
+  final double t, angle, ref;
+  final Offset spot;
+  const Print(this.side, this.order, this.t, this.spot, this.angle, this.ref);
+}
+
 /// What one move receives from the last one.
 class Entry {
   /// 1 when the ball is in the right hand, -1 in the left.
   final double sign;
   final bool held, moving;
   final double low;
-  const Entry(this.sign, this.held, this.moving, this.low);
+
+  /// The speed it is reached with, and the speed the next move wants (m/s).
+  /// Negative is backwards.
+  final double speed, next;
+  final Bend? way;
+  const Entry(
+    this.sign,
+    this.held,
+    this.moving,
+    this.low, {
+    this.speed = 0,
+    this.next = 0,
+    this.way,
+  });
 }
 
 /// A move, or a link the app added, placed in the sequence.
@@ -417,13 +616,15 @@ class Motion {
   final _nodes = <Node>[];
   final _tracks = <String, List<(double, double)>>{};
   final _jumps = <(double, double)>[];
-  final _speeds = <(double, double)>[];
   List<double> _x = [], _z = [], _h = [];
   // Hand edits as (start, peak, end, value) per actual body part.
   final _offsets = <String, List<(double, double, double, List<double>)>>{};
 
   /// How far a foot really went, by move, key moment and body part.
   final reached = <(int, int, String), List<double>>{};
+
+  /// The same for the landings a coach moved, by move and landing.
+  final landed = <(int, int), List<double>>{};
   double total = 0;
   BasketHit? hit;
   Offset begin = Offset.zero;
@@ -458,6 +659,20 @@ class Motion {
     ];
   }
 
+  /// Whether the coach set a way on the floor, so that every place is real.
+  late final drawn = routine.parts.any((p) => p.way.isNotEmpty);
+  late final Offset? _from =
+      routine.start ?? (drawn ? const Offset(7.5, 11) : null);
+
+  // Where the moves so far have brought the body, and which way it goes.
+  (Offset, double) _here = (Offset.zero, 0);
+
+  /// How much of its speed a player keeps through a change of direction.
+  static double _corner(double angle) {
+    final a = angle.abs() / degree;
+    return a > 75 ? 0 : 1 - .5 * smooth((a - 12) / 63);
+  }
+
   // Lines up the moves. Hand, feet, direction and speed carry over.
   void _arrange() {
     var sign = 1.0, held = false, used = false, over = false, time = 0.0;
@@ -466,8 +681,22 @@ class Motion {
     final first = parts.first;
     if (first.get('hand') != 0) sign = first.get('hand');
     held = first.kind.needsHold;
+    if (_from case final from?) {
+      final to = first.way.isEmpty
+          ? null
+          : Bend([from, ...first.way]).head(0) + (first.kind.pace < 0 ? pi : 0);
+      _here = (from, to ?? routine.facing * degree);
+    }
     void add(int index, String title, bool link, Take take) {
+      final last = clips.lastOrNull?.take;
+      if (last != null) {
+        final v = _meet(last.leave, take.enter);
+        last.leave = take.enter = v;
+      } else {
+        take.enter = 0;
+      }
       clips.add(Phase(index, title, link, take, time, sign));
+      _here = _go(clips.last, _here, 0, 1 / 60);
       time += take.seconds;
       if (take.switches) sign = -sign;
       if (take.shoots) over = true;
@@ -479,6 +708,14 @@ class Motion {
 
     bool travels(int i) =>
         i >= 0 && i < parts.length && parts[i].kind.travels(parts[i]);
+    // The speed a move would like to be reached with.
+    double wants(int i) {
+      if (i >= parts.length) return 0;
+      final p = parts[i];
+      if (!p.kind.carries) return travels(i) || p.kind.brakes ? p.kind.pace : 0;
+      return travels(i - 1) || wants(i + 1).abs() > .6 ? p.kind.pace : 0;
+    }
+
     for (final (i, p) in parts.indexed) {
       final kind = p.kind;
       if (over) {
@@ -492,10 +729,23 @@ class Motion {
         break;
       }
       final hand = p.get('hand');
-      Entry entry() =>
-          Entry(sign, held, travels(i - 1) || travels(i + 1), p.get('height'));
+      Entry entry([Bend? way, double? next, double? speed]) {
+        final now = speed ?? clips.lastOrNull?.take.leave ?? 0;
+        final then = next ?? wants(i + 1);
+        return Entry(
+          sign,
+          held,
+          now.abs() > .6 || then.abs() > .6,
+          p.get('height'),
+          speed: now,
+          next: then,
+          way: way,
+        );
+      }
+
+      Entry link() => entry(null, wants(i));
       if (!held && kind.needsHold) {
-        add(i, 'Pick up the ball', true, pickUp(entry()));
+        add(i, 'Pick up the ball', true, pickUp(link()));
       }
       if (held && !kind.needsHold && !kind.fromHold) {
         if (used) {
@@ -509,15 +759,47 @@ class Motion {
           break;
         }
         if (hand != 0) sign = hand;
-        add(i, 'Start the dribble', true, putDown(entry()));
+        add(i, 'Start the dribble', true, putDown(link()));
       } else if (!held && hand != 0 && hand != sign && !kind.finishes) {
-        add(i, 'Change hands', true, changeHands(entry()));
+        add(i, 'Change hands', true, changeHands(link()));
       }
-      final take = kind.build(p, entry());
-      final speed = p.set['tempo'] ?? 1;
-      if (speed != 1) take.warp((t) => t / speed);
+      Take take;
+      if (p.way.isNotEmpty) {
+        final back = kind.pace < 0;
+        final then = i + 1 < parts.length ? parts[i + 1] : null;
+        final (bend, speed) = _bend(p.way, back);
+        if (then != null) _makeRoom(bend, then, sign, held);
+        var next = wants(i + 1);
+        if (then != null && then.way.isNotEmpty) {
+          final away = then.way.first - bend.points.last;
+          final other = then.kind.pace < 0 ? pi : 0;
+          next *= _corner(
+            atan2(away.dx, -away.dy) +
+                other -
+                bend.head(bend.length) -
+                (back ? pi : 0),
+          );
+        } else if (then != null &&
+            (_runs(then) ||
+                then.skill == 'pullup' &&
+                    (rimSpot - bend.points.last).distance > 7.8)) {
+          final way = rimSpot - bend.points.last;
+          final off = wrap(
+            atan2(way.dx, -way.dy) - bend.head(bend.length) - (back ? pi : 0),
+          );
+          next = min(next, _runUp(way.distance));
+          if (off.abs() > 70 * degree) next *= _corner(off);
+        }
+        take = kind.build(p, entry(bend, next, speed));
+      } else {
+        take = kind.build(p, entry());
+      }
+      final tempo = p.set['tempo'] ?? 1;
+      if (tempo != 1) take.warp((t) => t / tempo);
       _slow(take, p);
-      if (kind.finishes) _aim(i, take, time, entry(), add);
+      if (drawn && p.way.isEmpty && take.rim == null) _keepIn(p, take, sign);
+      if (take.rim != null && _from != null)
+        take = _aim(i, p, take, entry, add);
       add(i, p.name.isEmpty ? kind.name : p.name, false, take);
     }
     if (!over && !held && clips.isNotEmpty && clips.last.take.leave > .8) {
@@ -525,10 +807,89 @@ class Motion {
         clips.last.index,
         'Slow down',
         true,
-        skills['stop']!.build(Part('stop'), Entry(sign, false, true, 0)),
+        skills['stop']!.build(
+          Part('stop'),
+          Entry(sign, false, true, 0, speed: clips.last.take.leave),
+        ),
       );
     }
     total = time;
+  }
+
+  static double _meet(double a, double b) =>
+      a * b <= 0 ? 0 : (a.abs() < b.abs() ? a : b);
+
+  /// The way through some points from here, and the speed it starts with. A
+  /// running player rounds a slight change of direction. A sharp one takes a
+  /// plant, so there the way starts from a stand.
+  (Bend, double) _bend(List<Offset> points, bool back) {
+    final (at, h) = _here;
+    final to = points.firstWhere(
+      (p) => (p - at).distance > .12,
+      orElse: () => points.last,
+    );
+    final straight = atan2(to.dx - at.dx, -(to.dy - at.dy));
+    final now = back ? h + pi : h, off = wrap(straight - now);
+    final v = clips.lastOrNull?.take.leave ?? 0;
+    final rolls = v.abs() > .8 && (v < 0) == back && _corner(off) > 0;
+    return (
+      Bend([at, ...points], rolls ? Offset(sin(now), -cos(now)) : null),
+      rolls ? v * _corner(off) : 0,
+    );
+  }
+
+  // A finish on the move, not a shot from where the player stands.
+  static bool _runs(Part p) =>
+      p.kind.finishes && p.skill != 'pullup' && p.skill != 'pass';
+
+  /// The speed for a finish that starts this far from the basket. Near it a
+  /// player takes two short steps instead of two long ones.
+  static double _runUp(double far) =>
+      (.3 + .85 * (far - .7)).clamp(1.1, 3.1).toDouble();
+  static double _least(Part p) => p.skill == 'floater' ? 1.25 : 1.75;
+
+  // A move that would carry over a line of the court travels less.
+  void _keepIn(Part p, Take take, double sign) {
+    if (p.set['distance'] != null || take.course != null) return;
+    if (take.distance.abs() < .4) return;
+    final last = clips.lastOrNull?.take;
+    final enter = last == null ? 0.0 : _meet(last.leave, take.enter);
+    final whole = take.distance, leave = take.leave;
+    for (double k = 1; k > .1; k -= .1) {
+      take
+        ..distance = whole * k
+        ..enter = min(enter, 2.2 * k)
+        ..leave = min(leave, 2.2 * k);
+      if (k == 1) {
+        take
+          ..enter = enter
+          ..leave = leave;
+      }
+      final to = _go(Phase(0, '', false, take, 0, sign), _here, 0, 1 / 60).$1;
+      if (outside(to) <= .1) return;
+    }
+  }
+
+  // A run that ends under the basket leaves room for the finish after it.
+  void _makeRoom(Bend bend, Part then, double sign, bool held) {
+    if (!then.kind.finishes || held) return;
+    final least = then.kind.option('range');
+    final p = least == null ? then : (then.copy()..set['range'] = least.low);
+    final k = then.kind.build(p, Entry(sign, false, true, 0, speed: 3));
+    if (k.rim == null) return;
+    if (_runs(then)) {
+      k
+        ..distance = _least(then)
+        ..enter = 1.1;
+    }
+    final room = (k.rim! + _advance(k, k.rimAt)).distance;
+    double far(double d) => (rimSpot - bend.at(d)).distance;
+    if (far(bend.length) >= room) return;
+    for (double d = bend.length; d > .3; d -= .05) {
+      if (far(d) < room) continue;
+      bend.shorten(bend.length - d);
+      return;
+    }
   }
 
   // Timing changes stretch what comes before each key moment.
@@ -550,32 +911,73 @@ class Motion {
     });
   }
 
-  // Runs to where the finish starts, when the coach chose the start.
-  void _aim(
+  // Runs to where the finish starts, when the place on the court is real.
+  Take _aim(
     int index,
-    Take take,
-    double time,
-    Entry entry,
+    Part p,
+    Take plan,
+    Entry Function([Bend?, double?, double?]) entry,
     void Function(int, String, bool, Take) add,
   ) {
-    final goal = take.rim;
-    if (goal == null || routine.start == null) return;
-    total = time;
-    _travel();
-    final (at, h) = _x.isEmpty
-        ? (routine.start!, routine.facing * degree)
-        : (Offset(_x.last, _z.last), _h.last);
+    var take = plan;
+    final now = entry(), dribbling = !now.held, s = now.sign;
+    // A shot leaves from where the coach sent the player.
+    final range = p.kind.option('range');
+    void place() {
+      if (!drawn || range == null || p.set['range'] != null) return;
+      final far = (rimSpot - _here.$1).distance - _advance(take, take.rimAt).dy;
+      final near = p.copy()..set['range'] = far.clamp(range.low, range.high);
+      take = p.kind.build(near, now);
+      final tempo = p.set['tempo'] ?? 1;
+      if (tempo != 1) take.warp((t) => t / tempo);
+      _slow(take, p);
+    }
+
+    place();
     // Where the body has to be when the ball leaves, seen from the basket.
-    final reach = _advance(take, take.rimAt);
-    final s = entry.sign;
-    final toRim = rimSpot - at;
-    final need = goal + reach;
-    final away = toRim.distance;
-    final travel = away - need.distance;
-    final bearing = atan2(toRim.dx, -toRim.dy);
-    final offset = atan2(need.dx * s, need.dy);
-    final angle = wrap(bearing - offset - h);
-    final dribbling = !entry.held;
+    (double, double) aim() {
+      final (at, h) = _here;
+      final need = take.rim! + _advance(take, take.rimAt), way = rimSpot - at;
+      return (
+        way.distance - need.distance,
+        wrap(atan2(way.dx, -way.dy) - atan2(need.dx * s, need.dy) - h),
+      );
+    }
+
+    var (travel, angle) = aim();
+    final shot = p.kind.id == 'pullup';
+    final runs = drawn && dribbling && _runs(p);
+    // The run-up takes the room there is.
+    void fit() {
+      if (!runs || travel >= 0) return;
+      take.enter = min(take.enter, _runUp((rimSpot - _here.$1).distance));
+      for (int k = 0; k < 5 && travel < -.01; k++) {
+        take.distance = max(_least(p), take.distance + travel * 1.2);
+        (travel, angle) = aim();
+      }
+    }
+
+    // Facing away, the player turns to the basket with a dribble first.
+    if (runs && angle.abs() > 70 * degree) {
+      final at = _here.$1;
+      final way = rimSpot - at, far = way.distance;
+      final step = max(.35, min(1.3, far - _least(p) - .55));
+      if (far > 2.2) {
+        final (bend, speed) = _bend([
+          at + way * (max(step, travel) / far),
+        ], false);
+        final next = _runUp(far - max(step, travel));
+        add(
+          index,
+          'Drive to the basket',
+          true,
+          drive(entry(bend, min(take.enter, next), speed), bend.length),
+        );
+        place();
+        (travel, angle) = aim();
+      }
+    }
+    fit();
     if (travel < -.35 || !dribbling && travel > .35 && !take.shoots) {
       troubles.add(
         Trouble(
@@ -584,7 +986,7 @@ class Motion {
           'Fit the path to the finish',
         ),
       );
-    } else if (angle.abs() > 115 * degree) {
+    } else if (!shot && travel < .8 && angle.abs() > 115 * degree) {
       troubles.add(
         Trouble(
           index,
@@ -594,18 +996,25 @@ class Motion {
       );
     }
     if (dribbling && travel > .5) {
+      final (at, h) = _here;
+      final way = Offset(sin(h + angle), -cos(h + angle));
+      final (bend, speed) = _bend([at + way * travel], false);
       add(
         index,
         'Drive to the basket',
         true,
-        drive(entry, travel, angle / degree * s),
+        drive(entry(bend, take.enter, speed), travel),
       );
-    } else if (angle.abs() > .02 && angle.abs() <= 115 * degree) {
+      (travel, angle) = aim();
+    }
+    if (angle.abs() > .02 && (shot || angle.abs() <= 115 * degree)) {
+      final until = take.jumps.firstOrNull?.$1 ?? take.rimAt;
       take
         ..turn = angle / degree * s
         ..turnFrom = 0
-        ..turnTo = .3;
+        ..turnTo = max(.12, until - .1) / take.seconds;
     }
+    return take;
   }
 
   /// How far the body has come [t] seconds into a take that goes straight.
@@ -637,62 +1046,100 @@ class Motion {
     return (t) => base(t) + c * shape(t);
   }
 
+  /// Takes the body through one move. Every step is handed to [put], and
+  /// where it ends comes back.
+  (Offset, double) _go(
+    Phase c,
+    (Offset, double) from,
+    double first,
+    double dt, [
+    void Function(double, double, double)? put,
+  ]) {
+    final k = c.take;
+    final (start, h0) = from;
+    var x = start.dx, z = start.dy, h = h0;
+    if (k.course case final way?) {
+      final turned = k.back ? pi : 0.0;
+      final off = wrap(way.head(0) + turned - h0),
+          lead = start - way.points.first;
+      var area = 0.0, gone = 0.0;
+      const n = 200;
+      for (int i = 0; i < n; i++) {
+        area += curve(k.speeds, (i + .5) * k.seconds / n) * k.seconds / n;
+      }
+      final scale = way.length / max(1e-6, area);
+      double heading(double d, double t) =>
+          h0 + way.head(d) - way.head(0) + off * smooth(t / k.swing);
+      if (put != null) {
+        for (double t = first; t < k.seconds; t += dt) {
+          final p = way.at(gone) + lead * (1 - gone / way.length);
+          put(p.dx, p.dy, heading(gone, t));
+          gone = min(way.length, gone + curve(k.speeds, t) * scale * dt);
+        }
+      }
+      return (way.points.last, heading(way.length, k.seconds));
+    }
+    final v = _profile(k, k.enter, k.leave);
+    final pin = k.orbit == null
+        ? null
+        : Offset(x, z) + _spun(Offset(k.orbit!.dx * c.sign, -k.orbit!.dy), h);
+    for (double t = first; t < k.seconds; t += dt) {
+      final u = t / k.seconds;
+      h =
+          h0 +
+          k.turn *
+              degree *
+              c.sign *
+              smooth((u - k.turnFrom) / max(.01, k.turnTo - k.turnFrom));
+      if (k.orbit case final o?) {
+        final now = pin! - _spun(Offset(o.dx * c.sign, -o.dy), h);
+        x = now.dx;
+        z = now.dy;
+      }
+      put?.call(x, z, h);
+      if (k.orbit != null) continue;
+      final w = ((u - .2) / .7).clamp(0.0, 1.0);
+      final side = k.across * c.sign * 6 * w * (1 - w) / .7 / k.seconds;
+      final speed = v(t);
+      x += (sin(h) * speed + cos(h) * side) * dt;
+      z += (-cos(h) * speed + sin(h) * side) * dt;
+    }
+    return (Offset(x, z), h0 + k.turn * degree * c.sign);
+  }
+
   // The body's path over the floor, sampled finely.
   void _travel() {
     final xs = <double>[], zs = <double>[], hs = <double>[];
-    double join(int i) {
-      if (i < 0 || i >= clips.length - 1) {
-        final c = i < 0 ? clips.firstOrNull : clips.lastOrNull;
-        return i < 0 ? 0 : (c?.take.leave ?? 0);
-      }
-      final a = clips[i].take.leave, b = clips[i + 1].take.enter;
-      return a * b <= 0 ? 0 : (a.abs() < b.abs() ? a : b);
+    var at = (Offset.zero, 0.0);
+    if (_from case final from?) {
+      final c = clips.firstOrNull?.take;
+      at = (
+        from,
+        c?.course == null
+            ? routine.facing * degree
+            : c!.course!.head(0) + (c.back ? pi : 0),
+      );
+      begin = at.$1;
+      heading = at.$2;
     }
-
-    double x = 0, z = 0, h = 0;
     const dt = 1 / _grid;
-    int n = 0;
-    _speeds.clear();
-    for (final (i, c) in clips.indexed) {
-      final k = c.take, v = _profile(k, join(i - 1), join(i));
-      final from = h;
-      final pin = k.orbit == null
-          ? null
-          : Offset(x, z) + _spun(Offset(k.orbit!.dx * c.sign, -k.orbit!.dy), h);
-      while (n * dt < c.end) {
-        final t = n * dt - c.start, u = t / k.seconds;
-        h =
-            from +
-            k.turn *
-                degree *
-                c.sign *
-                smooth((u - k.turnFrom) / max(.01, k.turnTo - k.turnFrom));
-        if (k.orbit case final o?) {
-          final mark = Offset(o.dx * c.sign, -o.dy);
-          final now = pin! - _spun(mark, h);
-          x = now.dx;
-          z = now.dy;
-        }
+    for (final c in clips) {
+      at = _go(c, at, xs.length * dt - c.start, dt, (x, z, h) {
         xs.add(x);
         zs.add(z);
         hs.add(h);
-        if (k.orbit != null) {
-          n++;
-          continue;
-        }
-        final w = ((u - .2) / .7).clamp(0.0, 1.0);
-        final side = k.across * c.sign * 6 * w * (1 - w) / .7 / k.seconds;
-        final speed = v(t);
-        x += (sin(h) * speed + cos(h) * side) * dt;
-        z += (-cos(h) * speed + sin(h) * side) * dt;
-        n++;
-      }
-      h = from + k.turn * degree * c.sign;
+      });
+    }
+    if (_from != null) {
+      _x = xs;
+      _z = zs;
+      _h = hs;
+      return;
     }
     // Turn and move the whole path to its place on the court.
     final last = clips.lastOrNull;
-    var by = routine.facing * degree, to = routine.start ?? Offset.zero;
-    if (routine.start == null) {
+    var by = 0.0, to = Offset.zero;
+    {
       if (last?.take.rim case final rim? when xs.isNotEmpty) {
         final t = last!.start + last.take.rimAt;
         final i = min(xs.length - 1, (t * _grid).round());
@@ -861,7 +1308,7 @@ class Motion {
           _nodes.add(moved);
         }
       }
-      for (final f in k.falls) {
+      for (final (order, f) in k.falls.indexed) {
         final foot = s > 0 ? f.foot : 1 - f.foot, t = c.start + f.t;
         final fall = Fall(
           foot,
@@ -874,6 +1321,11 @@ class Motion {
           jump: f.jump,
           pivot: f.pivot,
         );
+        if (!c.link) {
+          fall
+            ..owner = c.index
+            ..order = order;
+        }
         final list = _falls[foot];
         // A move can ask for a better place for the step it starts from.
         while (list.isNotEmpty && !f.pivot && t - list.last.t < .2) {
@@ -930,8 +1382,88 @@ class Motion {
     }
   }
 
+  /// Moves one landing as far as the legs allow and returns how far that was.
+  Offset _shift(int side, int i, Offset by, double turn) {
+    final list = _falls[side], f = list[i], old = f.spot;
+    f.angle += turn;
+    // As far as the leg reaches from touch-down to lift-off. At the limit the
+    // shoe slides along it, so that it never sticks under a finger.
+    final a = max(0.0, f.t), z = max(a, min(total, f.lift));
+    final body = [for (int k = 0; k <= 6; k++) root(_mix(a, z, k / 6))];
+    final most = max(
+      .66,
+      body.map((b) => (old - b).distance).reduce(max) + .07,
+    );
+    var spot = old + by;
+    for (int pass = 0; pass < 24; pass++) {
+      for (final b in body) {
+        final d = spot - b;
+        if (d.distance > most) spot = b + d * (most / d.distance);
+      }
+    }
+    f.spot = spot;
+    for (int n = i + 1; n < list.length && list[n].pivot; n++) {
+      list[n].spot = f.spot;
+    }
+    return f.spot - old;
+  }
+
+  /// Where the feet land in a move, in order.
+  List<Print> prints(int index) {
+    final c = clip(index);
+    if (c == null) return const [];
+    return [
+      for (int side = 0; side < 2; side++)
+        for (final f in _falls[side])
+          if (f.owner == index && !f.pivot)
+            Print(
+              side,
+              f.order,
+              c.start + (f.t < 0 ? 0 : f.t - c.start),
+              f.spot,
+              f.angle,
+              f.ref,
+            ),
+    ]..sort((a, b) => a.t.compareTo(b.t));
+  }
+
+  /// A drag over the floor in the terms a landing is stored in.
+  List<double> foothold(int index, Print p, Offset d) {
+    final h = course(p.ref), r = rightOf(h), a = frontOf(h);
+    final s = clip(index)?.sign ?? 1;
+    return [(d.dx * r.x + d.dy * r.z) * s, d.dx * a.x + d.dy * a.z];
+  }
+
   // Applies what the coach moved by hand.
   void _change() {
+    for (final c in clips) {
+      if (c.link || routine.parts.isEmpty) continue;
+      for (final MapEntry(key: order, value: v)
+          in routine.parts[c.index].steps.entries) {
+        for (int side = 0; side < 2; side++) {
+          final i = _falls[side].indexWhere(
+            (f) => f.owner == c.index && f.order == order,
+          );
+          if (i < 0) continue;
+          final h = course(_falls[side][i].ref);
+          final r = rightOf(h), a = frontOf(h);
+          final by = _shift(
+            side,
+            i,
+            Offset(
+              r.x * v[0] * c.sign + a.x * v[1],
+              r.z * v[0] * c.sign + a.z * v[1],
+            ),
+            v[2] * degree * c.sign,
+          );
+          landed[(c.index, order)] = [
+            (by.dx * r.x + by.dy * r.z) * c.sign,
+            by.dx * a.x + by.dy * a.z,
+            v[2],
+          ];
+        }
+      }
+    }
     for (final c in clips) {
       if (c.link || routine.parts.isEmpty) continue;
       final part = routine.parts[c.index], s = c.sign, beats = c.take.beats;
@@ -974,27 +1506,8 @@ class Motion {
               free = false;
               i--;
             }
-            final f = list[i], old = f.spot;
-            f
-              ..spot += floor
-              ..angle += v[3] * degree * s;
-            // Never farther than a leg can reach while the foot stands there.
-            double far(Offset spot) {
-              final a = max(0.0, f.t), z = max(a, min(total, f.lift));
-              return [
-                for (int k = 0; k <= 6; k++)
-                  (spot - root(_mix(a, z, k / 6))).distance,
-              ].reduce(max);
-            }
-
-            final most = max(.62, far(old)), goal = f.spot - old;
-            for (int k = 19; k >= 0 && far(f.spot) > most + 1e-6; k--) {
-              f.spot = old + goal * (k / 20);
-            }
-            for (int k = i + 1; k < list.length && list[k].pivot; k++) {
-              list[k].spot = f.spot;
-            }
-            final moved = f.spot - old;
+            final f = list[i];
+            final moved = _shift(side, i, floor, v[3] * degree * s);
             reached[(c.index, b, name)] = [
               (moved.dx * r.x + moved.dy * r.z) * s,
               v[1],
@@ -1324,13 +1837,38 @@ class Motion {
     double sum = 0;
     for (final (a, b) in _jumps) {
       final v = gravity * (b - a) / 2;
-      for (final (gap, w) in [(a - t, .2), (t - b, .24)]) {
+      for (final (gap, w) in [(a - t, .26), (t - b, .32)]) {
         if (gap < 0 || gap >= w) continue;
         final s = 1 - gap / w;
         sum += v * w * (s * s * s - s * s);
       }
     }
     return sum;
+  }
+
+  late final _landings = [
+    for (final list in _falls)
+      for (final f in list)
+        if (!f.pivot && f.t > .05) f.t,
+  ]..sort();
+
+  /// A runner sinks onto every foot and springs off it again.
+  double _bob(double t) {
+    if (_landings.length < 2) return 0;
+    // The rhythm of the first and last step goes on beyond them.
+    final i = _landings
+        .lastIndexWhere((x) => x <= t)
+        .clamp(0, _landings.length - 2);
+    final gap = max(.02, _landings[i + 1] - _landings[i]),
+        v = _velocity(t).distance;
+    final much =
+        smooth((v - 1.2) / 1.6) *
+        smooth((gap - .1) / .12) *
+        (1 - smooth((gap - .5) / .15));
+    for (final (a, b) in _jumps) {
+      if (t > a - .26 && t < b + .32) return 0;
+    }
+    return .024 * much * (cos(2 * pi * ((t - _landings[i]) / gap - .8)) - 1);
   }
 
   /// 0 to 1 while a foot carries weight.
@@ -1407,8 +1945,9 @@ class Motion {
     final air = _rise(t);
     final l0 = _load(0, t), l1 = _load(1, t);
     final crouch = .03 + _track('crouch', t) - (hipsBy?[1] ?? 0) + .03 * run;
-    // Over the standing leg the hips rise, between steps they sink.
-    final settle = .03 * run * (1 - (l0 - l1).abs());
+    // Walking, the hips rise over the standing leg and sink between steps.
+    // Running is the other way round: see [_bob].
+    final settle = .03 * (1 - run) * smooth(speed / .8) * (1 - (l0 - l1).abs());
     final sway = level ? (l1 - l0) * _mix(.05, .024, run) : _sample(_sways, t);
     final middle =
         Vector3(at.dx, 0, at.dy) +
@@ -1491,10 +2030,10 @@ class Motion {
     final ahead = Offset(sin(course), -cos(course));
     final forward = v.dx * ahead.dx + v.dy * ahead.dy;
     final tilt = Offset(
-      ahead.dx * (.05 * forward) + a.dx * .02,
-      ahead.dy * (.05 * forward) + a.dy * .02,
+      ahead.dx * (.066 * forward) + a.dx * .022,
+      ahead.dy * (.066 * forward) + a.dy * .022,
     );
-    final limit = min(1.0, .3 / max(.01, tilt.distance));
+    final limit = min(1.0, .36 / max(.01, tilt.distance));
     final lean = _track('lean', t) + .85 * crouch + (chestBy?[2] ?? 0) * 1.9;
     final side = _track('side', t) + (chestBy?[0] ?? 0) * 1.9;
     p.spine =
@@ -1508,7 +2047,7 @@ class Motion {
     p.chestYaw =
         face +
         _track('twist', t) * degree +
-        .15 * stride * run +
+        .24 * stride * run +
         ((turnBy?[3] ?? 0) + (chestBy?[3] ?? 0)) * degree;
     p.headYaw =
         _mix(face, course, .5 * cos((face - course) / 2).abs()) +
@@ -1577,7 +2116,11 @@ class Motion {
           return sum / n + plus(i);
         }(),
     ];
-    _hips = soft(low, w, (i) => _rise(i / _grid) + _spring(i / _grid));
+    _hips = soft(
+      low,
+      w,
+      (i) => _rise(i / _grid) + _spring(i / _grid) + _bob(i / _grid),
+    );
     _sways = soft(side, 15, (_) => 0);
   }
 
@@ -1669,7 +2212,12 @@ class Motion {
       final sway = side == 0 ? stride : -stride;
       var free = _blend(
         point(.07, -.29, .33),
-        point(.05 - .05 * sway, -.33 + .12 * sway.abs(), .17 + .25 * sway),
+        // Back to the hip, and in front up to the chest.
+        point(
+          .05 - .07 * sway,
+          -.35 + .06 * sway * sway + .13 * max(0, sway),
+          .12 + .31 * sway,
+        ),
         run,
       );
       free = _blend(free, point(-.02, -.1, .4), bar);
@@ -1825,6 +2373,9 @@ class Motion {
 
   /// The way the player mostly goes. Cameras are named from there.
   late final double aim = () {
+    // On a drawn way the basket gives the direction, so nothing swings round
+    // while the coach works on it.
+    if (drawn) return 0.0;
     var sum = Offset.zero;
     for (final h in _h) {
       sum += Offset(sin(h), cos(h));

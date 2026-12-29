@@ -1,45 +1,5 @@
 part of 'main.dart';
 
-Future<Exercise?> _receiveMove(
-  BuildContext context,
-  Library lib,
-  String text,
-) async {
-  final m = Exercise.decode(text);
-  if (lib.hasMove(m)) {
-    final replace = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: heading(d.tr('Update this move?'), 20),
-        content: Text(
-          d.tr(
-            '“{0}” is already on this device. Updating replaces it with the version you just opened.',
-            m.name,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: Text(d.tr('Cancel')),
-          ),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: Text(d.tr('Keep both')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: Text(d.tr('Update')),
-          ),
-        ],
-      ),
-    );
-    if (!context.mounted || replace == null) return null;
-    if (!replace) m.id = uid();
-  }
-  lib.saveMove(m);
-  return m;
-}
-
 Future<(String, String)?> _writeMove(
   BuildContext c,
   String title,
@@ -98,34 +58,31 @@ class Footwork extends StatefulWidget {
   State<Footwork> createState() => _Footwork();
 }
 
-class _Footwork extends State<Footwork> {
-  Library get lib => widget.library;
-  late List<Exercise> lessons;
-  late List<Exercise> mine = lib.readMoves();
-  String filter = 'All';
+class _Footwork extends _Shelf<Footwork, Exercise> {
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    lessons = [for (final m in curriculum()) m.speak(context.tr)];
-  }
-
-  Future<void> open(Exercise m, bool edit) async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => Practice(lib, m, editable: edit)),
-    );
-    if (mounted) setState(() => mine = lib.readMoves());
-  }
-
-  void keep(Exercise m) {
-    try {
-      lib.saveMove(m);
-    } catch (_) {
-      return context.message('Could not save. Check available storage.');
-    }
-    open(m, true);
-  }
+  Library get lib => widget.library;
+  @override
+  String get query => widget.query;
+  @override
+  Widget? get title => widget.title;
+  @override
+  Files<Exercise> get files => lib.moves;
+  @override
+  final words = (
+    options: 'Move options',
+    rename: 'Move details',
+    delete: 'Delete move?',
+    none: 'No moves of your own yet',
+    missing: 'No matching moves',
+    start: 'New move starts one, or copy a lesson',
+    glyph: I.footprints,
+  );
+  int level = 0;
+  static const levels = ['All levels', 'Beginner', 'Intermediate', 'Advanced'];
+  @override
+  List<Exercise> stock() => [
+    for (final m in footworkLessons()) m.speak(context.tr),
+  ];
 
   Future<void> create() async {
     final data = await _writeMove(context, 'New move', '', '');
@@ -133,179 +90,64 @@ class _Footwork extends State<Footwork> {
     keep(
       Exercise(data.$1.isEmpty ? context.tr('New move') : data.$1, [
         Moment('', Shoe(-.23, 0, -8), Shoe(.23, 0, 8)),
-      ], description: data.$2),
-    );
-  }
-
-  Widget card(Exercise m, bool own) {
-    final c = context;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => open(m, own),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: ColoredBox(
-                    color: c.colors.surfaceContainerHigh,
-                    child: SizedBox.expand(
-                      child: CustomPaint(
-                        painter: _FootMap(
-                          m.steps.last,
-                          m.steps,
-                          c.language,
-                          preview: true,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 54,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              m.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            quiet(
-                              c,
-                              '${c.language.count(m.steps.length, slides: true)}  ·  ${c.tr(own ? 'My moves' : m.category)}',
-                            ),
-                          ],
-                        ),
-                      ),
-                      choiceMenu(
-                        'Move options',
-                        I.ellipsis,
-                        {
-                          own ? 'Duplicate' : 'Copy & edit': I.copy,
-                          if (own) 'Delete': I.trash2,
-                        },
-                        (action) async {
-                          if (action != 'Delete') {
-                            keep(m.copy()..name = '${m.name} ${c.tr('copy')}');
-                          } else if (await confirm(
-                                c,
-                                'Delete move?',
-                                c.tr('Remove “{0}” from this device?', m.name),
-                              ) &&
-                              mounted) {
-                            lib.deleteMove(m);
-                            setState(() => mine.remove(m));
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      ], description: data.$2)..view.style = lib.look.style,
     );
   }
 
   @override
-  Widget build(BuildContext c) {
-    final data = [
-      if (filter == 'All' || filter == 'My moves') ...mine,
-      ...lessons.where((m) => filter == 'All' || filter == m.category),
-    ].where((m) => m.name.toLowerCase().contains(widget.query)).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.title case final title?) ...[
-          Row(
-            children: [
-              Flexible(child: title),
-              gap,
-              quiet(c, '${data.length}'),
-            ],
-          ),
-          const SizedBox(height: 10),
-        ],
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: steps(
-            c,
-            {'All', 'My moves', ...lessons.map((m) => m.category)}.toList(),
-            filter,
-            (s) => setState(() => filter = s),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: data.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        widget.query.isEmpty ? I.footprints : I.search,
-                        size: 30,
-                        color: c.colors.outline,
-                      ),
-                      gap,
-                      heading(
-                        c.tr(
-                          widget.query.isEmpty
-                              ? 'No moves of your own yet'
-                              : 'No matching moves',
-                        ),
-                        19,
-                      ),
-                      const SizedBox(height: 4),
-                      quiet(
-                        c,
-                        c.tr(
-                          widget.query.isEmpty
-                              ? 'New move starts one, or copy a lesson'
-                              : 'Try another name',
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : LayoutBuilder(
-                  builder: (_, box) => GridView.builder(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: math.max(1, (box.maxWidth / 320).round()),
-                      mainAxisExtent: 236,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 16,
-                    ),
-                    itemCount: data.length,
-                    itemBuilder: (_, i) =>
-                        card(data[i], mine.contains(data[i])),
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
+  Widget editor(Exercise w, bool own) => Practice(lib, w, editable: own);
+  @override
+  Closeup stage(Exercise w) => Studio(w, w.view);
+  @override
+  Exercise copy(Exercise w) => w.copy();
+  @override
+  String about(Exercise w) => w.description;
+  @override
+  void describe(Exercise w, String note) => w.description = note;
+  @override
+  Widget sketch(Exercise w) => CustomPaint(
+    painter: _FootMap(w.steps.last, w.steps, context.language, preview: true),
+  );
+  @override
+  String summary(BuildContext c, Exercise w, bool own) => [
+    c.tr(own ? 'My moves' : w.category),
+    if (w.drill) c.tr('Drill'),
+    w.level > 0
+        ? c.tr(levels[w.level])
+        : c.language.count(w.steps.length, slides: true),
+  ].join('  ·  ');
+  @override
+  List<Exercise> get shown => [
+    if (filter == 'All' || filter == 'My moves') ...mine,
+    ...ready.where(
+      (m) =>
+          filter == 'All' ||
+          filter == m.category ||
+          (filter == 'Drills' && m.drill),
+    ),
+  ].where((m) => level == 0 || level == m.level).toList();
+  @override
+  Widget filters(BuildContext c) => Row(
+    children: [
+      picker(
+        c,
+        'Difficulty',
+        levels,
+        levels[level],
+        (v) => setState(() => level = levels.indexOf(v)),
+      ),
+      gap,
+      steps(
+        c,
+        {'All', 'My moves', 'Drills', ...ready.map((m) => m.category)}.toList(),
+        filter,
+        (s) => setState(() {
+          filter = s;
+          if (s == 'My moves') level = 0;
+        }),
+      ),
+    ],
+  );
 }
 
 /// The same overhead metres in the library and on the placement pad.
@@ -383,7 +225,7 @@ class _FootMap extends CustomPainter {
         c.save();
         c.translate(spot.dx, spot.dy);
         c.rotate(foot.angle * degree);
-        final w = math.max(18.0, k * .166), h = k * .31;
+        final w = math.max(preview ? 18.0 : 5.0, k * .166), h = k * .31;
         final shape = RRect.fromRectAndRadius(
           Rect.fromLTWH(-w / 2, -.01 * k, w, h),
           Radius.circular(w * .46),
@@ -392,7 +234,7 @@ class _FootMap extends CustomPainter {
           shape,
           Paint()..color = color.withValues(alpha: active ? 1 : .19),
         );
-        if (!preview && active && selected == i)
+        if (!preview && active && selected == i && size.width > 80)
           c.drawRRect(
             shape.inflate(4),
             Paint()
@@ -400,7 +242,7 @@ class _FootMap extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 2,
           );
-        if (active) {
+        if (active && size.width > 80) {
           c.drawCircle(Offset(0, h * .14), 3, fill(white));
           final text = TextPainter(
             text: TextSpan(
@@ -420,7 +262,7 @@ class _FootMap extends CustomPainter {
         c.restore();
       }
     }
-    if (!preview) {
+    if (!preview && size.width > 80) {
       final start = at(
         Offset.lerp(moment.feet.first.toe, moment.feet.last.toe, .5)!,
       );
@@ -466,7 +308,14 @@ class Practice extends StatefulWidget {
   final Library library;
   final Exercise move;
   final bool editable;
-  const Practice(this.library, this.move, {super.key, this.editable = false});
+  final int initial;
+  const Practice(
+    this.library,
+    this.move, {
+    super.key,
+    this.editable = false,
+    this.initial = 0,
+  });
   @override
   State<Practice> createState() => _Practice();
 }
@@ -498,6 +347,11 @@ class _Practice extends State<Practice>
   void initState() {
     super.initState();
     editing = widget.editable && !orbit.mirrored;
+    index = widget.initial;
+    if (index != 0) {
+      clock.value = move.at(index) / move.duration;
+      track();
+    }
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => load());
   }
@@ -511,6 +365,11 @@ class _Practice extends State<Practice>
             return;
           }
           setState(() => ready = true);
+          Future.delayed(const Duration(milliseconds: 600), studio.warm).then((
+            _,
+          ) {
+            if (mounted) setState(() {});
+          });
         })
         .catchError((Object error) {
           if (mounted) setState(() => failed = true);
@@ -522,6 +381,11 @@ class _Practice extends State<Practice>
     if (state != AppLifecycleState.paused) return;
     flush();
     if (playing) pause();
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (ready) studio.fixed = null;
   }
 
   @override
@@ -554,22 +418,28 @@ class _Practice extends State<Practice>
 
   void track() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !strip.hasClients) return;
-      strip.animateTo(
-        (index * 124.0 - strip.position.viewportDimension * .35).clamp(
-          0,
-          strip.position.maxScrollExtent,
-        ),
-        duration: const Duration(milliseconds: 170),
-        curve: Curves.easeOut,
-      );
+      if (mounted) SlideStrip.follow(strip, index);
     });
   }
 
   void play() {
+    studio.fixed = null;
+    pathMode = false;
+    // Drawing or adding slides leaves the editor at the final key pose.
+    // Preview the movement immediately. Preserve scrubbing within the
+    // hold, speed changes during playback and explicit repeat ranges.
+    final lastKey =
+        !playing &&
+        !loop &&
+        widget.editable &&
+        move.steps.length > 1 &&
+        (clock.value * move.duration - move.at(move.steps.length - 1)).abs() <
+            1e-6;
     if (loop && (clock.value < range.start || clock.value >= range.end) ||
-        clock.value >= 1)
+        clock.value >= 1 ||
+        lastKey) {
       clock.value = loop ? range.start : 0;
+    }
     final end = loop ? range.end : 1.0;
     setState(() => playing = true);
     clock.animateTo(
@@ -587,6 +457,7 @@ class _Practice extends State<Practice>
   }
 
   void seek(double value) {
+    studio.fixed = null;
     pause();
     clock.value = value.clamp(0, 1);
   }
@@ -598,6 +469,7 @@ class _Practice extends State<Practice>
   }
 
   void changeView(VoidCallback update) {
+    studio.fixed = null;
     setState(update);
     if (widget.editable) later();
   }
@@ -615,22 +487,24 @@ class _Practice extends State<Practice>
   void save() {
     saving?.cancel();
     try {
-      widget.library.saveMove(move);
+      widget.library.moves.save(move);
     } catch (_) {
       if (mounted) context.message('Could not save this move.');
     }
   }
 
-  void change(VoidCallback update, {bool drag = false}) {
+  void change(VoidCallback update, {bool drag = false, bool artwork = false}) {
     pause();
     final now = DateTime.now();
-    final same = drag && now.difference(dragged).inMilliseconds < 700;
+    final same =
+        drag && (inStroke || now.difference(dragged).inMilliseconds < 700);
     if (!same) {
       history.add((jsonEncode(move), index));
       if (history.length > 80) history.removeAt(0);
     }
     future.clear();
     dragged = drag ? now : DateTime(0);
+    if (!artwork) move.refreshCover();
     setState(update);
     clock.value = move.at(index) / move.duration;
     drag ? later() : save();
@@ -638,6 +512,7 @@ class _Practice extends State<Practice>
 
   void restore(List<(String, int)> from, List<(String, int)> to) {
     if (from.isEmpty || !editing) return;
+    studio.fixed = null;
     to.add((jsonEncode(move), index));
     final (data, i) = from.removeLast();
     pause();
@@ -652,6 +527,7 @@ class _Practice extends State<Practice>
   }
 
   void append() {
+    studio.fixed = null;
     if (move.steps.length >= 500) return;
     final copy = m.copy()
       ..name = ''
@@ -661,6 +537,17 @@ class _Practice extends State<Practice>
     change(() {
       move.steps.insert(index + 1, copy);
       index++;
+    });
+    track();
+  }
+
+  void reorder(int from, int to) {
+    if (from == to) return;
+    studio.fixed = null;
+    change(() {
+      final open = m;
+      move.steps.insert(to, move.steps.removeAt(from));
+      index = move.steps.indexOf(open);
     });
     track();
   }
@@ -686,19 +573,37 @@ class _Practice extends State<Practice>
     });
   }
 
+  Future<void> cover() {
+    pause();
+    return _chooseCover(
+      context,
+      move,
+      ready ? studio : null,
+      time: clock.value * move.duration,
+      camera: studio.recordingView,
+      change: (update) => change(update, artwork: true),
+    );
+  }
+
   Future<void> send() async {
     pause();
     flush();
     final language = context.language;
-    final answer = await _ask(context, move.name, const [
-      ('move', I.fileInput, 'Share move', 'An editable Playmaker file'),
-      (
-        'mp4',
-        I.clapperboard,
-        'Share animation',
-        'Preview the camera, speed and guides',
-      ),
-    ]);
+    final answer =
+        await _ask(context, context.tr('Share “{0}”', move.name), const [
+          (
+            'move',
+            I.fileInput,
+            'Share move',
+            'A Playmaker file that another device can open and edit',
+          ),
+          (
+            'mp4',
+            I.clapperboard,
+            'Share animation',
+            'A video anyone can watch, in chat or on a computer',
+          ),
+        ]);
     if (!mounted || answer == null) return;
     if (answer == 'mp4') {
       if (!ready) {
@@ -707,7 +612,7 @@ class _Practice extends State<Practice>
       }
       final settings = await showDialog<(Orbit, double)>(
         context: context,
-        builder: (_) => FootworkExport(
+        builder: (_) => FilmDialog(
           (canvas, size, at, ratio, view) => studio.paint(
             canvas,
             size,
@@ -719,6 +624,7 @@ class _Practice extends State<Practice>
           studio.recordingView(),
           clock.value,
           speed,
+          ready: studio.ready,
         ),
       );
       if (!mounted || settings == null) return;
@@ -730,6 +636,21 @@ class _Practice extends State<Practice>
       );
     } else {
       try {
+        if (move.cover == null) {
+          if (move.example != null && !orbit.mirrored) {
+            final art = await rootBundle.load(packagedCover(move)!);
+            move.setCover(
+              art.buffer.asUint8List(art.offsetInBytes, art.lengthInBytes),
+              custom: false,
+            );
+          } else if (ready) {
+            final data = await renderCover(studio);
+            if (!mounted) return;
+            move.setCover(data, custom: false);
+            if (widget.editable) save();
+          }
+        }
+        if (!mounted) return;
         final path = await widget.library.exportText(
           move.name,
           move.bundle(),
@@ -742,99 +663,263 @@ class _Practice extends State<Practice>
     }
   }
 
-  void duplicate() {
+  void duplicate({bool add = false}) {
     final copy = move.copy(mirror: orbit.mirrored)
       ..name = '${move.name} ${context.tr('copy')}';
-    widget.library.saveMove(copy);
+    if (add) {
+      final slide = copy.steps[index].copy()
+        ..name = ''
+        ..note = '';
+      if (slide.hold.released) slide.hold = Hold.empty;
+      if (slide.hold == Hold.gather) slide.hold = Hold.chest;
+      copy.refreshCover();
+      copy.steps.insert(index + 1, slide);
+    }
+    widget.library.moves.save(copy);
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => Practice(widget.library, copy, editable: true),
+        builder: (_) => Practice(
+          widget.library,
+          copy,
+          editable: true,
+          initial: add ? index + 1 : index,
+        ),
       ),
     );
   }
 
-  Widget toolbar(BuildContext c) => SizedBox(
-    height: 44,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      children: [
-        for (final (name, glyph) in [
-          ('Front', I.user),
-          ('Feet', I.footprints),
-          ('Side', I.moveRight),
-          ('Behind', I.rotateCw),
-          ('Above', I.scan),
-        ])
-          TextButton.icon(
-            icon: Icon(glyph, size: 15),
-            onPressed: () => changeView(() => orbit.preset(name)),
-            label: Text(c.tr(name)),
-          ),
-        icon(
-          I.zoomOut,
-          'Zoom out',
-          () => changeView(() => orbit.zoom = math.max(.65, orbit.zoom / 1.16)),
+  /// The same moment and place in the other style, still running if it was.
+  void restyle(String style) => changeView(() {
+    orbit.style = style;
+    move.refreshCover();
+  });
+
+  Widget cameras(BuildContext c) => ViewBar(
+    studio,
+    change: changeView,
+    look: (name) => changeView(() => orbit.preset(name)),
+    restyle: restyle,
+    cameras: const {
+      'Front': I.user,
+      'Side': I.moveRight,
+      'Behind': I.rotateCw,
+      'Above': I.scan,
+      'Feet': I.footprints,
+    },
+    leading: editing
+        ? plate(
+            c,
+            chip(c, 'Draw path', I.route, pathMode, () {
+              select(index);
+              changeView(() {
+                pathMode = !pathMode;
+                if (pathMode) {
+                  orbit.preset('Above');
+                  orbit.zoom = .78;
+                }
+              });
+            }),
+          )
+        : null,
+    actions: [
+      IconButton(
+        tooltip: c.tr('Footprints'),
+        isSelected: orbit.footprints,
+        onPressed: () => changeView(() => orbit.footprints = !orbit.footprints),
+        icon: Icon(
+          I.footprints,
+          size: 19,
+          color: orbit.footprints ? c.colors.primary : null,
         ),
-        icon(
-          I.zoomIn,
-          'Zoom in',
-          () => changeView(() => orbit.zoom = math.min(3.6, orbit.zoom * 1.16)),
-        ),
-      ],
-    ),
+      ),
+    ],
   );
+  bool pathMode = false, inStroke = false, bodyOpen = false;
+  Offset grab = Offset.zero;
+  final ink = <Offset>[];
+  final stage = GlobalKey();
+
+  FloorView floor() =>
+      studio.fixed ??
+      FloorView.at(
+        move,
+        orbit,
+        stage.currentContext!.size!,
+        Study(move).sample(clock.value * move.duration, defender: false),
+      );
+
+  int? hit(FloorView view, Offset point) {
+    final gaps = [
+      for (final f in m.feet) (view.project(f.toe) - point).distance,
+    ];
+    return gaps.reduce(math.min) < 25 ? (gaps.first < gaps.last ? 0 : 1) : null;
+  }
+
+  void place(Offset point) {
+    if (!editing || playing) return;
+    final view = floor();
+    final selected = hit(view, point);
+    if (!pathMode && selected != null) {
+      setState(() => side = selected);
+      return;
+    }
+    final world = view.ground(point);
+    if (world == null || world.distance > 2.99) return;
+    if (pathMode) {
+      ink.add(world);
+      finishStroke();
+      return;
+    }
+    studio.fixed = view;
+    final delta = world - stanceCentre(m);
+    if (m.feet.any((s) => (s.toe + delta).distance > 2.99)) return;
+    change(() {
+      for (final shoe in m.feet) {
+        shoe.toe += delta;
+        if (index > 0 && shoe.contact == Contact.pivot)
+          shoe.contact = Contact.planted;
+      }
+    });
+  }
+
+  void beginStroke(ScaleStartDetails d) {
+    scaleStart = orbit.zoom;
+    if (!editing || playing || d.pointerCount > 1) {
+      studio.fixed = null;
+      return;
+    }
+    final view = floor(), at = d.localFocalPoint;
+    final grip = hit(view, at);
+    if (grip == null && !pathMode) {
+      studio.fixed = null;
+      return;
+    }
+    studio.fixed = view;
+    if (!pathMode) {
+      side = grip!;
+      grab = m.feet[side].toe - (view.ground(at) ?? m.feet[side].toe);
+      dragged = DateTime(0);
+    }
+  }
+
+  void stroke(ScaleUpdateDetails d) {
+    final view = studio.fixed;
+    if (view != null && d.pointerCount == 1) {
+      final p = view.ground(d.localFocalPoint);
+      if (p == null) return;
+      if (pathMode) {
+        if (p.distance < 2.66 &&
+            (ink.isEmpty || (ink.last - p).distance > .046)) {
+          setState(() => ink.add(p));
+        }
+        return;
+      }
+      final other = m.feet[1 - side].toe;
+      final delta = p + grab - other;
+      if (delta.distance < .17) return;
+      final target = other + delta * math.min(1.0, 1.08 / delta.distance);
+      if (target.distance > 2.99) return;
+      change(() {
+        final shoe = m.feet[side];
+        if (index > 0 &&
+            shoe.contact == Contact.pivot &&
+            (target - move.steps[index - 1].feet[side].toe).distance > .002) {
+          shoe.contact = Contact.planted;
+        }
+        shoe.toe = target;
+      }, drag: true);
+      inStroke = true;
+      return;
+    }
+    setState(() {
+      studio.fixed = null;
+      orbit.angle -= d.focalPointDelta.dx * .012;
+      orbit.tilt = (orbit.tilt + d.focalPointDelta.dy * .009).clamp(.06, 1.55);
+      orbit.zoom = (scaleStart * d.scale).clamp(.65, 3.6);
+    });
+  }
+
+  void finishStroke() {
+    final extra = pathMode ? traceSteps(m, ink) : <Moment>[];
+    setState(() {
+      if (!inStroke) studio.fixed = null;
+      inStroke = false;
+      ink.clear();
+      dragged = DateTime(0);
+    });
+    if (extra.isNotEmpty) {
+      if (move.steps.length + extra.length > 500) {
+        context.message('Too many slides');
+        return;
+      }
+      change(() {
+        move.steps.insertAll(index + 1, extra);
+        index += extra.length;
+        pathMode = false;
+      });
+      track();
+    } else if (widget.editable)
+      save();
+  }
+
   Widget lens(BuildContext c) => ClipRRect(
     borderRadius: BorderRadius.circular(16),
     child: ColoredBox(
       color: c.colors.surfaceContainerHigh,
-      child: Listener(
-        onPointerSignal: (e) {
-          if (e is PointerScrollEvent)
-            changeView(
-              () => orbit.zoom =
-                  (orbit.zoom * math.exp(-e.scrollDelta.dy * .0019)).clamp(
-                    .65,
-                    3.6,
-                  ),
-            );
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onScaleEnd: (_) {
-            if (widget.editable) save();
-          },
-          onScaleStart: (_) => scaleStart = orbit.zoom,
-          onScaleUpdate: (d) => setState(() {
-            orbit.angle -= d.focalPointDelta.dx * .012;
-            orbit.tilt = (orbit.tilt + d.focalPointDelta.dy * .009).clamp(
-              .06,
-              1.55,
-            );
-            orbit.zoom = (scaleStart * d.scale).clamp(.65, 3.6);
-          }),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (ready)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    painter: StudyLens(
-                      studio,
-                      clock,
-                      math.min(2, MediaQuery.devicePixelRatioOf(c)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Listener(
+            onPointerSignal: (e) {
+              if (e is PointerScrollEvent)
+                changeView(
+                  () => orbit.zoom =
+                      (orbit.zoom * math.exp(-e.scrollDelta.dy * .0019)).clamp(
+                        .65,
+                        3.6,
+                      ),
+                );
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              key: stage,
+              onTapUp: (d) => place(d.localPosition),
+              onScaleEnd: (_) => finishStroke(),
+              onScaleStart: beginStroke,
+              dragStartBehavior: DragStartBehavior.down,
+              onScaleUpdate: stroke,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (ready)
+                    CloseupView(studio, clock)
+                  else
+                    Center(
+                      child: failed
+                          ? label('This device cannot show 3D')
+                          : const CircularProgressIndicator(),
                     ),
-                  ),
-                )
-              else
-                Center(
-                  child: failed
-                      ? label('This device cannot show 3D')
-                      : const CircularProgressIndicator(),
-                ),
-            ],
+                  if (editing && !playing)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        key: const ValueKey('floor handles'),
+                        painter: _FloorHandles(
+                          move,
+                          index,
+                          side,
+                          studio.fixed,
+                          pathMode,
+                          [...ink],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
+          Positioned(left: 8, right: 8, top: 8, child: cameras(c)),
+        ],
       ),
     ),
   );
@@ -863,23 +948,12 @@ class _Practice extends State<Practice>
                 orbit.mirrored,
                 () {
                   orbit.mirrored = !orbit.mirrored;
-                  if (orbit.mirrored) editing = false;
+                  move.refreshCover();
+                  if (orbit.mirrored) {
+                    editing = false;
+                    pathMode = false;
+                  }
                 },
-              ),
-              (
-                'Repeat',
-                I.repeat,
-                loop,
-                () {
-                  pause();
-                  orbit.loop = !loop;
-                },
-              ),
-              (
-                'Footprints',
-                I.footprints,
-                orbit.footprints,
-                () => orbit.footprints = !orbit.footprints,
               ),
             ])
           Padding(
@@ -889,10 +963,10 @@ class _Practice extends State<Practice>
       ],
     ),
   );
-  Widget transport(BuildContext c) => Column(
+  Widget transport(BuildContext c, {bool stripVisible = true}) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      if (loop)
+      if (loop && (stripVisible || MediaQuery.sizeOf(c).height > 310))
         Row(
           children: [
             label('Repeat'),
@@ -939,54 +1013,50 @@ class _Practice extends State<Practice>
                   Slider(value: clock.value, onChanged: seek),
             ),
           ),
+          repeatButton(c, loop, () {
+            pause();
+            changeView(() => orbit.loop = !loop);
+          }),
           rates(speed, (v) {
             changeView(() => orbit.speed = v);
             if (playing) play();
           }, speeds: viewSpeeds),
         ],
       ),
-      SizedBox(
-        height: 50,
-        child: ListView.builder(
-          controller: strip,
-          scrollDirection: Axis.horizontal,
-          itemCount: move.steps.length,
-          itemExtent: 124,
-          itemBuilder: (_, i) {
-            final active = index == i, m = move.steps[i];
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(0, 3, 6, 3),
-              child: Material(
-                color: active ? c.colors.primary : c.colors.surface,
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  hoverColor: active ? c.colors.primary : null,
-                  onTap: () => select(i),
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 7),
-                      child: Text(
-                        '${i + 1}  ${m.name.isEmpty ? '${m.seconds.toStringAsFixed(2)} s' : m.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: active
-                              ? c.colors.onPrimary
-                              : c.colors.onSurface,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+      if (stripVisible) slides(c),
     ],
+  );
+  Widget slides(BuildContext c, {double height = 76}) => SlideStrip(
+    scroll: strip,
+    count: move.steps.length,
+    index: index,
+    id: (i) => move.steps[i],
+    name: (i) {
+      final m = move.steps[i];
+      return m.name.isEmpty ? '${m.seconds.toStringAsFixed(2)} s' : m.name;
+    },
+    picture: (i) => CustomPaint(
+      painter: _FootMap(
+        move.steps[i],
+        [move.steps[i]],
+        c.language,
+        arrow: c.colors.primary,
+        selected: side,
+        centre: stanceCentre(move.steps[i]),
+        width: 1.04,
+      ),
+    ),
+    pick: select,
+    reorder: editing && !orbit.mirrored ? reorder : null,
+    height: height,
+    add: move.steps.length >= 500
+        ? null
+        : !widget.editable || orbit.mirrored
+        ? () => duplicate(add: true)
+        : () {
+            setState(() => editing = true);
+            append();
+          },
   );
   Widget notes(BuildContext c) => ListView(
     padding: const EdgeInsets.all(16),
@@ -1067,6 +1137,7 @@ class _Practice extends State<Practice>
     final own = widget.editable, narrow = MediaQuery.sizeOf(c).width < 780;
     final title = heading(move.name, narrow ? 16 : 20);
     void turn(String mode) => changeView(() {
+      pathMode = false;
       editing = mode == 'Edit';
       if (editing) {
         orbit.mirrored = false;
@@ -1152,30 +1223,42 @@ class _Practice extends State<Practice>
       final small = box.maxHeight < 470;
       final main = Column(
         children: [
-          if (!small) toolbar(c),
           Expanded(child: lens(c)),
           gap,
           toggles(c),
           transport(c),
         ],
       );
-      if (small)
-        return Row(
+      if (small) {
+        return Column(
           children: [
-            Expanded(child: lens(c)),
-            SizedBox(
-              width: box.maxWidth * .49,
-              child: ListView(
+            Expanded(
+              child: Row(
                 children: [
-                  toolbar(c),
-                  toggles(c),
-                  transport(c),
-                  SizedBox(height: 480, child: panel(c)),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(child: lens(c)),
+                        transport(c, stripVisible: false),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    width: math.min(box.maxWidth * .49, 326),
+                    child: Column(
+                      children: [
+                        toggles(c),
+                        Expanded(child: panel(c)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
+            slides(c, height: 62),
           ],
         );
+      }
       return Padding(
         padding: EdgeInsets.fromLTRB(wide ? 22 : 10, 4, wide ? 22 : 10, 10),
         child: wide
@@ -1193,7 +1276,7 @@ class _Practice extends State<Practice>
                   SizedBox(
                     height: math.min(
                       box.maxHeight * (editing ? .40 : .24),
-                      box.maxHeight - (loop ? 360 : 320),
+                      box.maxHeight - (loop ? 330 : 290),
                     ),
                     child: panel(c),
                   ),
@@ -1355,15 +1438,15 @@ class _Practice extends State<Practice>
           child: Row(
             children: [
               Expanded(
-                child: TextButton.icon(
-                  onPressed: append,
-                  icon: const Icon(I.plus, size: 16),
-                  label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(c.tr('Add slide')),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: heading(
+                    m.name.isEmpty ? c.tr('Step {0}', index + 1) : m.name,
+                    16,
                   ),
                 ),
               ),
+              icon(I.image, 'Thumbnail', cover),
               icon(I.slidersHorizontal, 'Precise values', precision),
               icon(I.notebookPen, 'Slide notes', () => rename(true)),
               icon(
@@ -1384,31 +1467,17 @@ class _Practice extends State<Practice>
             padding: const EdgeInsets.fromLTRB(13, 0, 13, 16),
             children: [
               Text(
-                c.tr('Drag a shoe or tap to place it · Basket ↑'),
+                c.tr(
+                  pathMode
+                      ? 'Draw an off-ball route on the floor'
+                      : 'Tap to move · Drag a toe to step',
+                ),
                 style: TextStyle(
                   fontSize: 13,
                   color: c.colors.onSurfaceVariant,
                 ),
               ),
               gap,
-              _Pad(
-                key: ValueKey(m),
-                m: m,
-                prev: index == 0 ? null : move.steps[index - 1],
-                side: side,
-                select: (i) => setState(() => side = i),
-                update: (i, p) => change(() {
-                  final foot = m.feet[i];
-                  // A dragged anchor is a new step. Selecting Pivot again
-                  // locks the shoe back onto its previous mark.
-                  if (index > 0 &&
-                      foot.contact == Contact.pivot &&
-                      (p - move.steps[index - 1].feet[i].toe).distance > .002) {
-                    foot.contact = Contact.planted;
-                  }
-                  foot.toe = p;
-                }, drag: true),
-              ),
               if (hint != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -1462,46 +1531,7 @@ class _Practice extends State<Practice>
                   value: '${(m.rise * 100).round()} cm',
                 ),
               const Divider(),
-              label('Body'),
-              adjust(
-                'Weight',
-                m.weight,
-                0,
-                1,
-                (v) => m.weight = v,
-                value: '${(m.weight * 100).round()}% ${c.tr('R')}',
-              ),
-              adjust(
-                'Facing',
-                m.yaw,
-                -180,
-                180,
-                (v) => m.yaw = v,
-                divisions: 360,
-              ),
-              adjust(
-                'Stance',
-                m.bend,
-                0,
-                1,
-                (v) => m.bend = v,
-                value: c.tr(
-                  m.bend > .62
-                      ? 'Low'
-                      : m.bend < .3
-                      ? 'Tall'
-                      : 'Set',
-                ),
-              ),
-              adjust(
-                'Shoulders',
-                m.twist,
-                -70,
-                70,
-                (v) => m.twist = v,
-                divisions: 140,
-              ),
-              const Divider(),
+
               Row(
                 children: [
                   label('Ball'),
@@ -1515,17 +1545,6 @@ class _Practice extends State<Practice>
                   ),
                 ],
               ),
-              Row(
-                children: [
-                  Expanded(child: label('Shooting hand')),
-                  steps(
-                    c,
-                    ['Left', 'Right'],
-                    move.rightHanded ? 'Right' : 'Left',
-                    (v) => change(() => move.rightHanded = v == 'Right'),
-                  ),
-                ],
-              ),
               adjust(
                 'Time',
                 m.seconds,
@@ -1535,6 +1554,66 @@ class _Practice extends State<Practice>
                 divisions: 288,
                 value: '${m.seconds.toStringAsFixed(2)} s',
               ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: label('Body'),
+                trailing: Icon(
+                  bodyOpen ? I.chevronUp : I.chevronDown,
+                  size: 18,
+                ),
+                onTap: () => setState(() => bodyOpen = !bodyOpen),
+              ),
+              if (bodyOpen) ...[
+                adjust(
+                  'Weight',
+                  m.weight,
+                  0,
+                  1,
+                  (v) => m.weight = v,
+                  value: '${(m.weight * 100).round()}% ${c.tr('R')}',
+                ),
+                adjust(
+                  'Facing',
+                  m.yaw,
+                  -180,
+                  180,
+                  (v) => m.yaw = v,
+                  divisions: 360,
+                ),
+                adjust(
+                  'Stance',
+                  m.bend,
+                  0,
+                  1,
+                  (v) => m.bend = v,
+                  value: c.tr(
+                    m.bend > .62
+                        ? 'Low'
+                        : m.bend < .3
+                        ? 'Tall'
+                        : 'Set',
+                  ),
+                ),
+                adjust(
+                  'Shoulders',
+                  m.twist,
+                  -70,
+                  70,
+                  (v) => m.twist = v,
+                  divisions: 140,
+                ),
+                Row(
+                  children: [
+                    Expanded(child: label('Shooting hand')),
+                    steps(
+                      c,
+                      ['Left', 'Right'],
+                      move.rightHanded ? 'Right' : 'Left',
+                      (v) => change(() => move.rightHanded = v == 'Right'),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -1543,136 +1622,88 @@ class _Practice extends State<Practice>
   }
 }
 
-class StudyLens extends CustomPainter {
-  final Studio studio;
-  final AnimationController clock;
-  final double ratio;
-  StudyLens(this.studio, this.clock, this.ratio) : super(repaint: clock);
+class _FloorHandles extends CustomPainter {
+  final Exercise move;
+  final int index, side;
+  final FloorView? fixed;
+  final bool pathMode;
+  final List<Offset> ink;
+  _FloorHandles(
+    this.move,
+    this.index,
+    this.side,
+    this.fixed,
+    this.pathMode,
+    this.ink,
+  );
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.shortestSide > 1)
-      studio.paint(canvas, size, clock.value * studio.move.duration, ratio);
+    if (size.shortestSide <= 1) return;
+    final m = move.steps[index];
+    final view =
+        fixed ??
+        FloorView.at(
+          move,
+          move.view,
+          size,
+          Study(move).sample(move.at(index), defender: false),
+        );
+    final paint = Paint();
+    // The way of the whole move, when there is one. On the spot it would only
+    // be a scribble between the shoes.
+    final start = stanceCentre(move.steps.first);
+    if (move.steps.any((s) => (stanceCentre(s) - start).distance > 1.2)) {
+      final route = Path()
+        ..addPolygon([
+          for (final step in move.steps) view.project(stanceCentre(step)),
+        ], false);
+      canvas.drawPath(
+        route,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0x99ffffff),
+      );
+      paint.style = PaintingStyle.fill;
+    }
+    if (pathMode || ink.isNotEmpty) {
+      final path = Path();
+      final points = [stanceCentre(m), ...ink];
+      final line = Track.line(points);
+      path.addPolygon(line.samples.map(view.project).toList(), false);
+      canvas.drawPath(
+        path,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6
+          ..color = Colors.white
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawPath(
+        path,
+        paint
+          ..strokeWidth = 3
+          ..color = const Color(0xff126451),
+      );
+      paint.style = PaintingStyle.fill;
+      for (final p in [points.first, points.last]) {
+        canvas.drawCircle(view.project(p), 8, paint..color = Colors.white);
+        canvas.drawCircle(
+          view.project(p),
+          6,
+          paint..color = const Color(0xff126451),
+        );
+      }
+    } else {
+      for (int i = 0; i < 2; i++) {
+        final p = view.project(m.feet[i].toe);
+        canvas.drawCircle(p, i == side ? 10 : 7, paint..color = Colors.white);
+        canvas.drawCircle(p, i == side ? 8 : 5, paint..color = shoes[i]);
+        if (i == side) canvas.drawCircle(p, 3, paint..color = Colors.white);
+      }
+    }
   }
 
   @override
-  bool shouldRepaint(StudyLens old) => true;
-}
-
-class _Pad extends StatefulWidget {
-  final Moment m;
-  final Moment? prev;
-  final int side;
-  final ValueChanged<int> select;
-  final void Function(int, Offset) update;
-  const _Pad({
-    super.key,
-    required this.m,
-    required this.prev,
-    required this.side,
-    required this.select,
-    required this.update,
-  });
-  @override
-  State<_Pad> createState() => _PadState();
-}
-
-class _PadState extends State<_Pad> {
-  late final centre = Offset.lerp(
-    widget.m.feet.first.toe,
-    widget.m.feet.last.toe,
-    .5,
-  )!;
-  Offset grab = Offset.zero;
-  int? dragging;
-  int? pointer;
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (_, box) {
-      final size = Size(box.maxWidth, 204), k = size.shortestSide / 1.94;
-      final feet = widget.m.feet;
-      Offset at(Offset p) => centre + (p - size.center(Offset.zero)) / k;
-      void position(int i, Offset p) {
-        final point = at(p) + grab, other = feet[1 - i].toe;
-        final delta = point - other;
-        if (delta.distance < .17) return;
-        final target = other + delta * math.min(1.0, 1.015 / delta.distance);
-        if (target.distance <= 2.9) widget.update(i, target);
-      }
-
-      int? hit(Offset p) {
-        final d = [
-          for (final f in feet)
-            (at(p) - f.toe + ahead(f.angle * degree) * .12).distance,
-        ];
-        return d.reduce(math.min) < .22 ? (d.first < d.last ? 0 : 1) : null;
-      }
-
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: ColoredBox(
-          color: context.colors.surfaceContainerHigh,
-          child: RawGestureDetector(
-            key: const ValueKey('foot pad'),
-            gestures: {
-              _ShoeDrag: GestureRecognizerFactoryWithHandlers<_ShoeDrag>(
-                () => _ShoeDrag(),
-                (g) => g.hit = hit,
-              ),
-              TapGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                    () => TapGestureRecognizer(),
-                    (g) => g.onTapUp = (d) {
-                      if (hit(d.localPosition) == null) {
-                        grab = Offset.zero;
-                        position(widget.side, d.localPosition);
-                      }
-                    },
-                  ),
-            },
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (d) {
-                if (pointer != null) return;
-                final i = hit(d.localPosition);
-                if (i == null) return;
-                pointer = d.pointer;
-                dragging = i;
-                grab = feet[i].toe - at(d.localPosition);
-                widget.select(i);
-              },
-              onPointerMove: (d) {
-                if (pointer == d.pointer) position(dragging!, d.localPosition);
-              },
-              onPointerUp: (d) {
-                if (pointer == d.pointer) pointer = null;
-              },
-              onPointerCancel: (d) {
-                if (pointer == d.pointer) pointer = null;
-              },
-              child: CustomPaint(
-                size: size,
-                painter: _FootMap(
-                  widget.m,
-                  [?widget.prev, widget.m],
-                  context.language,
-                  arrow: context.colors.primary,
-                  selected: widget.side,
-                  centre: centre,
-                  width: 1.94,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
-// Only a drag that began on a shoe takes priority over scrolling the panel.
-class _ShoeDrag extends EagerGestureRecognizer {
-  late int? Function(Offset) hit;
-  @override
-  bool isPointerAllowed(PointerDownEvent event) =>
-      hit(event.localPosition) != null && super.isPointerAllowed(event);
+  bool shouldRepaint(_FloorHandles old) => true;
 }

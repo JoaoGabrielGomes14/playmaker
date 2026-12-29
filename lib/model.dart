@@ -173,7 +173,15 @@ class Look {
   int tone;
   // Empty for the plain court color, 'wood', 'fiba', or a stored picture's name.
   String floor;
+
+  /// How the 3D view looks and moves: empty for the first style.
+  static const cinema = 'cinema';
+
+  /// A style from a later version falls back to the first one.
+  static String known(Object? style) => style == cinema ? cinema : '';
+  String style;
   Look({
+    this.style = '',
     this.fans = false,
     this.uniforms = false,
     this.attackArms = true,
@@ -192,6 +200,7 @@ class Look {
       defenseArms: j['defenseArms'] != false,
       tone: tone,
       floor: j['floor'] is String ? j['floor'] : '',
+      style: known(j['style']),
     );
   }
   Look copy() => Look.parse(toJson());
@@ -204,6 +213,7 @@ class Look {
     'uniforms': uniforms,
     'attackArms': attackArms,
     'defenseArms': defenseArms,
+    if (style.isNotEmpty) 'style': style,
   };
 }
 

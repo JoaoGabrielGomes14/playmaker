@@ -67,6 +67,14 @@ class Skill {
 
   /// It starts with the ball in both hands, or can also start that way.
   final bool needsHold, fromHold, finishes;
+
+  /// The speed it is reached with (m/s), backwards below zero. A move that
+  /// [carries] keeps the speed of its neighbours, one that [brakes] uses it up.
+  final double pace;
+  final bool carries, brakes;
+
+  /// It can go along a way the coach set on the floor.
+  final bool follows;
   final bool Function(Part p)? _travels;
   const Skill(
     this.id,
@@ -78,6 +86,10 @@ class Skill {
     this.needsHold = false,
     this.fromHold = false,
     this.finishes = false,
+    this.pace = 0,
+    this.carries = false,
+    this.brakes = false,
+    this.follows = false,
     bool Function(Part p)? travels,
   }) : _travels = travels;
   Option? option(String key) => options.where((o) => o.key == key).firstOrNull;
@@ -151,18 +163,20 @@ void _dribble(
 }
 
 // Steps for travelling, ending on the foot opposite the ball.
-void _gait(Take k, int steps, double speed, {bool flip = false}) {
-  final n = max(2, steps + (steps.isOdd != flip ? 1 : 0));
+void _gait(Take k, int steps, double speed, {bool stops = false}) {
+  final n = max(2, steps + (steps.isOdd ? 1 : 0));
   final t = k.seconds / n, fast = smooth((speed.abs() - 1.5) / 3.5);
   final swing = min(.42, 2 * t * _mix(.62, .72, fast));
   final wide = _mix(.12, .075, smooth((speed.abs() - 1) / 2.5));
   for (int i = 1; i <= n; i++) {
     final foot = i.isOdd ? 1 : 0;
+    // The last two steps of a run that ends come down into a stance.
+    final out = stops && i > n - 2 ? max(.19, wide) : wide;
     k.step(
       foot,
       i * t,
-      foot == 0 ? -wide : wide,
-      .04,
+      foot == 0 ? -out : out,
+      stops && i == n - 1 ? .1 : .04,
       yaw: foot == 0 ? -5 : 5,
       ref: i * t + (2 * t - swing) * _mix(.5, .4, fast),
       swing: swing,
@@ -171,13 +185,64 @@ void _gait(Take k, int steps, double speed, {bool flip = false}) {
   }
 }
 
+/// How fast a player goes along a way: up to speed, slower through bends and
+/// ready for what follows, with the seconds that takes.
+(double, List<(double, double)>) ride(
+  Bend way,
+  double from,
+  double pace,
+  double to,
+) {
+  const up = 3.4, down = 3.9, side = 5.2;
+  final n = max(8, (way.length / .05).ceil()), ds = way.length / n;
+  final v = [
+    for (int i = 0; i <= n; i++)
+      min(pace, sqrt(side / max(.05, way.tight(i * ds)))),
+  ];
+  v[0] = min(v[0], from);
+  v[n] = min(v[n], to);
+  for (int i = 1; i <= n; i++) {
+    v[i] = min(v[i], sqrt(v[i - 1] * v[i - 1] + 2 * up * ds));
+  }
+  for (int i = n - 1; i >= 0; i--) {
+    v[i] = min(v[i], sqrt(v[i + 1] * v[i + 1] + 2 * down * ds));
+  }
+  final raw = [(0.0, v[0])];
+  for (int i = 1; i <= n; i++) {
+    raw.add((raw.last.$1 + 2 * ds / max(.08, v[i - 1] + v[i]), v[i]));
+  }
+  // Muscles do not switch on and off: soften where the effort changes.
+  final time = raw.last.$1, m = max(6, (time / .06).round());
+  final w = min(.16, time / 5);
+  return (
+    time,
+    [
+      for (int i = 0; i <= m; i++)
+        () {
+          final t = time * i / m;
+          if (i == 0 || i == m) return (t, i == 0 ? v[0] : v[n]);
+          double sum = 0;
+          for (int q = -3; q <= 3; q++) {
+            sum += curve(raw, (t + q * w / 3).clamp(0.0, time));
+          }
+          return (t, sum / 7);
+        }(),
+    ],
+  );
+}
+
 Take _move(Part p, Entry e, {required double pace, bool back = false}) {
-  final v = pace * (back ? -1 : 1), h = p.get('height');
+  if (e.way case final way?) return _along(p, e, way, pace, back);
+  final v = pace * (back ? -1 : 1);
   final step = stepTime(pace);
   final per = step > .43 ? 1 : (step > .3 ? 2 : 3);
   final count = p.get('count').round(), cycle = max(.5, step * per);
-  final length = p.set['distance'] ?? pace * cycle * count;
   final time = cycle * count;
+  // Getting up to speed and slowing down for what follows take their share.
+  final slow = back
+      ? 0.0
+      : max(0, pace - e.speed) * .3 + max(0, pace - max(1.2, e.next)) * .16;
+  final length = p.set['distance'] ?? max(.4 * time, pace * time - slow);
   final k = Take(
     time,
     distance: back ? -length : length,
@@ -188,6 +253,49 @@ Take _move(Part p, Entry e, {required double pace, bool back = false}) {
     turnTo: min(.95, .75 / time + .1),
   );
   _gait(k, per * count, pace);
+  _bounceAlong(p, k, pace, count, back);
+  return k;
+}
+
+/// The same run along a way on the floor. The length decides how many steps
+/// it takes, and they always come out as whole, natural strides.
+Take _along(Part p, Entry e, Bend way, double pace, bool back) {
+  final (ideal, speeds) = ride(way, e.speed.abs(), pace, e.next.abs());
+  final mean = way.length / ideal;
+  final most = max(2, (way.length / .34).floor() ~/ 2 * 2);
+  final n = min(
+    most,
+    max(2, (ideal / stepTime((mean + pace) / 2) / 2).round() * 2),
+  );
+  final step = (ideal / n).clamp(.29, .5);
+  final time = max(.62, step * n);
+  final per = step > .43 ? 1 : (step > .32 ? 2 : 3);
+  final most2 = max(1, (time / .47).floor());
+  final count = (p.set['count'] ?? (n / per).roundToDouble()).round().clamp(
+    1,
+    most2,
+  );
+  final s = back ? -1.0 : 1.0;
+  final k =
+      Take(
+          time,
+          distance: way.length * s,
+          enter: e.speed,
+          leave: speeds.last.$2 * s,
+        )
+        ..course = way
+        ..back = back
+        ..speeds = [for (final (t, v) in speeds) (t * time / ideal, v)];
+  // A sharp change of direction turns on planted feet first.
+  k.swing = e.speed.abs() < .3 ? min(time * .7, .5) : min(time * .8, .42);
+  _gait(k, n, mean, stops: e.next.abs() < .5);
+  _bounceAlong(p, k, mean, count, back);
+  return k;
+}
+
+// The ball, the hips and the free arm of a player on the way somewhere.
+void _bounceAlong(Part p, Take k, double pace, int count, bool back) {
+  final time = k.seconds, cycle = time / count, h = p.get('height');
   final y = pocket(h), fast = smooth((pace - 1.4) / 3.4);
   for (int i = 0; i < count; i++) {
     _dribble(
@@ -201,17 +309,16 @@ Take _move(Part p, Entry e, {required double pace, bool back = false}) {
       open: i == 0,
     );
   }
-  final low = crouchFor(h) - .045 - .02 * fast + (back ? .1 : 0);
+  final low = crouchFor(h) - .05 - .045 * fast + (back ? .1 : 0);
   k
     ..track('crouch', [(0, low), (time, low)])
     ..track('gaze', [(0, .05 + low * .3), (time, .05 + low * .3)])
-    ..track('bar', [(0, back ? .7 : .15), (time, back ? .7 : .15)]);
+    ..track('bar', [(0, back ? .7 : .1), (time, back ? .7 : .1)]);
   if (back) {
     k
       ..track('face', [(0, 28), (time, 28)])
       ..track('head', [(0, -14), (time, -14)]);
   }
-  return k;
 }
 
 Take _spot(Part p, Entry e, {bool shield = false}) {
@@ -264,13 +371,32 @@ Take _spot(Part p, Entry e, {bool shield = false}) {
   return k;
 }
 
-double _far(Part p, Entry e, double moving, [double still = .2]) =>
-    p.set['distance'] ?? (e.moving ? moving : still);
+/// How far a move carries. It keeps [share] of the speed it is done at, so
+/// that a crossover on the run stays a run.
+double _far(
+  Part p,
+  Entry e,
+  double seconds,
+  double top, {
+  double share = .8,
+  double still = .2,
+}) {
+  if (p.set['distance'] case final far?) return far;
+  if (!e.moving) return still;
+  final v = (min(e.speed, top) + min(max(0, e.next), top)) / 2;
+  final far = p.kind.option('distance');
+  return max(still, v * share * seconds).clamp(0, far?.high ?? 9).toDouble();
+}
+
+/// Comes in at the speed of the last move and leaves ready for the next.
+Take _carry(Take k, Entry e, double top) => k
+  ..enter = min(max(0, e.speed), top)
+  ..leave = min(max(0, e.next), top);
 
 Take _cross(Part p, Entry e, {bool quick = false}) {
   final k = Take(
     .76,
-    distance: _far(p, e, quick ? 1.5 : .95),
+    distance: _far(p, e, .76, 2.9, share: quick ? .9 : .78),
     across: quick ? -.12 : -.3,
     turn: p.set['turn'] ?? (e.moving && !quick ? -14 : 0),
     turnFrom: .4,
@@ -293,13 +419,13 @@ Take _cross(Part p, Entry e, {bool quick = false}) {
     ..track('head', [(0, 0), (.16, 11), (.42, -8), (.76, 0)])
     ..track('gaze', [(0, .08), (.3, .15), (.76, .08)])
     ..track('bar', [(0, .2), (.76, .2)]);
-  return k;
+  return _carry(k, e, 2.9);
 }
 
 Take _between(Part p, Entry e) {
   final k = Take(
     .84,
-    distance: _far(p, e, .75, .1),
+    distance: _far(p, e, .84, 2.3, share: .76, still: .1),
     across: e.moving ? -.1 : 0,
     turn: p.get('turn'),
     turnFrom: .5,
@@ -321,13 +447,13 @@ Take _between(Part p, Entry e) {
     ..track('side', [(0, 0), (.22, .06), (.48, -.07), (.84, 0)])
     ..track('gaze', [(0, .1), (.3, .2), (.84, .08)])
     ..track('bar', [(0, .2), (.84, .2)]);
-  return k;
+  return _carry(k, e, 2.3);
 }
 
 Take _behind(Part p, Entry e) {
   final k = Take(
     .88,
-    distance: _far(p, e, 1.3, .15),
+    distance: _far(p, e, .88, 2.8, share: .86, still: .15),
     across: e.moving ? -.2 : 0,
     turn: p.set['turn'] ?? (e.moving ? -10 : 0),
     turnFrom: .5,
@@ -357,29 +483,28 @@ Take _behind(Part p, Entry e) {
     ..track('side', [(0, 0), (.28, .09), (.58, -.05), (.88, 0)])
     ..track('gaze', [(0, .1), (.88, .1)])
     ..track('bar', [(0, .2), (.88, .2)]);
-  return k;
+  return _carry(k, e, 2.8);
 }
 
 /// A quick low change in front, when the next move needs the other hand.
 Take changeHands(Entry e) => _cross(Part('cross'), e, quick: true);
 
 /// A run-up to where a finish begins.
-Take drive(Entry e, double distance, double turn) {
-  final pace = (1.9 + distance * .3).clamp(2.2, 4.4);
-  final cycle = stepTime(pace) * 2;
-  final p = Part(
-    'jog',
-    set: {
-      'count': max(1.0, (distance / (pace * cycle)).roundToDouble()),
-      'distance': distance,
-      'turn': turn,
-    },
-  );
-  return _move(p, e, pace: pace);
-}
+Take drive(Entry e, double distance) => _along(
+  Part('jog'),
+  e,
+  e.way!,
+  (1.9 + distance * .3).clamp(2.6, 4.4),
+  false,
+);
 
 Take putDown(Entry e) {
-  final k = Take(.62, distance: .5, enter: 0, leave: 1.2);
+  final k = Take(
+    .62,
+    distance: e.next > .6 ? .62 : .25,
+    enter: 0,
+    leave: e.next.clamp(0, 2.2),
+  );
   k
     ..hold(0, .02, 1.0, .33, palm: _v(1, .1, -.3), other: _v(-1, .1, -.3))
     ..hold(.14, .26, .92, .36, palm: _v(.35, .95, -.1), other: null)
@@ -395,7 +520,12 @@ Take putDown(Entry e) {
 final _r = _v(1, .05, -.35), _l = _v(-1, .05, -.35);
 
 Take pickUp(Entry e) {
-  final k = Take(.78, distance: e.moving ? .75 : .1, leave: 0)..holds = true;
+  final k = Take(
+    .78,
+    distance: .1 + .32 * max(0, e.speed),
+    enter: e.speed,
+    leave: 0,
+  )..holds = true;
   k
     ..hold(0, .34, .8, .28, palm: _top)
     ..hold(.1, .33, .68, .32, palm: _top, beat: 'Push down')
@@ -410,7 +540,7 @@ Take pickUp(Entry e) {
 }
 
 // Everything after a shot has left: the ball drops through the net.
-const _after = 1.15;
+const _after = .85;
 
 /// Finishes off one foot: the gather, two steps, the jump and the landing.
 Take _run(Part p, Entry e, String kind) {
@@ -429,11 +559,11 @@ Take _run(Part p, Entry e, String kind) {
     end,
     distance:
         (float
-            ? 2.5
+            ? 3.1
             : euro
-            ? 3.0
-            : 3.3) +
-        (same ? 0 : .8),
+            ? 4.1
+            : 4.45) +
+        (same ? 0 : .85),
     enter: float
         ? 2.5
         : euro
@@ -441,12 +571,17 @@ Take _run(Part p, Entry e, String kind) {
         : 3.1,
     leave: 0,
   )..shoots = true;
+  // The speed of the run goes into the jump, and in the air nothing brakes.
   k.shape = [
     (0, 0),
-    (.25, 1),
-    (off, .95),
-    (land, float ? .45 : .8),
-    (land + .5, .1),
+    (.12, .18),
+    (.21, .5),
+    (.3, .82),
+    (.42, 1),
+    (off, 1),
+    (land, float ? .8 : .95),
+    (land + .5, .26),
+    (land + .95, 0),
     (end, 0),
   ];
   final jump = same ? 0 : 1, other = 1 - jump, s = hand;
@@ -667,8 +802,8 @@ Take _shot(Part p, Entry e) {
   final end = up + fly + _after;
   final k = Take(
     end,
-    distance: e.held ? 0 : (e.moving ? 1.35 : .3),
-    enter: e.held ? 0 : 2.4,
+    distance: e.held ? 0 : .14 + .36 * e.speed.clamp(0, 3.2),
+    enter: e.held ? 0 : e.speed.clamp(0, 3.2),
     leave: 0,
   )..shoots = true;
   if (!e.held) {
@@ -780,11 +915,12 @@ Take _shot(Part p, Entry e) {
     ..track('follow', [
       (up - .01, 0),
       (up + .06, 1),
-      (up + .5, .95),
-      (up + .95, 0),
+      // The hand stays up until the ball is there.
+      (up + fly - .1, .85),
+      (up + fly + .5, 0),
       (end, 0),
     ])
-    ..track('calm', [(0, 0), (up + .6, 0), (up + 1.2, 1), (end, 1)]);
+    ..track('calm', [(0, 0), (up + fly, 0), (up + fly + .7, 1), (end, 1)]);
   return k;
 }
 
@@ -866,7 +1002,7 @@ Take _pivot(Part p, Entry e) {
 Take _inOut(Part p, Entry e) {
   final k = Take(
     .74,
-    distance: _far(p, e, 1.15),
+    distance: _far(p, e, .74, 3, share: .86),
     across: e.moving ? .22 : 0,
     turn: p.set['turn'] ?? (e.moving ? 8 : 0),
     turnFrom: .45,
@@ -889,18 +1025,16 @@ Take _inOut(Part p, Entry e) {
     ..track('head', [(0, 0), (.12, -16), (.36, 6), (.74, 0)])
     ..track('gaze', [(0, .12), (.74, .1)])
     ..track('bar', [(0, .2), (.74, .2)]);
-  return k;
+  return _carry(k, e, 3);
 }
 
 Take _hesitate(Part p, Entry e) {
   final k = Take(
     1.06,
-    distance: _far(p, e, 1.5, .25),
-    enter: e.moving ? 1.6 : 0,
-    leave: e.moving ? 3.0 : 0,
+    distance: _far(p, e, 1.06, 2.8, share: .64, still: .25),
     turn: p.get('turn'),
     turnFrom: .55,
-  )..shape = [(0, 0), (.3, .5), (.62, .6), (.85, 1), (1.06, 0)];
+  )..shape = [(0, 0), (.25, .5), (.5, .7), (.75, .6), (1.06, 0)];
   k
     ..step(1, .22, .2, .08, yaw: 8, ref: .36)
     ..step(0, .42, -.21, .12, yaw: -6, ref: .54, swing: .16)
@@ -917,13 +1051,13 @@ Take _hesitate(Part p, Entry e) {
     ..track('lean', [(0, .03), (.3, -.05), (.62, .16), (1.06, .04)])
     ..track('gaze', [(0, .1), (.3, .34), (.62, .1), (1.06, .05)])
     ..track('bar', [(0, .25), (.3, .1), (.65, .35), (1.06, .15)]);
-  return k;
+  return _carry(k, e, 2.8);
 }
 
 Take _spin(Part p, Entry e) {
   final k = Take(
     1.14,
-    distance: _far(p, e, 1.25, .7),
+    distance: _far(p, e, 1.14, 2.2, share: .72, still: .7),
     across: -.42,
     turn: p.get('turn'),
     turnFrom: .7,
@@ -956,7 +1090,7 @@ Take _spin(Part p, Entry e) {
     ..track('side', [(0, 0), (.3, -.07), (.7, -.05), (1.14, 0)])
     ..track('bar', [(0, .4), (.3, .5), (.6, .2), (1.14, .2)])
     ..track('gaze', [(0, .1), (1.14, .1)]);
-  return k;
+  return _carry(k, e, 2.2);
 }
 
 Take _stepBack(Part p, Entry e) {
@@ -964,8 +1098,8 @@ Take _stepBack(Part p, Entry e) {
   final k =
       Take(
           1.0,
-          distance: e.moving ? -far + .45 : -far,
-          enter: e.moving ? 1.7 : 0,
+          distance: -far + .24 * max(0, e.speed),
+          enter: max(0, e.speed),
           leave: 0,
           turn: p.get('turn'),
           turnFrom: .3,
@@ -1025,8 +1159,12 @@ Take _stepBack(Part p, Entry e) {
 }
 
 Take _halt(Part p, Entry e) {
-  final k = Take(.86, distance: e.moving ? .8 : .1, enter: 2.2, leave: 0)
-    ..shape = [(0, 0), (.2, 1), (.5, .25), (.66, 0), (.86, 0)];
+  final k = Take(
+    .86,
+    distance: .1 + .3 * max(0, e.speed),
+    enter: e.speed,
+    leave: 0,
+  )..shape = [(0, 0), (.2, 1), (.5, .25), (.66, 0), (.86, 0)];
   k
     ..step(1, .27, .25, .24, yaw: 14, ref: .42)
     ..step(0, .43, -.25, .16, yaw: -12, ref: .66)
@@ -1092,6 +1230,8 @@ final List<Skill> catalogue = [
     [_hand, _count(4), _go(.5, 12, 2.7), _turn, _height],
     (p, e) => _move(p, e, pace: 1.35),
     travels: (_) => true,
+    pace: 1.35,
+    follows: true,
   ),
   Skill(
     'jog',
@@ -1101,6 +1241,8 @@ final List<Skill> catalogue = [
     [_hand, _count(2), _go(.5, 14, 3.8), _turn, _height],
     (p, e) => _move(p, e, pace: 2.8),
     travels: (_) => true,
+    pace: 2.8,
+    follows: true,
   ),
   Skill(
     'sprint',
@@ -1110,6 +1252,8 @@ final List<Skill> catalogue = [
     [_hand, _count(2), _go(1, 16, 7.5), _turn],
     (p, e) => _move(p, e, pace: 4.8),
     travels: (_) => true,
+    pace: 4.8,
+    follows: true,
   ),
   Skill(
     'retreat',
@@ -1119,6 +1263,8 @@ final List<Skill> catalogue = [
     [_hand, _count(3), _go(.5, 8, 2.1), _turn],
     (p, e) => _move(p, e, pace: 1.3, back: true),
     travels: (_) => true,
+    pace: -1.3,
+    follows: true,
   ),
   Skill(
     'cross',
@@ -1127,6 +1273,8 @@ final List<Skill> catalogue = [
     'Plant the outside foot and snap the ball low across.',
     [_hand, _go(0, 2.5, .95), _turn, _tempo],
     _cross,
+    pace: 2.7,
+    carries: true,
   ),
   Skill(
     'between',
@@ -1135,6 +1283,8 @@ final List<Skill> catalogue = [
     'Opposite foot forward. The ball bounces under the hips.',
     [_hand, _go(0, 2.2, .75), _turn, _tempo],
     _between,
+    pace: 2.2,
+    carries: true,
   ),
   Skill(
     'behind',
@@ -1143,6 +1293,8 @@ final List<Skill> catalogue = [
     'Pull the ball around the hip into the other hand.',
     [_hand, _go(0, 2.8, 1.3), _turn, _tempo],
     _behind,
+    pace: 2.7,
+    carries: true,
   ),
   Skill(
     'inout',
@@ -1151,6 +1303,8 @@ final List<Skill> catalogue = [
     'Show the ball to one side, then keep it in the same hand.',
     [_hand, _go(0, 2.5, 1.15), _turn, _tempo],
     _inOut,
+    pace: 3,
+    carries: true,
   ),
   Skill(
     'hesitation',
@@ -1159,6 +1313,8 @@ final List<Skill> catalogue = [
     'Rise as if to stop or shoot, then drop and go.',
     [_hand, _go(0, 3, 1.5), _turn, _tempo],
     _hesitate,
+    pace: 2.6,
+    carries: true,
   ),
   Skill(
     'pace',
@@ -1168,6 +1324,7 @@ final List<Skill> catalogue = [
     [_hand, _go(1.5, 5, 3.1), _turn],
     _pace,
     travels: (_) => true,
+    pace: 2.4,
   ),
   Skill(
     'spin',
@@ -1176,6 +1333,8 @@ final List<Skill> catalogue = [
     'Plant, turn the back to the defender and pull the ball along.',
     [_hand, _go(.3, 2.4, 1.25), _turn, _tempo],
     _spin,
+    pace: 2.3,
+    carries: true,
   ),
   Skill(
     'stepback',
@@ -1184,6 +1343,8 @@ final List<Skill> catalogue = [
     'Push off the front foot and land balanced, away from the defender.',
     [_hand, _go(.4, 1.6, 1), _turn, _tempo],
     _stepBack,
+    pace: 1.9,
+    brakes: true,
   ),
   Skill(
     'stop',
@@ -1192,6 +1353,8 @@ final List<Skill> catalogue = [
     'Stop low in two steps and keep the dribble alive.',
     [_hand, _tempo],
     _halt,
+    pace: 2.4,
+    brakes: true,
   ),
   Skill(
     'pickup',
@@ -1201,6 +1364,8 @@ final List<Skill> catalogue = [
     [_tempo],
     (p, e) => pickUp(e),
     finishes: false,
+    pace: 1.8,
+    brakes: true,
   ),
   Skill(
     'pivot',
@@ -1214,6 +1379,8 @@ final List<Skill> catalogue = [
     ],
     _pivot,
     needsHold: true,
+    pace: 1.8,
+    brakes: true,
   ),
   Skill(
     'layup',
@@ -1223,6 +1390,7 @@ final List<Skill> catalogue = [
     [_finish, _tempo],
     (p, e) => _run(p, e, 'layup'),
     finishes: true,
+    pace: 3.2,
   ),
   Skill(
     'reverse',
@@ -1232,6 +1400,7 @@ final List<Skill> catalogue = [
     [_finish, _tempo],
     (p, e) => _run(p, e, 'reverse'),
     finishes: true,
+    pace: 3.2,
   ),
   Skill(
     'euro',
@@ -1241,6 +1410,7 @@ final List<Skill> catalogue = [
     [_finish, _tempo],
     (p, e) => _run(p, e, 'euro'),
     finishes: true,
+    pace: 2.9,
   ),
   Skill(
     'floater',
@@ -1250,6 +1420,7 @@ final List<Skill> catalogue = [
     [_finish, const Option('range', _range, 1.8, 4.5, 2.8, unit: 'm'), _tempo],
     (p, e) => _run(p, e, 'floater'),
     finishes: true,
+    pace: 2.7,
   ),
   Skill(
     'pullup',
@@ -1260,6 +1431,7 @@ final List<Skill> catalogue = [
     _shot,
     finishes: true,
     fromHold: true,
+    pace: 2.4,
   ),
   Skill(
     'pass',
@@ -1273,6 +1445,8 @@ final List<Skill> catalogue = [
     ],
     _pass,
     needsHold: true,
+    pace: 1.8,
+    brakes: true,
   ),
 ];
 final skills = {for (final s in catalogue) s.id: s};
@@ -1285,7 +1459,7 @@ List<Routine> starters() {
     return part;
   }
 
-  return [
+  final all = [
     Routine('Between, behind and finish', [
       p('jog'),
       p('between'),
@@ -1346,4 +1520,8 @@ List<Routine> starters() {
       p('pass'),
     ], note: 'Stay calm under pressure and find the open player.'),
   ];
+  for (final (i, r) in all.indexed) {
+    r.example = i;
+  }
+  return all;
 }

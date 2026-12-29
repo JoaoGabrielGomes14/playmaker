@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "id": "clinic-08-return",
+  "name": "Sideline · Inbounder Cut",
+  "description": "Frontcourt sideline throw-in against man defense. Give the quickest guard the throw-in and use a passing big to return the ball.",
+  "tone": 1,
+  "full": false,
+  "attackArms": true,
+  "defenseArms": true,
+  "uniforms": true,
+  "speed": 1,
+  "slides": [
+    {
+      "name": "Find the high outlet",
+      "description": "4 flashes up from the elbow. 1 throws high to 4, with 3 as the safety. 2 gets set below X1 before the inbounder cuts.",
+      "speed": 2,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":15.32,"y":7.95,"angle":-99},
+        {"id":"a2","kind":"Attack","num":"2","x":11.68,"y":4.59,"angle":141},
+        {"id":"a3","kind":"Attack","num":"3","x":6.41,"y":10.36,"angle":53},
+        {"id":"a4","kind":"Attack","num":"4","x":9.9,"y":6.32,"angle":77},
+        {"id":"a5","kind":"Attack","num":"5","x":2.12,"y":2.38,"angle":108},
+        {"id":"x1","kind":"Defense","num":"1","x":13.76,"y":7.23,"angle":115,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":10.49,"y":4.31,"angle":122,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":6.87,"y":8.75,"angle":102,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":8.49,"y":5.97,"angle":106,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":4.47,"y":3.3,"angle":114,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a4",
+          "points": [
+            {"x":9.9,"y":6.32},
+            {"x":10.26,"y":8.75}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":8.49,"y":5.97},
+            {"x":9.04,"y":7.56}
+          ]
+        },
+        {
+          "kind": "Screen",
+          "from": "a2",
+          "points": [
+            {"x":11.68,"y":4.59},
+            {"x":12.96,"y":6.12}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":10.49,"y":4.31},
+            {"x":11.26,"y":5.58}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":6.87,"y":8.75},
+            {"x":7.01,"y":8.58}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a1",
+          "to": "a4",
+          "points": [
+            {"x":15.32,"y":7.95},
+            {"x":9.9,"y":6.32}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Step in and go",
+      "description": "1 cuts along the sideline shoulder of 2. Turn toward the rim as soon as X1 loses sight of the ball. 5 holds the opposite side.",
+      "speed": 3,
+      "owner": "a4",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":15.32,"y":7.95,"angle":-74},
+        {"id":"a2","kind":"Attack","num":"2","x":12.96,"y":6.12,"angle":-92},
+        {"id":"a3","kind":"Attack","num":"3","x":6.41,"y":10.36,"angle":35},
+        {"id":"a4","kind":"Attack","num":"4","x":10.26,"y":8.75,"angle":-21},
+        {"id":"a5","kind":"Attack","num":"5","x":2.12,"y":2.38,"angle":118},
+        {"id":"x1","kind":"Defense","num":"1","x":13.76,"y":7.23,"angle":-156,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.26,"y":5.58,"angle":159,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":7.01,"y":8.58,"angle":140,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":9.04,"y":7.56,"angle":134,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":4.47,"y":3.3,"angle":151,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":15.32,"y":7.95},
+            {"x":14.62,"y":7.49},
+            {"x":14.39,"y":5.86},
+            {"x":12.85,"y":4.21}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":13.76,"y":7.23},
+            {"x":12.89,"y":7.52},
+            {"x":12.24,"y":7.23}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.26,"y":5.58},
+            {"x":10.93,"y":6.05}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":4.47,"y":3.3},
+            {"x":5.51,"y":3.29}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":2.12,"y":2.38},
+            {"x":0.89,"y":1.81}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Return to the cutter",
+      "description": "4 passes in front of 1. If X2 switches down to take the cut, 2 pops back out for the return instead.",
+      "speed": 2,
+      "owner": "a4",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":12.85,"y":4.21,"angle":-120},
+        {"id":"a2","kind":"Attack","num":"2","x":12.96,"y":6.12,"angle":-92},
+        {"id":"a3","kind":"Attack","num":"3","x":6.41,"y":10.36,"angle":35},
+        {"id":"a4","kind":"Attack","num":"4","x":10.26,"y":8.75,"angle":-21},
+        {"id":"a5","kind":"Attack","num":"5","x":0.89,"y":1.81,"angle":118},
+        {"id":"x1","kind":"Defense","num":"1","x":12.24,"y":7.23,"angle":-19,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":10.93,"y":6.05,"angle":140,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":7.01,"y":8.58,"angle":140,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":9.04,"y":7.56,"angle":134,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":5.51,"y":3.29,"angle":-146,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":12.85,"y":4.21},
+            {"x":10.79,"y":3.28},
+            {"x":9.12,"y":2.54}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":12.24,"y":7.23},
+            {"x":11.88,"y":6.17},
+            {"x":12.19,"y":5.28}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":10.93,"y":6.05},
+            {"x":10.93,"y":4.73}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":5.51,"y":3.29},
+            {"x":6.47,"y":2.93}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":9.04,"y":7.56},
+            {"x":9.05,"y":8.35}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a4",
+          "to": "a1",
+          "points": [
+            {"x":10.26,"y":8.75},
+            {"x":12.85,"y":4.21}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Use the near side",
+      "description": "1 finishes from the right. 5 comes in behind the helper, 2 fills the corner and 3 stays back.",
+      "speed": 2,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":9.12,"y":2.54,"angle":-59},
+        {"id":"a2","kind":"Attack","num":"2","x":12.96,"y":6.12,"angle":-48},
+        {"id":"a3","kind":"Attack","num":"3","x":6.41,"y":10.36,"angle":15},
+        {"id":"a4","kind":"Attack","num":"4","x":10.26,"y":8.75,"angle":-15},
+        {"id":"a5","kind":"Attack","num":"5","x":0.89,"y":1.81,"angle":93},
+        {"id":"x1","kind":"Defense","num":"1","x":12.19,"y":5.28,"angle":-48,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":10.93,"y":4.73,"angle":85,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":7.01,"y":8.58,"angle":20,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":9.05,"y":8.35,"angle":20,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":6.47,"y":2.93,"angle":-70,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":0.89,"y":1.81},
+            {"x":4.63,"y":2.09}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":12.96,"y":6.12},
+            {"x":14.06,"y":5},
+            {"x":14.24,"y":2.4}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":12.19,"y":5.28},
+            {"x":12.53,"y":3.66}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":10.93,"y":4.73},
+            {"x":9.23,"y":3.88}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":6.47,"y":2.93},
+            {"x":6.74,"y":2.15}
+          ]
+        },
+        {
+          "kind": "Shot",
+          "from": "a1",
+          "to": null,
+          "points": [
+            {"x":9.12,"y":2.54},
+            {"x":7.5,"y":1.575}
+          ],
+          "layup": true
+        }
+      ]
+    }
+  ]
+}

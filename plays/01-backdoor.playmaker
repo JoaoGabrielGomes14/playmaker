@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "id": "clinic-01-backdoor",
+  "name": "Dribble At · Backdoor",
+  "description": "Youth 3-on-3 against denial. Dribble toward a covered wing and let the defender’s high foot call the cut.",
+  "tone": 0,
+  "full": false,
+  "attackArms": true,
+  "defenseArms": true,
+  "uniforms": true,
+  "speed": 1,
+  "slides": [
+    {
+      "name": "Show a target",
+      "description": "2 steps up with both hands out. When X2 follows above the wing, plant the high foot. 3 stays wide.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":6.9,"y":9.3,"angle":4},
+        {"id":"a2","kind":"Attack","num":"2","x":12.6,"y":6,"angle":-96},
+        {"id":"a3","kind":"Attack","num":"3","x":1.8,"y":5.6,"angle":101},
+        {"id":"x1","kind":"Defense","num":"1","x":6.8,"y":7.8,"angle":176,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.3,"y":6.6,"angle":-126,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":4.4,"y":4.7,"angle":-167,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":6.9,"y":9.3},
+            {"x":9.6,"y":8.7}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":12.6,"y":6},
+            {"x":12.9,"y":7.1}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":6.8,"y":7.8},
+            {"x":8.4,"y":7.4}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.3,"y":6.6},
+            {"x":11.68,"y":7.5}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":4.4,"y":4.7},
+            {"x":4.9,"y":4.3}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Win the baseline side",
+      "description": "2 cuts behind X2 without stopping. 1 keeps the dribble alive until the lane opens. If X2 sags, pass to the wing instead.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":9.6,"y":8.7,"angle":-16},
+        {"id":"a2","kind":"Attack","num":"2","x":12.9,"y":7.1,"angle":-78},
+        {"id":"a3","kind":"Attack","num":"3","x":1.8,"y":5.6,"angle":95},
+        {"id":"x1","kind":"Defense","num":"1","x":8.4,"y":7.4,"angle":137,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.68,"y":7.5,"angle":-157,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":4.9,"y":4.3,"angle":180,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":9.6,"y":8.7},
+            {"x":11.95,"y":7.85}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":12.9,"y":7.1},
+            {"x":12.7,"y":5.7},
+            {"x":11.8,"y":4.6}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":8.4,"y":7.4},
+            {"x":9.85,"y":7.05}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.68,"y":7.5},
+            {"x":12.55,"y":6.1}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":4.9,"y":4.3},
+            {"x":5.5,"y":3.8}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lead the cut",
+      "description": "1 bounces it ahead of 2. If X3 is already at the rim, keep the ball and look across to 3.",
+      "speed": 2,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":11.95,"y":7.85,"angle":-35},
+        {"id":"a2","kind":"Attack","num":"2","x":11.8,"y":4.6,"angle":-127},
+        {"id":"a3","kind":"Attack","num":"3","x":1.8,"y":5.6,"angle":90},
+        {"id":"x1","kind":"Defense","num":"1","x":9.85,"y":7.05,"angle":111,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":12.55,"y":6.1,"angle":-74,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":5.5,"y":3.8,"angle":172,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":11.8,"y":4.6},
+            {"x":9.05,"y":3.05}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":12.55,"y":6.1},
+            {"x":11.9,"y":4.4}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":9.85,"y":7.05},
+            {"x":10.6,"y":7.6}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":5.5,"y":3.8},
+            {"x":6,"y":3.2}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a1",
+          "to": "a2",
+          "points": [
+            {"x":11.95,"y":7.85},
+            {"x":11.8,"y":4.6}
+          ],
+          "bounce": true
+        }
+      ]
+    },
+    {
+      "name": "Finish on the right",
+      "description": "2 gathers on the run and shoots with the outside hand. 3 follows for the rebound. 1 protects against the break.",
+      "speed": 2,
+      "owner": "a2",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":11.95,"y":7.85,"angle":-33},
+        {"id":"a2","kind":"Attack","num":"2","x":9.05,"y":3.05,"angle":-46},
+        {"id":"a3","kind":"Attack","num":"3","x":1.8,"y":5.6,"angle":65},
+        {"id":"x1","kind":"Defense","num":"1","x":10.6,"y":7.6,"angle":6,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.9,"y":4.4,"angle":-65,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":6,"y":3.2,"angle":-137,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":1.8,"y":5.6},
+            {"x":4.45,"y":3.3}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.9,"y":4.4},
+            {"x":9.15,"y":3.05}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":6,"y":3.2},
+            {"x":6.5,"y":2.1}
+          ]
+        },
+        {
+          "kind": "Shot",
+          "from": "a2",
+          "to": null,
+          "points": [
+            {"x":9.05,"y":3.05},
+            {"x":7.5,"y":1.575}
+          ],
+          "layup": true
+        }
+      ]
+    }
+  ]
+}

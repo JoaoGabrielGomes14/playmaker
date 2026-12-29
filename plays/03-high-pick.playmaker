@@ -1,0 +1,336 @@
+{
+  "version": 1,
+  "id": "clinic-03-high-pick",
+  "name": "High Pick · Pocket Pass",
+  "description": "Use against a big who steps out to stop the dribble. Space both corners and feed the roll before the low defender arrives.",
+  "tone": 1,
+  "full": false,
+  "attackArms": true,
+  "defenseArms": true,
+  "uniforms": true,
+  "speed": 1,
+  "slides": [
+    {
+      "name": "Set the angle",
+      "description": "5 sprints up to the right hip of X1 and gets still. 1 waits for the screen. 2 stays deep to occupy X2.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":6.25,"y":9.3,"angle":9},
+        {"id":"a2","kind":"Attack","num":"2","x":14.25,"y":1.9,"angle":-122},
+        {"id":"a3","kind":"Attack","num":"3","x":1.45,"y":6.6,"angle":90},
+        {"id":"a4","kind":"Attack","num":"4","x":0.8,"y":1.6,"angle":130},
+        {"id":"a5","kind":"Attack","num":"5","x":8.65,"y":5.55,"angle":-118},
+        {"id":"x1","kind":"Defense","num":"1","x":6.3,"y":7.99,"angle":-178,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":12.15,"y":2.88,"angle":-151,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":3.4,"y":6.4,"angle":-179,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":3.45,"y":2.64,"angle":-167,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.8,"y":4.2,"angle":-159,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Screen",
+          "from": "a5",
+          "points": [
+            {"x":8.65,"y":5.55},
+            {"x":7.54,"y":7.89}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.8,"y":4.2},
+            {"x":9.1,"y":6.4}
+          ]
+        },
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":6.25,"y":9.3},
+            {"x":6.03,"y":9.47}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Get over the screen",
+      "description": "1 skims the high shoulder of 5 and turns downhill. Hold the screen until 1 clears. If X1 goes under, stop behind the arc.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":6.03,"y":9.47,"angle":11},
+        {"id":"a2","kind":"Attack","num":"2","x":14.25,"y":1.9,"angle":-122},
+        {"id":"a3","kind":"Attack","num":"3","x":1.45,"y":6.6,"angle":91},
+        {"id":"a4","kind":"Attack","num":"4","x":0.8,"y":1.6,"angle":132},
+        {"id":"a5","kind":"Attack","num":"5","x":7.54,"y":7.89,"angle":-40},
+        {"id":"x1","kind":"Defense","num":"1","x":6.3,"y":7.99,"angle":-170,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":12.15,"y":2.88,"angle":-150,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":3.4,"y":6.4,"angle":-175,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":3.45,"y":2.64,"angle":-165,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":9.1,"y":6.4,"angle":-134,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":6.03,"y":9.47},
+            {"x":7.65,"y":9.21},
+            {"x":9.48,"y":7.95}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":6.3,"y":7.99},
+            {"x":6.27,"y":8.64},
+            {"x":7.55,"y":9.1}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":9.1,"y":6.4},
+            {"x":10.3,"y":6.42}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":12.15,"y":2.88},
+            {"x":12.75,"y":3.21}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":1.45,"y":6.6},
+            {"x":2.8,"y":7.9}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":3.4,"y":6.4},
+            {"x":4.35,"y":6.8}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Draw two",
+      "description": "1 takes X5 wide. 5 opens to the ball and rolls inside X5. 3 lifts to give 1 a way out of a trap.",
+      "speed": 3,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":9.48,"y":7.95,"angle":-17},
+        {"id":"a2","kind":"Attack","num":"2","x":14.25,"y":1.9,"angle":-125},
+        {"id":"a3","kind":"Attack","num":"3","x":2.8,"y":7.9,"angle":70},
+        {"id":"a4","kind":"Attack","num":"4","x":0.8,"y":1.6,"angle":117},
+        {"id":"a5","kind":"Attack","num":"5","x":7.54,"y":7.89,"angle":30},
+        {"id":"x1","kind":"Defense","num":"1","x":7.55,"y":9.1,"angle":59,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":12.75,"y":3.21,"angle":-160,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":4.35,"y":6.8,"angle":135,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":3.45,"y":2.64,"angle":151,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":10.3,"y":6.42,"angle":-127,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a1",
+          "points": [
+            {"x":9.48,"y":7.95},
+            {"x":11.27,"y":6.8}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":7.54,"y":7.89},
+            {"x":7.86,"y":5.62}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":7.55,"y":9.1},
+            {"x":9.73,"y":8.07}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":10.3,"y":6.42},
+            {"x":11.62,"y":5.44}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":2.8,"y":7.9},
+            {"x":5.27,"y":9.1}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":4.35,"y":6.8},
+            {"x":5.67,"y":7.4}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":3.45,"y":2.64},
+            {"x":4.85,"y":3.02}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Slip it through",
+      "description": "1 bounces through the gap between the two defenders. If X4 takes away the roll, find 4 in the far corner.",
+      "speed": 2,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":11.27,"y":6.8,"angle":-36},
+        {"id":"a2","kind":"Attack","num":"2","x":14.25,"y":1.9,"angle":-126},
+        {"id":"a3","kind":"Attack","num":"3","x":5.27,"y":9.1,"angle":49},
+        {"id":"a4","kind":"Attack","num":"4","x":0.8,"y":1.6,"angle":110},
+        {"id":"a5","kind":"Attack","num":"5","x":7.86,"y":5.62,"angle":73},
+        {"id":"x1","kind":"Defense","num":"1","x":9.73,"y":8.07,"angle":50,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":12.75,"y":3.21,"angle":155,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":5.67,"y":7.4,"angle":111,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":4.85,"y":3.02,"angle":168,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":11.62,"y":5.44,"angle":-105,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":7.86,"y":5.62},
+            {"x":7.93,"y":3.6}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":9.73,"y":8.07},
+            {"x":10.55,"y":7.87}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":11.62,"y":5.44},
+            {"x":10.9,"y":5.21}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":4.85,"y":3.02},
+            {"x":5.72,"y":2.62}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":12.75,"y":3.21},
+            {"x":11.38,"y":2.94}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a1",
+          "to": "a5",
+          "points": [
+            {"x":11.27,"y":6.8},
+            {"x":7.86,"y":5.62}
+          ],
+          "bounce": true
+        }
+      ]
+    },
+    {
+      "name": "Finish inside",
+      "description": "5 takes the ball up before X4 can get square. 3 stays back and 4 comes in behind the rotating defender.",
+      "speed": 2,
+      "owner": "a5",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":11.27,"y":6.8,"angle":-42},
+        {"id":"a2","kind":"Attack","num":"2","x":14.25,"y":1.9,"angle":-99},
+        {"id":"a3","kind":"Attack","num":"3","x":5.27,"y":9.1,"angle":22},
+        {"id":"a4","kind":"Attack","num":"4","x":0.8,"y":1.6,"angle":100},
+        {"id":"a5","kind":"Attack","num":"5","x":7.93,"y":3.6,"angle":-12},
+        {"id":"x1","kind":"Defense","num":"1","x":10.55,"y":7.87,"angle":-15,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.38,"y":2.94,"angle":44,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":5.67,"y":7.4,"angle":53,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":5.72,"y":2.62,"angle":-84,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":10.9,"y":5.21,"angle":-62,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a4",
+          "points": [
+            {"x":0.8,"y":1.6},
+            {"x":4.38,"y":1.7}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":5.72,"y":2.62},
+            {"x":6.43,"y":2.1}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":10.9,"y":5.21},
+            {"x":9.22,"y":3.54}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.38,"y":2.94},
+            {"x":10.38,"y":2.1}
+          ]
+        },
+        {
+          "kind": "Shot",
+          "from": "a5",
+          "to": null,
+          "points": [
+            {"x":7.93,"y":3.6},
+            {"x":7.5,"y":1.575}
+          ],
+          "layup": true
+        }
+      ]
+    }
+  ]
+}

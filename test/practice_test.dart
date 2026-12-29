@@ -7,6 +7,7 @@ import 'package:playmaker/main.dart';
 import 'package:playmaker/language.dart';
 import 'package:playmaker/footwork.dart';
 import 'package:playmaker/storage.dart';
+import 'package:playmaker/studio.dart';
 
 // Only the platform file chooser is substituted. Drive the actual menus
 // and transfer UTF-8 bytes between independent files.
@@ -61,7 +62,8 @@ void main() {
 
       await tap(find.text(lang.tr('Footwork')));
       await tap(find.text(lang.tr('Up and under')));
-      await tap(find.text(lang.tr('Feet')));
+      await tap(find.byTooltip(lang.tr('Camera')));
+      await tap(find.text(lang.tr('Feet')).last);
       await tap(find.text(lang.tr('Copy & edit')));
       await t.scrollUntilVisible(
         find.byTooltip(lang.tr('Ball')),
@@ -74,7 +76,7 @@ void main() {
       await tap(find.text(lang.tr('Chest')).last);
       await tap(find.byTooltip(lang.tr('Precise values')));
       await tap(find.text(lang.tr('Apply')));
-      expect(lib.readMoves().single.steps.first.hold, Hold.chest);
+      expect(lib.moves.read().single.steps.first.hold, Hold.chest);
     });
   }
   for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
@@ -117,13 +119,21 @@ void main() {
           name,
         );
         await text('Save');
-        await text('Add slide');
-        final pad = find.byKey(const ValueKey('foot pad'));
+        await tap(find.byTooltip('Add slide'));
+        await tap(find.byTooltip('Camera'));
+        await text('Above');
+        final pad = find.byKey(const ValueKey('floor handles'));
         await t.ensureVisible(pad);
         await idle();
-        final middle = t.getCenter(pad);
+        final move = lib.moves.read().singleWhere((m) => m.name == name);
+        final view = FloorView.at(
+          move,
+          move.view,
+          t.getSize(pad),
+          Study(move).sample(0),
+        );
         await t.dragFrom(
-          middle + const Offset(-24, 12),
+          t.getTopLeft(pad) + view.project(move.steps.last.feet.first.toe),
           [
             const Offset(-12, -44),
             const Offset(-39, 0),
@@ -132,19 +142,19 @@ void main() {
           kind: kind,
         );
         await idle();
-        final saved = lib.readMoves().singleWhere((m) => m.name == name);
+        final saved = lib.moves.read().singleWhere((m) => m.name == name);
         expect(saved.steps, hasLength(2));
         expect(
           (saved.steps.first.feet.first.toe - saved.steps.last.feet.first.toe)
               .distance,
-          greaterThan(.12),
+          greaterThan(.1),
         );
         await text('Right');
         await text('Pivot');
         await tap(find.byTooltip('Undo'));
         expect(
-          lib
-              .readMoves()
+          lib.moves
+              .read()
               .singleWhere((m) => m.name == name)
               .steps
               .last
@@ -154,18 +164,19 @@ void main() {
           Contact.planted,
         );
         await tap(find.byTooltip('Redo'));
+        await tap(find.byTooltip('Camera'));
         await text('Feet');
         await text('Watch');
         await text('Mirror');
-        await text('Repeat');
+        await tap(find.byTooltip('Repeat'));
         await tap(find.byTooltip('Play'));
         await t.pump(const Duration(milliseconds: 900));
         await tap(find.byTooltip('Pause'));
         await tap(find.byTooltip('Footwork'));
       }
-      expect(lib.readMoves().length, 3);
+      expect(lib.moves.read().length, 3);
       expect(
-        lib.readMoves().every(
+        lib.moves.read().every(
           (m) => m.steps.last.feet.last.contact == Contact.pivot,
         ),
         true,
@@ -173,6 +184,115 @@ void main() {
     });
   }
 
+  test('floor projection round trips every camera preset', () {
+    final move = upUnder();
+    for (final preset in ['Front', 'Side', 'Above', 'Behind', 'Feet']) {
+      final view = FloorView.at(
+        move,
+        Orbit()..preset(preset),
+        const Size(540, 361),
+        Study(move).sample(.56),
+      );
+      for (final shoe in move.steps[1].feet) {
+        expect(
+          (view.ground(view.project(shoe.toe))! - shoe.toe).distance,
+          lessThan(.00001),
+        );
+      }
+    }
+  });
+  for (final size in [
+    const Size(390, 845),
+    const Size(880, 412),
+    const Size(1280, 800),
+  ]) {
+    testWidgets('floor tap, curved route and one undo $size', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      addTearDown(t.view.reset);
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final lib = Library(dir)..read('[]');
+      final move = Exercise('Arc', [
+        Moment('Base', Shoe(-.23, 0, -8), Shoe(.23, 0, 8), hold: Hold.guard),
+      ]);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: skin(false),
+          home: Practice(lib, move, editable: true),
+        ),
+      );
+      await t.pumpAndSettle();
+      final pad = find.byKey(const ValueKey('floor handles'));
+      expect(find.byTooltip('Add slide').hitTestable(), findsOneWidget);
+      await t.tap(find.byTooltip('Camera'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Above'));
+      await t.pumpAndSettle();
+      Offset at(Offset p) =>
+          t.getTopLeft(pad) +
+          FloorView.at(
+            move,
+            move.view,
+            t.getSize(pad),
+            Study(move).sample(0),
+          ).project(p);
+      const target = Offset(.15, -.65);
+      await t.tapAt(at(target));
+      await t.pumpAndSettle();
+      expect(
+        (stanceCentre(move.steps.first) - target).distance,
+        lessThan(.001),
+      );
+      await t.ensureVisible(find.text('Draw path'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Draw path'));
+      await t.pumpAndSettle();
+      final drag = await t.startGesture(
+        at(target),
+        kind: size.width > 1000
+            ? PointerDeviceKind.mouse
+            : PointerDeviceKind.touch,
+      );
+      for (final p in [
+        const Offset(.56, -.58),
+        const Offset(.85, -.32),
+        const Offset(.82, .09),
+        const Offset(.4, .45),
+        const Offset(.05, .56),
+      ]) {
+        await drag.moveTo(at(p));
+        await t.pump();
+      }
+      await drag.up();
+      await t.pumpAndSettle();
+      expect(move.steps.length, greaterThan(6));
+      expect(
+        (stanceCentre(move.steps.last) - const Offset(.05, .56)).distance,
+        lessThan(.01),
+      );
+      final saved = lib.moves.read().single;
+      for (int i = 1; i < saved.steps.length; i++) {
+        expect(
+          [0, 1].where(
+            (j) => saved.steps[i].feet[j].toe == saved.steps[i - 1].feet[j].toe,
+          ),
+          hasLength(1),
+        );
+      }
+      // A new route selects its final slide. One press must play the
+      // movement, not just wait out that slide's stationary tail.
+      await t.tap(find.byTooltip('Play'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 650));
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      await t.tap(find.byTooltip('Pause'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Undo'));
+      await t.pumpAndSettle();
+      expect(lib.moves.read().single.steps, hasLength(1));
+    });
+  }
   testWidgets('mirror, share, copy, reopen and import from the move library', (
     t,
   ) async {
@@ -197,7 +317,7 @@ void main() {
     final sent = Exercise.decode(lib.sent.readAsStringSync());
     expect(sent.rightHanded, true);
     await tap(find.text('Copy & edit'));
-    final saved = lib.readMoves().single;
+    final saved = lib.moves.read().single;
     expect(saved.steps.first.feet.first.contact, Contact.pivot);
     expect(saved.rightHanded, true);
     await tap(find.byTooltip('Footwork'));
@@ -205,27 +325,30 @@ void main() {
     expect(find.text('Add slide'), findsOneWidget);
     await tap(find.byTooltip('Footwork'));
     await tap(find.text('Import'));
-    expect(lib.readMoves(), hasLength(2));
-    expect(lib.readMoves().every((m) => m.rightHanded), true);
+    expect(lib.moves.read(), hasLength(2));
+    expect(lib.moves.read().every((m) => m.rightHanded), true);
     await tap(find.byTooltip('Footwork'));
     sent.name = 'Edited on the phone';
     lib.sent.writeAsStringSync(sent.bundle());
     await tap(find.text('Import'));
     await tap(find.text('Cancel'));
-    expect(lib.readMoves().any((m) => m.name == sent.name), false);
+    expect(lib.moves.read().any((m) => m.name == sent.name), false);
     await tap(find.text('Import'));
     await tap(find.text('Update'));
-    expect(lib.readMoves().singleWhere((m) => m.id == sent.id).name, sent.name);
+    expect(
+      lib.moves.read().singleWhere((m) => m.id == sent.id).name,
+      sent.name,
+    );
     await tap(find.byTooltip('Footwork'));
     await tap(find.text('Import'));
     await tap(find.text('Keep both'));
     await tap(find.byTooltip('Footwork'));
-    expect(lib.readMoves().map((m) => m.id).toSet().length, 3);
+    expect(lib.moves.read().map((m) => m.id).toSet().length, 3);
     lib.sent.writeAsStringSync(sent.bundle().substring(0, 120));
     await tap(find.text('Import'));
     expect(find.text('This file could not be opened.'), findsOneWidget);
     expect(
-      lib.readMoves().singleWhere((m) => m.id == sent.id).bundle(),
+      lib.moves.read().singleWhere((m) => m.id == sent.id).bundle(),
       sent.bundle(),
     );
     expect(() => inputFile('Wrong.footwork', '[]'), throwsFormatException);
@@ -308,12 +431,12 @@ void main() {
       await t.enterText(find.byType(TextField).first, step.name);
       await t.enterText(find.byType(TextField).last, step.note);
       await tap('Save');
-      final result = lib.readMoves().single.steps[i];
+      final result = lib.moves.read().single.steps[i];
       expect(result.toJson()..remove('feet'), step.toJson()..remove('feet'));
       for (int side = 0; side < 2; side++)
         expect(result.feet[side].toJson(), step.feet[side].toJson());
     }
-    expect(lib.readMoves().single.name, lesson.name);
-    expect(lib.readMoves().single.duration, lesson.duration);
+    expect(lib.moves.read().single.name, lesson.name);
+    expect(lib.moves.read().single.duration, lesson.duration);
   });
 }

@@ -1,0 +1,489 @@
+{
+  "version": 1,
+  "id": "clinic-06-diamond",
+  "name": "Diamond Press · Up the Line",
+  "description": "Against a 1–2–1–1 that traps the first catch, split the guards and use the space near halfway. Attack the last defender two against one.",
+  "tone": 0,
+  "full": true,
+  "attackArms": true,
+  "defenseArms": true,
+  "uniforms": true,
+  "speed": 1,
+  "slides": [
+    {
+      "name": "Split the guards",
+      "description": "1 breaks wide to meet the pass. 2 shows on the other side. 3 throws away from X1 and steps in as the return option after release.",
+      "speed": 1.5,
+      "owner": "a3",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":8.45,"y":22.07,"angle":10},
+        {"id":"a2","kind":"Attack","num":"2","x":6.68,"y":22.05,"angle":37},
+        {"id":"a3","kind":"Attack","num":"3","x":9.8,"y":28.38,"angle":-5},
+        {"id":"a4","kind":"Attack","num":"4","x":13.2,"y":14.61,"angle":-136},
+        {"id":"a5","kind":"Attack","num":"5","x":1.68,"y":14.57,"angle":121},
+        {"id":"x1","kind":"Defense","num":"1","x":8.72,"y":26.65,"angle":148,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":10.63,"y":21.38,"angle":-173,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":4.12,"y":21,"angle":142,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":7.3,"y":15.46,"angle":169,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":7.6,"y":8.5,"angle":174,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":8.45,"y":22.07},
+            {"x":10.8,"y":23.12},
+            {"x":12.41,"y":23.64}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":6.68,"y":22.05},
+            {"x":3.38,"y":23.54}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":8.72,"y":26.65},
+            {"x":10.75,"y":25.41}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":10.63,"y":21.38},
+            {"x":11.26,"y":22.37}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":4.12,"y":21},
+            {"x":5.5,"y":20.33}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":7.3,"y":15.46},
+            {"x":9.39,"y":16.84}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a3",
+          "to": "a1",
+          "points": [
+            {"x":9.8,"y":28.38},
+            {"x":8.45,"y":22.07}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Beat the trap",
+      "description": "1 looks middle, then throws up the line to 4 before the trap closes. If X4 takes that away, use 2 flashing middle or reverse through 3.",
+      "speed": 1.5,
+      "owner": "a1",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":12.41,"y":23.64,"angle":-13},
+        {"id":"a2","kind":"Attack","num":"2","x":3.38,"y":23.54,"angle":44},
+        {"id":"a3","kind":"Attack","num":"3","x":9.8,"y":28.38,"angle":4},
+        {"id":"a4","kind":"Attack","num":"4","x":13.2,"y":14.61,"angle":-118},
+        {"id":"a5","kind":"Attack","num":"5","x":1.68,"y":14.57,"angle":99},
+        {"id":"x1","kind":"Defense","num":"1","x":10.75,"y":25.41,"angle":43,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.26,"y":22.37,"angle":138,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":5.5,"y":20.33,"angle":116,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":9.39,"y":16.84,"angle":156,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":7.6,"y":8.5,"angle":162,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a4",
+          "points": [
+            {"x":13.2,"y":14.61},
+            {"x":13.53,"y":13.07}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":3.38,"y":23.54},
+            {"x":7.54,"y":19.5}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":9.8,"y":28.38},
+            {"x":8.84,"y":24.92}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":1.68,"y":14.57},
+            {"x":2.38,"y":9.21}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":10.75,"y":25.41},
+            {"x":11.41,"y":24.54}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.26,"y":22.37},
+            {"x":11.3,"y":22.49}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":5.5,"y":20.33},
+            {"x":6.11,"y":18.55}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":9.39,"y":16.84},
+            {"x":10.82,"y":14.37}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":7.6,"y":8.5},
+            {"x":8.12,"y":6.17}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a1",
+          "to": "a4",
+          "points": [
+            {"x":12.41,"y":23.64},
+            {"x":13.2,"y":14.61}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Go at the safety",
+      "description": "4 pushes down the right lane. 5 stays left and ahead. 1 trails outside the trap and 2 fills the middle.",
+      "speed": 2,
+      "owner": "a4",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":12.41,"y":23.64,"angle":-4},
+        {"id":"a2","kind":"Attack","num":"2","x":7.54,"y":19.5,"angle":20},
+        {"id":"a3","kind":"Attack","num":"3","x":8.84,"y":24.92,"angle":9},
+        {"id":"a4","kind":"Attack","num":"4","x":13.53,"y":13.07,"angle":-28},
+        {"id":"a5","kind":"Attack","num":"5","x":2.38,"y":9.21,"angle":89},
+        {"id":"x1","kind":"Defense","num":"1","x":11.41,"y":24.54,"angle":10,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.3,"y":22.49,"angle":13,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":6.11,"y":18.55,"angle":54,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":10.82,"y":14.37,"angle":64,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.12,"y":6.17,"angle":142,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Dribble",
+          "from": "a4",
+          "points": [
+            {"x":13.53,"y":13.07},
+            {"x":13.01,"y":10.15},
+            {"x":11.29,"y":7.59}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":2.38,"y":9.21},
+            {"x":3.05,"y":5.25}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":12.41,"y":23.64},
+            {"x":13,"y":17.35}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":7.54,"y":19.5},
+            {"x":7.82,"y":13.29}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":8.84,"y":24.92},
+            {"x":8.19,"y":19.54}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":11.41,"y":24.54},
+            {"x":10.3,"y":21.41}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.3,"y":22.49},
+            {"x":10.88,"y":17.48}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":6.11,"y":18.55},
+            {"x":5.83,"y":13.61}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":10.82,"y":14.37},
+            {"x":10,"y":9.95}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.12,"y":6.17},
+            {"x":9.97,"y":5.61}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Make X5 choose",
+      "description": "If X5 stays with 5, 4 attacks the rim. Here X5 steps out, so 4 passes across to the runner before X4 can recover.",
+      "speed": 2,
+      "owner": "a4",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":13,"y":17.35,"angle":-14},
+        {"id":"a2","kind":"Attack","num":"2","x":7.82,"y":13.29,"angle":15},
+        {"id":"a3","kind":"Attack","num":"3","x":8.19,"y":19.54,"angle":7},
+        {"id":"a4","kind":"Attack","num":"4","x":11.29,"y":7.59,"angle":-32},
+        {"id":"a5","kind":"Attack","num":"5","x":3.05,"y":5.25,"angle":92},
+        {"id":"x1","kind":"Defense","num":"1","x":10.3,"y":21.41,"angle":4,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":10.88,"y":17.48,"angle":2,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":5.83,"y":13.61,"angle":42,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":10,"y":9.95,"angle":29,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":9.97,"y":5.61,"angle":146,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":3.05,"y":5.25},
+            {"x":5.85,"y":2.77}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":7.82,"y":13.29},
+            {"x":7.6,"y":9.75}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":13,"y":17.35},
+            {"x":13.46,"y":11.3}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":8.19,"y":19.54},
+            {"x":7.47,"y":14.81}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":10.3,"y":21.41},
+            {"x":9.43,"y":16.5}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":10.88,"y":17.48},
+            {"x":11.18,"y":12.68}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":5.83,"y":13.61},
+            {"x":5.55,"y":9.1}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":10,"y":9.95},
+            {"x":9.83,"y":7.94}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":9.97,"y":5.61},
+            {"x":11.25,"y":6.13}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a4",
+          "to": "a5",
+          "points": [
+            {"x":11.29,"y":7.59},
+            {"x":3.05,"y":5.25}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Finish and balance",
+      "description": "5 finishes left. 2 trails for a long rebound while 3 holds the middle behind the play.",
+      "speed": 2,
+      "owner": "a5",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":13.46,"y":11.3,"angle":-38},
+        {"id":"a2","kind":"Attack","num":"2","x":7.6,"y":9.75,"angle":-9},
+        {"id":"a3","kind":"Attack","num":"3","x":7.47,"y":14.81,"angle":-5},
+        {"id":"a4","kind":"Attack","num":"4","x":11.29,"y":7.59,"angle":-43},
+        {"id":"a5","kind":"Attack","num":"5","x":5.85,"y":2.77,"angle":54},
+        {"id":"x1","kind":"Defense","num":"1","x":9.43,"y":16.5,"angle":-15,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":11.18,"y":12.68,"angle":-28,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":5.55,"y":9.1,"angle":3,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":9.83,"y":7.94,"angle":-38,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":11.25,"y":6.13,"angle":-58,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":13.46,"y":11.3},
+            {"x":14.25,"y":6.1}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":7.6,"y":9.75},
+            {"x":7.35,"y":7.98}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":7.47,"y":14.81},
+            {"x":7.42,"y":11.88}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":9.43,"y":16.5},
+            {"x":9.26,"y":12.9}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":11.18,"y":12.68},
+            {"x":11.3,"y":10.18}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":5.55,"y":9.1},
+            {"x":5.68,"y":5.5}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":9.83,"y":7.94},
+            {"x":9.21,"y":5.3}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":11.25,"y":6.13},
+            {"x":9.33,"y":3.54}
+          ]
+        },
+        {
+          "kind": "Shot",
+          "from": "a5",
+          "to": null,
+          "points": [
+            {"x":5.85,"y":2.77},
+            {"x":7.5,"y":1.575}
+          ],
+          "layup": true
+        }
+      ]
+    }
+  ]
+}

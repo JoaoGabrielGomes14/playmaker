@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show FrameTiming;
+import 'dart:ui' show FramePhase, FrameTiming;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -17,7 +17,8 @@ import 'court_side.dart';
 import 'footwork.dart';
 import 'handling.dart';
 import 'skills.dart';
-import 'lessons.dart';
+import 'drills.dart';
+import 'cover.dart';
 import 'studio.dart';
 import 'court.dart';
 import 'floors.dart';
@@ -27,7 +28,9 @@ part 'animate.dart';
 part 'editor.dart';
 part 'share.dart';
 part 'practice.dart';
-part 'footwork_export.dart';
+part 'film_dialog.dart';
+part 'shelf.dart';
+part 'strip.dart';
 part 'workshop.dart';
 
 typedef I = lucide.LucideIcons;
@@ -674,6 +677,9 @@ class _Looks extends State<Looks> {
         toggle(name, on, set),
       const SizedBox(height: 16),
       label('3D animation'),
+      gap,
+      Styles(look.style, (v) => setState(() => look.style = v)),
+      const SizedBox(height: 6),
       toggle('Players in uniform', look.uniforms, (v) => look.uniforms = v),
       toggle('Stands and fans', look.fans, (v) => look.fans = v),
     ];
@@ -1033,7 +1039,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     try {
       final data = jsonDecode(text);
       if (data is Map && data.containsKey('handling')) {
-        final routine = await _receiveRoutine(context, lib, text);
+        final routine = await _receive(
+          context,
+          lib.movements,
+          text,
+          'Update this movement?',
+        );
         if (!mounted || routine == null) return;
         enter('Ball Handling');
         await WidgetsBinding.instance.endOfFrame;
@@ -1041,7 +1052,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         return;
       }
       if (data is Map && data.containsKey('footwork')) {
-        final move = await _receiveMove(context, lib, text);
+        final move = await _receive(
+          context,
+          lib.moves,
+          text,
+          'Update this move?',
+        );
         if (!mounted || move == null) return;
         enter('Footwork');
         await WidgetsBinding.instance.endOfFrame;
@@ -1262,6 +1278,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SelectableText('João Gabriel Bexiga Gomes'),
           gap,
           const SelectableText('GitHub: JoaoGabrielGomes14'),
+          gap,
+          Text(c.tr('Movement data')),
+          const SelectableText(
+            'mocap.cs.cmu.edu\nCreated with funding from NSF EIA-0196217',
+          ),
         ],
       ),
       actions: [
