@@ -812,7 +812,7 @@ class Motion {
   /// player takes two short steps instead of two long ones.
   static double _runUp(double far) =>
       (.3 + .85 * (far - .7)).clamp(1.1, 3.1).toDouble();
-  static const _least = 1.75;
+  static double _least(Part p) => p.skill == 'floater' ? 1.25 : 1.75;
 
   // A move that would carry over a line of the court travels less.
   void _keepIn(Part p, Take take, double sign) {
@@ -845,7 +845,7 @@ class Motion {
     if (k.rim == null) return;
     if (_runs(then)) {
       k
-        ..distance = _least
+        ..distance = _least(then)
         ..enter = 1.1;
     }
     final room = (k.rim! + _advance(k, k.rimAt)).distance;
@@ -918,7 +918,7 @@ class Motion {
       if (!runs || travel >= 0) return;
       take.enter = min(take.enter, _runUp((rimSpot - _here.$1).distance));
       for (int k = 0; k < 5 && travel < -.01; k++) {
-        take.distance = max(_least, take.distance + travel * 1.2);
+        take.distance = max(_least(p), take.distance + travel * 1.2);
         (travel, angle) = aim();
       }
     }
@@ -927,8 +927,8 @@ class Motion {
     if (runs && angle.abs() > 70 * degree) {
       final at = _here.$1;
       final way = rimSpot - at, far = way.distance;
-      final step = min(1.3, far - _least - .55);
-      if (step > .45) {
+      final step = max(.35, min(1.3, far - _least(p) - .55));
+      if (far > 2.2) {
         final (bend, speed) = _bend([
           at + way * (max(step, travel) / far),
         ], false);

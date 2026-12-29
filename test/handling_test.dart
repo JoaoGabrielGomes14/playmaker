@@ -162,8 +162,11 @@ void main() {
       Offset(3, 3),
       Offset(9, 7),
       Offset(13, 9),
+      Offset(9.9, 1.4),
     ]) {
       for (final before in ['hesitation', 'spin', 'behind', '']) {
+        // Beside the basket there is no floor left for a move.
+        if (to.dy < 2 && before.isNotEmpty) continue;
         for (final last in ['layup', 'reverse', 'euro', 'floater', 'pullup']) {
           final m = Motion(
             Routine('Finish', [

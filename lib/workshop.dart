@@ -2445,6 +2445,7 @@ class _Workshop extends State<Workshop>
             child: label(name),
           ),
           GridView.extent(
+            padding: EdgeInsets.zero,
             maxCrossAxisExtent: 116,
             mainAxisSpacing: 7,
             crossAxisSpacing: 7,
