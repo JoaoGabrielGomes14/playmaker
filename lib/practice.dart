@@ -1649,7 +1649,10 @@ class _FloorHandles extends CustomPainter {
           Study(move).sample(move.at(index), defender: false),
         );
     final paint = Paint();
-    if (move.steps.length > 1) {
+    // The way of the whole move, when there is one. On the spot it would only
+    // be a scribble between the shoes.
+    final start = stanceCentre(move.steps.first);
+    if (move.steps.any((s) => (stanceCentre(s) - start).distance > 1.2)) {
       final route = Path()
         ..addPolygon([
           for (final step in move.steps) view.project(stanceCentre(step)),

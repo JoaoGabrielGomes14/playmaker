@@ -1,3 +1,15 @@
+WHAT HOLDS TODAY
+
+The user's briefs follow below, word for word, in the order they came. Where two differ, the later one wins. This list says what that means now.
+- One native, offline Flutter app for Fedora, Windows and Android with three sections in one library: Plays, Footwork and Ball Handling. They look and work alike: the same cards with pictures, slides with a plus that is always in sight, sharing, video dialog and files.
+- Two 3D styles, Classic and Cinema, in all three sections with the same switch. Classic is the default, and older files open in it.
+- Plays and movements travel as .playmaker files, footwork moves as .footwork files. Every version of either still opens.
+- In Ball Handling the floor of the main view is the editor: tap it or draw a curve. There is no separate map.
+- The separation rules of the parallel branches (work only on this branch, keep Footwork apart, leave plays as they are) ended with the last brief, which unified them. "Never force push", private signing material and never touching Alcove still hold.
+- The Windows installer is built by the user with Build-Windows.cmd. No GitHub run is spent on it.
+
+THE FIRST BRIEF
+
 Build a complete basketball play-designer app for coaches. It must run on Windows as an installable desktop app and on Android as an installable APK, for both phones and tablets. Do the whole project end to end, not a prototype or a mockup.
 
 Think thoroughly before writing code. Choose the stack yourself, and plan the data model, drawing system and animation system first, because everything depends on them. Don't stop to ask me questions: make sensible decisions and record them. Make no mistakes: test your work as you go and fix what you find.
@@ -560,3 +572,43 @@ Add a new animation and graphics style to the 3D view, based on the user's two r
 - Native, offline and smooth on a mid-range Android phone. Reduce detail automatically on slower devices and report real performance numbers.
 - First make running, stopping, catching and shooting excellent, compare closely spaced frames with the videos from the same kind of angle, then expand to every movement. Fix stiffness, sliding feet, snapping, bad joints, poor lighting and a ball away from the hands.
 - Test many plays from every angle in both styles, switching during playback. Test the switch, saving, sharing and older plays. Export MP4s of the same plays in both styles and comparisons with the videos. Build the RPM and APK in this folder. Add a "For review" section with changes, likely conflicts and what is unfinished. Commit, do not merge.
+
+UNIFYING THE BRANCHES (takes precedence)
+
+Three agents worked on Playmaker overnight on separate branches, and I don't remember everything they were doing. Find out, tell me, and then unify it all into one finished app.
+
+THE WORK
+Run git worktree list and git branch -a. I expect:
+- Claude-animations: a second, switchable 3D animation and graphics style based on my reference videos.
+- ChatGPT-footwork: the Footwork section, with its editor, drills, thumbnails, .footwork files and video export.
+- ball-handling: a section for building ball movements such as dribbles, crossovers and finishes.
+- ChatGPT-animations: earlier 3D improvements that the others may already contain.
+Check for anything I forgot.
+
+1. UNDERSTAND
+- For each branch, read its PROGRESS.md, DECISIONS.md, commits, differences and uncommitted changes. Run it and its tests. Check what really works instead of trusting the notes.
+- Commit finished but uncommitted work on its own branch. Never discard anything.
+- Send me a short, simple summary: what each branch added, what is good, what is unfinished, and where they conflict. Then continue without waiting.
+
+2. UNIFY
+- Create a branch called unified from main and merge the branches one at a time, starting with the one the others depend on. Run the app and tests after each merge.
+- Resolve conflicts by understanding both sides. Keep every feature. Never simply choose one side.
+- Remove duplicates: shared characters, movement, camera, slides, export and file handling should have one good version that every section uses.
+- The app must feel like one product. Plays, Footwork and Ball Handling should look and work alike, including libraries, slides, thumbnails, sharing and video export.
+- Both animation styles should be available in all three sections, with the same switch.
+- Combine SPEC.md, PROGRESS.md and DECISIONS.md into one accurate version of each.
+
+3. FIX
+- When I tried Ball Handling, the map in the bottom right was awkward, the paths were janky, and it was not clear how to add a slide. If this is still true, fix it: let the user tap the floor or draw a curved path like in plays, and always show the slides with a clear plus button.
+- Fix other bugs, unfinished parts and visual inconsistencies you find. Do not add unrelated features.
+
+4. TEST
+- Test every section with mouse and touch, both animation styles, saving, older files, sharing, .playmaker and .footwork files, and MP4 export.
+- Look at screenshots and closely spaced frames yourself. Check performance on a mid-range Android phone configuration.
+- Run only one heavy build or emulator at a time, because my PC froze before.
+
+5. FINISH
+- When everything works, merge unified into main, run all the tests again, and build the Fedora package and signed APK with a higher version number, so they update my current app without losing my saved plays.
+- Never force push. Check for secrets, confirm that the GitHub repository is private, then push. Keep all branches and folders until I say they can be deleted.
+
+Think thoroughly, make no mistakes, commit often, and only stop if you are truly blocked. At the end, tell me briefly what is in the app now, how to install it, what I should try first, and what is still weak.
