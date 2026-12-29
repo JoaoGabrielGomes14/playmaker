@@ -3,16 +3,30 @@ part of 'main.dart';
 /// The editor clock is paused while this dialog borrows its loaded court.
 /// Only the returned snapshot is used to prepare the offline recording.
 class FootworkExport extends StatefulWidget {
-  final Studio studio;
-  final double position, speed;
-  const FootworkExport(this.studio, this.position, this.speed, {super.key});
+  /// Draws the scene at a moment, from 0 to 1, as it will be in the video.
+  final void Function(Canvas c, Size size, double at, double ratio, Orbit view)
+  draw;
+  final double length, position, speed;
+  final Orbit view;
+  final bool guides;
+  final List<String> cameras;
+  const FootworkExport(
+    this.draw,
+    this.length,
+    this.view,
+    this.position,
+    this.speed, {
+    this.guides = true,
+    this.cameras = const ['Front', 'Feet', 'Side', 'Behind', 'Above'],
+    super.key,
+  });
   @override
   State<FootworkExport> createState() => _FootworkExport();
 }
 
 class _FootworkExport extends State<FootworkExport>
     with SingleTickerProviderStateMixin {
-  late final current = widget.studio.recordingView();
+  late final current = widget.view;
   late final view = current.copy();
   late double speed = widget.speed;
   String angle = 'Current view';
@@ -29,7 +43,7 @@ class _FootworkExport extends State<FootworkExport>
   void start() {
     if (clock.isCompleted) clock.value = 0;
     clock.duration = Duration(
-      microseconds: (widget.studio.move.duration * 1000000 / speed).round(),
+      microseconds: (widget.length * 1000000 / speed).round(),
     );
     clock.forward();
   }
@@ -60,7 +74,7 @@ class _FootworkExport extends State<FootworkExport>
                   aspectRatio: 16 / 9,
                   child: CustomPaint(
                     painter: _Preview(
-                      widget.studio,
+                      widget.draw,
                       clock,
                       view,
                       MediaQuery.devicePixelRatioOf(c),
@@ -90,9 +104,7 @@ class _FootworkExport extends State<FootworkExport>
                       ),
                     ),
                   ),
-                  Text(
-                    '${(widget.studio.move.duration / speed).toStringAsFixed(1)} s',
-                  ),
+                  Text('${(widget.length / speed).toStringAsFixed(1)} s'),
                 ],
               ),
               Row(
@@ -101,14 +113,7 @@ class _FootworkExport extends State<FootworkExport>
                     child: picker(
                       c,
                       'Camera',
-                      const [
-                        'Current view',
-                        'Front',
-                        'Feet',
-                        'Side',
-                        'Behind',
-                        'Above',
-                      ],
+                      ['Current view', ...widget.cameras],
                       angle,
                       (v) => setState(() {
                         angle = v;
@@ -131,30 +136,32 @@ class _FootworkExport extends State<FootworkExport>
                   ),
                 ],
               ),
-              gap,
-              Wrap(
-                spacing: 8,
-                children: [
-                  toggle(
-                    'Footprints',
-                    I.footprints,
-                    view.footprints,
-                    (v) => view.footprints = v,
-                  ),
-                  toggle(
-                    'Guides',
-                    I.compass,
-                    view.guides,
-                    (v) => view.guides = v,
-                  ),
-                  toggle(
-                    'Defender',
-                    I.shield,
-                    view.defender,
-                    (v) => view.defender = v,
-                  ),
-                ],
-              ),
+              if (widget.guides) ...[
+                gap,
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    toggle(
+                      'Footprints',
+                      I.footprints,
+                      view.footprints,
+                      (v) => view.footprints = v,
+                    ),
+                    toggle(
+                      'Guides',
+                      I.compass,
+                      view.guides,
+                      (v) => view.guides = v,
+                    ),
+                    toggle(
+                      'Defender',
+                      I.shield,
+                      view.defender,
+                      (v) => view.defender = v,
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               OverflowBar(
                 spacing: 8,
@@ -179,20 +186,15 @@ class _FootworkExport extends State<FootworkExport>
 }
 
 class _Preview extends CustomPainter {
-  final Studio studio;
+  final void Function(Canvas, Size, double, double, Orbit) draw;
   final AnimationController clock;
   final Orbit view;
   final double ratio;
-  _Preview(this.studio, this.clock, this.view, this.ratio)
+  _Preview(this.draw, this.clock, this.view, this.ratio)
     : super(repaint: clock);
   @override
-  void paint(Canvas canvas, Size size) => studio.paint(
-    canvas,
-    size,
-    clock.value * studio.move.duration,
-    ratio,
-    preview: view,
-  );
+  void paint(Canvas canvas, Size size) =>
+      draw(canvas, size, clock.value, ratio, view);
   @override
   bool shouldRepaint(_Preview old) => true;
 }

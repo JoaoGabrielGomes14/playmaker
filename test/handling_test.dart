@@ -1,0 +1,195 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:playmaker/handling.dart';
+import 'package:playmaker/language.dart';
+import 'package:playmaker/skills.dart';
+import 'package:vector_math/vector_math.dart' show Vector3;
+
+Motion solve(List<String> ids, {double hand = 0, double tempo = 1}) {
+  final r = Routine('Test', [for (final id in ids) Part(id)]);
+  r.parts.first.set['hand'] = hand;
+  if (tempo != 1) {
+    for (final p in r.parts) {
+      if (p.kind.option('tempo') != null) p.set['tempo'] = tempo;
+    }
+  }
+  return Motion(r);
+}
+
+double near(Vector3 p, Vector3 a, Vector3 b) {
+  final d = b - a, u = ((p - a).dot(d) / d.length2).clamp(0.0, 1.0);
+  return (p - (a + d * u)).length;
+}
+
+/// Steps through a movement and checks everything that would look wrong.
+void inspect(Motion m, String name, {bool clear = true}) {
+  const step = 1 / 90;
+  var last = m.sample(0);
+  for (double t = step; t < m.total; t += step) {
+    final f = m.sample(t), p = f.players.first, q = last.players.first;
+    final at = '$name at ${t.toStringAsFixed(2)}';
+    expect((p.hips - q.hips).length / step, lessThan(9), reason: 'hips $at');
+    for (int s = 0; s < 2; s++) {
+      expect(p.foot[s].sole.y, greaterThan(-.005), reason: 'floor $at');
+      final thigh = (p.knee[s] - p.hip[s]).length;
+      final shin = (p.foot[s].ankle - p.knee[s]).length;
+      final upper = (p.elbow[s] - p.shoulder[s]).length;
+      final fore = (p.hand[s] - p.elbow[s]).length;
+      expect(thigh, closeTo(.45, .02), reason: 'thigh $at');
+      expect(shin, closeTo(.45, .02), reason: 'shin $at');
+      expect(upper, closeTo(.30, .02), reason: 'upper arm $at');
+      expect(fore, closeTo(.31, .02), reason: 'forearm $at');
+      expect(
+        (p.hand[s] - q.hand[s]).length / step,
+        lessThan(16),
+        reason: 'hand $at',
+      );
+      if (p.foot[s].planted && q.foot[s].planted)
+        expect(
+          (p.foot[s].sole - q.foot[s].sole).length,
+          lessThan(.004),
+          reason: 'slide $at',
+        );
+    }
+    if (f.ball case final b?) {
+      expect(b.y, greaterThan(.11), reason: 'ball in floor $at');
+      expect((b - last.ball!).length / step, lessThan(18), reason: 'ball $at');
+      if (clear) {
+        expect(near(b, p.hips, p.neck), greaterThan(.2), reason: 'body $at');
+        for (int s = 0; s < 2; s++) {
+          expect(
+            near(b, p.knee[s], p.foot[s].ankle),
+            greaterThan(.13),
+            reason: 'leg $at',
+          );
+        }
+      }
+    }
+    last = f;
+  }
+}
+
+void main() {
+  test('every move is sound with both hands and at any speed', () {
+    for (final s in catalogue) {
+      for (final hand in [-1.0, 1.0]) {
+        inspect(solve([s.id], hand: hand), '${s.id} $hand');
+      }
+      for (final tempo in [.7, 1.3]) {
+        inspect(solve([s.id], tempo: tempo), '${s.id} x$tempo');
+      }
+    }
+  });
+
+  test('moves connect in any order', () {
+    final random = Random(7);
+    final open = [
+      for (final s in catalogue)
+        if (!s.finishes && !s.needsHold && s.id != 'pickup') s.id,
+    ];
+    final ends = [
+      for (final s in catalogue)
+        if (s.finishes) s.id,
+    ];
+    for (int i = 0; i < 40; i++) {
+      final ids = [
+        for (int k = 0; k < 2 + random.nextInt(4); k++)
+          open[random.nextInt(open.length)],
+        ends[random.nextInt(ends.length)],
+      ];
+      final m = solve(ids, hand: random.nextBool() ? 1 : -1);
+      expect(m.troubles, isEmpty, reason: '$ids');
+      inspect(m, ids.join('+'));
+    }
+  });
+
+  test('ready-made movements have no problems and survive saving', () {
+    for (final r in starters()) {
+      final m = Motion(r);
+      expect(m.troubles, isEmpty, reason: r.name);
+      expect(jsonEncode(Routine.decode(jsonEncode(r))), jsonEncode(r));
+    }
+  });
+
+  test('every move and movement speaks every language', () {
+    final words = <String>{
+      for (final s in catalogue) ...[
+        s.name,
+        s.group,
+        s.about,
+        for (final o in s.options) ...[o.label, ...o.names],
+        for (final (_, name) in solve([s.id]).beats(0)) name,
+      ],
+      for (final r in starters()) ...[r.name, r.note],
+    };
+    for (final w in words) {
+      expect(knows(w), true, reason: w);
+    }
+  });
+
+  test('a foot goes exactly where it is dragged', () {
+    for (final s in catalogue) {
+      for (final hand in [-1.0, 1.0]) {
+        final plain = solve([s.id], hand: hand);
+        final beats = plain.beats(0);
+        for (final (b, (time, _)) in beats.indexed) {
+          for (final f in [0, 1]) {
+            final r = Routine('Test', [
+              Part(s.id)..edit(b, 'foot$f', [.06, 0, .05, 0]),
+            ]);
+            r.parts.first.set['hand'] = hand;
+            r
+              ..start = plain.begin
+              ..facing = plain.heading * 180 / pi;
+            final base = Routine('Test', [Part(s.id)])
+              ..start = r.start
+              ..facing = r.facing;
+            base.parts.first.set['hand'] = hand;
+            final m = Motion(r), o = Motion(base);
+            final got = m.reached[(0, b, 'foot$f')]!;
+            final side = plain.hand(0) > 0 ? f : 1 - f;
+            final moved = m.local(
+              m.foot(side, time).sole - o.foot(side, time).sole,
+              time,
+              m.hand(0),
+            );
+            final spare = o.foot(side, time).planted ? .012 : .035;
+            expect(
+              moved[0],
+              closeTo(got[0], spare),
+              reason: '${s.id} $b foot$f',
+            );
+            expect(
+              moved[2],
+              closeTo(got[2], spare),
+              reason: '${s.id} $b foot$f',
+            );
+            inspect(m, '${s.id} edited', clear: false);
+          }
+        }
+      }
+    }
+  });
+
+  test('large edits never break the body', () {
+    final random = Random(3);
+    for (final s in catalogue) {
+      final beats = solve([s.id]).beats(0).length;
+      for (int i = 0; i < 4; i++) {
+        final p = Part(s.id);
+        double any(double v) => (random.nextDouble() * 2 - 1) * v;
+        for (final name in bodyParts) {
+          p.edit(random.nextInt(beats), name, [
+            any(.25),
+            any(.2),
+            any(.25),
+            any(30),
+          ]);
+        }
+        inspect(Motion(Routine('Test', [p])), '${s.id} by hand', clear: false);
+      }
+    }
+  });
+}

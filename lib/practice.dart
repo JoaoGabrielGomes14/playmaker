@@ -237,7 +237,13 @@ class _Footwork extends State<Footwork> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.title case final title?) ...[
-          Row(children: [title, gap, quiet(c, '${data.length}')]),
+          Row(
+            children: [
+              Flexible(child: title),
+              gap,
+              quiet(c, '${data.length}'),
+            ],
+          ),
           const SizedBox(height: 10),
         ],
         SingleChildScrollView(
@@ -701,7 +707,19 @@ class _Practice extends State<Practice>
       }
       final settings = await showDialog<(Orbit, double)>(
         context: context,
-        builder: (_) => FootworkExport(studio, clock.value, speed),
+        builder: (_) => FootworkExport(
+          (canvas, size, at, ratio, view) => studio.paint(
+            canvas,
+            size,
+            at * move.duration,
+            ratio,
+            preview: view,
+          ),
+          move.duration,
+          studio.recordingView(),
+          clock.value,
+          speed,
+        ),
       );
       if (!mounted || settings == null) return;
       await shareFilm(
@@ -943,6 +961,7 @@ class _Practice extends State<Practice>
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
+                  hoverColor: active ? c.colors.primary : null,
                   onTap: () => select(i),
                   child: Center(
                     child: Padding(

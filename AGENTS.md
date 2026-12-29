@@ -9,6 +9,9 @@ Build the Fedora RPM with native/fedora.sh (output in dist/native) and the APK w
 lib/model.dart holds plays and motion, court.dart painting, storage.dart files and sharing, editor.dart the editor and playback, main.dart theme and library.
 floors.dart holds floor pictures, share.dart sharing, video.dart and native/video MP4 export, acting.dart 3D poses, arena.dart the 3D scene, animate.dart its cameras, language.dart translations.
 footwork.dart holds the Footwork solver, lessons.dart its moves, phrases.dart their translations, studio.dart its camera and guides, practice.dart its library and editor.
+handling.dart holds the Ball Handling engine, skills.dart its moves and ready-made movements, words.dart their translations, court_side.dart its camera and handles, workshop.dart its library and editor.
+Add a move by writing one Take for the right hand in skills.dart and listing it in catalogue. test/handling_test.dart checks it.
+tool/moves.dart renders any sequence of moves.
 tool/review.dart renders one drill per movement for close inspection.
 Keep signing material private. Never accept Android licenses on behalf of the user.
 Alcove source is in ../Discord Project. Use isolated demo data only, never modify Alcove.

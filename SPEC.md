@@ -480,3 +480,14 @@ TEST IT
 - Confirm that playback is still smooth, and report real numbers.
 
 Update PROGRESS.md and commit after each part. When everything is done, build the Fedora package and the APK, and commit to ChatGPT-footwork without merging. Then give me before and after videos and the location of all the files, and tell me honestly what still does not look good enough.
+
+BALL HANDLING REVISION
+
+Add a section called Ball Handling directly below Footwork. It is about the whole body moving with the ball.
+- Build one player's complete movement step by step from a library of moves and watch it in 3D as one continuous, realistic motion. The example (dribble forward, between the legs, behind the back, two dribbles, layup) takes under a minute.
+- Every move looks right with no adjustment. Reorder, duplicate, replace, delete, undo and redo. A few simple settings per move. Hand, feet, direction and speed carry over. Add a natural transition or show the problem clearly. Set the path on the court.
+- Open any move and change feet, legs, hips, torso, shoulders, arms, hands, head, ball, bounce and timing at its key moments, by dragging handles on the 3D character or with exact values. The body follows, limbs never stretch, the ball adapts. Reset a part, a moment or the move. Save an edited move under an own name.
+- Movement: walk, jog, sprint, protected and backwards dribble, change of pace, stops, pivots. Dribbles: stationary, low, high, speed, either hand. Moves: crossover, between the legs, behind the back, in and out, hesitation, spin, step back. Finishes: layup with either hand, reverse, euro step, floater, pull-up, pick up to pass or stop. New moves are easy to add.
+- Planted feet never slide, the ball never passes through the body, the hand meets the ball in time with the steps, finishes use the correct foot and hand, no pops between moves.
+- Alcove style in light and dark, no clutter, no technical terms, no scores or game features. Ready-made movements to start from. Comfortable on a PC, good by touch.
+- Play, pause, loop, slow motion, frame by frame, free camera and useful angles. Save, reopen, rename, duplicate and export MP4 with the existing exporter.

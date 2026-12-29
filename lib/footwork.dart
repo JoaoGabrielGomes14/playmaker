@@ -128,7 +128,11 @@ class Orbit {
   double angle, tilt, zoom, speed, start, end;
   bool loop;
   bool guides, footprints, defender, mirrored;
+
+  /// What a close view looks at.
+  String focus;
   Orbit({
+    this.focus = 'feet',
     this.speed = 1,
     this.start = 0,
     this.end = 1,
@@ -153,6 +157,7 @@ class Orbit {
     'start': start,
     'end': end,
     'loop': loop,
+    if (focus != 'feet') 'focus': focus,
   };
   factory Orbit.parse(Json j) {
     final view = Orbit(
@@ -167,6 +172,7 @@ class Orbit {
       defender: j['defender'],
       mirrored: j['mirrored'],
       loop: j['loop'],
+      focus: j['focus'] == 'hands' ? 'hands' : 'feet',
     );
     if (!viewSpeeds.contains(view.speed) || view.end - view.start < .025)
       throw const FormatException('Invalid playback settings');
@@ -184,26 +190,31 @@ class Orbit {
     footprints: footprints,
     defender: defender,
     mirrored: mirrored,
+    focus: focus,
   );
   void cameraFrom(Orbit source) {
     angle = source.angle;
     tilt = source.tilt;
     zoom = source.zoom;
+    focus = source.focus;
   }
 
   void preset(String view) {
     angle = switch (view) {
       'Side' => pi / 2,
       'Behind' || 'Above' => pi,
-      'Feet' => -.42,
+      'Feet' || 'Hands' => -.42,
       _ => 0,
     };
     tilt = view == 'Above'
         ? 1.54
         : view == 'Feet'
         ? .44
+        : view == 'Hands'
+        ? .16
         : .21;
-    zoom = view == 'Feet' ? 2.60 : 1;
+    zoom = view == 'Feet' || view == 'Hands' ? 2.60 : 1;
+    focus = view == 'Hands' ? 'hands' : 'feet';
   }
 }
 

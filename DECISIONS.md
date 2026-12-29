@@ -73,3 +73,8 @@
 - Footwork sits inside the library instead of on a page of its own, so there is one search, one Import and one New button. A drag in its editor is one undo step and is written once it settles.
 - The Footwork defender keeps 1.04 to 1.42 m away, steps one shoe at a time and reacts 0.1 s late. Only the last fake draws a jump. Within 0.3 s of landing the defender can only raise a hand.
 - lib/phrases.dart holds the lesson texts. Lessons are translated when the library opens, so copies, shares and films need no translation of their own.
+- Ball Handling has an engine of its own (handling.dart) instead of the Footwork solver, which moves from one posed step to the next. It works out the body's path first, then where the feet land, then the hips, then the ball under real gravity, and the arms last, so moves share one motion. The 3D scene, shoes, cameras and exporter are shared.
+- Moves are written once for the right hand and mirrored. Every move starts and ends as the foot opposite the ball lands, which is what lets any two connect.
+- Without a chosen start the whole path is placed so that the finish ends at the rim, turned as little as needed to stay on the court. Dragging the path pins it, and a drive to the basket fills the gap.
+- Hand edits are stored as offsets on the ball's side, so they survive a change of hand, speed or path. A foot stops at the reach of a leg and the value shows what really happened.
+- Movements are shared as .playmaker, which all three systems already open, so installers needed no change.
