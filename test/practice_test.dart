@@ -277,6 +277,14 @@ void main() {
           hasLength(1),
         );
       }
+      // A new route selects its final slide. One press must play the
+      // movement, not just wait out that slide's stationary tail.
+      await t.tap(find.byTooltip('Play'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 650));
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      await t.tap(find.byTooltip('Pause'));
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('Undo'));
       await t.pumpAndSettle();
       expect(lib.readMoves().single.steps, hasLength(1));

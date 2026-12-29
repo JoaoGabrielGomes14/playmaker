@@ -687,9 +687,21 @@ class _Practice extends State<Practice>
   void play() {
     studio.fixed = null;
     pathMode = false;
+    // Drawing or adding slides leaves the editor at the final key pose.
+    // Preview the movement immediately. Preserve scrubbing within the
+    // hold, speed changes during playback and explicit repeat ranges.
+    final lastKey =
+        !playing &&
+        !loop &&
+        widget.editable &&
+        move.steps.length > 1 &&
+        (clock.value * move.duration - move.at(move.steps.length - 1)).abs() <
+            1e-6;
     if (loop && (clock.value < range.start || clock.value >= range.end) ||
-        clock.value >= 1)
+        clock.value >= 1 ||
+        lastKey) {
       clock.value = loop ? range.start : 0;
+    }
     final end = loop ? range.end : 1.0;
     setState(() => playing = true);
     clock.animateTo(
