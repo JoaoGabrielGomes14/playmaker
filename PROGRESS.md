@@ -161,3 +161,4 @@ Standalone files in plays/. Checked items passed test/play_library_test.dart inc
 - [x] 02 UCLA Cut · Elbow Screen. Rounded the recovery around 5 and separated the two rebound routes. [Coach’s Clipboard, UCLA cut](https://www.coachesclipboard.net/CuttingAndFaking.html)
 - [x] 03 High Pick · Pocket Pass. Adjusted the shoulder path to clear X1. [Pick and roll guide](https://www.basketballforcoaches.com/pick-and-roll/)
 - [x] 04 2–3 Zone · Short Corner. Moved X5 higher on the closeout to leave a real baseline passing window. [Zone-23](https://www.coachesclipboard.net/23ZoneOffense.html)
+- [x] 05 Three Lanes · 3-on-2. Checked the full-court sprint and X2 boxing out after the pass across. [Transition drill](https://www.breakthroughbasketball.com/drills/3on2on1-SteveNash)
