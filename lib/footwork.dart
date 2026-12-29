@@ -752,9 +752,20 @@ class Study {
         previous != null &&
         previous.feet.every((s) => s.lifted) &&
         a.feet.every((s) => !s.lifted);
-    final settle = landed
-        ? 1 - smooth(u * a.seconds / min(.115, a.seconds))
-        : 0.0;
+    // Also cushion the second contact of a running one-two. Keep the
+    // first ankle loaded rather than dipping both hips before the catch.
+    bool braking(Moment? from, Moment to) =>
+        from != null &&
+        from.feet.where((f) => f.lifted).length == 1 &&
+        to.feet.every((f) => !f.lifted) &&
+        to.bend > .8;
+    final settle =
+        (landed
+            ? .36
+            : braking(previous, a)
+            ? .18
+            : 0.0) *
+        (1 - smooth(u * a.seconds / min(.115, a.seconds)));
     final breath = sin(t * 2.65 + .37);
     final weight = _curve(i, u, (m) => m.weight);
     final show = mix(
@@ -777,12 +788,22 @@ class Study {
     }
 
     final load = (drive(0) - drive(1)) * arc;
+    final shuffle = a.hold == Hold.guard && b.hold == Hold.guard;
+    final drop = shuffle ? .048 * load.abs() : 0.0;
     final bend =
         (lands || launches
             ? mix(a.bend, b.bend, lands ? u * u : smooth(u / .78))
             : _curve(i, u, (m) => m.bend)) -
-        .36 * (settle + (lands ? u * u : 0)) +
-        .08 * load.abs() +
+        (settle +
+            (lands
+                    ? .36
+                    : braking(a, b)
+                    ? .18
+                    : 0) *
+                u *
+                u) +
+        .08 * load.abs() -
+        drop +
         sink +
         .012 * breath +
         (launches ? .08 * sin(2 * pi * v) : 0);
@@ -826,7 +847,7 @@ class Study {
     }
     // Carry across a defender's hands above the hip on a change of lane.
     if (a.hold == Hold.sweep && b.hold == Hold.hip) {
-      pocket.y += .19 * arc;
+      pocket.y += .245 * arc;
       pocket.z += .065 * arc;
     }
     pocket.x += .028 * shift;
@@ -873,7 +894,9 @@ class Study {
       final target =
           _lerp(arm, ready, free) +
           up * (free * .018 * sin(t * 4 + s * sign)) +
-          f * (relaxed * (.13 * load * s + .019 * cos(3 * t + s * sign)));
+          f *
+              (guard * .065 * s * load +
+                  relaxed * (.13 * load * s + .019 * cos(3 * t + s * sign)));
       final shoulderLift =
           .024 * show + (shoot ? .054 : .005) * lift - .028 * s * shift;
       final socket =
