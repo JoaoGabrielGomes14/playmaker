@@ -168,8 +168,8 @@ Used as a first-time coach at 1366×820 and 412×914. What was confusing, slow, 
 9. The body keeps one half squat, the free arm is stiff, and a shot ends with over a second of standing.
 
 Plan
-- [ ] 1 Moving. A slide keeps points on the court. The engine fits a curve, brakes for bends, plants for sharp turns, chooses the steps and carries speed on. The floor of the main view shows start, way, points and numbered shoes, all of which can be tapped and dragged. A wide Court camera. No map.
-- [ ] 2 Slides. One row with pictures, numbers and a fixed plus, always there. Same menu, order and dragging as in plays. Changing a ready-made movement continues in a copy.
-- [ ] 3 Interface. One screen instead of Watch and Edit. One panel: the slide's few settings, or the choice of the next move. The rest under More settings.
+- [x] 1 Moving. A slide keeps points on the court. The engine fits a curve, brakes for bends, plants for sharp turns, chooses the steps and carries speed on. The floor of the main view shows start, way, points and numbered shoes, all of which can be tapped and dragged. A wide Court camera. The map is gone. Automated for walk, jog and sprint on five ways: every point passed, feet alternate, no crossed legs. Pressed, bent and shoes dragged on Linux.
+- [x] 2 Slides. One row with pictures, numbers and a fixed plus, always there. Same menu, order and dragging as in plays. Changing a ready-made movement continues in a copy and says so (automated).
+- [x] 3 Interface. One screen instead of Watch and Edit. One panel: the slide's few settings, or the choice of the next move. The rest under More settings. Viewed at 1366×820, 412×914 and 914×412. Five languages at five sizes without overflow (automated).
 - [ ] 4 Animation. Speed carried through every slide, rhythm in stride and body, livelier arms and landings. Measure speed at the joins and look at close frames.
 - [ ] 5 Five movements from nothing by mouse and touch, all tests, packages, before and after.

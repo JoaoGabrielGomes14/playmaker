@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:io';
 import 'dart:convert';
 import 'dart:math';
 
@@ -113,6 +115,80 @@ void main() {
     }
   });
 
+  // Ways as a coach presses them: straight, bent, short, back and around.
+  final ways = <String, List<Offset>>{
+    'straight': const [Offset(7.5, 6)],
+    'bent': const [Offset(5, 10), Offset(4, 7), Offset(6, 5)],
+    'short': const [Offset(7.5, 12.2)],
+    'sideways': const [Offset(3, 13)],
+    'around': const [Offset(10, 9), Offset(7.5, 6), Offset(5, 9)],
+  };
+  for (final skill in ['walk', 'jog', 'sprint']) {
+    test('$skill takes natural steps along any way', () {
+      for (final MapEntry(key: name, value: way) in ways.entries) {
+        final m = Motion(
+          Routine('Way', [Part(skill, way: way)], start: const Offset(7.5, 13)),
+        );
+        final why = '$skill $name';
+        expect(m.troubles, isEmpty, reason: why);
+        final c = m.clip(0)!;
+        // It passes every point and ends on the last.
+        for (final p in way) {
+          var near = 9.0;
+          for (double t = c.start; t <= c.end; t += .01) {
+            near = math.min(near, (m.root(t) - p).distance);
+          }
+          expect(near, lessThan(.12), reason: why);
+        }
+        expect((m.root(c.end) - way.last).distance, lessThan(.05), reason: why);
+        final steps = m.prints(0);
+        for (int i = 1; i < steps.length; i++) {
+          final a = steps[i - 1], b = steps[i];
+          expect(a.side, isNot(b.side), reason: why);
+          expect((a.spot - b.spot).distance, lessThan(2.1), reason: why);
+          // Each foot lands on its own side of the way.
+          final h = m.course(b.t), d = b.spot - m.root(b.t);
+          final out = d.dx * math.cos(h) + d.dy * math.sin(h);
+          expect(out * (b.side == 0 ? -1 : 1), greaterThan(-.1), reason: why);
+        }
+      }
+    });
+  }
+
+  test('a landing can be moved and the rest stays natural', () {
+    final r = Routine('Way', [
+      Part('jog', way: const [Offset(7.5, 6)]),
+    ], start: const Offset(7.5, 13));
+    final a = Motion(r).prints(0), one = a[2];
+    r.parts.single.steps[one.order] = [
+      ...Motion(r).foothold(0, one, const Offset(.1, .08)),
+      0,
+    ];
+    final b = Motion(r).prints(0);
+    expect(
+      (b[2].spot - one.spot - const Offset(.1, .08)).distance,
+      lessThan(.03),
+    );
+    for (final i in [0, 1, 3, 4]) {
+      expect((b[i].spot - a[i].spot).distance, lessThan(.02));
+    }
+    expect(jsonEncode(Routine.decode(jsonEncode(r))), jsonEncode(r));
+  });
+
+  test('a run keeps its speed through the moves', () {
+    for (final id in ['cross', 'behind', 'inout', 'hesitation']) {
+      final m = Motion(Routine('Run', [Part('jog'), Part(id), Part('jog')]));
+      for (double t = .7; t < m.total - .5; t += .05) {
+        final v = (m.root(t + .05) - m.root(t - .05)).distance / .1;
+        expect(
+          v,
+          greaterThan(id == 'hesitation' ? .6 : .9),
+          reason: '$id at $t',
+        );
+      }
+    }
+  });
+
   test('every move and movement speaks every language', () {
     final words = <String>{
       for (final s in catalogue) ...[
@@ -123,6 +199,11 @@ void main() {
         for (final (_, name) in solve([s.id]).beats(0)) name,
       ],
       for (final r in starters()) ...[r.name, r.note],
+      // Everything the editor says itself.
+      for (final m in RegExp(
+        r"tr\(\s*'([^'$]+)'",
+      ).allMatches(File('lib/workshop.dart').readAsStringSync()))
+        m[1]!,
     };
     for (final w in words) {
       expect(knows(w), true, reason: w);

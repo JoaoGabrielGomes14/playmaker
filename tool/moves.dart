@@ -12,8 +12,21 @@ Future<void> main(List<String> args) async {
   try {
     final out = Directory(args[0])..createSync(recursive: true);
     final count = int.parse(args[2]);
+    // A move can go to places on the court: jog:3,9:5,7+layup@7.5,12
     for (final (n, ids) in args[5].split('/').indexed) {
-      final r = Routine('Test', [for (final id in ids.split('+')) Part(id)]);
+      Offset spot(String s) {
+        final v = s.split(',').map(double.parse).toList();
+        return Offset(v[0], v[1]);
+      }
+
+      final [moves, ...start] = ids.split('@');
+      final r = Routine('Test', [
+        for (final id in moves.split('+'))
+          Part(
+            id.split(':').first,
+            way: id.split(':').skip(1).map(spot).toList(),
+          ),
+      ], start: start.isEmpty ? null : spot(start.first));
       r.parts.first.set['hand'] = double.parse(args[4]);
       final side = Courtside(r);
       await side.prepare();

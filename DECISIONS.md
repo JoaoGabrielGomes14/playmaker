@@ -78,3 +78,6 @@
 - Without a chosen start the whole path is placed so that the finish ends at the rim, turned as little as needed to stay on the court. Dragging the path pins it, and a drive to the basket fills the gap.
 - Hand edits are stored as offsets on the ball's side, so they survive a change of hand, speed or path. A foot stops at the reach of a leg and the value shows what really happened.
 - Movements are shared as .playmaker, which all three systems already open, so installers needed no change.
+- A slide of dribbling stores its way as court points and nothing about steps. Steps are worked out each time, so moving a point never leaves a stale foot. A landing moved by hand is an offset on top, kept only as far as the leg reaches.
+- Places are chosen only in the Court view. Beside the player a press on the floor starts and stops, because depth cannot be judged there and a stray press would add a slide.
+- Moves take the speed of the slide before and hand on what the next one needs. A fixed length per move had made every change of hand a stop.

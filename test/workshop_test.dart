@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,23 +80,28 @@ void main() {
     await tap(find.text('Ball Handling'));
     expect(find.text('Between, behind and finish'), findsOneWidget);
     await tap(find.text('New movement'));
-    // The library is the first list below the cameras.
-    Future<void> add(String name) async {
+    // The moves are beside the court, also while the movement is empty.
+    Future<void> pick(String name) async {
       final item = find.byWidgetPredicate(
         (w) => w is Tooltip && w.message == skillNamed(name).about,
       );
-      final list = find.byType(Scrollable).evaluate().firstWhere((e) {
-        final box = e.renderObject as RenderBox?;
-        return box != null &&
-            box.size.width < 260 &&
-            box.localToGlobal(Offset.zero).dx < 60;
-      });
-      final area = find.byElementPredicate((e) => e == list);
+      final area = find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await t.scrollUntilVisible(item, 80, scrollable: area);
       await t.pump(const Duration(milliseconds: 100));
       await tap(item);
-      await t.drag(area, const Offset(0, 2000));
-      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(seconds: 6));
+    }
+
+    Future<void> add(String name) async {
+      if (find.text('How does it start?').evaluate().isEmpty) {
+        await tap(find.text('Add slide'));
+      }
+      await pick(name);
     }
 
     for (final name in [
@@ -124,6 +130,7 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await t.pump(const Duration(milliseconds: 300));
     }
+    await tap(find.text('More settings'));
     await tap(find.byTooltip('More dribbles'));
     expect(lib.readRoutines().single.parts.first.get('count'), 3);
     await tap(find.text('Left').first);
@@ -131,16 +138,18 @@ void main() {
 
     // The menu of a move.
     Future<void> menu(String action) async {
-      await tap(find.byTooltip('Move options'));
+      await tap(find.byTooltip('Slide options'));
       await tap(find.text(action).last);
     }
 
     await menu('Duplicate');
     expect(ids(), ['jog', 'jog', 'between', 'behind', 'jog', 'layup']);
-    await menu('Delete');
+    await menu('Delete slide');
+    await tap(find.widgetWithText(FilledButton, 'Delete'));
+    expect(ids().length, 5);
     await menu('Replace');
     expect(find.text('Replace with'), findsOneWidget);
-    await add('Walking dribble');
+    await pick('Walking dribble');
     expect(ids().length, 5);
     expect(ids().contains('walk'), true);
 
@@ -173,7 +182,10 @@ void main() {
     await tap(find.text('Save'));
     expect(lib.readParts().single.name, 'Wide between');
     expect(lib.readParts().single.edited, true);
+    await tap(find.text('Add slide'));
     expect(find.text('My moves'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pump(const Duration(milliseconds: 300));
 
     // Shared as a file and opened again, next to the original.
     await tap(find.text('Share'));
@@ -185,6 +197,106 @@ void main() {
     expect(lib.readRoutines().length, 2);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  for (final touch in [false, true]) {
+    testWidgets(
+      'press the floor to send the player, with ${touch ? 'touch' : 'a mouse'}',
+      (t) async {
+        if (touch) {
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        }
+        try {
+          final lib = await open(
+            t,
+            touch ? const Size(393, 873) : const Size(1280, 860),
+          );
+          final kind = touch
+              ? PointerDeviceKind.touch
+              : PointerDeviceKind.mouse;
+          Future<void> wait() async {
+            await t.pump(const Duration(milliseconds: 400));
+            await t.pump(const Duration(milliseconds: 400));
+          }
+
+          Future<void> tap(Finder f) async {
+            await t.tap(f);
+            await wait();
+          }
+
+          List<Part> parts() => lib.readRoutines().single.parts;
+          await tap(find.text('Ball Handling').first);
+          await tap(find.text('New movement'));
+          final court = t.getRect(find.byKey(const ValueKey('floor')));
+          Offset at(double x, double y) =>
+              court.topLeft + Offset(court.width * x, court.height * y);
+          Future<void> press(double x, double y) async {
+            await t.tapAt(at(x, y), kind: kind);
+            await wait();
+          }
+
+          // Three presses are one slide with a curve through all of them.
+          await press(.32, .62);
+          expect(parts().single.way.length, 1);
+          await press(.3, .48);
+          await press(.6, .45);
+          expect(parts().single.way.length, 3);
+          expect(find.text('Press further to continue the path'), findsOne);
+
+          // The points stay to be dragged, and only the held one moves.
+          final before = [...parts().single.way];
+          final hand = await t.startGesture(at(.3, .48), kind: kind);
+          await hand.moveBy(const Offset(-20, 12));
+          await t.pump(const Duration(milliseconds: 50));
+          await hand.moveBy(const Offset(-20, 12));
+          await t.pump(const Duration(milliseconds: 50));
+          await hand.up();
+          await wait();
+          final way = parts().single.way;
+          expect(way.length, 3);
+          expect(way[0], before[0]);
+          expect(way[2], before[2]);
+          expect((way[1] - before[1]).distance, greaterThan(.3));
+
+          // Done, and the next press is a slide of its own.
+          await tap(find.text('Done'));
+          await t.pump(const Duration(seconds: 1));
+          await press(.5, .75);
+          expect(parts().length, 2);
+          await tap(find.byTooltip('Undo'));
+          expect(parts().length, 1);
+          expect(Motion(lib.readRoutines().single).troubles, isEmpty);
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 6));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
+  }
+
+  testWidgets('changing a ready-made movement makes a copy', (t) async {
+    final lib = await open(t, const Size(1280, 860));
+    Future<void> tap(Finder f) async {
+      await t.tap(f);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    final original = jsonEncode(starters().first);
+    await tap(find.text('Ball Handling'));
+    await tap(find.text('Between, behind and finish'));
+    expect(lib.readRoutines(), isEmpty);
+    await tap(find.text('Sprint'));
+    expect(find.textContaining('Saved as your own copy'), findsOneWidget);
+    expect(lib.readRoutines().single.name, 'Between, behind and finish copy');
+    expect(lib.readRoutines().single.parts.first.skill, 'sprint');
+    expect(jsonEncode(starters().first).length, original.length);
+    // Again, and it is still the same copy.
+    await tap(find.text('Walk'));
+    expect(lib.readRoutines().length, 1);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
   });
 
   testWidgets('problems are shown with a way out', (t) async {
@@ -249,8 +361,14 @@ void main() {
 
           await tap(find.text(lang.tr('Ball Handling')).first);
           await tap(find.text(lang.tr('Between, behind and finish')));
-          await tap(find.text(lang.tr('Copy & edit')).last);
           await tap(find.text(lang.tr('Between the legs')).last);
+          final more = find.text(lang.tr('More settings'));
+          await t.scrollUntilVisible(
+            more,
+            60,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await tap(more);
           final adjust = find.text(lang.tr('Adjust by hand'));
           await t.scrollUntilVisible(
             adjust,

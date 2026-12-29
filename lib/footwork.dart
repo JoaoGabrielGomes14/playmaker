@@ -172,7 +172,9 @@ class Orbit {
       defender: j['defender'],
       mirrored: j['mirrored'],
       loop: j['loop'],
-      focus: j['focus'] == 'hands' ? 'hands' : 'feet',
+      focus: const ['hands', 'court'].contains(j['focus'])
+          ? j['focus']
+          : 'feet',
     );
     if (!viewSpeeds.contains(view.speed) || view.end - view.start < .025)
       throw const FormatException('Invalid playback settings');
@@ -202,19 +204,25 @@ class Orbit {
   void preset(String view) {
     angle = switch (view) {
       'Side' => pi / 2,
-      'Behind' || 'Above' => pi,
+      'Behind' || 'Above' || 'Court' => pi,
       'Feet' || 'Hands' => -.42,
       _ => 0,
     };
     tilt = view == 'Above'
         ? 1.54
+        : view == 'Court'
+        ? .8
         : view == 'Feet'
         ? .44
         : view == 'Hands'
         ? .16
         : .21;
     zoom = view == 'Feet' || view == 'Hands' ? 2.60 : 1;
-    focus = view == 'Hands' ? 'hands' : 'feet';
+    focus = view == 'Hands'
+        ? 'hands'
+        : view == 'Court'
+        ? 'court'
+        : 'feet';
   }
 }
 
