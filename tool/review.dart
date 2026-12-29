@@ -8,6 +8,7 @@ import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
 import 'package:material_ui/material_ui.dart' show MaterialApp;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'package:playmaker/arena.dart';
+import 'package:playmaker/floors.dart';
 import 'package:playmaker/main.dart' show Playback, skin;
 import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart' show Library;
@@ -160,7 +161,9 @@ Play drill(String name) {
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
       )..look.floor = 'fiba';
     default:
-      throw ArgumentError(name);
+      // The sample plays, by number.
+      final plays = jsonDecode(File('assets/plays.json').readAsStringSync());
+      return Play.parse(plays[int.parse(name)]);
   }
   return play;
 }
@@ -231,6 +234,9 @@ Future<void> main(List<String> args) async {
     final path = args.first, name = args[1], play = drill(name);
     play.look.uniforms = args.contains('uniform');
     play.look.fans = args.contains('fans');
+    for (final floor in [Floors.wood, Floors.fiba]) {
+      if (args.contains(floor)) play.look.floor = floor;
+    }
     if (args.contains('cinema')) play.look.style = Look.cinema;
     if (args.contains('switch')) return await _switching(path, play);
     if (args.last == 'matrix') {
@@ -241,7 +247,8 @@ Future<void> main(List<String> args) async {
             ..fans = fans;
           final a = await Arena.open(play, dark: false, film: true);
           for (final (i, seat) in Seat.all(play.full).indexed) {
-            for (int j = 0; j < 4; j++) {
+            // Every seat with every look, each at another moment.
+            for (final j in [(i + (uniform ? 2 : 0) + (fans ? 1 : 0)) % 4]) {
               final r = PictureRecorder();
               a.paint(
                 Canvas(r),
