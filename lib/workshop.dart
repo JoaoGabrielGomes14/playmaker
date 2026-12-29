@@ -1070,8 +1070,8 @@ class _Workshop extends State<Workshop>
         if (best != null) return best;
       }
     }
-    for (final (i, spot) in _ends(motion)) {
-      test('end', i, _badge(s, motion, i, spot));
+    for (final (i, spot) in _badges(s, motion)) {
+      test('end', i, spot);
     }
     if (best != null) return best;
     test('start', 0, motion.root(0));
@@ -2895,11 +2895,32 @@ List<(int, Offset)> _ends(Motion m) {
   return list;
 }
 
-/// Close up, the number of a slide steps ahead of the shoes it would cover.
-Offset _badge(Sight s, Motion m, int i, Offset p) =>
-    s.metre(p) < s.area.shortestSide * .16
-    ? p
-    : p + ahead(m.course(m.clip(i)!.end - .001)) * .5;
+/// Where the number of each slide goes. Close up it steps ahead of the shoes it
+/// would cover, and numbers that would share a place stand side by side.
+List<(int, Offset)> _badges(Sight s, Motion m) {
+  final placed = <(int, Offset)>[];
+  for (final (i, p) in _ends(m)) {
+    final way = m.course(m.clip(i)!.end - .001), metre = s.metre(p);
+    var at = metre < s.area.shortestSide * .16 ? p : p + ahead(way) * .5;
+    final aside = ahead(way + math.pi / 2) * (27 / metre);
+    bool free(Offset q) {
+      final a = s.spot(q);
+      return a == null ||
+          placed.every((b) {
+            final other = s.spot(b.$2);
+            return other == null || (other - a).distance > 25;
+          });
+    }
+
+    for (final k in const [0, 1, -1, 2, -2]) {
+      if (!free(at + aside * (k + .0))) continue;
+      at += aside * (k + .0);
+      break;
+    }
+    placed.add((i, at));
+  }
+  return placed;
+}
 
 /// Everything that is drawn on the floor of the 3D view: the start, the way,
 /// the end of each slide and where the shoes of the selected one land.
@@ -3022,8 +3043,8 @@ class _Marks extends CustomPainter {
       c.drawCircle(start, 5, fill(pine));
     }
     // The ends of the slides, with their numbers.
-    for (final (i, p) in _ends(m)) {
-      final at = s.spot(_badge(s, m, i, p));
+    for (final (i, p) in _badges(s, m)) {
+      final at = s.spot(p);
       if (at == null) continue;
       final on = i == selected, r = on ? 11.5 : 9.5;
       c.drawCircle(at, r + 1.6, fill(on ? white : const Color(0x8a142820)));

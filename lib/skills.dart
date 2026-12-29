@@ -1031,10 +1031,10 @@ Take _inOut(Part p, Entry e) {
 Take _hesitate(Part p, Entry e) {
   final k = Take(
     1.06,
-    distance: _far(p, e, 1.06, 2.8, share: .74, still: .25),
+    distance: _far(p, e, 1.06, 2.8, share: .64, still: .25),
     turn: p.get('turn'),
     turnFrom: .55,
-  )..shape = [(0, 0), (.3, .35), (.55, .4), (.85, 1), (1.06, 0)];
+  )..shape = [(0, 0), (.25, .5), (.5, .7), (.75, .6), (1.06, 0)];
   k
     ..step(1, .22, .2, .08, yaw: 8, ref: .36)
     ..step(0, .42, -.21, .12, yaw: -6, ref: .54, swing: .16)
