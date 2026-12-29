@@ -1217,7 +1217,7 @@ class _Workshop extends State<Workshop>
       }
     }
     for (final (i, spot) in _ends(motion)) {
-      test('end', i, spot);
+      test('end', i, _badge(s, motion, i, spot));
     }
     if (best != null) return best;
     test('start', 0, motion.root(0));
@@ -1422,7 +1422,8 @@ class _Workshop extends State<Workshop>
     final p = routine.parts[i];
     if (p.kind.follows) {
       p
-        ..way = [to]
+        // Only the end moves, a curve keeps its other points.
+        ..way = [...p.way.take(p.way.length - 1), to]
         ..set.remove('distance')
         ..set.remove('turn');
       return;
@@ -3192,6 +3193,10 @@ List<(int, Offset)> _ends(Motion m) {
   return list;
 }
 
+/// Close up, the number of a slide steps ahead of the shoes it would cover.
+Offset _badge(Sight s, Motion m, int i, Offset p) =>
+    s.metre(p) < 62 ? p : p + ahead(m.course(m.clip(i)!.end - .001)) * .5;
+
 /// Everything that is drawn on the floor of the 3D view: the start, the way,
 /// the end of each slide and where the shoes of the selected one land.
 class _Marks extends CustomPainter {
@@ -3297,7 +3302,7 @@ class _Marks extends CustomPainter {
     }
     // The ends of the slides, with their numbers.
     for (final (i, p) in _ends(m)) {
-      final at = s.spot(p);
+      final at = s.spot(_badge(s, m, i, p));
       if (at == null) continue;
       final on = i == selected, r = on ? 11.5 : 9.5;
       c.drawCircle(at, r + 1.6, fill(on ? white : const Color(0x8a142820)));

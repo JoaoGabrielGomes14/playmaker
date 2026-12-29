@@ -275,6 +275,38 @@ void main() {
     );
   }
 
+  testWidgets('hold and drag a slide to another place by touch', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      final lib = await open(t, const Size(393, 873));
+      lib.saveRoutine(
+        Routine('Order', [Part('jog'), Part('cross'), Part('spin')]),
+      );
+      await t.tap(find.text('Ball Handling').first);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.text('Order'));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      final hold = await t.startGesture(t.getCenter(find.text('Crossover')));
+      await t.pump(const Duration(milliseconds: 700));
+      for (int i = 0; i < 6; i++) {
+        await hold.moveBy(const Offset(-22, 0));
+        await t.pump(const Duration(milliseconds: 60));
+      }
+      await hold.up();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(
+        [for (final p in lib.readRoutines().single.parts) p.skill],
+        ['cross', 'jog', 'spin'],
+      );
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 6));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('changing a ready-made movement makes a copy', (t) async {
     final lib = await open(t, const Size(1280, 860));
     Future<void> tap(Finder f) async {
