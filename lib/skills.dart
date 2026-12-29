@@ -309,11 +309,11 @@ void _bounceAlong(Part p, Take k, double pace, int count, bool back) {
       open: i == 0,
     );
   }
-  final low = crouchFor(h) - .045 - .02 * fast + (back ? .1 : 0);
+  final low = crouchFor(h) - .05 - .045 * fast + (back ? .1 : 0);
   k
     ..track('crouch', [(0, low), (time, low)])
     ..track('gaze', [(0, .05 + low * .3), (time, .05 + low * .3)])
-    ..track('bar', [(0, back ? .7 : .15), (time, back ? .7 : .15)]);
+    ..track('bar', [(0, back ? .7 : .1), (time, back ? .7 : .1)]);
   if (back) {
     k
       ..track('face', [(0, 28), (time, 28)])
@@ -540,7 +540,7 @@ Take pickUp(Entry e) {
 }
 
 // Everything after a shot has left: the ball drops through the net.
-const _after = 1.15;
+const _after = .85;
 
 /// Finishes off one foot: the gather, two steps, the jump and the landing.
 Take _run(Part p, Entry e, String kind) {
@@ -915,11 +915,12 @@ Take _shot(Part p, Entry e) {
     ..track('follow', [
       (up - .01, 0),
       (up + .06, 1),
-      (up + .5, .95),
-      (up + .95, 0),
+      // The hand stays up until the ball is there.
+      (up + fly - .1, .85),
+      (up + fly + .5, 0),
       (end, 0),
     ])
-    ..track('calm', [(0, 0), (up + .6, 0), (up + 1.2, 1), (end, 1)]);
+    ..track('calm', [(0, 0), (up + fly, 0), (up + fly + .7, 1), (end, 1)]);
   return k;
 }
 

@@ -1720,13 +1720,38 @@ class Motion {
     double sum = 0;
     for (final (a, b) in _jumps) {
       final v = gravity * (b - a) / 2;
-      for (final (gap, w) in [(a - t, .2), (t - b, .24)]) {
+      for (final (gap, w) in [(a - t, .26), (t - b, .32)]) {
         if (gap < 0 || gap >= w) continue;
         final s = 1 - gap / w;
         sum += v * w * (s * s * s - s * s);
       }
     }
     return sum;
+  }
+
+  late final _landings = [
+    for (final list in _falls)
+      for (final f in list)
+        if (!f.pivot && f.t > .05) f.t,
+  ]..sort();
+
+  /// A runner sinks onto every foot and springs off it again.
+  double _bob(double t) {
+    if (_landings.length < 2) return 0;
+    // The rhythm of the first and last step goes on beyond them.
+    final i = _landings
+        .lastIndexWhere((x) => x <= t)
+        .clamp(0, _landings.length - 2);
+    final gap = max(.02, _landings[i + 1] - _landings[i]),
+        v = _velocity(t).distance;
+    final much =
+        smooth((v - 1.2) / 1.6) *
+        smooth((gap - .1) / .12) *
+        (1 - smooth((gap - .5) / .15));
+    for (final (a, b) in _jumps) {
+      if (t > a - .26 && t < b + .32) return 0;
+    }
+    return .024 * much * (cos(2 * pi * ((t - _landings[i]) / gap - .8)) - 1);
   }
 
   /// 0 to 1 while a foot carries weight.
@@ -1803,8 +1828,9 @@ class Motion {
     final air = _rise(t);
     final l0 = _load(0, t), l1 = _load(1, t);
     final crouch = .03 + _track('crouch', t) - (hipsBy?[1] ?? 0) + .03 * run;
-    // Over the standing leg the hips rise, between steps they sink.
-    final settle = .03 * run * (1 - (l0 - l1).abs());
+    // Walking, the hips rise over the standing leg and sink between steps.
+    // Running is the other way round: see [_bob].
+    final settle = .03 * (1 - run) * smooth(speed / .8) * (1 - (l0 - l1).abs());
     final sway = level ? (l1 - l0) * _mix(.05, .024, run) : _sample(_sways, t);
     final middle =
         Vector3(at.dx, 0, at.dy) +
@@ -1887,10 +1913,10 @@ class Motion {
     final ahead = Offset(sin(course), -cos(course));
     final forward = v.dx * ahead.dx + v.dy * ahead.dy;
     final tilt = Offset(
-      ahead.dx * (.05 * forward) + a.dx * .02,
-      ahead.dy * (.05 * forward) + a.dy * .02,
+      ahead.dx * (.066 * forward) + a.dx * .022,
+      ahead.dy * (.066 * forward) + a.dy * .022,
     );
-    final limit = min(1.0, .3 / max(.01, tilt.distance));
+    final limit = min(1.0, .36 / max(.01, tilt.distance));
     final lean = _track('lean', t) + .85 * crouch + (chestBy?[2] ?? 0) * 1.9;
     final side = _track('side', t) + (chestBy?[0] ?? 0) * 1.9;
     p.spine =
@@ -1904,7 +1930,7 @@ class Motion {
     p.chestYaw =
         face +
         _track('twist', t) * degree +
-        .15 * stride * run +
+        .24 * stride * run +
         ((turnBy?[3] ?? 0) + (chestBy?[3] ?? 0)) * degree;
     p.headYaw =
         _mix(face, course, .5 * cos((face - course) / 2).abs()) +
@@ -1973,7 +1999,11 @@ class Motion {
           return sum / n + plus(i);
         }(),
     ];
-    _hips = soft(low, w, (i) => _rise(i / _grid) + _spring(i / _grid));
+    _hips = soft(
+      low,
+      w,
+      (i) => _rise(i / _grid) + _spring(i / _grid) + _bob(i / _grid),
+    );
     _sways = soft(side, 15, (_) => 0);
   }
 
@@ -2065,7 +2095,12 @@ class Motion {
       final sway = side == 0 ? stride : -stride;
       var free = _blend(
         point(.07, -.29, .33),
-        point(.05 - .05 * sway, -.33 + .12 * sway.abs(), .17 + .25 * sway),
+        // Back to the hip, and in front up to the chest.
+        point(
+          .05 - .07 * sway,
+          -.35 + .06 * sway * sway + .13 * max(0, sway),
+          .12 + .31 * sway,
+        ),
         run,
       );
       free = _blend(free, point(-.02, -.1, .4), bar);
