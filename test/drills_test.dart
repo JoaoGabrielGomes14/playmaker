@@ -15,6 +15,25 @@ void main() {
       }
     }
   });
+  test('low hand follows the lane and stays continuous on reversals', () {
+    final drill = all.singleWhere((m) => m.name == 'Slide shuttle');
+    for (final mirror in [false, true]) {
+      final study = Study(drill, mirrored: mirror);
+      final opening = study.sample(drill.at(1)).players.first.hand;
+      final low = mirror ? 1 : 0;
+      expect(opening[low].y, lessThan(opening[1 - low].y - .14));
+      final other = study.sample(drill.at(7)).players.first.hand;
+      expect(other[low].y, greaterThan(other[1 - low].y + .14));
+      for (var i = 1; i < drill.steps.length; i++) {
+        final t = drill.at(i);
+        final prev = study.sample(t - .0001).players.first;
+        final next = study.sample(t + .0001).players.first;
+        for (final side in [0, 1]) {
+          expect((prev.hand[side] - next.hand[side]).length, lessThan(.002));
+        }
+      }
+    }
+  });
   for (final m in all.where((m) => m.drill)) {
     test('${m.name} retains legal contacts, both sides and file identity', () {
       expect(m.steps.length, greaterThan(6));

@@ -151,3 +151,4 @@ Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork ther
 
 - [x] Thumbnails. Rendered and inspected 22 lesson pictures, corrected phone card proportions, checked the desktop and phone library, 16 thumbnail and practice tests and clean analysis. A move can carry the current camera and time as a still or a photo cropped from the device. Automatic regenerates after edits. Old moves open without a picture.
 - [ ] Recheck all tests, sharing, MP4, mobile measurements, RPM, APK, before/after and final review.
+- [x] Defensive hands. Rechecked 480 frames generated for Slide and drop, Slide shuttle and Retreat and recover at five angles, comparing selected strips to the earlier poses. The low hand now stays with the lane across the recovery and changes sides on a reversal. Mirrored continuity test, 168 tests total, clean analyzer. Rebuilt three covers and videos.

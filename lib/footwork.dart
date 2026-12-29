@@ -771,6 +771,21 @@ class Study {
         a.seconds * u * (1 - u) * ((1 - u) * slope(i) - u * slope(i + 1));
   }
 
+  // Read the lateral lane across two contacts. The open hand stays in
+  // that lane as the trail foot comes in. It swaps on the brake, not on
+  // every shuffle. A stationary guard keeps the authored lead side.
+  double _shadeAt(int index) {
+    final here = moment(index);
+    if (here.hold != Hold.guard) return 0;
+    final left = moment(max(0, index - 1));
+    final right = moment(min(move.steps.length - 1, index + 1));
+    final delta =
+        stanceCentre(right.hold == Hold.guard ? right : here) -
+        stanceCentre(left.hold == Hold.guard ? left : here);
+    final across = ahead(here.yaw * degree + pi / 2);
+    return ((delta.dx * across.dx + delta.dy * across.dy) / .31).clamp(-1, 1);
+  }
+
   (Pose, Vector3?) _body(double t) {
     final i = move.index(t),
         a = moment(i),
@@ -916,6 +931,16 @@ class Study {
     p.gaze += .19 * influence(Hold.empty);
     final guard = influence(Hold.guard);
     final free = influence(Hold.empty) + guard;
+    final lane = guard == 0
+        ? 0.0
+        : mix(
+            _shadeAt(i),
+            _shadeAt(min(i + 1, move.steps.length - 1)),
+            smooth((u - .06) / .94),
+          );
+    // Keep eyes upcourt through a drop step. Let the chest open
+    // further than the chin, which tracks the ball.
+    p.headYaw -= guard * (.76 * (p.chestYaw - yaw) + .09 * lane);
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0, shoot = s == -sign;
       final grip =
@@ -927,11 +952,16 @@ class Study {
       final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
       final shade = s * (weight - .5);
       final relaxed = influence(Hold.empty);
+      final lead = lane * s;
+      final handLevel = .09 * s * sign * (1 - lane.abs()) + .17 * lead;
       final ready =
           p.neck +
-          r * (s * (.39 + (.177 + shade * .15) * guard)) +
-          f * (.29 - .12 * relaxed + (.064 - shade * .22) * guard) -
-          up * (.24 + .31 * relaxed + (.09 * s * sign + .36 * shade) * guard);
+          r * (s * (.39 + (.177 + shade * .15 - .049 * lead) * guard)) +
+          f *
+              (.29 -
+                  .12 * relaxed +
+                  (.064 - shade * .22 + .08 * lead) * guard) -
+          up * (.24 + .31 * relaxed + (handLevel + .24 * shade) * guard);
       // The guide hand peels away as the shooting hand extends.
       final target =
           _lerp(arm, ready, free) +
