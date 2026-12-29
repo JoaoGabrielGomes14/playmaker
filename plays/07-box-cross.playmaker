@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "id": "clinic-07-box-cross",
+  "name": "Baseline Box · Cross Screen",
+  "description": "Baseline throw-in against man coverage. Free the far post for a short jumper when the defense crowds the rim.",
+  "tone": 3,
+  "full": false,
+  "attackArms": true,
+  "defenseArms": true,
+  "uniforms": true,
+  "speed": 1,
+  "slides": [
+    {
+      "name": "Set the cross screen",
+      "description": "5 crosses to screen X4 and stops with room for a step. 3 pulls wide, 1 lifts as the safety. 2 stays outside the end line.",
+      "speed": 3,
+      "owner": "a2",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":5,"y":5.92,"angle":42},
+        {"id":"a2","kind":"Attack","num":"2","x":11.3,"y":-0.32,"angle":-149},
+        {"id":"a3","kind":"Attack","num":"3","x":10.23,"y":5.96,"angle":-3},
+        {"id":"a4","kind":"Attack","num":"4","x":4.92,"y":2.4,"angle":68},
+        {"id":"a5","kind":"Attack","num":"5","x":9.96,"y":2.62,"angle":0},
+        {"id":"x1","kind":"Defense","num":"1","x":5.47,"y":4.9,"angle":54,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":10.17,"y":0.92,"angle":42,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":9.17,"y":5.24,"angle":40,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":5.49,"y":3.8,"angle":39,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.75,"y":3.88,"angle":36,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Screen",
+          "from": "a5",
+          "points": [
+            {"x":9.96,"y":2.62},
+            {"x":6.82,"y":3.28}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":10.23,"y":5.96},
+            {"x":13.28,"y":5.94}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a1",
+          "points": [
+            {"x":5,"y":5.92},
+            {"x":6.72,"y":8.49}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x1",
+          "points": [
+            {"x":5.47,"y":4.9},
+            {"x":6.51,"y":6.17}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":9.17,"y":5.24},
+            {"x":11.26,"y":5.43}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.75,"y":3.88},
+            {"x":7.86,"y":4.23}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Run below 5",
+      "description": "4 cuts along the baseline side of 5. Show hands on the near side of the rim. If X5 switches onto 4, look back for 5 sealing X4.",
+      "speed": 3,
+      "owner": "a2",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":6.72,"y":8.49,"angle":22},
+        {"id":"a2","kind":"Attack","num":"2","x":11.3,"y":-0.32,"angle":-127},
+        {"id":"a3","kind":"Attack","num":"3","x":13.28,"y":5.94,"angle":-31},
+        {"id":"a4","kind":"Attack","num":"4","x":4.92,"y":2.4,"angle":68},
+        {"id":"a5","kind":"Attack","num":"5","x":6.82,"y":3.28,"angle":47},
+        {"id":"x1","kind":"Defense","num":"1","x":6.51,"y":6.17,"angle":59,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":10.17,"y":0.92,"angle":42,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":11.26,"y":5.43,"angle":32,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":5.49,"y":3.8,"angle":39,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":7.86,"y":4.23,"angle":17,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a4",
+          "points": [
+            {"x":4.92,"y":2.4},
+            {"x":6.61,"y":1.97},
+            {"x":8.39,"y":1.91}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":5.49,"y":3.8},
+            {"x":5.62,"y":2.95},
+            {"x":6.29,"y":1.93}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":7.86,"y":4.23},
+            {"x":8.54,"y":3.57}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":10.17,"y":0.92},
+            {"x":9.09,"y":0.61}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a3",
+          "points": [
+            {"x":13.28,"y":5.94},
+            {"x":14.18,"y":3.27}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":11.26,"y":5.43},
+            {"x":12.77,"y":3.94}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pass away from the crowd",
+      "description": "X2 takes away the layup. 4 continues out to the short corner. 2 leads the cut away from X5. Use 1 if both posts are covered.",
+      "speed": 3,
+      "owner": "a2",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":6.72,"y":8.49,"angle":22},
+        {"id":"a2","kind":"Attack","num":"2","x":11.3,"y":-0.32,"angle":175},
+        {"id":"a3","kind":"Attack","num":"3","x":14.18,"y":3.27,"angle":-55},
+        {"id":"a4","kind":"Attack","num":"4","x":8.39,"y":1.91,"angle":45},
+        {"id":"a5","kind":"Attack","num":"5","x":6.82,"y":3.28,"angle":47},
+        {"id":"x1","kind":"Defense","num":"1","x":6.51,"y":6.17,"angle":59,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":9.09,"y":0.61,"angle":67,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":12.77,"y":3.94,"angle":7,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":6.29,"y":1.93,"angle":74,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":8.54,"y":3.57,"angle":2,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a4",
+          "points": [
+            {"x":8.39,"y":1.91},
+            {"x":11.55,"y":2.4}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":6.29,"y":1.93},
+            {"x":8.17,"y":1.42}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":8.54,"y":3.57},
+            {"x":9.61,"y":3.71}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":9.09,"y":0.61},
+            {"x":9.66,"y":0.86}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "a5",
+          "points": [
+            {"x":6.82,"y":3.28},
+            {"x":5.23,"y":2.84}
+          ]
+        },
+        {
+          "kind": "Pass",
+          "from": "a2",
+          "to": "a4",
+          "points": [
+            {"x":11.3,"y":-0.32},
+            {"x":8.39,"y":1.91}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Square on the catch",
+      "description": "4 stops on balance and shoots over the late closeout. 5 owns the far block. 2 steps in behind the shot.",
+      "speed": 1.5,
+      "owner": "a4",
+      "items": [
+        {"id":"a1","kind":"Attack","num":"1","x":6.72,"y":8.49,"angle":28},
+        {"id":"a2","kind":"Attack","num":"2","x":11.3,"y":-0.32,"angle":-154},
+        {"id":"a3","kind":"Attack","num":"3","x":14.18,"y":3.27,"angle":-74},
+        {"id":"a4","kind":"Attack","num":"4","x":11.55,"y":2.4,"angle":-78},
+        {"id":"a5","kind":"Attack","num":"5","x":5.23,"y":2.84,"angle":82},
+        {"id":"x1","kind":"Defense","num":"1","x":6.51,"y":6.17,"angle":87,"activeArms":true},
+        {"id":"x2","kind":"Defense","num":"2","x":9.66,"y":0.86,"angle":87,"activeArms":true},
+        {"id":"x3","kind":"Defense","num":"3","x":12.77,"y":3.94,"angle":19,"activeArms":true},
+        {"id":"x4","kind":"Defense","num":"4","x":8.17,"y":1.42,"angle":106,"activeArms":true},
+        {"id":"x5","kind":"Defense","num":"5","x":9.61,"y":3.71,"angle":-61,"activeArms":true}
+      ],
+      "actions": [
+        {
+          "kind": "Move",
+          "from": "a2",
+          "points": [
+            {"x":11.3,"y":-0.32},
+            {"x":12.65,"y":0.88}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x5",
+          "points": [
+            {"x":9.61,"y":3.71},
+            {"x":10.66,"y":3.25}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x2",
+          "points": [
+            {"x":9.66,"y":0.86},
+            {"x":9.09,"y":2.07}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x4",
+          "points": [
+            {"x":8.17,"y":1.42},
+            {"x":7.32,"y":2.35}
+          ]
+        },
+        {
+          "kind": "Move",
+          "from": "x3",
+          "points": [
+            {"x":12.77,"y":3.94},
+            {"x":13.48,"y":4.34}
+          ]
+        },
+        {
+          "kind": "Shot",
+          "from": "a4",
+          "to": null,
+          "points": [
+            {"x":11.55,"y":2.4},
+            {"x":7.5,"y":1.575}
+          ]
+        }
+      ]
+    }
+  ]
+}
