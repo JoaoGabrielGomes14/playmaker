@@ -159,3 +159,4 @@ Next: run Build-Windows.cmd on a Windows PC and test Ball Handling there. Try th
 Standalone files in plays/. Checked items passed test/play_library_test.dart including disk reopen and desktop export with a test destination. Opened each in the isolated Linux app and inspected frame sequences across both playbacks. Sources below inform the tactics. Positions, timing, defensive reads and notes are original.
 - [x] 01 Dribble At · Backdoor (3v3). Widened the bounce lane past X2. [5-out, progression 4](https://www.basketballforcoaches.com/5-out-motion-offense/)
 - [x] 02 UCLA Cut · Elbow Screen. Rounded the recovery around 5 and separated the two rebound routes. [Coach’s Clipboard, UCLA cut](https://www.coachesclipboard.net/CuttingAndFaking.html)
+- [x] 03 High Pick · Pocket Pass. Adjusted the shoulder path to clear X1. [Pick and roll guide](https://www.basketballforcoaches.com/pick-and-roll/)
