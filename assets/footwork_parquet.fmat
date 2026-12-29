@@ -1,0 +1,25 @@
+material {
+  name: "FootworkParquet", shading_model: unlit, blending: opaque, culling: none,
+  parameters: [
+    { name: "ground", type: sampler2D, hint: default_white },
+    { name: "area", type: vec4, default: [0.0, 0.0, 1.0, 1.0] }
+  ]
+}
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec3 p=GetWorldPosition();
+    vec2 uv=(p.xz-material_params.area.xy)/material_params.area.zw;
+    vec3 maple=pow(texture(ground,uv).rgb,vec3(2.2));
+    float luma=dot(maple,vec3(.21,.72,.07));
+    vec3 wood=mix(maple,vec3(luma),.27);
+    vec2 radius=(p.xz-vec2(7.5,4.6))*.165;
+    vec3 light=mix(vec3(1.05,1.08,1.14),vec3(.39,.48,.56),smoothstep(.0,1.6,dot(radius,radius)));
+    vec3 ray=normalize(GetViewDirection());
+    vec2 ceiling=p.xz-ray.xz*(6.8/max(.21,ray.y));
+    vec2 lane=vec2(abs(ceiling.x-7.5)-5.8,mod(ceiling.y,6.0)-3.0)*vec2(.39,.34);
+    float bank=max(0.0,1.0-dot(lane,lane));
+    float sheen=.014+.05*bank*bank;
+    float shade=p.y>.004 ? .79 : 1.0;
+    material.base_color=vec4((light*wood+vec3(.78,.89,1.0)*sheen)*shade,1.0);
+  }
+}

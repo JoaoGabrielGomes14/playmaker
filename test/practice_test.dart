@@ -7,6 +7,7 @@ import 'package:playmaker/main.dart';
 import 'package:playmaker/language.dart';
 import 'package:playmaker/footwork.dart';
 import 'package:playmaker/storage.dart';
+import 'package:playmaker/studio.dart';
 
 // Only the platform file chooser is substituted. Drive the actual menus
 // and transfer UTF-8 bytes between independent files.
@@ -117,13 +118,20 @@ void main() {
           name,
         );
         await text('Save');
-        await text('Add slide');
-        final pad = find.byKey(const ValueKey('foot pad'));
+        await tap(find.byTooltip('Add slide'));
+        await text('Above');
+        final pad = find.byKey(const ValueKey('floor handles'));
         await t.ensureVisible(pad);
         await idle();
-        final middle = t.getCenter(pad);
+        final move = lib.readMoves().singleWhere((m) => m.name == name);
+        final view = FloorView.at(
+          move,
+          move.view,
+          t.getSize(pad),
+          Study(move).sample(0),
+        );
         await t.dragFrom(
-          middle + const Offset(-24, 12),
+          t.getTopLeft(pad) + view.project(move.steps.last.feet.first.toe),
           [
             const Offset(-12, -44),
             const Offset(-39, 0),
@@ -173,6 +181,115 @@ void main() {
     });
   }
 
+  test('floor projection round trips every camera preset', () {
+    final move = upUnder();
+    for (final preset in ['Front', 'Side', 'Above', 'Behind', 'Feet']) {
+      final view = FloorView.at(
+        move,
+        Orbit()..preset(preset),
+        const Size(540, 361),
+        Study(move).sample(.56),
+      );
+      for (final shoe in move.steps[1].feet) {
+        expect(
+          (view.ground(view.project(shoe.toe))! - shoe.toe).distance,
+          lessThan(.00001),
+        );
+      }
+    }
+  });
+  for (final size in [
+    const Size(390, 845),
+    const Size(880, 412),
+    const Size(1280, 800),
+  ]) {
+    testWidgets('floor tap, curved route and one undo $size', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      addTearDown(t.view.reset);
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final lib = Library(dir)..read('[]');
+      final move = Exercise('Arc', [
+        Moment('Base', Shoe(-.23, 0, -8), Shoe(.23, 0, 8), hold: Hold.guard),
+      ]);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: skin(false),
+          home: Practice(lib, move, editable: true),
+        ),
+      );
+      await t.pumpAndSettle();
+      final pad = find.byKey(const ValueKey('floor handles'));
+      expect(find.byTooltip('Add slide').hitTestable(), findsOneWidget);
+      await t.ensureVisible(find.text('Above'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Above'));
+      await t.pumpAndSettle();
+      Offset at(Offset p) =>
+          t.getTopLeft(pad) +
+          FloorView.at(
+            move,
+            move.view,
+            t.getSize(pad),
+            Study(move).sample(0),
+          ).project(p);
+      const target = Offset(.15, -.65);
+      await t.tapAt(at(target));
+      await t.pumpAndSettle();
+      expect(
+        (stanceCentre(move.steps.first) - target).distance,
+        lessThan(.001),
+      );
+      await t.ensureVisible(find.text('Draw path'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Draw path'));
+      await t.pumpAndSettle();
+      final drag = await t.startGesture(
+        at(target),
+        kind: size.width > 1000
+            ? PointerDeviceKind.mouse
+            : PointerDeviceKind.touch,
+      );
+      for (final p in [
+        const Offset(.56, -.58),
+        const Offset(.85, -.32),
+        const Offset(.82, .09),
+        const Offset(.4, .45),
+        const Offset(.05, .56),
+      ]) {
+        await drag.moveTo(at(p));
+        await t.pump();
+      }
+      await drag.up();
+      await t.pumpAndSettle();
+      expect(move.steps.length, greaterThan(6));
+      expect(
+        (stanceCentre(move.steps.last) - const Offset(.05, .56)).distance,
+        lessThan(.01),
+      );
+      final saved = lib.readMoves().single;
+      for (int i = 1; i < saved.steps.length; i++) {
+        expect(
+          [0, 1].where(
+            (j) => saved.steps[i].feet[j].toe == saved.steps[i - 1].feet[j].toe,
+          ),
+          hasLength(1),
+        );
+      }
+      // A new route selects its final slide. One press must play the
+      // movement, not just wait out that slide's stationary tail.
+      await t.tap(find.byTooltip('Play'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 650));
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      await t.tap(find.byTooltip('Pause'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Undo'));
+      await t.pumpAndSettle();
+      expect(lib.readMoves().single.steps, hasLength(1));
+    });
+  }
   testWidgets('mirror, share, copy, reopen and import from the move library', (
     t,
   ) async {

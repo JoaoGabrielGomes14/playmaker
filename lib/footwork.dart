@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
+import 'dart:typed_data';
+import 'package:image/image.dart' as jpeg;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart';
 import 'arena.dart';
@@ -221,6 +223,20 @@ class Orbit {
 class Exercise {
   String name, description, keyPoint, mistake, category;
   String id = uid();
+  int level = 0;
+  bool drill = false;
+  int? example;
+  Uint8List? cover;
+  bool customCover = false;
+  void refreshCover() {
+    if (!customCover) cover = null;
+  }
+
+  void setCover(Uint8List? bytes, {bool custom = true}) {
+    cover = bytes;
+    customCover = custom && bytes != null;
+  }
+
   bool rightHanded;
   Orbit view = Orbit();
   List<Moment> steps;
@@ -236,6 +252,10 @@ class Exercise {
   Json toJson() => {
     'footwork': 2,
     'id': id,
+    if (level > 0) 'level': level,
+    if (drill) 'drill': true,
+    if (cover case final bytes?)
+      'cover': {'custom': customCover, 'jpeg': base64Encode(bytes)},
     'settings': view.toJson(),
     'rightHanded': rightHanded,
     'name': name,
@@ -281,6 +301,26 @@ class Exercise {
       rightHanded: legacy ? j['rightHanded'] ?? false : j['rightHanded'],
     );
     if (!legacy) {
+      if (j.containsKey('cover')) {
+        final art = j['cover'] as Json;
+        final code = art['jpeg'] as String;
+        if (code.length > 900000)
+          throw const FormatException('Thumbnail too large');
+        final data = base64Decode(code);
+        final info = jpeg.JpegDecoder().startDecode(data);
+        if (info == null ||
+            info.width != 640 ||
+            info.height != 360 ||
+            data[data.length - 2] != 255 ||
+            data.last != 217) {
+          throw const FormatException('Invalid thumbnail');
+        }
+        move.setCover(data, custom: art['custom']);
+      }
+      move.level = j['level'] ?? 0;
+      move.drill = j['drill'] ?? false;
+      if (move.level < 0 || move.level > 3)
+        throw const FormatException('Unknown difficulty');
       final id = j['id'] as String;
       if (!validId(id)) throw const FormatException('Invalid move ID');
       move
@@ -315,6 +355,8 @@ class Exercise {
     mistake = other.mistake;
     rightHanded = other.rightHanded;
     steps = other.steps;
+    cover = other.cover;
+    customCover = other.customCover;
   }
 
   /// A lesson in the coach's own language, so that copies and videos are too.
@@ -458,6 +500,72 @@ Vector3 _point(Offset p, double h) =>
     Vector3(origin.dx + p.dx, h, origin.dy + p.dy);
 Vector3 _lerp(Vector3 a, Vector3 b, double t) => a + (b - a) * t;
 
+Offset stanceCentre(Moment m) => (m.feet[0].toe + m.feet[1].toe) * .5;
+
+/// Turn an ink stroke into ordinary editable step slides. The lead shoe opens
+/// the stance before the trail shoe closes it. A reversal swaps their roles.
+List<Moment> traceSteps(Moment first, List<Offset> ink) {
+  final origin = stanceCentre(first);
+  final knots = [origin];
+  for (final p in ink) {
+    if ((knots.last - p).distance > .095) knots.add(p);
+  }
+  if (knots.length < 2) return [];
+  if ((knots.last - ink.last).distance < .095) knots.last = ink.last;
+  final line = Track.line(knots);
+  final result = <Moment>[];
+  final across = ahead(first.yaw * degree + pi / 2);
+  final forward = ahead(first.yaw * degree);
+  final width = first.hold == Hold.guard ? .27 : .205;
+  var m = first;
+  final n = (line.length / .37).ceil().clamp(1, 100);
+  for (int j = 1; j <= n; j++) {
+    final center = line.at(j / n);
+    final delta = center - stanceCentre(m);
+    final sideways = delta.dx * across.dx + delta.dy * across.dy;
+    final aheadBy = delta.dx * forward.dx + delta.dy * forward.dy;
+    final lead = sideways.abs() > .045
+        ? (sideways > 0 ? 1 : 0)
+        : (m.weight > .5 ? 0 : 1);
+    final goals = [center - across * width, center + across * width];
+    if (goals.any((p) => p.distance > 2.99)) break;
+    for (final i in [lead, 1 - lead]) {
+      final last = j == n && i != lead;
+      final target = goals[i];
+      if ((target - m.feet[i].toe).distance < .01) continue;
+      final span = (target - m.feet[1 - i].toe).distance;
+      if (span > 1.15 || span < .16) return result;
+      final next = m.copy()
+        ..name = ''
+        ..note = ''
+        ..hold = first.hold == Hold.guard ? Hold.guard : Hold.empty
+        ..weight = last
+            ? .5
+            : i == 0
+            ? .3
+            : .7
+        ..bend = last
+            ? .58
+            : first.hold == Hold.guard
+            ? .78
+            : .51
+        ..seconds = last
+            ? .42
+            : (.165 + delta.distance * .19 + (aheadBy < 0 ? .035 : 0))
+        ..twist = last ? 0 : (i == 0 ? 1 : -1) * aheadBy * 22;
+      for (final shoe in next.feet) {
+        shoe.contact = Contact.planted;
+      }
+      next.feet[i]
+        ..toe = target
+        ..angle = wrap((first.yaw + (i == 0 ? -8 : 8)) * degree) / degree;
+      result.add(next);
+      m = next;
+    }
+  }
+  return result;
+}
+
 class Study {
   final Exercise move;
   final bool mirrored;
@@ -557,13 +665,15 @@ class Study {
             (1 - smooth(u * a.seconds / min(.085, a.seconds))) +
         impact(a, b) * smooth(u) +
         (departing ? .16 * sin(pi * air) : 0) +
+        // Release heel pressure before winding the toe. Keep the heel up
+        // through the fast part of the turn and settle it after rotation.
         (pivot
-                ? .20
-                : step && !g.lifted && !f.lifted
-                ? .36
-                : 0) *
-            swing *
-            (pivot ? 1 : 1 - travel);
+            ? (.115 + .079 * rotation(f.angle, g.angle).abs().clamp(0, 1.8)) *
+                  smooth(u / .23) *
+                  (1 - smooth((u - .74) / .26))
+            : step && !g.lifted && !f.lifted
+            ? .23 * smooth(u / .175) * (1 - smooth((u - .18) / .5))
+            : 0);
     return Foot(_point(anchor - ahead(yaw) * .15, h), yaw, pitch, h < 1e-7);
   }
 
@@ -629,8 +739,8 @@ class Study {
     Hold.set => Vector3(-.12 * sign, .22, .31),
     Hold.fake => Vector3(-.09 * sign, .235, .32),
     Hold.hook => Vector3(-.31 * sign, .265, .235),
-    Hold.layup => Vector3(-.26 * sign, .48, .38),
-    Hold.release => Vector3(-.21 * sign, .54, .27),
+    Hold.layup => Vector3(-.26 * sign, .58, .38),
+    Hold.release => Vector3(-.21 * sign, .629, .27),
     _ => Vector3(0, -.15, .36),
   };
   void _arm(
@@ -639,15 +749,52 @@ class Study {
     Vector3 aim,
     Vector3 pole,
     Vector3 tips,
-    Vector3 palm,
-  ) {
+    Vector3 palm, {
+    double elevation = 0,
+  }) {
     final shoulder =
         p.neck - p.spine * .065 + _right(p.chestYaw) * (i == 0 ? -.196 : .196);
+    shoulder.y += elevation;
     p.shoulder.add(shoulder);
     p.elbow.add(bendJoint(shoulder, aim, .30, .31, pole));
     p.hand.add(aim);
     p.fingers.add(tips..normalize());
     p.palm.add(palm);
+  }
+
+  // Keep velocity through intermediate poses, with zero tangent at a
+  // reversal, a held fake or an extremum. Time-weighted harmonic slopes
+  // cannot overshoot the coach's pressure or joint limits.
+  double _curve(int i, double u, double Function(Moment) read) {
+    final a = moment(i), b = moment(min(i + 1, move.steps.length - 1));
+    final from = read(a), to = read(b);
+    double slope(int j) {
+      if (j <= 0 || j >= move.steps.length - 1 || moment(j).hold == Hold.fake)
+        return 0;
+      final l = moment(j - 1), c = moment(j), r = moment(j + 1);
+      final x = (read(c) - read(l)) / l.seconds,
+          y = (read(r) - read(c)) / c.seconds;
+      if (x * y <= 0) return 0;
+      return 2 * x * y / (x + y);
+    }
+
+    return mix(from, to, smooth(u)) +
+        a.seconds * u * (1 - u) * ((1 - u) * slope(i) - u * slope(i + 1));
+  }
+
+  // Read the lateral lane across two contacts. The open hand stays in
+  // that lane as the trail foot comes in. It swaps on the brake, not on
+  // every shuffle. A stationary guard keeps the authored lead side.
+  double _shadeAt(int index) {
+    final here = moment(index);
+    if (here.hold != Hold.guard) return 0;
+    final left = moment(max(0, index - 1));
+    final right = moment(min(move.steps.length - 1, index + 1));
+    final delta =
+        stanceCentre(right.hold == Hold.guard ? right : here) -
+        stanceCentre(left.hold == Hold.guard ? left : here);
+    final across = ahead(here.yaw * degree + pi / 2);
+    return ((delta.dx * across.dx + delta.dy * across.dy) / .31).clamp(-1, 1);
   }
 
   (Pose, Vector3?) _body(double t) {
@@ -673,10 +820,34 @@ class Study {
         previous != null &&
         previous.feet.every((s) => s.lifted) &&
         a.feet.every((s) => !s.lifted);
-    final settle = landed
-        ? 1 - smooth(u * a.seconds / min(.115, a.seconds))
-        : 0.0;
-    final weight = mix(a.weight, b.weight, v);
+    // Also cushion the second contact of a running one-two. Keep the
+    // first ankle loaded rather than dipping both hips before the catch.
+    bool braking(Moment? from, Moment to) =>
+        from != null &&
+        from.feet.where((f) => f.lifted).length == 1 &&
+        to.feet.every((f) => !f.lifted) &&
+        to.bend > .8;
+    final settle =
+        (landed
+            ? .36
+            : braking(previous, a)
+            ? .18
+            : 0.0) *
+        (1 - smooth(u * a.seconds / min(.115, a.seconds)));
+    final breath = sin(t * 2.65 + .37);
+    final weight = _curve(i, u, (m) => m.weight);
+    final show = mix(
+      a.hold == Hold.fake ? 1 : 0,
+      b.hold == Hold.fake ? 1 : 0,
+      v,
+    );
+    final anticipation = rotation(
+      a.yaw + a.twist,
+      b.yaw + b.twist,
+    ).clamp(-1.1, 1.1);
+    final shift = (weight - .5) * 2;
+    final sink = (a.hold == Hold.fake ? .09 : 0) * arc;
+
     // During a pivot or a jab the support leg carries the hips through the swing.
     double drive(int side) {
       final f = a.feet[side], g = b.feet[side];
@@ -685,27 +856,45 @@ class Study {
     }
 
     final load = (drive(0) - drive(1)) * arc;
+    final shuffle = a.hold == Hold.guard && b.hold == Hold.guard;
+    final drop = shuffle ? .048 * load.abs() : 0.0;
     final bend =
-        mix(
-          a.bend,
-          b.bend,
-          lands
-              ? u * u
-              : launches
-              ? smooth(u / .78)
-              : v,
-        ) -
-        .36 * (settle + (lands ? u * u : 0)) +
-        .08 * load.abs() +
+        (lands || launches
+            ? mix(a.bend, b.bend, lands ? u * u : smooth(u / .78))
+            : _curve(i, u, (m) => m.bend)) -
+        (settle +
+            (lands
+                    ? .36
+                    : braking(a, b)
+                    ? .18
+                    : 0) *
+                u *
+                u) +
+        .08 * load.abs() -
+        drop +
+        sink +
+        .012 * breath +
         (launches ? .08 * sin(2 * pi * v) : 0);
     final p = _lower(
       feet,
       yaw,
       weight + .21 * load,
       bend.clamp(0, 1),
-      mix(a.twist, b.twist, v) * degree - .16 * wind,
+      _curve(i, u, (m) => m.twist) * degree - .19 * wind + .018 * shift,
     );
-    p.headYaw += .46 * wind;
+    // Counterbalance over the stance leg. Keep the sternum and the ball
+    // attached as the eyes lead the turn and the shooting shoulder rises.
+    p.headYaw +=
+        .29 * wind +
+        .28 * anticipation * sin(pi * sqrt(v)) +
+        .019 * sign * sin(t * 3.1);
+    p.lean += .024 * breath - .065 * show + .035 * arc * load.abs();
+    p.spine =
+        (Vector3(0, cos(p.lean), 0) +
+              _forward(yaw) * sin(p.lean) +
+              _right(yaw) * (.087 * shift + .046 * load))
+          ..normalize();
+    p.neck = p.hips + p.spine * (.53 + .005 * breath + .012 * show);
     final f = _forward(p.chestYaw),
         r = _right(p.chestYaw),
         up = Vector3(0, 1, 0);
@@ -721,9 +910,26 @@ class Study {
         : v;
     final pocket = _lerp(_pocket(a.hold), _pocket(b.hold), armTime);
     if (a.hold == Hold.hook && b.hold == Hold.release) {
-      pocket.x -= .055 * sign * arc;
+      pocket.x -= .079 * sign * arc;
       pocket.z -= .085 * arc;
     }
+    // Carry across a defender's hands above the hip on a change of lane.
+    if (a.hold == Hold.sweep && b.hold == Hold.hip) {
+      pocket.y += .245 * arc;
+      pocket.z += .065 * arc;
+    }
+    pocket.x += .028 * shift;
+    // A hook finishes beside the head. Keep the hand on the same side
+    // through the release frame, including after a scrub to that frame.
+    final hookStart = previous?.hold == Hold.hook && a.hold == Hold.release;
+    final hookEnd = a.hold == Hold.hook && b.hold == Hold.release;
+    final hook = hookEnd
+        ? armTime
+        : hookStart
+        ? 1 - armTime
+        : 0.0;
+    pocket.x -= .081 * sign * hook;
+    pocket.z -= .103 * hook;
     final ball = p.neck + f * pocket.z + r * pocket.x + up * pocket.y;
     double influence(Hold h) =>
         mix(a.hold == h ? 1 : 0, b.hold == h ? 1 : 0, armTime);
@@ -736,24 +942,48 @@ class Study {
     p.gaze += .19 * influence(Hold.empty);
     final guard = influence(Hold.guard);
     final free = influence(Hold.empty) + guard;
+    final lane = guard == 0
+        ? 0.0
+        : mix(
+            _shadeAt(i),
+            _shadeAt(min(i + 1, move.steps.length - 1)),
+            smooth((u - .06) / .94),
+          );
+    // Keep eyes upcourt through a drop step. Let the chest open
+    // further than the chin, which tracks the ball.
+    p.headYaw -= guard * (.76 * (p.chestYaw - yaw) + .09 * lane);
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0, shoot = s == -sign;
-      final grip = ball + r * (s * .144);
+      final grip =
+          ball + r * (s * .137) - f * .031 + up * (shoot ? -.028 : .014);
       final seat = shoot
           ? ball - up * .129 - f * .058
           : p.neck + r * (s * .23) + f * .32 - up * .08;
       final arm = _lerp(grip, seat, lift);
       final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
-      final shade = s * (mix(a.weight, b.weight, v) - .5);
+      final shade = s * (weight - .5);
       final relaxed = influence(Hold.empty);
+      final lead = lane * s;
+      final handLevel = .09 * s * sign * (1 - lane.abs()) + .17 * lead;
       final ready =
           p.neck +
-          r * (s * (.39 + (.177 + shade * .15) * guard)) +
-          f * (.29 - .12 * relaxed + (.064 - shade * .22) * guard) -
-          up * (.24 + .31 * relaxed + (.09 * s * sign + .36 * shade) * guard);
+          r * (s * (.39 + (.177 + shade * .15 - .049 * lead) * guard)) +
+          f *
+              (.29 -
+                  .12 * relaxed +
+                  (.064 - shade * .22 + .08 * lead) * guard) -
+          up * (.24 + .31 * relaxed + (handLevel + .24 * shade) * guard);
       // The guide hand peels away as the shooting hand extends.
-      final target = _lerp(arm, ready, free);
-      final socket = p.neck - p.spine * .065 + r * (s * .196);
+      final target =
+          _lerp(arm, ready, free) +
+          up * (free * .018 * sin(t * 4 + s * sign)) +
+          f *
+              (guard * .065 * s * load +
+                  relaxed * (.13 * load * s + .019 * cos(3 * t + s * sign)));
+      final shoulderLift =
+          .024 * show + (shoot ? .054 : .005) * lift - .028 * s * shift;
+      final socket =
+          p.neck - p.spine * .065 + r * (s * .196) + up * shoulderLift;
       final reach = target - socket;
       if (reach.length > .606)
         target.setFrom(socket + reach.normalized() * .606);
@@ -767,7 +997,12 @@ class Study {
           f * .31 - up,
           relaxed,
         ),
-        _lerp(-r * s, up * (1 - 2 * snap) - f * .24, shoot ? lift : 0),
+        _lerp(
+          -r * s + f * .23,
+          up * (1 - 2 * snap) - f * .24,
+          shoot ? lift : 0,
+        ),
+        elevation: shoulderLift,
       );
     }
     return (p, free == 1 ? null : ball);
@@ -921,6 +1156,8 @@ class Study {
       bend.clamp(0, 1),
       0,
     );
+    p.headYaw += sway * .33;
+    p.gaze += .34 * reach;
     final front = _forward(yaw), across = _right(yaw), up = Vector3(0, 1, 0);
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? -1.0 : 1.0;
@@ -931,7 +1168,7 @@ class Study {
         i,
         p.neck +
             across * (s * (.53 - .28 * raise)) +
-            up * (-.16 + .66 * raise) +
+            up * (-.16 + .66 * raise + s * sign * .049 * cos(t * 5.4)) +
             front * (.29 + .03 * sin(t * 4 + i * 2)),
         across * s - up - front * .28,
         across * (s * .23) + up * (.56 + raise) + front * .48,

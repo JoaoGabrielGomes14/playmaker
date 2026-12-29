@@ -250,7 +250,7 @@ Exercise _post(_Read read) {
       return Exercise(
         'Turnaround',
         [
-          start,
+          start..seconds = .43,
           onPost(
             'Find the rim',
             'Swing around the pivot. Spot the target before you rise.',
@@ -263,7 +263,7 @@ Exercise _post(_Read read) {
             .21,
             twist: 4,
           ),
-          ..._jump(square, drift: .12),
+          ..._jump(square..seconds = .225, drift: .19),
         ],
         category: 'Post',
         description: 'Rise into space when the defender gives ground.',
@@ -274,11 +274,11 @@ Exercise _post(_Read read) {
       return Exercise(
         'Dream Shake',
         [
-          start,
-          middle,
-          show,
-          coil,
-          baseline,
+          start..seconds = .46,
+          middle..seconds = .215,
+          show..seconds = .345,
+          coil..seconds = .355,
+          baseline..seconds = .22,
           onPost(
             'Show again',
             'Watch for the second reach. Keep the pivot down.',
@@ -286,9 +286,9 @@ Exercise _post(_Read read) {
             -.48,
             54,
             Hold.fake,
-            .26,
+            .35,
             .41,
-            .29,
+            .34,
             twist: -38,
           ),
           onPost(
@@ -316,11 +316,11 @@ Exercise _post(_Read read) {
       return Exercise(
         'Shake to baseline',
         [
-          start,
-          middle,
-          show,
-          coil,
-          baseline,
+          start..seconds = .46,
+          middle..seconds = .215,
+          show..seconds = .345,
+          coil..seconds = .355,
+          baseline..seconds = .195,
           ..._jump(
             onPost(
               'Take the gap',
@@ -470,12 +470,12 @@ Exercise _jab() {
         'Jab',
         Shoe(-.43, -.33, -22),
         Shoe(.21, .02, 6, Contact.pivot),
-        yaw: -15,
-        twist: -19,
+        yaw: -11,
+        twist: -28,
         hold: Hold.sweep,
         bend: .9,
         weight: .56,
-        seconds: .19,
+        seconds: .168,
         note:
             'Show the drive with the ball and shoulder. Keep enough weight back to recover.',
       ),
@@ -764,8 +764,8 @@ Exercise _finish(bool euro) {
         weight: .14,
         bend: .72,
         yaw: euro ? -23 : -7,
-        twist: euro ? -11 : 5,
-        seconds: .28,
+        twist: euro ? -15 : 5,
+        seconds: euro ? .324 : .254,
         rise: .15,
       ),
       Moment(
@@ -779,8 +779,8 @@ Exercise _finish(bool euro) {
         weight: .88,
         bend: .73,
         yaw: euro ? 19 : 3,
-        twist: -8,
-        seconds: .2,
+        twist: euro ? -17 : -8,
+        seconds: euro ? .165 : .195,
         rise: .17,
       ),
       Moment(

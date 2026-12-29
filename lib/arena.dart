@@ -8,10 +8,12 @@ import 'package:vector_math/vector_math.dart' as vm;
 import 'acting.dart';
 import 'court.dart';
 import 'floors.dart';
+import 'footwork_grip.dart';
 import 'model.dart';
 import 'video.dart';
 
 part 'stands.dart';
+part 'footwork_style.dart';
 
 typedef _V = vm.Vector3;
 
@@ -344,6 +346,7 @@ typedef StudyFrame = ({
 /// A play on a 3D court. Draws any moment from any side.
 class Arena {
   bool _study = false;
+  _Part? _digits;
   final Play play;
   final Acting acting;
   final Scene _scene = Scene();
@@ -413,8 +416,12 @@ class Arena {
     _scene.toneMapping = ToneMappingMode.linear;
     // Left to itself the engine skips smoothing on phones.
     _scene.antiAliasingMode = AntiAliasingMode.msaa;
-    final solid = await loadFmatMaterial('assets/figure.fmat');
-    final shade = await loadFmatMaterial('assets/shade.fmat');
+    final solid = await loadFmatMaterial(
+      _study ? 'assets/footwork_kit.fmat' : 'assets/figure.fmat',
+    );
+    final shade = await loadFmatMaterial(
+      _study ? 'assets/footwork_parquet.fmat' : 'assets/shade.fmat',
+    );
     final pool = _Shape();
     for (final (i, r) in [0.0, .22, .52, .78, 1.0].indexed) {
       pool.color = ui.Color.fromARGB(255, [255, 225, 147, 72, 0][i], 0, 0);
@@ -492,6 +499,7 @@ class Arena {
       ),
     );
     _trim = part((s) {
+      if (_study) _StudyKit.trim(s);
       if (_uniform) {
         // Bound V neck, shoulder tape and a woven waistband.
         for (final sign in [-1, 1]) {
@@ -586,23 +594,10 @@ class Arena {
       s.tube(_V(sign * .025, .031, 0), thumb, .014);
       s.sphere(.014, thumb, 1, 10);
       if (_study) {
+        _StudyKit.pads(s, sign);
         final pad = _V(sign * .038, .006, .02);
         s.sphere(.018, pad, 1.58, 14);
         s.tube(pad, thumb, .013, sides: 12);
-        // Articulate the pads and round the finger joints in close views.
-        for (int i = 0; i < 4; i++) {
-          final x = (i - 1.5) * .021 * sign;
-          final root = _V(x, -.013, 0);
-          final tip = _V(x * 1.23, -const [.076, .094, .1, .091][i], .023);
-          final joint = _V(x * 1.15, tip.y + .036, .003);
-          final pad = _V(x * 1.20, tip.y + .014, .013);
-          s.tube(root, joint, .011, sides: 10);
-          s.sphere(.011, joint, 1, 10);
-          s.tube(joint, pad, .010, sides: 10);
-          s.sphere(.010, pad, 1, 10);
-          s.tube(pad, tip, .009, sides: 10);
-          s.sphere(.009, tip, 1, 10);
-        }
       } else if (_uniform) {
         for (int i = 0; i < 4; i++) {
           final x = (i - 1.5) * .021 * sign;
@@ -632,6 +627,7 @@ class Arena {
         square: 2.5,
       );
     });
+    if (_study) _digits = part(_StudyKit.finger, false);
     _hand = palm(1);
     _otherHand = palm(-1);
     // In close views both bones end in the same ball, so the knee has no ridge.
@@ -679,8 +675,8 @@ class Arena {
         (-.487, .001, .001, 0),
       ], sides: _study ? 28 : 22),
     );
-    _sock = part(
-      (s) => s.rings(
+    _sock = part((s) {
+      s.rings(
         _uniform
             ? const [
                 (-.263, .052, .064, .008),
@@ -695,9 +691,9 @@ class Arena {
                 (-.43, .044, .045, 0),
                 (-.45, .043, .045, 0),
               ],
-      ),
-      false,
-    );
+      );
+      if (_study) _StudyKit.sock(s);
+    }, false);
     _cuff = part((s) {
       s.rings(const [(-.25, .107, .114, 0), (-.267, .108, .115, 0)]);
       if (_uniform) {
@@ -739,6 +735,7 @@ class Arena {
       ),
     );
     _sole = part((s) {
+      if (_study) return _StudyKit.shoe(s);
       s.rings(
         const [
           (.029, .057, .148, -.004),
@@ -749,18 +746,6 @@ class Arena {
         sides: 24,
         square: 2.5,
       );
-      if (_study) {
-        for (int i = 0; i < 8; i++) {
-          final z = -.105 + .029 * i;
-          for (final side in [-1, 1]) {
-            s.tube(_V(0, .0018, z), _V(side * .039, .0018, z + .013), .0017);
-          }
-        }
-        // A padded collar hides where the sock enters the shoe.
-        final from = s.points.length;
-        s.torus(.045, .0095, sides: 28);
-        s._move(from, _V(0, .108, .052));
-      }
       if (_uniform) {
         for (int i = 0; i < 4; i++) {
           final y = .093 - i * .008, z = -.018 - i * .021;
@@ -780,6 +765,7 @@ class Arena {
     _ball = part((s) {
       s.color = const ui.Color(0xffe8772a);
       s.sphere(ballSize, null, 1, 40);
+      if (_study) _StudyKit.leather(s);
       s.color = const ui.Color(0xff361b10);
       for (int axis = 0; axis < 2; axis++) {
         s.torus(ballSize * .987, .0048, axis: axis, sides: 44);
@@ -1092,7 +1078,7 @@ class Arena {
     _posed = t;
     _nets(t, study);
     final parts = [
-      _contact, _trim, _cuff, _sock, _sole,
+      ?_digits, _contact, _trim, _cuff, _sock, _sole,
       _torso,
       _pelvis,
       _head,
@@ -1174,10 +1160,10 @@ class Arena {
             ..scaleByDouble(1, (p.elbow[s] - wrist).length / .25, 1, 1),
           body,
         );
-        (s == 0 ? _hand : _otherHand).put(
-          _along(p.hand[s], p.hand[s] + p.fingers[s], p.palm[s]),
-          body,
-        );
+        final palm = _along(p.hand[s], p.hand[s] + p.fingers[s], p.palm[s]);
+        (s == 0 ? _hand : _otherHand).put(palm, body);
+        if (_digits case final digits?)
+          _StudyKit.poseHand(digits, palm, s, study?.ball, t, body);
         final f = p.foot[s];
         contact(f.sole, .145, .25, .68 / (1 + f.sole.y * 20), f.yaw);
         final knee = -_V(math.sin(f.yaw), 0, -math.cos(f.yaw));
@@ -1210,6 +1196,22 @@ class Arena {
               : white,
         );
         _sole.put(shoe, _uniform ? white : shirt);
+        if (_study) {
+          contact(
+            shoe.transform3(_V(0, 0, -.076)),
+            .091,
+            .139,
+            .82 / (1 + f.sole.y * 60),
+            f.yaw,
+          );
+          contact(
+            shoe.transform3(_V(0, 0, .077)),
+            .079,
+            .115,
+            .72 / (1 + f.sole.y * 60 + f.pitch * 15),
+            f.yaw,
+          );
+        }
       }
     }
     if ((study == null ? acting.ball(t) : study.ball) case final ball?) {

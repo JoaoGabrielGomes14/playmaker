@@ -263,6 +263,19 @@ extension MoveFiles on Library {
     return 'footwork/${m.id}.move';
   }
 
+  bool cacheCover(Exercise m, String before, Uint8List bytes) {
+    if (!hasMove(m) || jsonEncode(m) != before) return false;
+    final target = file(_moveFile(m));
+    final modified = target.lastModifiedSync();
+    final disk = Exercise.decode(target.readAsStringSync())..id = m.id;
+    if (jsonEncode(disk) != before) return false;
+    m.setCover(bytes, custom: false);
+    saveMove(m);
+    // Library order reflects the last edit, not background thumbnail work.
+    target.setLastModifiedSync(modified);
+    return true;
+  }
+
   bool hasMove(Exercise m) => file(_moveFile(m)).existsSync();
 
   void saveMove(Exercise m) {

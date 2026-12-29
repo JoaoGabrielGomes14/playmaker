@@ -1,0 +1,21 @@
+material { name: "FootworkKit", shading_model: unlit, blending: opaque }
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec3 n=normalize(GetWorldNormal());
+    vec3 v=normalize(GetViewDirection());
+    vec3 base=GetVertexColor().rgb;
+    vec3 key=normalize(vec3(.48,.86,.27));
+    float high=max(dot(n,key),0.0);
+    float edge=max(dot(n,normalize(vec3(-.66,.47,-.67))),0.0);
+    float sky=n.y*.5+.5;
+    float grazing=1.0-max(0.0,dot(n,v));
+    vec3 soft=mix(vec3(.29,.215,.158),vec3(.45,.55,.68),sky);
+    soft+=vec3(.77,.69,.57)*high+vec3(.27,.39,.53)*edge;
+    float sheen=pow(max(0.0,dot(n,normalize(v+key))),25.0);
+    vec3 bounce=vec3(.56,.78,.92)*grazing*grazing*(.017+.19*edge);
+    float ground=smoothstep(.01,.32,GetWorldPosition().y);
+    // Cloth absorbs more of the overhead bank than the neutral mannequin.
+    float spec=mix(.022,.11,smoothstep(.04,.33,base.r));
+    material.base_color=vec4((base*soft+bounce+spec*sheen)*(.76+.24*ground),1.0);
+  }
+}
