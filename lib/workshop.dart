@@ -74,7 +74,7 @@ class _Handling extends State<Handling> {
     FocusManager.instance.primaryFocus?.unfocus();
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Workshop(lib, r, editable: edit)),
+      MaterialPageRoute(builder: (_) => Workshop(lib, r, own: edit)),
     );
     if (mounted)
       setState(() {
@@ -100,7 +100,7 @@ class _Handling extends State<Handling> {
     for (int i = 2; names.contains(name); i++) {
       name = '$base $i';
     }
-    keep(Routine(name, []));
+    keep(Routine(name, [])..view.preset('Court'));
   }
 
   Widget card(Routine r, bool own) {
@@ -439,13 +439,20 @@ class PathMap extends CustomPainter {
 class _Glyph extends CustomPainter {
   final Motion motion;
   final Color ink;
-  _Glyph(this.motion, this.ink);
+
+  /// Which move of the movement, or its only one.
+  final int? index;
+  _Glyph(this.motion, this.ink, [this.index]);
   static final _known = <String, Motion>{};
   factory _Glyph.of(Part p, Color ink) =>
       _Glyph(_known[jsonEncode(p)] ??= Motion(Routine('-', [p.copy()])), ink);
   @override
   void paint(Canvas c, Size size) {
-    final m = motion, clip = m.clips.where((c) => !c.link).first;
+    final m = motion;
+    final clip = m.clips
+        .where((c) => !c.link && (index == null || c.index == index))
+        .firstOrNull;
+    if (clip == null) return;
     final still = clip.take.rim == null && clip.take.distance.abs() < 2;
     final end = clip.take.rim == null
         ? clip.end
@@ -515,7 +522,8 @@ class _Glyph extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Glyph old) => old.motion != motion || old.ink != ink;
+  bool shouldRepaint(_Glyph old) =>
+      old.motion != motion || old.ink != ink || old.index != index;
 }
 
 /// What can be dragged on the player, and what it is called.
@@ -547,24 +555,36 @@ const _grips = <String, (String, List<(int, String, double)>)>{
   'bounce': ('Bounce', [(0, 'Sideways', .5), (2, 'Forward', .5)]),
 };
 
+/// One screen to watch a movement and to build it. The floor of the main view
+/// is where the player is sent, the row below holds the slides.
 class Workshop extends StatefulWidget {
   final Library library;
   final Routine routine;
-  final bool editable;
-  const Workshop(
-    this.library,
-    this.routine, {
-    super.key,
-    this.editable = false,
-  });
+
+  /// False for a ready-made movement. The first change continues in a copy.
+  final bool own;
+  const Workshop(this.library, this.routine, {super.key, this.own = false});
   @override
   State<Workshop> createState() => _Workshop();
 }
 
+/// What a finger found on the floor.
+typedef _Hold = ({String kind, int index});
+
 class _Workshop extends State<Workshop>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final clock = AnimationController(vsync: this)..addListener(advance);
-  Routine get routine => widget.routine;
+  late final glide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+
+  /// A ready-made movement is opened as a copy that is not saved yet, so the
+  /// original can never change.
+  late final Routine routine = widget.own
+      ? widget.routine
+      : widget.routine.copy();
+  late bool own = widget.own;
   Orbit get orbit => routine.view;
   late final court = Courtside(routine, dark: context.dark);
   Motion get motion => court.motion;
@@ -572,22 +592,41 @@ class _Workshop extends State<Workshop>
   final strip = ScrollController();
   final history = <(String, int)>[], future = <(String, int)>[];
   late List<Part> saved = widget.library.readParts();
-  Timer? saving;
-  DateTime dragged = DateTime(0);
-  bool ready = false, failed = false, playing = false, editing = false;
+  Timer? saving, fading;
 
-  /// Editing by hand, a replacement being chosen, and the map being open.
-  bool detail = false, swapping = false;
-  late bool map = MediaQuery.sizeOf(context).shortestSide > 560;
+  /// Said over the view for a moment.
+  String? notice;
+  DateTime dragged = DateTime(0);
+  bool ready = false, failed = false, playing = false;
+
+  /// Whether the next press on the floor goes on with the same way.
+  bool drawing = false;
+
+  /// Choosing the next move, or another one for this slide.
+  bool adding = false, swapping = false;
+
+  /// The body is being placed by hand, and the rarer settings are open.
+  bool detail = false, more = false, wide = false;
   int index = 0, beat = 0;
   String? grip;
+
+  /// The landing or the point of the way that was last touched.
+  int? foot, knot;
   // How far the camera was before the close look.
-  double? far;
+  Orbit? before;
+
+  /// The whole court always shows the way, a close look only when asked.
+  bool get marked => orbit.focus == 'court' || orbit.footprints || drawing;
   Size lensSize = const Size(16, 9);
-  double scaleStart = 1;
+  double scaleStart = 1, until = double.infinity;
   bool holding = false;
+  _Hold? held;
+  Offset grab = Offset.zero;
+  Print? moved;
+  List<double> footStart = const [0, 0, 0];
   Part? get part => index < routine.parts.length ? routine.parts[index] : null;
   double get now => clock.value * motion.total;
+  Sight get sight => court.sight(now, lensSize);
 
   /// Whether the player stands exactly at the selected key moment.
   bool get posed {
@@ -601,7 +640,6 @@ class _Workshop extends State<Workshop>
   @override
   void initState() {
     super.initState();
-    editing = widget.editable;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
@@ -625,34 +663,34 @@ class _Workshop extends State<Workshop>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     flush();
+    fading?.cancel();
     keys.dispose();
     clock.dispose();
+    glide.dispose();
     strip.dispose();
     if (ready) court.dispose();
     super.dispose();
   }
 
+  // --- Watching -------------------------------------------------------------
+
   void advance() {
-    if (!mounted) return;
+    if (!mounted || !playing) return;
+    if (now >= until - 1e-6) return;
     final i = motion.at(now);
-    if (playing && i != index) {
-      setState(() => index = i);
+    if (i != index && until == double.infinity) {
+      setState(() {
+        index = i;
+        foot = knot = null;
+      });
       track();
-    }
-    if (playing && clock.value >= 1) {
-      if (orbit.loop) {
-        clock.value = 0;
-        play();
-      } else {
-        setState(() => playing = false);
-      }
     }
   }
 
   void track() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || !strip.hasClients) return;
     strip.animateTo(
-      (index * 132.0 - strip.position.viewportDimension * .35).clamp(
+      (index * _card - strip.position.viewportDimension * .35).clamp(
         0,
         strip.position.maxScrollExtent,
       ),
@@ -661,41 +699,66 @@ class _Workshop extends State<Workshop>
     );
   });
 
-  void play() {
-    if (detail) {
-      // By hand, only the move itself plays, over and over in context.
-      final c = motion.clip(index);
-      if (c != null && (now < c.start - .01 || now >= c.end - .02))
-        clock.value = c.start / motion.total;
-    } else if (clock.value >= 1) {
-      clock.value = 0;
-    }
-    final end = detail
-        ? (motion.clip(index)?.end ?? motion.total) / motion.total
-        : 1.0;
+  void run(double seconds) {
+    final end = (seconds / motion.total).clamp(0.0, 1.0);
+    until = seconds >= motion.total ? double.infinity : seconds;
     setState(() => playing = true);
     clock
         .animateTo(
           end,
           duration: Duration(
-            microseconds:
-                ((end - clock.value) * motion.total * 1e6 / orbit.speed)
-                    .round(),
+            microseconds: math.max(
+              1,
+              ((end - clock.value) * motion.total * 1e6 / orbit.speed).round(),
+            ),
           ),
         )
         .whenComplete(() {
-          if (mounted && playing && clock.value >= end - 1e-6 && detail)
-            setState(() => playing = false);
+          if (!mounted || !playing || clock.value < end - 1e-6) return;
+          if (orbit.loop && until == double.infinity) {
+            clock.value = 0;
+            return run(motion.total);
+          }
+          setState(() => playing = false);
+          until = double.infinity;
         });
+  }
+
+  void play() {
+    finish();
+    if (detail) {
+      // By hand, only the move itself plays.
+      final c = motion.clip(index);
+      if (c != null && (now < c.start - .01 || now >= c.end - .02))
+        clock.value = c.start / motion.total;
+      return run(c?.end ?? motion.total);
+    }
+    foot = knot = null;
+    // The close look at the feet would lose the player.
+    if (orbit.focus == 'court') frame();
+    if (clock.value >= 1 - 1e-6) clock.value = 0;
+    run(motion.total);
+  }
+
+  /// Shows what a slide does as soon as it changed.
+  void preview() {
+    final c = motion.clip(index);
+    if (c == null) return;
+    clock
+      ..stop()
+      ..value = c.start / motion.total;
+    run(c.end - .001);
   }
 
   void pause() {
     clock.stop();
+    until = double.infinity;
     setState(() => playing = false);
   }
 
   void seek(double seconds) {
     clock.stop();
+    until = double.infinity;
     clock.value = (seconds / motion.total).clamp(0, 1);
     setState(() {
       playing = false;
@@ -711,14 +774,79 @@ class _Workshop extends State<Workshop>
       index = to;
       beat = 0;
       grip = null;
+      foot = knot = null;
+      drawing = adding = swapping = false;
     });
     track();
   }
 
+  // --- The camera -----------------------------------------------------------
+
   void changeView(VoidCallback update) {
     setState(update);
-    if (widget.editable) later();
+    if (own) later();
   }
+
+  void look(String name) {
+    changeView(() => orbit.preset(name));
+    if (name == 'Court') {
+      court.pan = Offset.zero;
+      frame(at: court.area(), jump: true);
+    }
+  }
+
+  /// Slides the wide camera to a part of the floor.
+  void frame({Rect? at, bool jump = false}) {
+    final to = at ?? court.area(), from = court.frame;
+    if (jump) return setState(() => court.frame = to);
+    if ((to.topLeft - from.topLeft).distance +
+            (to.bottomRight - from.bottomRight).distance <
+        .1)
+      return;
+    late final VoidCallback step;
+    step = () {
+      if (!mounted) return;
+      setState(
+        () => court.frame = Rect.lerp(
+          from,
+          to,
+          Curves.easeInOut.transform(glide.value),
+        )!,
+      );
+    };
+    glide
+      ..stop()
+      ..value = 0
+      ..addListener(step)
+      ..forward().whenCompleteOrCancel(() => glide.removeListener(step));
+  }
+
+  /// Comes near enough to see and drag the shoes of this slide.
+  void nearFeet() {
+    final list = motion.prints(index);
+    if (list.isEmpty) return;
+    pause();
+    var box = Rect.fromCircle(center: list.first.spot, radius: .5);
+    for (final p in list) {
+      box = box.expandToInclude(Rect.fromCircle(center: p.spot, radius: .5));
+    }
+    setState(() {
+      drawing = false;
+      orbit.preset('Court');
+      orbit.tilt = 1.05;
+      court.pan = Offset.zero;
+    });
+    if (motion.clip(index) case final c?) seek(c.start + .001);
+    frame(
+      at: Rect.fromCenter(
+        center: box.center,
+        width: math.max(2.6, box.width),
+        height: math.max(2, box.height),
+      ),
+    );
+  }
+
+  // --- Changing -------------------------------------------------------------
 
   void later() {
     saving?.cancel();
@@ -731,19 +859,44 @@ class _Workshop extends State<Workshop>
 
   void save() {
     saving?.cancel();
-    if (!widget.editable) return;
+    if (!own) return;
     try {
       widget.library.saveRoutine(routine);
     } catch (_) {
-      if (mounted) context.message('Could not save this movement.');
+      if (mounted) say('Could not save this movement.');
     }
+  }
+
+  /// A word over the view. It never covers the slides, as a bar below would.
+  void say(String text) {
+    fading?.cancel();
+    setState(() => notice = text);
+    fading = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => notice = null);
+    });
+  }
+
+  // A ready-made movement never changes. The work goes on in a copy.
+  void fork() {
+    if (own) return;
+    final names = {for (final r in widget.library.readRoutines()) r.name};
+    final base = '${routine.name} ${context.tr('copy')}';
+    var name = base;
+    for (int i = 2; names.contains(name); i++) {
+      name = '$base $i';
+    }
+    routine.name = name;
+    own = true;
+    say('Saved as your own copy. The ready-made one stays as it was.');
   }
 
   /// Every edit goes through here: one step of undo, one new solution.
   void change(VoidCallback update, {bool drag = false}) {
     clock.stop();
+    until = double.infinity;
     final time = DateTime.now();
     final same = drag && time.difference(dragged).inMilliseconds < 700;
+    fork();
     if (!same) {
       history.add((jsonEncode(routine), index));
       if (history.length > 80) history.removeAt(0);
@@ -776,49 +929,184 @@ class _Workshop extends State<Workshop>
   }
 
   void restore(List<(String, int)> from, List<(String, int)> to) {
-    if (from.isEmpty || !editing) return;
+    if (from.isEmpty) return;
     to.add((jsonEncode(routine), index));
     final (data, i) = from.removeLast();
     clock.stop();
+    until = double.infinity;
     dragged = DateTime(0);
     final at = now;
     setState(() {
       playing = false;
       routine.restore(Routine.decode(data));
       index = i;
+      foot = knot = null;
+      drawing = drawing && (part?.way.isNotEmpty ?? false);
       settle(at);
     });
     save();
     track();
   }
 
+  // Real places from here on, where the player already is.
+  void pin() {
+    if (routine.start != null) return;
+    routine
+      ..start = onCourt(motion.begin)
+      ..facing = wrap(motion.heading) / degree;
+  }
+
+  /// Where the player is once slide [i] is done, and which way they face.
+  (Offset, double) after(int i) {
+    final c = motion.clip(i);
+    return c == null || routine.parts.isEmpty
+        ? (motion.root(0), motion.course(0))
+        : (motion.root(c.end - .001), motion.course(c.end - .001));
+  }
+
+  /// Sends the player to a spot on the floor.
+  void go(Offset to) {
+    to = onCourt(to);
+    final p = part;
+    if (drawing && p != null && p.way.isNotEmpty) {
+      if ((to - p.way.last).distance < .25) return finish();
+      change(() {
+        p.way.add(to);
+        p.steps.clear();
+      });
+    } else {
+      final ends = p != null && (p.kind.finishes || p.skill == 'pass');
+      final (from, _) = p == null
+          ? (motion.root(0), 0.0)
+          : after(ends ? index - 1 : index);
+      final far = (to - from).distance;
+      if (far < .3) return;
+      change(() {
+        pin();
+        index = routine.insert(
+          index,
+          Part(far < 1.6 ? 'walk' : 'jog', way: [to]),
+        );
+        drawing = true;
+        adding = swapping = false;
+        foot = knot = null;
+      });
+      track();
+    }
+    preview();
+  }
+
+  /// The way is done. The next press on the floor is a new slide.
+  void finish() {
+    if (!drawing) return;
+    setState(() {
+      drawing = false;
+      knot = null;
+    });
+    frame();
+  }
+
   void add(Part p) {
     final fresh = p.copy();
     if (swapping && part != null) {
       change(() {
-        final hand = part!.set['hand'];
+        final old = part!, hand = old.set['hand'];
         if (hand != null && fresh.kind.option('hand') != null)
           fresh.set['hand'] = hand;
+        if (fresh.kind.follows && fresh.way.isEmpty) fresh.way = [...old.way];
         routine.parts[index] = fresh;
-        swapping = false;
       });
     } else {
-      change(() => index = routine.insert(index, fresh));
+      change(() {
+        final (from, face) = after(index);
+        // On a drawn way a dribble goes to a real place as well.
+        if (motion.drawn && fresh.kind.travels(fresh) && fresh.kind.follows) {
+          final far = fresh.kind.option('distance')!.normal;
+          final to = face + (fresh.kind.pace < 0 ? math.pi : 0);
+          fresh.way = [
+            onCourt(from + Offset(math.sin(to), -math.cos(to)) * far),
+          ];
+        }
+        index = routine.insert(index, fresh);
+      });
     }
-    select(index);
+    setState(() {
+      adding = swapping = drawing = false;
+      foot = knot = null;
+    });
+    track();
+    frame();
+    preview();
   }
 
-  void remove(int i) => change(() {
-    routine.parts.removeAt(i);
-    if (index >= i) index = math.max(0, index - 1);
-    detail = false;
+  void remove() => change(() {
+    routine.parts.removeAt(index);
+    index = math.max(0, index - 1);
+    detail = drawing = false;
+    foot = knot = null;
   });
 
-  void move(int from, int to) => change(() {
-    final p = routine.parts.removeAt(from);
-    routine.parts.insert(to, p);
-    index = to;
-  });
+  void move(int from, int to) {
+    if (from == to) return;
+    change(() {
+      final open = part;
+      routine.parts.insert(to, routine.parts.removeAt(from));
+      index = math.max(0, routine.parts.indexOf(open!));
+      drawing = false;
+      foot = knot = null;
+    });
+    frame();
+    track();
+  }
+
+  Future<void> slideOp(String op) async {
+    final p = part;
+    if (p == null) return;
+    switch (op) {
+      case 'Replace':
+        setState(() => swapping = true);
+        if (!wide) await sheet();
+      case 'Duplicate':
+        change(() {
+          final copy = p.copy()..steps.clear();
+          // The same way again, from where the first one ends.
+          final (from, _) = after(index);
+          final c = motion.clip(index);
+          if (c != null && copy.way.isNotEmpty) {
+            final by = from - motion.root(c.start);
+            copy.way = [for (final q in copy.way) onCourt(q + by)];
+          }
+          index = routine.insert(index, copy);
+          drawing = false;
+        });
+        frame();
+        track();
+        preview();
+      case 'Move earlier':
+        move(index, index - 1);
+      case 'Move later':
+        move(index, index + 1);
+      case 'Save as my move':
+        await keepPart();
+      case 'Reset slide':
+        change(() {
+          p.set.clear();
+          p.edits.clear();
+          p.pace.clear();
+          p.steps.clear();
+        });
+      default:
+        if (!await confirm(
+              context,
+              'Delete slide?',
+              context.tr('Remove slide {0} from this movement?', index + 1),
+            ) ||
+            !mounted)
+          return;
+        remove();
+        frame();
+    }
+  }
 
   void repair(Trouble t) => change(() {
     switch (t.fix) {
@@ -832,7 +1120,7 @@ class _Workshop extends State<Workshop>
         routine.parts = kept;
       case 'Bring it back onto the court':
         bool out() => Motion(routine).troubles.any((x) => x.fix == t.fix);
-        routine.start = null;
+        if (!motion.drawn) routine.start = null;
         if (out()) {
           for (final p in routine.parts) {
             p.set.remove('turn');
@@ -842,7 +1130,7 @@ class _Workshop extends State<Workshop>
         for (int k = 0; k < 12 && out(); k++) {
           for (final p in routine.parts) {
             final o = p.kind.option('distance'), c = p.set['distance'];
-            if (o == null || !p.kind.travels(p)) continue;
+            if (o == null || p.way.isNotEmpty || !p.kind.travels(p)) continue;
             Routine.tune(
               p,
               'distance',
@@ -859,8 +1147,312 @@ class _Workshop extends State<Workshop>
           }
         }
       default:
-        routine.start = null;
+        makeRoom(t.index);
     }
+  });
+
+  // A finish needs a run-up: what comes before it starts farther away.
+  void makeRoom(int finish) {
+    if (!motion.drawn) {
+      routine.start = null;
+      return;
+    }
+    bool tight() => Motion(routine).troubles.any((x) => x.index == finish);
+    final last = routine.parts
+        .take(finish)
+        .where((p) => p.way.isNotEmpty)
+        .lastOrNull;
+    for (int k = 0; k < 24 && tight(); k++) {
+      Offset out(Offset p) {
+        final d = p - rimSpot;
+        final way = d.distance < .3 ? const Offset(0, 1) : d / d.distance;
+        // Never towards the baseline, there is no room behind it.
+        return onCourt(p + Offset(way.dx, math.max(.35, way.dy)) * .35);
+      }
+
+      if (last != null && k < 12) {
+        last.way = [out(last.way.last)];
+      } else {
+        routine.start = out(routine.start!);
+      }
+    }
+  }
+
+  // --- What a finger does on the main view ----------------------------------
+
+  /// Finds a mark near a touch: points of the way first, then shoes, then the
+  /// other slides.
+  _Hold? find(Offset at) {
+    if (detail || playing && !drawing) return null;
+    final s = sight, reach = context.touch ? 26.0 : 15.0;
+    _Hold? best;
+    var near = double.infinity;
+    void test(String kind, int i, Offset p, [double plus = 0]) {
+      final q = s.spot(p);
+      if (q == null) return;
+      final d = (q - at).distance;
+      if (d < reach + plus && d < near) {
+        near = d;
+        best = (kind: kind, index: i);
+      }
+    }
+
+    final p = part;
+    if (p != null) {
+      for (final (i, q) in p.way.indexed) {
+        test('point', i, q);
+      }
+      if (best != null) return best;
+      final list = motion.prints(index);
+      if (list.isNotEmpty && s.metre(list.first.spot) > 44) {
+        for (final f in list) {
+          if (f.order == foot)
+            test('toe', f.order, f.spot + ahead(f.angle) * .34);
+        }
+        if (best != null) return best;
+        for (final f in list) {
+          test('foot', f.order, f.spot, -4);
+        }
+        if (best != null) return best;
+      }
+    }
+    for (final (i, spot) in _ends(motion)) {
+      test('end', i, _badge(s, motion, i, spot));
+    }
+    if (best != null) return best;
+    test('start', 0, motion.root(0));
+    if (best != null) return best;
+    // The line itself: pulling it bends the way.
+    if (p != null && p.way.isNotEmpty) {
+      final c = motion.clip(index)!;
+      for (double t = c.start; t < c.end; t += .05) {
+        test('line', 0, motion.root(t), -5);
+      }
+    }
+    return best;
+  }
+
+  void press(Offset at) {
+    keys.requestFocus();
+    if (posed) return setState(() => grip = hit(at));
+    if (detail) return;
+    final h = find(at);
+    switch (h?.kind) {
+      case 'point':
+        final last = h!.index == part!.way.length - 1;
+        if (drawing && last) return finish();
+        setState(() {
+          knot = knot == h.index ? null : h.index;
+          foot = null;
+        });
+      case 'foot' || 'toe':
+        setState(() {
+          foot = foot == h!.index && h.kind == 'foot' ? null : h.index;
+          knot = null;
+        });
+        if (motion.prints(index).where((f) => f.order == foot).firstOrNull
+            case final f?) {
+          clock.value = (f.t / motion.total).clamp(0, 1);
+        }
+      case 'end':
+        h!.index == index ? null : select(h.index);
+      case 'start':
+        if (index != 0) select(0);
+      default:
+        // Close to the player a press starts and stops, as in any video.
+        // The floor is for the whole court, where places can be judged.
+        if (orbit.focus != 'court') return playing ? pause() : play();
+        if (onPlayer(at)) return;
+        final to = sight.floor(at);
+        if (to == null) return;
+        if (Motion.outside(to) > 1.2) return;
+        go(to);
+    }
+  }
+
+  /// Whether a touch is on the body, where the floor behind it is not meant.
+  bool onPlayer(Offset at) {
+    final p = motion.pose(now), s = sight;
+    final a = s.show(p.hips), b = s.show(p.neck), d = b - a;
+    final u =
+        (((at - a).dx * d.dx + (at - a).dy * d.dy) /
+                math.max(1, d.distanceSquared))
+            .clamp(0.0, 1.35);
+    return (at - (a + d * u)).distance < math.max(5, d.distance * .34);
+  }
+
+  void take(ScaleStartDetails d) {
+    scaleStart = orbit.zoom;
+    holding = false;
+    held = null;
+    if (d.pointerCount > 1) return;
+    if (posed) {
+      if (hit(d.localFocalPoint) case final g?) {
+        setState(() {
+          grip = g;
+          holding = true;
+        });
+      }
+      return;
+    }
+    final h = find(d.localFocalPoint);
+    if (h == null) return;
+    if (playing) pause();
+    held = h;
+    final s = sight, spot = s.floor(d.localFocalPoint) ?? Offset.zero;
+    switch (h.kind) {
+      case 'point':
+        grab = part!.way[h.index] - spot;
+        setState(() => knot = h.index);
+      case 'line':
+        // A new point where the line was taken.
+        final way = part!.way, c = motion.clip(index)!;
+        var at = 0, best = double.infinity, time = c.start;
+        for (double t = c.start; t < c.end; t += .04) {
+          final far = (motion.root(t) - spot).distance;
+          if (far < best) {
+            best = far;
+            time = t;
+          }
+        }
+        for (final (i, p) in way.indexed) {
+          var when = c.end, near = double.infinity;
+          for (double t = c.start; t < c.end; t += .04) {
+            final far = (motion.root(t) - p).distance;
+            if (far < near) {
+              near = far;
+              when = t;
+            }
+          }
+          if (when < time) at = i + 1;
+        }
+        at = math.min(at, way.length - 1);
+        grab = Offset.zero;
+        change(() => way.insert(at, onCourt(spot)), drag: true);
+        held = (kind: 'point', index: at);
+        setState(() => knot = at);
+      case 'foot' || 'toe':
+        moved = motion.prints(index).firstWhere((f) => f.order == h.index);
+        footStart = part!.steps[h.index] ?? const [0, 0, 0];
+        grab = spot;
+        clock.value = (moved!.t / motion.total).clamp(0, 1);
+        setState(() => foot = h.index);
+      case 'end':
+        if (h.index != index) select(h.index);
+        grab = after(h.index).$1 - spot;
+      case 'start':
+        grab = motion.root(0) - spot;
+    }
+  }
+
+  void drag(ScaleUpdateDetails d) {
+    if (holding) return pull(d.focalPointDelta);
+    final h = held;
+    if (h == null) {
+      return setState(() {
+        if (d.pointerCount > 1 && orbit.focus == 'court') {
+          // Two fingers move the court.
+          final s = sight, c = lensSize.center(Offset.zero);
+          final a = s.floor(c), b = s.floor(c - d.focalPointDelta);
+          if (a != null && b != null) court.pan += b - a;
+        } else {
+          orbit.angle -= d.focalPointDelta.dx * .012;
+          orbit.tilt = (orbit.tilt + d.focalPointDelta.dy * .009).clamp(
+            orbit.focus == 'court' ? .3 : .06,
+            1.55,
+          );
+        }
+        orbit.zoom = (scaleStart * d.scale).clamp(.65, 3.6);
+      });
+    }
+    final spot = sight.floor(d.localFocalPoint);
+    if (spot == null) return;
+    switch (h.kind) {
+      case 'point':
+        change(() => part!.way[h.index] = onCourt(spot + grab), drag: true);
+      case 'foot':
+        final v = motion.foothold(index, moved!, spot - grab);
+        change(
+          () => part!.steps[h.index] = [
+            footStart[0] + v[0],
+            footStart[1] + v[1],
+            footStart[2],
+          ],
+          drag: true,
+        );
+        // What the legs do not reach is not kept.
+        if (motion.landed[(index, h.index)] case final real?)
+          part!.steps[h.index] = real;
+      case 'toe':
+        final v = spot - moved!.spot;
+        if (v.distance < .08) return;
+        final by = wrap(math.atan2(v.dx, -v.dy) - moved!.angle) / degree;
+        change(
+          () => part!.steps[h.index] = [
+            footStart[0],
+            footStart[1],
+            (footStart[2] + by * motion.hand(index)).clamp(-60, 60),
+          ],
+          drag: true,
+        );
+      case 'end':
+        reach(h.index, onCourt(spot + grab));
+      case 'start':
+        change(() {
+          pin();
+          routine.start = onCourt(spot + grab);
+        }, drag: true);
+    }
+  }
+
+  void release() {
+    if (held != null) {
+      final feet = held!.kind == 'foot' || held!.kind == 'toe';
+      held = null;
+      dragged = DateTime(0);
+      if (!feet && !drawing) frame();
+    }
+    holding = false;
+    if (own) save();
+  }
+
+  /// Drags the end of a move that has no way of its own.
+  void reach(int i, Offset to) => change(() {
+    pin();
+    final p = routine.parts[i];
+    if (p.kind.follows) {
+      p
+        // Only the end moves, a curve keeps its other points.
+        ..way = [...p.way.take(p.way.length - 1), to]
+        ..set.remove('distance')
+        ..set.remove('turn');
+      return;
+    }
+    final far = p.kind.option('distance'), way = p.kind.option('turn');
+    if (far == null) return;
+    for (int pass = 0; pass < 4; pass++) {
+      final m = Motion(routine), c = m.clip(i);
+      if (c == null) return;
+      final from = m.root(c.start), end = m.root(c.end - .001);
+      final a = end - from, b = to - from;
+      final length = (p.set['distance'] ?? c.take.distance.abs());
+      p.set['distance'] = (length + b.distance - a.distance).clamp(
+        far.low,
+        far.high,
+      );
+      if (way != null && b.distance > .3 && a.distance > .1) {
+        final off = wrap(b.direction - a.direction) / degree * c.sign;
+        final now = p.set['turn'] ?? c.take.turn;
+        p.set['turn'] = (now + off).clamp(way.low, way.high);
+      }
+    }
+  }, drag: true);
+
+  void dropPoint() => change(() {
+    final p = part!, i = knot!;
+    if (p.way.length < 2) return;
+    p.way.removeAt(i);
+    knot = null;
   });
 
   void openDetail() {
@@ -869,13 +1461,18 @@ class _Workshop extends State<Workshop>
     pause();
     setState(() {
       detail = true;
-      swapping = false;
+      drawing = adding = swapping = false;
+      foot = knot = null;
       // Close enough to take hold of a foot or a hand.
-      far = orbit.zoom;
+      before = orbit.copy();
+      if (orbit.focus == 'court') {
+        orbit
+          ..preset('Front')
+          ..angle = motion.course(list.first.$1) - motion.aim - .5;
+      }
       orbit.zoom = math.max(orbit.zoom, 1.3);
       // Start where the move happens, not at its first touch.
-      final bounce = list.indexWhere((b) => b.$2 == 'Bounce');
-      beat = math.max(0, bounce);
+      beat = math.max(0, list.indexWhere((b) => b.$2 == 'Bounce'));
       grip = null;
     });
     seek(list[beat].$1);
@@ -884,8 +1481,8 @@ class _Workshop extends State<Workshop>
   void closeDetail() => setState(() {
     detail = false;
     grip = null;
-    if (far case final z?) orbit.zoom = z;
-    far = null;
+    if (before case final v?) orbit.cameraFrom(v);
+    before = null;
   });
 
   void toBeat(int i) {
@@ -957,11 +1554,7 @@ class _Workshop extends State<Workshop>
     }
 
     final floor = kind == 'foot' || kind == 'bounce';
-    final d = motion.local(
-      court.drag(at, by, now, lensSize, floor: floor),
-      now,
-      s,
-    );
+    final d = motion.local(sight.drag(at, by, floor: floor), now, s);
     // Turning follows the pointer, also when the player is seen from the side.
     final turned = d[0].abs() > d[2].abs() ? d[0] : d[2];
     switch (kind) {
@@ -994,7 +1587,7 @@ class _Workshop extends State<Workshop>
       ].contains(true);
       final step = handles()[g];
       if (far && step != null) {
-        final asked = court.drag(at, by, now, lensSize);
+        final asked = sight.drag(at, by);
         if ((step - at).dot(asked) < asked.length2 * .3)
           setState(() {
             part!.edit(beat, name, before);
@@ -1027,37 +1620,6 @@ class _Workshop extends State<Workshop>
         : '$n$unit';
   }
 
-  // Dragging the end of a move on the map sets its distance and direction.
-  void reach(int i, Offset to) => change(() {
-    pin();
-    final p = routine.parts[i], far = p.kind.option('distance')!;
-    final way = p.kind.option('turn');
-    for (int pass = 0; pass < 4; pass++) {
-      final m = Motion(routine), c = m.clip(i);
-      if (c == null) return;
-      final from = m.root(c.start), end = m.root(c.end - .001);
-      final a = end - from, b = to - from;
-      final back = p.skill == 'retreat';
-      final length = (p.set['distance'] ?? c.take.distance.abs());
-      Routine.tune(
-        p,
-        'distance',
-        (length + b.distance - a.distance).clamp(far.low, far.high),
-      );
-      if (way != null && b.distance > .3 && a.distance > .1) {
-        final off = wrap(b.direction - a.direction) / degree * c.sign;
-        final now = p.set['turn'] ?? c.take.turn;
-        p.set['turn'] = (now + off * (back ? .6 : 1)).clamp(way.low, way.high);
-      }
-    }
-  }, drag: true);
-  void pin() {
-    if (routine.start != null) return;
-    routine
-      ..start = motion.begin
-      ..facing = wrap(motion.heading) / degree;
-  }
-
   Future<void> rename() async {
     final data = await _writeMove(
       context,
@@ -1088,9 +1650,9 @@ class _Workshop extends State<Workshop>
     try {
       widget.library.saveParts(saved);
       change(() => p.name = name);
-      context.message('Saved under My moves.');
+      say('Saved under My moves.');
     } catch (_) {
-      context.message('Could not save. Check available storage.');
+      say('Could not save. Check available storage.');
     }
   }
 
@@ -1118,13 +1680,13 @@ class _Workshop extends State<Workshop>
           routine.name,
           jsonEncode(routine),
         );
-        if (mounted && path != null) context.message('Saved to $path');
+        if (mounted && path != null) say('Saved to $path');
       } catch (_) {
-        if (mounted) context.message('Could not share this movement.');
+        if (mounted) say('Could not share this movement.');
       }
       return;
     }
-    if (!ready) return context.message('The 3D view is not ready.');
+    if (!ready) return say('The 3D view is not ready.');
     final settings = await showDialog<(Orbit, double)>(
       context: context,
       builder: (_) => FootworkExport(
@@ -1135,39 +1697,31 @@ class _Workshop extends State<Workshop>
         clock.value,
         orbit.speed,
         guides: false,
-        cameras: const ['Front', 'Side', 'Behind', 'Above', 'Feet', 'Hands'],
+        cameras: const [
+          'Court',
+          'Front',
+          'Side',
+          'Behind',
+          'Above',
+          'Feet',
+          'Hands',
+        ],
       ),
     );
     if (!mounted || settings == null) return;
-    final film = routine.copy();
+    final film = routine.copy(), pan = court.pan;
     await shareFilm(
       context,
       widget.library,
       routine.name,
-      () => Courtside(film, view: settings.$1, speed: settings.$2),
-    );
-  }
-
-  void duplicate() {
-    final copy = routine.copy()..name = '${routine.name} ${context.tr('copy')}';
-    widget.library.saveRoutine(copy);
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Workshop(widget.library, copy, editable: true),
-      ),
+      () => Courtside(film, view: settings.$1, speed: settings.$2)..pan = pan,
     );
   }
 
   // --- What is on the screen ------------------------------------------------
 
   Widget header(BuildContext c) {
-    final own = widget.editable, narrow = MediaQuery.sizeOf(c).width < 780;
-    final title = heading(routine.name, narrow ? 16 : 20);
-    void turn(String mode) => setState(() {
-      editing = mode == 'Edit';
-      detail = swapping = false;
-    });
+    final narrow = MediaQuery.sizeOf(c).width < 780;
     return Material(
       color: c.colors.surfaceContainer,
       child: Padding(
@@ -1176,110 +1730,207 @@ class _Workshop extends State<Workshop>
           children: [
             icon(I.arrowLeft, 'Ball Handling', () => Navigator.maybePop(c)),
             Expanded(
-              child: own
-                  ? InkWell(
-                      onTap: rename,
-                      child: Row(
-                        children: [
-                          Flexible(child: title),
-                          gap,
-                          if (!narrow) const Icon(I.pencil, size: 16),
-                        ],
-                      ),
-                    )
-                  : title,
+              child: InkWell(
+                onTap: rename,
+                child: Row(
+                  children: [
+                    Flexible(child: heading(routine.name, narrow ? 16 : 20)),
+                    gap,
+                    if (!own && !narrow)
+                      quiet(c, c.tr('Ready-made'))
+                    else if (!narrow)
+                      const Icon(I.pencil, size: 16),
+                  ],
+                ),
+              ),
             ),
-            if (editing) ...[
-              icon(
-                I.undo2,
-                'Undo',
-                history.isEmpty ? null : () => restore(history, future),
-              ),
-              icon(
-                I.redo2,
-                'Redo',
-                future.isEmpty ? null : () => restore(future, history),
-              ),
-            ],
-            if (own && narrow)
-              TextButton(
-                onPressed: () => turn(editing ? 'Watch' : 'Edit'),
-                child: Text(c.tr(editing ? 'Watch' : 'Edit')),
-              )
-            else if (own) ...[
+            icon(
+              I.undo2,
+              'Undo',
+              history.isEmpty ? null : () => restore(history, future),
+            ),
+            icon(
+              I.redo2,
+              'Redo',
+              future.isEmpty ? null : () => restore(future, history),
+            ),
+            if (narrow)
+              icon(I.share2, 'Share', send)
+            else ...[
               gap,
-              steps(
-                c,
-                const ['Watch', 'Edit'],
-                editing ? 'Edit' : 'Watch',
-                turn,
-              ),
-              gap,
-            ] else
-              TextButton.icon(
-                onPressed: duplicate,
-                icon: const Icon(I.copy, size: 16),
-                label: Text(c.tr('Copy & edit')),
-              ),
-            if (!narrow) ...[
-              if (!own) gap,
               OutlinedButton.icon(
                 onPressed: send,
                 icon: const Icon(I.share2, size: 16),
                 label: Text(c.tr('Share')),
               ),
-            ] else if (own)
-              choiceMenu('More', I.ellipsis, const {
-                'Rename movement': I.pencil,
-                'Share': I.share2,
-              }, (v) => v == 'Share' ? send() : rename())
-            else
-              icon(I.share2, 'Share', send),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget cameras(BuildContext c) => SizedBox(
-    height: 44,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      children: [
-        for (final (name, glyph) in [
-          ('Front', I.user),
-          ('Side', I.moveRight),
-          ('Behind', I.rotateCw),
-          ('Above', I.scan),
-          ('Feet', I.footprints),
-          ('Hands', I.hand),
-        ])
-          TextButton.icon(
-            icon: Icon(glyph, size: 15),
-            onPressed: () => changeView(() => orbit.preset(name)),
-            label: Text(c.tr(name)),
-          ),
-        icon(
-          I.zoomOut,
-          'Zoom out',
-          () => changeView(() => orbit.zoom = math.max(.65, orbit.zoom / 1.16)),
-        ),
-        icon(
-          I.zoomIn,
-          'Zoom in',
-          () => changeView(() => orbit.zoom = math.min(3.6, orbit.zoom * 1.16)),
-        ),
-      ],
+  /// A small plate over the 3D view.
+  Widget plate(BuildContext c, Widget child) => Material(
+    color: c.colors.surface.withValues(alpha: .94),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: c.colors.outlineVariant),
     ),
+    clipBehavior: Clip.antiAlias,
+    child: child,
   );
 
-  Widget lens(BuildContext c, {bool small = false}) => ClipRRect(
+  Widget cameras(BuildContext c) {
+    final court = orbit.focus == 'court';
+    return Row(
+      children: [
+        Flexible(
+          flex: 100,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: steps(
+              c,
+              const ['Court', 'Player'],
+              court ? 'Court' : 'Player',
+              (v) => look(v == 'Court' ? 'Court' : 'Front'),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        plate(
+          c,
+          SizedBox(
+            height: c.touch ? 42 : 36,
+            child: choiceMenu('Camera', I.video, const {
+              'Front': I.user,
+              'Side': I.moveRight,
+              'Behind': I.rotateCw,
+              'Above': I.scan,
+              'Feet': I.footprints,
+              'Hands': I.hand,
+            }, look),
+          ),
+        ),
+        const Spacer(),
+        plate(
+          c,
+          SizedBox(
+            height: c.touch ? 42 : 36,
+            child: Row(
+              children: [
+                if (!c.touch) ...[
+                  icon(
+                    I.zoomOut,
+                    'Zoom out',
+                    () => changeView(
+                      () => orbit.zoom = math.max(.65, orbit.zoom / 1.2),
+                    ),
+                  ),
+                  icon(
+                    I.zoomIn,
+                    'Zoom in',
+                    () => changeView(
+                      () => orbit.zoom = math.min(3.6, orbit.zoom * 1.2),
+                    ),
+                  ),
+                ],
+                if (!court)
+                  IconButton(
+                    tooltip: c.tr('Path and steps'),
+                    isSelected: orbit.footprints,
+                    onPressed: () =>
+                        changeView(() => orbit.footprints = !orbit.footprints),
+                    icon: Icon(
+                      I.footprints,
+                      size: 19,
+                      color: orbit.footprints ? c.colors.primary : null,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One line about what a press does now, with its button.
+  Widget? hint(BuildContext c) {
+    Widget bar(IconData glyph, String text, [List<Widget> more = const []]) =>
+        plate(
+          c,
+          Padding(
+            padding: EdgeInsets.fromLTRB(13, 3, more.isEmpty ? 13 : 5, 3),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 34),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(glyph, size: 16, color: c.colors.primary),
+                  gap,
+                  Flexible(
+                    child: Text(
+                      c.tr(text),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  ...more,
+                ],
+              ),
+            ),
+          ),
+        );
+    TextButton button(String name, VoidCallback fn) =>
+        TextButton(onPressed: fn, child: Text(c.tr(name)));
+    if (detail) {
+      if (playing || grip != null && posed) return null;
+      return bar(
+        posed ? I.move : I.pencil,
+        posed
+            ? 'Drag a dot to change the pose'
+            : 'Choose a key moment to change it.',
+      );
+    }
+    if (drawing) {
+      return bar(I.route, 'Press further to continue the path', [
+        gap,
+        FilledButton(onPressed: finish, child: Text(c.tr('Done'))),
+      ]);
+    }
+    if (playing) return null;
+    if (knot != null && part != null && knot! < part!.way.length) {
+      return part!.way.length < 2
+          ? bar(I.move, 'Drag the point to where the slide ends')
+          : bar(I.move, 'Drag the point to bend the path', [
+              button('Remove point', dropPoint),
+            ]);
+    }
+    if (foot != null) {
+      return bar(I.footprints, 'Drag the shoe, or its dot to turn it', [
+        if (part?.steps[foot] != null)
+          button(
+            'Reset',
+            () => change(() {
+              part!.steps.remove(foot);
+            }),
+          ),
+      ]);
+    }
+    if (routine.parts.isEmpty) {
+      return bar(I.mousePointer2, 'Press the floor where the player should go');
+    }
+    return null;
+  }
+
+  Widget lens(BuildContext c) => ClipRRect(
     borderRadius: BorderRadius.circular(16),
     child: ColoredBox(
       color: c.colors.surfaceContainerHigh,
       child: LayoutBuilder(
         builder: (_, box) {
           lensSize = box.biggest;
+          final hint = this.hint(c);
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -1292,45 +1943,21 @@ class _Workshop extends State<Workshop>
                               .clamp(.65, 3.6),
                     );
                 },
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  dragStartBehavior: DragStartBehavior.down,
-                  onTapUp: posed
-                      ? (d) => setState(() => grip = hit(d.localPosition))
-                      : null,
-                  onScaleStart: (d) {
-                    scaleStart = orbit.zoom;
-                    holding = false;
-                    if (!posed || d.pointerCount > 1) return;
-                    if (hit(d.localFocalPoint) case final g?) {
-                      setState(() {
-                        grip = g;
-                        holding = true;
-                      });
-                    }
-                  },
-                  onScaleEnd: (_) {
-                    holding = false;
-                    if (widget.editable) save();
-                  },
-                  onScaleUpdate: (d) {
-                    if (holding) return pull(d.focalPointDelta);
-                    setState(() {
-                      orbit.angle -= d.focalPointDelta.dx * .012;
-                      orbit.tilt = (orbit.tilt + d.focalPointDelta.dy * .009)
-                          .clamp(.06, 1.55);
-                      orbit.zoom = (scaleStart * d.scale).clamp(.65, 3.6);
-                    });
-                  },
-                  child: ready
-                      ? RepaintBoundary(
-                          child: CustomPaint(
-                            painter: _CourtLens(
-                              court,
-                              clock,
-                              math.min(2, MediaQuery.devicePixelRatioOf(c)),
-                            ),
-                            foregroundPainter: posed
+                child: MouseRegion(
+                  cursor: detail || orbit.focus != 'court'
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.precise,
+                  child: GestureDetector(
+                    key: const ValueKey('floor'),
+                    behavior: HitTestBehavior.opaque,
+                    dragStartBehavior: DragStartBehavior.down,
+                    onTapUp: (d) => press(d.localPosition),
+                    onScaleStart: take,
+                    onScaleEnd: (_) => release(),
+                    onScaleUpdate: drag,
+                    child: CustomPaint(
+                      foregroundPainter: detail
+                          ? (posed
                                 ? _Handles(
                                     court,
                                     now,
@@ -1344,153 +1971,76 @@ class _Workshop extends State<Workshop>
                                         key(k),
                                     },
                                   )
-                                : null,
-                          ),
-                        )
-                      : Center(
-                          child: failed
-                              ? label('This device cannot show 3D')
-                              : const CircularProgressIndicator(),
-                        ),
-                ),
-              ),
-              if (ready && routine.parts.isEmpty)
-                Align(
-                  alignment: const Alignment(0, .9),
-                  child: note(
-                    c,
-                    I.plus,
-                    'Choose a first move. Each one follows on from the last.',
-                  ),
-                ),
-              if (ready && detail && !playing && (grip == null || !posed))
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: note(
-                      c,
-                      posed ? I.move : I.pencil,
-                      posed
-                          ? 'Drag a dot to change the pose'
-                          : 'Choose a key moment to change it.',
+                                : null)
+                          : marked
+                          ? _Marks(
+                              court,
+                              clock,
+                              index,
+                              c.language,
+                              live: !playing || drawing,
+                              knot: knot,
+                              foot: foot,
+                              touch: c.touch,
+                            )
+                          : null,
+                      child: ready
+                          ? RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _CourtLens(
+                                  court,
+                                  clock,
+                                  math.min(2, MediaQuery.devicePixelRatioOf(c)),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: failed
+                                  ? label('This device cannot show 3D')
+                                  : const CircularProgressIndicator(),
+                            ),
                     ),
                   ),
                 ),
-              if (ready &&
-                  !detail &&
-                  !small &&
-                  !mapBeside &&
-                  routine.parts.isNotEmpty)
-                Positioned(left: 10, bottom: 10, child: pathCard(c)),
+              ),
+              if (!detail)
+                Positioned(left: 8, right: 8, top: 8, child: cameras(c)),
+              if (notice != null && !detail)
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 58, 10, 10),
+                    child: plate(
+                      c,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 9,
+                        ),
+                        child: Text(
+                          c.tr(notice!),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (hint != null)
+                Align(
+                  alignment: detail
+                      ? Alignment.topCenter
+                      : Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: hint,
+                  ),
+                ),
             ],
           );
         },
       ),
     ),
   );
-
-  Widget note(BuildContext c, IconData glyph, String text) => IgnorePointer(
-    child: Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: BoxDecoration(
-        color: c.colors.surface.withValues(alpha: .94),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.colors.outlineVariant),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(glyph, size: 16, color: c.colors.primary),
-          gap,
-          Flexible(
-            child: Text(
-              c.tr(text),
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  /// The path from above, small in a corner. Its dots can be dragged.
-  Widget pathCard(BuildContext c, {Size? full}) {
-    final size = full ?? const Size(148, 116);
-    final map = this.map || full != null;
-    final top = full != null
-        ? Padding(
-            padding: const EdgeInsets.only(left: 16),
-            child: SizedBox(
-              height: 42,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: label('Path'),
-              ),
-            ),
-          )
-        : TextButton.icon(
-            onPressed: () => setState(() => this.map = !map),
-            icon: Icon(map ? I.chevronDown : I.route, size: 15),
-            label: Text(c.tr('Path')),
-          );
-    return Container(
-      decoration: BoxDecoration(
-        color: c.colors.surface.withValues(alpha: full == null ? .95 : 1),
-        borderRadius: BorderRadius.circular(full == null ? 12 : 16),
-        border: full == null
-            ? Border.all(color: c.colors.outlineVariant)
-            : null,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: map ? size.width : null,
-            child: Row(
-              mainAxisSize: map ? MainAxisSize.max : MainAxisSize.min,
-              children: [
-                top,
-                if (map) const Spacer(),
-                if (map && editing && routine.start != null)
-                  icon(
-                    I.rotateCcw,
-                    'Place the path automatically',
-                    () => change(() => routine.start = null),
-                  ),
-              ],
-            ),
-          ),
-          if (map)
-            _MapPad(
-              size: size,
-              motion: motion,
-              selected: index,
-              clock: clock,
-              editable: editing,
-              parts: routine.parts,
-              pick: (i) => select(i),
-              reach: reach,
-              start: (p) => change(() {
-                pin();
-                routine.start = Offset(
-                  p.dx.clamp(.5, 14.5),
-                  p.dy.clamp(1.5, 26.5),
-                );
-              }, drag: true),
-              face: (a) => change(() {
-                pin();
-                routine.facing = a / degree;
-              }, drag: true),
-              done: save,
-            ),
-        ],
-      ),
-    );
-  }
 
   Widget transport(BuildContext c) {
     final clip = motion.clip(index);
@@ -1516,29 +2066,31 @@ class _Workshop extends State<Workshop>
         ),
       ),
     );
-    final moving = [
+    final button = IconButton.filled(
+      style: IconButton.styleFrom(foregroundColor: c.colors.onPrimary),
+      tooltip: c.tr(playing ? 'Pause' : 'Play'),
+      onPressed: playing ? pause : play,
+      icon: Icon(playing ? I.pause : I.play, size: 18),
+    );
+    final jumps = [
       icon(
         I.skipBack,
-        detail ? 'Previous moment' : 'Previous move',
+        detail ? 'Previous moment' : 'Previous slide',
         () => detail ? toBeat(math.max(0, beat - 1)) : select(index - 1),
-      ),
-      IconButton.filled(
-        style: IconButton.styleFrom(foregroundColor: c.colors.onPrimary),
-        tooltip: c.tr(playing ? 'Pause' : 'Play'),
-        onPressed: playing ? pause : play,
-        icon: Icon(playing ? I.pause : I.play, size: 18),
       ),
       icon(
         I.skipForward,
-        detail ? 'Next moment' : 'Next move',
+        detail ? 'Next moment' : 'Next slide',
         () => detail
             ? toBeat(math.min(list.length - 1, beat + 1))
             : select(index + 1),
       ),
     ];
-    final options = [
+    final frames = [
       icon(I.chevronLeft, 'One frame back', () => seek(now - 1 / 30)),
       icon(I.chevronRight, 'One frame forward', () => seek(now + 1 / 30)),
+    ];
+    final options = [
       IconButton(
         tooltip: c.tr('Repeat'),
         isSelected: orbit.loop,
@@ -1554,34 +2106,21 @@ class _Workshop extends State<Workshop>
       rates(orbit.speed, (v) {
         final going = playing;
         changeView(() => orbit.speed = v);
-        if (going) play();
+        if (going) run(until.isFinite ? until : motion.total);
       }, speeds: viewSpeeds),
     ];
     return LayoutBuilder(
-      builder: (_, box) => box.maxWidth < 520
-          // On a phone the timeline gets the whole width.
-          ? Column(
-              children: [
-                SizedBox(height: 34, child: line),
-                Row(
-                  children: [
-                    // The smallest phones skip with the row of moves.
-                    if (box.maxWidth < 340) moving[1] else ...moving,
-                    const Spacer(),
-                    if (box.maxWidth > 430) time,
-                    ...options,
-                  ],
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                ...moving,
-                Expanded(child: line),
-                time,
-                ...options,
-              ],
-            ),
+      builder: (_, box) => Row(
+        children: [
+          if (box.maxWidth > 560 || detail && box.maxWidth > 380) jumps.first,
+          button,
+          if (box.maxWidth > 560 || detail && box.maxWidth > 380) jumps.last,
+          Expanded(child: line),
+          if (box.maxWidth > 560) time,
+          if (box.maxWidth > 560 || detail) ...frames,
+          if (!detail || box.maxWidth > 560) ...options,
+        ],
+      ),
     );
   }
 
@@ -1607,230 +2146,360 @@ class _Workshop extends State<Workshop>
               ),
             ),
           ),
-          if (editing)
-            TextButton(onPressed: () => repair(t), child: Text(c.tr(t.fix))),
+          TextButton(onPressed: () => repair(t), child: Text(c.tr(t.fix))),
         ],
       ),
     );
   }
 
-  /// The movement as a row of moves. Anything the app adds stands between.
-  Widget sequence(BuildContext c, {VoidCallback? add}) {
+  static const _card = 118.0;
+
+  /// The slides, as below a play: a picture and a number each, dragged into
+  /// another order, with a plus that is always there.
+  Widget sequence(BuildContext c) {
     final parts = routine.parts;
     Widget card(int i) {
       final p = parts[i], on = i == index, clip = motion.clip(i);
-      final link = motion.clips
-          .where((k) => k.link && k.index == i && k.title != 'Slow down')
-          .firstOrNull;
       final bad = motion.troubles.any((t) => t.index == i) || clip == null;
-      final ink = on ? c.colors.onPrimary : c.colors.onSurface;
+      final edge = bad
+          ? warm(c)
+          : on
+          ? c.colors.primary
+          : Colors.transparent;
       final face = Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (link != null)
-              Tooltip(
-                message: c.tr('Added to connect the moves'),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: quiet(c, '+ ${c.tr(link.title)}'),
-                ),
-              ),
-            Material(
-              color: on ? c.colors.primary : c.colors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-                side: BorderSide(
-                  color: bad ? warm(c) : Colors.transparent,
-                  width: 1.5,
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                hoverColor: on ? c.colors.primary : null,
-                onTap: () => select(i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        p.name.isEmpty ? c.tr(p.kind.name) : p.name,
-                        style: TextStyle(
-                          color: ink,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13.5,
-                        ),
+        padding: const EdgeInsets.all(3),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => select(i),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: c.colors.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(width: 2, color: edge),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (clip != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(26, 5, 8, 21),
+                    child: CustomPaint(
+                      painter: p.way.isEmpty
+                          ? _Glyph.of(
+                              Part(p.skill, set: {...p.set}),
+                              c.colors.onSurface,
+                            )
+                          : _Glyph(motion, c.colors.onSurface, i),
+                    ),
+                  ),
+                Positioned(
+                  top: 3,
+                  left: 3,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: on
+                          ? c.colors.primary
+                          : navy.withValues(alpha: .77),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: TextStyle(
+                        color: on ? c.colors.onPrimary : white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            margin: const EdgeInsets.only(right: 5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: on
-                                  ? Border.all(color: ink, width: .8)
-                                  : null,
-                              color: motion.hand(i) > 0 ? _rightHand : _left,
-                            ),
-                          ),
-                          Text(
-                            clip == null
-                                ? '–'
-                                : '${clip.take.seconds.toStringAsFixed(1)} s',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: ink.withValues(alpha: .75),
-                            ),
-                          ),
-                          if (p.edited) ...[
-                            const SizedBox(width: 5),
-                            Icon(
-                              I.pencil,
-                              size: 11,
-                              color: ink.withValues(alpha: .75),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+                if (p.edited)
+                  Positioned(
+                    top: 5,
+                    right: 5,
+                    child: Icon(
+                      I.pencil,
+                      size: 11,
+                      color: c.colors.onSurfaceVariant,
+                    ),
+                  ),
+                Positioned(
+                  left: 6,
+                  right: 6,
+                  bottom: 3,
+                  child: Text(
+                    p.name.isEmpty ? c.tr(p.kind.name) : p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
-      final item = SizedBox(height: 50, child: face);
-      if (!editing || detail)
-        return KeyedSubtree(key: ObjectKey(p), child: item);
-      return c.touch
-          ? ReorderableDelayedDragStartListener(
-              key: ObjectKey(p),
-              index: i,
-              child: item,
-            )
-          : ReorderableDragStartListener(
-              key: ObjectKey(p),
-              index: i,
-              child: MouseRegion(cursor: SystemMouseCursors.grab, child: item),
-            );
+      final drag = c.touch
+          ? ReorderableDelayedDragStartListener.new
+          : ReorderableDragStartListener.new;
+      return drag(
+        key: ObjectKey(p),
+        index: i,
+        enabled: !detail,
+        child: SizedBox(width: _card, child: face),
+      );
     }
 
+    final plus = Padding(
+      padding: const EdgeInsets.all(3),
+      child: Tooltip(
+        message: c.tr('Add slide'),
+        child: Material(
+          color: c.colors.primary,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: addSlide,
+            hoverColor: Colors.white24,
+            focusColor: Colors.white24,
+            child: SizedBox(
+              width: 74,
+              height: double.infinity,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(I.plus, size: 21, color: c.colors.onPrimary),
+                  const SizedBox(height: 2),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        c.tr('Add slide'),
+                        style: TextStyle(
+                          color: c.colors.onPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     return SizedBox(
-      height: 54,
+      height: 76,
       child: Row(
         children: [
-          Expanded(
+          Flexible(
             child: parts.isEmpty
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: quiet(c, c.tr('Your moves will line up here')),
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      c.tr('Your slides line up here'),
+                      style: TextStyle(color: c.colors.onSurfaceVariant),
+                    ),
                   )
                 : ReorderableListView.builder(
+                    shrinkWrap: true,
                     scrollController: strip,
                     scrollDirection: Axis.horizontal,
                     buildDefaultDragHandles: false,
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    proxyDecorator: (child, _, _) => Material(
-                      color: Colors.transparent,
-                      elevation: 5,
-                      shadowColor: const Color(0x55142820),
-                      borderRadius: BorderRadius.circular(10),
-                      child: child,
-                    ),
+                    proxyDecorator: (child, _, _) =>
+                        Material(color: Colors.transparent, child: child),
                     onReorderItem: move,
                     itemCount: parts.length,
+                    itemExtent: _card,
                     itemBuilder: (_, i) => card(i),
                   ),
           ),
-          if (add != null) ...[
-            gap,
-            FilledButton.icon(
-              onPressed: add,
-              icon: const Icon(I.plus, size: 17),
-              label: Text(c.tr('Add')),
-            ),
-          ],
+          plus,
         ],
       ),
     );
   }
 
-  /// Every move, in groups. A tap adds it to the movement.
+  /// The view in which places on the floor can be chosen.
+  void wholeCourt() {
+    if (orbit.focus != 'court') look('Court');
+  }
+
+  /// Goes on with the way of this slide, from where it ends now.
+  void extend() {
+    wholeCourt();
+    if (playing) pause();
+    if (part!.way.isEmpty) {
+      final (to, _) = after(index);
+      change(() {
+        pin();
+        part!
+          ..way = [onCourt(to)]
+          ..set.remove('distance')
+          ..set.remove('turn');
+      });
+    }
+    setState(() {
+      drawing = true;
+      foot = knot = null;
+    });
+  }
+
+  void addSlide() {
+    finish();
+    wholeCourt();
+    if (playing) pause();
+    if (detail) closeDetail();
+    setState(() {
+      adding = true;
+      swapping = false;
+    });
+    if (!wide) sheet();
+  }
+
+  /// Every move, in groups. A tap makes it the next slide.
   Widget shelf(BuildContext c, {VoidCallback? then}) {
     final groups = <String, List<Part>>{
       if (saved.isNotEmpty) 'My moves': saved,
+      // Dribbling on is a press on the floor, so what comes after a run is
+      // moves and finishes.
+      if (routine.parts.isNotEmpty) ...{
+        'Moves': [],
+        'Finishes': [],
+        'With both hands': [],
+      },
       for (final s in catalogue) s.group: [],
     };
     for (final s in catalogue) {
       groups[s.group]!.add(Part(s.id));
     }
+    Widget tile(Part p, bool mine) => Tooltip(
+      message: c.tr(p.kind.about),
+      waitDuration: const Duration(milliseconds: 500),
+      child: Material(
+        color: c.colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            add(p);
+            then?.call();
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 38),
+                child: CustomPaint(painter: _Glyph.of(p, c.colors.onSurface)),
+              ),
+              Positioned(
+                left: 6,
+                right: 6,
+                bottom: 4,
+                height: 32,
+                child: Center(
+                  child: Text(
+                    p.name.isEmpty ? c.tr(p.kind.name) : p.name,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              if (mine)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: icon(I.x, 'Remove from My moves', () {
+                    setState(() => saved.remove(p));
+                    widget.library.saveParts(saved);
+                  }),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        8,
+        14,
         0,
-        8,
+        14,
         14 + MediaQuery.viewPaddingOf(c).bottom,
       ),
       children: [
         for (final MapEntry(key: name, value: list) in groups.entries) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+            padding: const EdgeInsets.fromLTRB(2, 12, 2, 6),
             child: label(name),
           ),
-          for (final p in list)
-            Tooltip(
-              message: c.tr(p.kind.about),
-              waitDuration: const Duration(milliseconds: 500),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(9),
-                onTap: () {
-                  add(p);
-                  then?.call();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 4, 2, 4),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 50,
-                        height: 44,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: c.colors.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: CustomPaint(
-                          painter: _Glyph.of(p, c.colors.onSurface),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          p.name.isEmpty ? c.tr(p.kind.name) : p.name,
-                          style: const TextStyle(fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                      if (name == 'My moves')
-                        icon(I.x, 'Remove from My moves', () {
-                          setState(() => saved.remove(p));
-                          widget.library.saveParts(saved);
-                        }),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          GridView.extent(
+            padding: EdgeInsets.zero,
+            maxCrossAxisExtent: 116,
+            mainAxisSpacing: 7,
+            crossAxisSpacing: 7,
+            childAspectRatio: 1.02,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [for (final p in list) tile(p, name == 'My moves')],
+          ),
         ],
       ],
     );
   }
+
+  /// The choice of a move, beside the court or in a sheet from below.
+  Widget chooser(BuildContext c, {VoidCallback? then}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(16, then == null ? 14 : 0, 8, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: heading(
+                c.tr(
+                  swapping
+                      ? 'Replace with'
+                      : routine.parts.isEmpty
+                      ? 'How does it start?'
+                      : 'What comes next?',
+                ),
+                19,
+              ),
+            ),
+            if (then == null && routine.parts.isNotEmpty)
+              icon(
+                I.x,
+                'Cancel',
+                () => setState(() => adding = swapping = false),
+              ),
+          ],
+        ),
+      ),
+      if (!swapping && then == null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+          child: Text(
+            c.tr('Press the floor to dribble there, or choose a move.'),
+            style: TextStyle(color: c.colors.onSurfaceVariant),
+          ),
+        ),
+      Expanded(child: shelf(c, then: then)),
+    ],
+  );
 
   Widget slider(
     BuildContext c,
@@ -1954,40 +2623,45 @@ class _Workshop extends State<Workshop>
     }, (x) => change(() => Routine.tune(p, o.key, x), drag: true));
   }
 
-  /// The selected move with its few simple settings.
+  static const _paces = {'Walk': 'walk', 'Jog': 'jog', 'Sprint': 'sprint'};
+
+  /// The selected slide with the few settings that matter most.
   Widget inspector(BuildContext c) {
     final p = part;
-    if (p == null) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          heading(c.tr('Build a movement'), 19),
-          gap,
-          for (final (n, text) in const [
-            'Choose moves from the list. They connect on their own.',
-            'Select a move to change its hand, speed or direction.',
-            'Finish with a layup or a shot, then press Play.',
-          ].indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${n + 1}',
-                    style: TextStyle(
-                      color: c.colors.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 11),
-                  Expanded(child: Text(c.tr(text))),
-                ],
-              ),
-            ),
-        ],
+    if (p == null) return const SizedBox();
+    final travels = p.way.isNotEmpty;
+    final main = <Widget>[], rest = <Widget>[];
+    if (_paces.containsValue(p.skill)) {
+      main.add(
+        choice(
+          c,
+          'Pace',
+          [..._paces.keys],
+          _paces.entries.firstWhere((e) => e.value == p.skill).key,
+          (n) {
+            change(() {
+              p.skill = _paces[n]!;
+              p.set
+                ..remove('count')
+                ..remove('distance');
+              p.steps.clear();
+            });
+            preview();
+          },
+        ),
       );
     }
+    for (final o in p.kind.options) {
+      if (travels && (o.key == 'distance' || o.key == 'turn')) continue;
+      // On real places the shot leaves from where the player stands.
+      if (motion.drawn && o.key == 'range') continue;
+      final first = const {'hand', 'finish', 'way', 'angle', 'range'};
+      (first.contains(o.key) || p.skill == 'pass' && o.key == 'height'
+              ? main
+              : rest)
+          .add(setting(c, p, o));
+    }
+    final open = motion.clip(index) != null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
       children: [
@@ -1995,67 +2669,115 @@ class _Workshop extends State<Workshop>
           children: [
             Expanded(
               child: heading(
-                p.name.isEmpty ? c.tr(p.kind.name) : p.name,
+                '${index + 1}  ${p.name.isEmpty ? c.tr(p.kind.name) : p.name}',
                 19,
                 2,
               ),
             ),
-            choiceMenu(
-              'Move options',
-              I.ellipsis,
-              {
-                'Replace': I.repeat2,
-                'Duplicate': I.copy,
-                'Save as my move': I.bookmarkPlus,
-                if (p.edited || p.set.isNotEmpty) 'Reset move': I.rotateCcw,
-                'Delete': I.trash2,
-              },
-              (v) {
-                switch (v) {
-                  case 'Replace':
-                    setState(() => swapping = true);
-                    if (!shelfVisible) sheet(c);
-                  case 'Duplicate':
-                    change(() => index = routine.insert(index, p.copy()));
-                    select(index);
-                  case 'Save as my move':
-                    keepPart();
-                  case 'Reset move':
-                    change(() {
-                      p.set.clear();
-                      p.edits.clear();
-                      p.pace.clear();
-                    });
-                  default:
-                    remove(index);
-                }
-              },
-            ),
+            choiceMenu('Slide options', I.ellipsis, {
+              'Duplicate': I.copy,
+              'Replace': I.repeat2,
+              if (index > 0) 'Move earlier': I.arrowLeft,
+              if (index < routine.parts.length - 1) 'Move later': I.arrowRight,
+              'Save as my move': I.bookmarkPlus,
+              if (p.edited || p.set.isNotEmpty) 'Reset slide': I.rotateCcw,
+              'Delete slide': I.trash2,
+            }, slideOp),
           ],
         ),
         Text(
           c.tr(p.kind.about),
           style: TextStyle(color: c.colors.onSurfaceVariant),
         ),
-        const SizedBox(height: 10),
-        for (final o in p.kind.options)
-          // Only the first move can start the ball in another hand freely.
-          setting(c, p, o),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: motion.clip(index) == null ? null : openDetail,
-          icon: const Icon(I.move3d, size: 17),
-          label: Text(c.tr('Adjust by hand')),
+        gap,
+        ...main,
+        gap,
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (p.kind.follows)
+              OutlinedButton.icon(
+                onPressed: extend,
+                icon: const Icon(I.route, size: 16),
+                label: Text(c.tr('Continue the path')),
+              ),
+            if (open && motion.prints(index).isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: nearFeet,
+                icon: const Icon(I.footprints, size: 16),
+                label: Text(c.tr('Move the feet')),
+              ),
+          ],
         ),
         const SizedBox(height: 6),
-        Text(
-          c.tr('Place the feet, hands, body and ball at each key moment.'),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => setState(() => more = !more),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  more ? I.chevronDown : I.chevronRight,
+                  size: 16,
+                  color: c.colors.onSurfaceVariant,
+                ),
+                gap,
+                Expanded(child: label('More settings')),
+              ],
+            ),
+          ),
         ),
+        if (more) ...[
+          ...rest,
+          gap,
+          OutlinedButton.icon(
+            onPressed: open ? openDetail : null,
+            icon: const Icon(I.move3d, size: 17),
+            label: Text(c.tr('Adjust by hand')),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            c.tr('Place the feet, hands, body and ball at each key moment.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
+          ),
+        ],
+        if (routine.note.isNotEmpty) ...[
+          const Divider(height: 28),
+          label('About this movement'),
+          const SizedBox(height: 4),
+          Text(routine.note),
+        ],
       ],
     );
   }
+
+  Widget choice(
+    BuildContext c,
+    String name,
+    List<String> names,
+    String value,
+    ValueChanged<String> pick,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        Expanded(flex: 4, child: label(name)),
+        Flexible(
+          flex: 7,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: steps(c, names, value, pick),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   String gripName(BuildContext c, String g) {
     final name = c.tr(_grips[stem(g)]!.$1);
@@ -2296,82 +3018,43 @@ class _Workshop extends State<Workshop>
         ),
       );
 
-  /// What a viewer reads next to the animation.
-  Widget reading(BuildContext c) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      if (part case final p?) ...[
-        quiet(c, '${index + 1} / ${routine.parts.length}'),
-        gap,
-        heading(p.name.isEmpty ? c.tr(p.kind.name) : p.name, 21, 2),
-        gap,
-        Text(c.tr(p.kind.about)),
-        const Divider(height: 28),
-      ],
-      if (routine.note.isNotEmpty) ...[
-        label('About this movement'),
-        gap,
-        Text(routine.note),
-        const SizedBox(height: 18),
-      ],
-      Text(
-        c.tr('Drag to orbit · Pinch or scroll to zoom'),
-        style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
-      ),
-    ],
-  );
-
-  bool shelfVisible = false, mapBeside = false;
-  Future<void> sheet(BuildContext c) async {
+  Future<void> sheet() async {
     pause();
     await showModalBottomSheet<void>(
-      context: c,
-      backgroundColor: c.colors.surface,
+      context: context,
+      backgroundColor: context.colors.surface,
       isScrollControlled: true,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (d) => SizedBox(
-        height: MediaQuery.sizeOf(c).height * .72,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: heading(
-                c.tr(swapping ? 'Replace with' : 'Add a move'),
-                19,
-              ),
-            ),
-            Expanded(child: shelf(c, then: () => Navigator.pop(d))),
-          ],
+        height: MediaQuery.sizeOf(context).height * .62,
+        child: chooser(context, then: () => Navigator.pop(d)),
+      ),
+    );
+    if (mounted) setState(() => adding = swapping = false);
+  }
+
+  Widget panel(BuildContext c) {
+    final choosing = wide && (adding || swapping) || routine.parts.isEmpty;
+    return Material(
+      color: c.colors.surface,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 150),
+        child: KeyedSubtree(
+          key: ValueKey((choosing, detail)),
+          child: detail && part != null
+              ? byHand(c)
+              : choosing
+              ? chooser(c)
+              : inspector(c),
         ),
       ),
     );
-    if (mounted) setState(() => swapping = false);
   }
-
-  Widget panel(BuildContext c, Widget child, {Key? key}) => Material(
-    key: key,
-    color: c.colors.surface,
-    clipBehavior: Clip.antiAlias,
-    borderRadius: BorderRadius.circular(16),
-    child: child,
-  );
-
-  Widget side(BuildContext c) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 160),
-    child: panel(
-      c,
-      !editing
-          ? reading(c)
-          : detail && part != null
-          ? byHand(c)
-          : inspector(c),
-      key: ValueKey((editing, detail)),
-    ),
-  );
 
   @override
   Widget build(BuildContext c) => Shortcut(
@@ -2385,13 +3068,23 @@ class _Workshop extends State<Workshop>
       const SingleActivator(LogicalKeyboardKey.comma): () => seek(now - 1 / 30),
       const SingleActivator(LogicalKeyboardKey.period): () =>
           seek(now + 1 / 30),
-      if (editing && !detail && part != null)
-        const SingleActivator(LogicalKeyboardKey.delete): () => remove(index),
-      if (detail || swapping)
-        const SingleActivator(LogicalKeyboardKey.escape): () => setState(() {
-          if (detail) closeDetail();
-          swapping = false;
-        }),
+      if (drawing) const SingleActivator(LogicalKeyboardKey.enter): finish,
+      if (!detail && part != null)
+        for (final key in [
+          LogicalKeyboardKey.delete,
+          LogicalKeyboardKey.backspace,
+        ])
+          SingleActivator(key): () =>
+              knot != null && part!.way.length > 1 ? dropPoint() : remove(),
+      if (detail || swapping || adding || drawing || foot != null)
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (detail) return closeDetail();
+          finish();
+          setState(() {
+            adding = swapping = false;
+            foot = knot = null;
+          });
+        },
       const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
           restore(history, future),
       const SingleActivator(
@@ -2415,7 +3108,6 @@ class _Workshop extends State<Workshop>
             children: [
               header(c),
               const Divider(),
-              const SizedBox(height: 4),
               Expanded(child: LayoutBuilder(builder: body)),
             ],
           ),
@@ -2425,113 +3117,320 @@ class _Workshop extends State<Workshop>
   );
 
   Widget body(BuildContext c, BoxConstraints box) {
-    final wide = box.maxWidth >= 820 && box.maxHeight > 430;
+    wide = box.maxWidth >= 820 && box.maxHeight > 430;
     final low = box.maxHeight < 470;
-    shelfVisible = wide && box.maxWidth >= 1040;
-    mapBeside = wide && box.maxHeight > 600;
-    final adding = editing && !shelfVisible && !detail ? () => sheet(c) : null;
-    final bad = motion.troubles.isNotEmpty;
-    if (low) {
-      return Row(
-        children: [
-          Expanded(child: lens(c, small: true)),
-          SizedBox(
-            width: box.maxWidth * .49,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: [
-                cameras(c),
-                transport(c),
-                if (bad) trouble(c),
-                sequence(c, add: adding),
-                SizedBox(height: 420, child: side(c)),
-              ],
+    final below = [
+      transport(c),
+      if (motion.troubles.isNotEmpty) trouble(c),
+      sequence(c),
+    ];
+    if (low && box.maxWidth > 560) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+        child: Row(
+          children: [
+            Expanded(child: lens(c)),
+            SizedBox(
+              width: box.maxWidth * .44,
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                children: [
+                  ...below,
+                  gap,
+                  SizedBox(height: 420, child: panel(c)),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
     final main = Column(
       children: [
-        cameras(c),
         Expanded(child: lens(c)),
-        transport(c),
-        if (bad) trouble(c),
-        sequence(c, add: adding),
+        const SizedBox(height: 4),
+        ...below,
       ],
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(wide ? 16 : 10, 4, wide ? 16 : 10, 10),
+      padding: EdgeInsets.fromLTRB(wide ? 14 : 8, 8, wide ? 14 : 8, 8),
       child: wide
           ? Row(
               children: [
-                if (editing && shelfVisible && !detail) ...[
-                  SizedBox(
-                    width: 226,
-                    child: panel(
-                      c,
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 6, 0),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: heading(
-                                    c.tr(
-                                      swapping ? 'Replace with' : 'Add a move',
-                                    ),
-                                    17,
-                                  ),
-                                ),
-                                if (swapping)
-                                  icon(
-                                    I.x,
-                                    'Cancel',
-                                    () => setState(() => swapping = false),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Expanded(child: shelf(c)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                ],
                 Expanded(child: main),
                 const SizedBox(width: 14),
-                SizedBox(
-                  width: 326,
-                  child: Column(
-                    children: [
-                      Expanded(child: side(c)),
-                      if (mapBeside && !detail && routine.parts.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        pathCard(c, full: const Size(326, 206)),
-                      ],
-                    ],
-                  ),
-                ),
+                SizedBox(width: 326, child: panel(c)),
               ],
             )
           : Column(
               children: [
                 Expanded(child: main),
-                gap,
+                const SizedBox(height: 6),
                 SizedBox(
                   height: math.min(
-                    box.maxHeight * (editing ? .38 : .22),
-                    math.max(120, box.maxHeight - 330),
+                    box.maxHeight * (detail ? .4 : .28),
+                    math.max(120, box.maxHeight - 340),
                   ),
-                  child: side(c),
+                  child: panel(c),
                 ),
               ],
             ),
     );
   }
+}
+
+/// Where each slide ends, for those that lead somewhere.
+List<(int, Offset)> _ends(Motion m) {
+  final list = <(int, Offset)>[];
+  var last = m.root(0);
+  for (int i = 0; i < m.routine.parts.length; i++) {
+    final c = m.clip(i);
+    if (c == null || c.take.shoots) continue;
+    final p = m.root(c.end - .001);
+    if ((p - last).distance < .4) continue;
+    list.add((i, last = p));
+  }
+  return list;
+}
+
+/// Close up, the number of a slide steps ahead of the shoes it would cover.
+Offset _badge(Sight s, Motion m, int i, Offset p) =>
+    s.metre(p) < s.area.shortestSide * .16
+    ? p
+    : p + ahead(m.course(m.clip(i)!.end - .001)) * .5;
+
+/// Everything that is drawn on the floor of the 3D view: the start, the way,
+/// the end of each slide and where the shoes of the selected one land.
+class _Marks extends CustomPainter {
+  final Courtside court;
+  final Animation<double> clock;
+  final int selected;
+  final Language language;
+  final bool live, touch;
+  final int? knot, foot;
+  _Marks(
+    this.court,
+    this.clock,
+    this.selected,
+    this.language, {
+    required this.live,
+    required this.touch,
+    this.knot,
+    this.foot,
+  }) : super(repaint: clock);
+
+  void text(Canvas c, Offset at, String s, double size, [Color color = white]) {
+    final t = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(
+          color: color,
+          fontFamily: 'Figtree',
+          fontSize: size,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    t.paint(c, at - Offset(t.width / 2, t.height / 2));
+    t.dispose();
+  }
+
+  @override
+  void paint(Canvas c, Size size) {
+    final m = court.motion, now = clock.value * m.total;
+    if (m.routine.parts.isEmpty && !live) return;
+    final s = court.sight(now, size);
+    c.save();
+    c.clipRect(Offset.zero & size);
+    c.saveLayer(Offset.zero & size, Paint());
+    // The way, slide by slide. A thin dark edge keeps it readable on wood.
+    final still = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (final on in [false, true]) {
+      for (final part in m.clips) {
+        final mine = part.index == selected;
+        if (mine != on || m.routine.parts.isEmpty) continue;
+        final path = Path();
+        var pen = false;
+        for (double t = part.start; ; t += .05) {
+          final p = s.spot(m.root(math.min(t, part.end)));
+          if (p == null) {
+            pen = false;
+          } else {
+            pen ? path.lineTo(p.dx, p.dy) : path.moveTo(p.dx, p.dy);
+            pen = true;
+          }
+          if (t >= part.end) break;
+        }
+        final width = on ? 4.5 : 3.0;
+        c.drawPath(
+          path,
+          still
+            ..strokeWidth = width + 2.6
+            ..color = const Color(0x8a142820),
+        );
+        c.drawPath(
+          path,
+          still
+            ..strokeWidth = width
+            ..color = on ? mint : white.withValues(alpha: .8),
+        );
+      }
+    }
+    if (live) shoesOn(c, s, m);
+    // The start.
+    final start = s.spot(m.root(0));
+    if (start != null) {
+      final h = m.course(0);
+      final tip = s.spot(m.root(0) + ahead(h) * .75);
+      if (tip != null && (tip - start).distance > 4) {
+        final d = (tip - start) / (tip - start).distance;
+        final r = Offset(-d.dy, d.dx);
+        c.drawPath(
+          Path()..addPolygon([
+            start + d * 23,
+            start + d * 12 + r * 7,
+            start + d * 12 - r * 7,
+          ], true),
+          fill(white),
+        );
+      }
+      c.drawCircle(start, 9.5, fill(const Color(0x8a142820)));
+      c.drawCircle(start, 8.4, fill(white));
+      c.drawCircle(start, 5, fill(pine));
+    }
+    // The ends of the slides, with their numbers.
+    for (final (i, p) in _ends(m)) {
+      final at = s.spot(_badge(s, m, i, p));
+      if (at == null) continue;
+      final on = i == selected, r = on ? 11.5 : 9.5;
+      c.drawCircle(at, r + 1.6, fill(on ? white : const Color(0x8a142820)));
+      c.drawCircle(at, r, fill(on ? pine : const Color(0xf0fafcfa)));
+      text(c, at, '${i + 1}', on ? 12.5 : 11, on ? white : navy);
+    }
+    final part = selected < m.routine.parts.length
+        ? m.routine.parts[selected]
+        : null;
+    if (live && part != null) {
+      for (final (i, p) in part.way.indexed) {
+        final at = s.spot(p);
+        if (at == null || i == part.way.length - 1 && i != knot) continue;
+        if (i == knot)
+          c.drawCircle(
+            at,
+            16,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.4
+              ..color = white,
+          );
+        if (i == part.way.length - 1) continue;
+        c.drawCircle(at, 7.6, fill(const Color(0x8a142820)));
+        c.drawCircle(at, 6.6, fill(white));
+        c.drawCircle(at, 4, fill(pine));
+      }
+    }
+    // The player stands in front of the floor: cut the body out.
+    body(c, s, m, now);
+    c.restore();
+    c.restore();
+  }
+
+  void shoesOn(Canvas c, Sight s, Motion m) {
+    final list = m.prints(selected);
+    if (list.isEmpty) return;
+    for (final (n, f) in list.indexed) {
+      final k = s.metre(f.spot);
+      if (k < 20) continue;
+      final path = Path(), a = ahead(f.angle), r = ahead(f.angle + math.pi / 2);
+      var whole = true;
+      for (int j = 0; j < 28; j++) {
+        final w = j * math.pi / 14;
+        final p = s.spot(
+          f.spot +
+              a * (.158 * math.cos(w)) +
+              r *
+                  (.07 *
+                      math.sin(w) *
+                      (1 +
+                          .15 * math.cos(w) -
+                          .18 *
+                              math.exp(
+                                -math.pow((math.cos(w) + .26) / .29, 2),
+                              ))),
+        );
+        if (p == null) {
+          whole = false;
+          break;
+        }
+        j == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      }
+      if (!whole) continue;
+      path.close();
+      final on = f.order == foot, color = f.side == 0 ? _left : _rightHand;
+      c.drawPath(path, fill(color.withValues(alpha: on ? 1 : .86)));
+      c.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = on ? 3 : (k * .03).clamp(.7, 1.9)
+          ..color = white,
+      );
+      final at = s.spot(f.spot)!;
+      if (k > 62) text(c, at, '${n + 1}', (k * .1).clamp(9, 17));
+      if (on) {
+        final toe = s.spot(f.spot + a * .34);
+        if (toe == null) continue;
+        c.drawLine(
+          s.spot(f.spot + a * .17) ?? at,
+          toe,
+          Paint()
+            ..color = white
+            ..strokeWidth = 2,
+        );
+        c.drawCircle(toe, 7.5, fill(white));
+        c.drawCircle(toe, 5.2, fill(color));
+      }
+    }
+  }
+
+  void body(Canvas c, Sight s, Motion m, double t) {
+    final frame = m.sample(t), p = frame.players.first;
+    void limb(Vector3 a, Vector3 b, double r) {
+      if (s.depth(a) < .2 || s.depth(b) < .2) return;
+      c.drawLine(
+        s.show(a),
+        s.show(b),
+        Paint()
+          ..blendMode = BlendMode.clear
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 2 * r * s.scale / s.depth((a + b) * .5),
+      );
+    }
+
+    for (int i = 0; i < 2; i++) {
+      limb(p.hip[i], p.knee[i], .085);
+      limb(p.knee[i], p.foot[i].ankle, .06);
+      final f = p.foot[i], w = frontOf(f.yaw) * .1;
+      limb(
+        f.sole - w + Vector3(0, .05, 0),
+        f.sole + w + Vector3(0, .05, 0),
+        .055,
+      );
+      limb(p.shoulder[i], p.elbow[i], .052);
+      limb(p.elbow[i], p.hand[i], .045);
+    }
+    limb(p.hips, p.neck, .17);
+    limb(p.shoulder[0], p.shoulder[1], .07);
+    limb(p.neck + p.spine * .12, p.neck + p.spine * .22, .115);
+    if (frame.ball case final b?) limb(b, b + Vector3(0, .001, 0), .121);
+  }
+
+  @override
+  bool shouldRepaint(_Marks old) => true;
 }
 
 class _CourtLens extends CustomPainter {
@@ -2621,116 +3520,6 @@ class _Handles extends CustomPainter {
 
   @override
   bool shouldRepaint(_Handles old) => true;
-}
-
-/// The path map as something to touch: the start, its direction, and the end
-/// of every move that travels.
-class _MapPad extends StatefulWidget {
-  final Size size;
-  final Motion motion;
-  final int selected;
-  final Animation<double> clock;
-  final bool editable;
-  final List<Part> parts;
-  final ValueChanged<int> pick;
-  final void Function(int, Offset) reach;
-  final ValueChanged<Offset> start;
-  final ValueChanged<double> face;
-  final VoidCallback done;
-  const _MapPad({
-    required this.size,
-    required this.motion,
-    required this.selected,
-    required this.clock,
-    required this.editable,
-    required this.parts,
-    required this.pick,
-    required this.reach,
-    required this.start,
-    required this.face,
-    required this.done,
-  });
-  @override
-  State<_MapPad> createState() => _MapPadState();
-}
-
-class _MapPadState extends State<_MapPad> {
-  // -1 is the start, -2 its direction.
-  int? held;
-  // The view stays still while something is dragged across it.
-  Rect? frozen;
-  Rect get area => frozen ?? PathMap.area(widget.motion, widget.size);
-  Offset show(Offset p) => PathMap.show(p, area, widget.size);
-  Offset real(Offset p) =>
-      area.topLeft +
-      Offset(
-        p.dx / widget.size.width * area.width,
-        p.dy / widget.size.height * area.height,
-      );
-
-  int? find(Offset at) {
-    final m = widget.motion, start = show(m.begin);
-    final way = Offset(math.sin(m.heading), -math.cos(m.heading));
-    int? best;
-    var near = context.touch ? 26.0 : 16.0;
-    void test(int i, Offset p) {
-      final d = (p - at).distance;
-      if (d < near) {
-        near = d;
-        best = i;
-      }
-    }
-
-    test(-2, start + way * 30);
-    test(-1, start);
-    for (final (i, p) in widget.parts.indexed) {
-      final c = m.clip(i);
-      if (c != null && p.kind.option('distance') != null)
-        test(i, show(m.root(c.end)));
-    }
-    return best;
-  }
-
-  @override
-  Widget build(BuildContext c) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    dragStartBehavior: DragStartBehavior.down,
-    onTapUp: (d) {
-      final i = find(d.localPosition);
-      if (i != null && i >= 0) widget.pick(i);
-    },
-    onPanStart: (d) {
-      if (!widget.editable) return;
-      frozen = PathMap.area(widget.motion, widget.size);
-      held = find(d.localPosition);
-      if (held case final i? when i >= 0) widget.pick(i);
-    },
-    onPanUpdate: (d) {
-      final i = held, to = real(d.localPosition);
-      if (i == null) return;
-      if (i == -1) return widget.start(to);
-      if (i == -2) {
-        final v = to - widget.motion.begin;
-        if (v.distance > .1) widget.face(math.atan2(v.dx, -v.dy));
-        return;
-      }
-      widget.reach(i, to);
-    },
-    onPanEnd: (_) {
-      setState(() => held = frozen = null);
-      widget.done();
-    },
-    child: CustomPaint(
-      size: widget.size,
-      painter: PathMap(
-        widget.motion,
-        c.dark,
-        selected: widget.selected,
-        clock: widget.clock,
-        frame: frozen,
-      ),
-    ),
-  );
 }
 
 /// Asks for one line of text or one number.

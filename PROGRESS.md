@@ -177,3 +177,26 @@ Next: run Build-Windows.cmd on a Windows PC and test Ball Handling there. Try th
 - [x] Release Dream Shake with defender, read-only Pixel 4 emulator, host GPU, two 12 s samples. Body 60.0 fps, median/p95 build 1.03/1.19 ms and raster 16.32/16.87 ms. Feet 57.7 fps, build 1.23/1.95 and raster 16.27/23.79 ms. This measures the emulator only.
 - [ ] Physical mid-range Android, Windows, coach and native language review. Dream Shake, Up and under and Euro step are the most convincing. Hook and turnaround releases still look deliberate. Guard recoveries can repeat, the defender anticipates from authored cues and extreme poses can intersect. Pressure is illustrative. The teaching sessions and Instagram clips were unavailable. See FOOTWORK_RESEARCH.md for observed sequences and inferred contacts.
 - Local outputs relative to this worktree are dist/native, dist/comparison.mp4, dist/before, dist/after, dist/android, dist/exports and dist/play. Desktop and device captures are in dist. No videos in Git.
+
+# Ball Handling, second brief (branch ball-handling, not to be merged)
+Used as a first-time coach at 1366×820 and 412×914. What was confusing, slow, awkward or ugly:
+1. The floor does nothing when pressed. Moving means dragging 4 px dots on a corner map, which can only stretch or turn a move, so a drawn way is impossible and one drag shifts everything behind it.
+2. On a phone the map covers the player or hides behind a button. The floor shows neither the way nor a single step.
+3. No plus while watching. Watch, Edit and Copy & edit are three doors to one room.
+4. The plus says Add and moves away. Slides have no numbers or pictures, and duplicate and delete sit in another panel than in plays.
+5. A new movement asks for a choice among 23 names before anything happens. Two panels, a map and seven camera buttons stand around a small view.
+6. Direction and distance are sliders with angles. Feet can only be reached after Adjust by hand, a key moment and a body part.
+7. The camera follows so closely that nobody sees where the player is on the court.
+8. Speed is flat (3.8 m/s for a second), falls to a 0.9 m/s crawl at each change of hand and jumps up again. That is the stop at every slide.
+9. The body keeps one half squat, the free arm is stiff, and a shot ends with over a second of standing.
+
+Plan
+- [x] 1 Moving. A slide keeps points on the court. The engine fits a curve, brakes for bends, plants for sharp turns, chooses the steps and carries speed on. The floor of the main view shows start, way, points and numbered shoes, all of which can be tapped and dragged. A wide Court camera. The map is gone. Automated for walk, jog and sprint on five ways: every point passed, feet alternate, no crossed legs. Pressed, bent and shoes dragged on Linux.
+- [x] 2 Slides. One row with pictures, numbers and a fixed plus, always there. Same menu, order and dragging as in plays. Changing a ready-made movement continues in a copy and says so (automated).
+- [x] 3 Interface. One screen instead of Watch and Edit. One panel: the slide's few settings, or the choice of the next move. The rest under More settings. Viewed at 1366×820, 412×914 and 914×412. Five languages at five sizes without overflow (automated).
+- [x] 4 Animation. A run holds 2 to 2.8 m/s through changes of hand (was 0.9), finishes come off the run (2.5 m/s to take-off, was 1.8), the body sinks onto each foot, leans with speed, arms swing from hip to chest, the shooting hand waits for the ball. Standing after a finish 0 s (was 1.3), after a jump shot 0.9 s. Measured on all nine ready-made movements and viewed in close frames from two sides, also cuts and curves drawn on the floor. No defender: it would need reactions to every move, and a poor one would teach the wrong thing.
+- [x] 5 Five movements from nothing with the final build. Actions after New movement, by mouse and by touch: straight 3, curved 5, with a pivot 7, with a fake 5 (one more to fit the path when it ends beside the basket), many slides 14 by mouse (8 slides) and 17 by touch (9 slides). Finishes now shorten their run-up and turn to the basket from wherever the player was sent. All 193 tests pass, analyzer clean. A movement saved by the version before opens and plays. MP4 of a drawn movement made by the packaged Fedora app (save dialog answered by a stand-in) and on the Android emulator, both decoded. RPM and APK 2.5.0 in dist/native, before and after in dist/ball-handling.
+- [ ] Left: a move that ends right beside the basket before a finish runs past the baseline until its warning is tapped. A hesitation bursts out a little fast (about 3.4 m/s). Numbers can overlap when slides end close together. Fakes have no defender to react to them.
+- [ ] Untested: Windows, a real Redmi, a coach's opinion, native check of the new terms
+
+Next: a coach should judge the motion, then decide on merging.

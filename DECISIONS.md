@@ -85,3 +85,6 @@
 - Concatenate compatible contacts in a single possession. Align the right anchor for Reverse into jab and retain the first landing for Stop and scan. Use the same drawn-route generator for both defensive shuttles, with deeper braking at the turns.
 
 - Use 640×360 rendered JPEGs in 16:9 cards. tool/covers.dart rebuilds lesson art from curated moments and camera angles. Render missing personal covers one at a time, keeping modification dates and checking for stale saves. Keep a custom image across edits until reset. Store just the resized JPEG pixels without photo metadata in the optional cover field. Validate incoming images before replacing a move.
+- A slide of dribbling stores its way as court points and nothing about steps. Steps are worked out each time, so moving a point never leaves a stale foot. A landing moved by hand is an offset on top, kept only as far as the leg reaches.
+- Places are chosen only in the Court view. Beside the player a press on the floor starts and stops, because depth cannot be judged there and a stray press would add a slide.
+- Moves take the speed of the slide before and hand on what the next one needs. A fixed length per move had made every change of hand a stop.
