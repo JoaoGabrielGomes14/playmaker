@@ -6,6 +6,7 @@ import 'acting.dart' show smooth;
 import 'handling.dart';
 import 'model.dart';
 import 'closeup.dart';
+import 'cover.dart';
 export 'closeup.dart' show Orbit, Sight, Closeup;
 
 /// Films a [Routine]. The camera travels with the player.
@@ -54,6 +55,8 @@ class Courtside extends Closeup {
     return (box.center, box.longestSide / 2 + 1.5);
   }
 
+  @override
+  (double, Orbit) get shot => suggestedShot(routine, motion);
   @override
   double get length => motion.total;
   @override
@@ -146,6 +149,10 @@ class Courtside extends Closeup {
     final eye =
         target +
         Vector3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt)) * base;
+    // Under the net instead of inside it.
+    final near =
+        1 - smooth(((Offset(eye.x, eye.z) - rimSpot).distance - .9) / 1.3);
+    if (eye.y > 2.1) eye.y = _mix(eye.y, 2.1, near);
     return lensAt(eye, target);
   }
 

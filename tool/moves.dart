@@ -1,11 +1,13 @@
 // Renders ball handling sequences as frames for close inspection.
 // moves.dart <folder> <width> <frames> <views> <hand> <id+id/id ...>
+// A view can name the style, as cinema:Front. #3 is a ready-made movement.
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:playmaker/handling.dart';
 import 'package:playmaker/court_side.dart';
+import 'package:playmaker/skills.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,24 +22,31 @@ Future<void> main(List<String> args) async {
       }
 
       final [moves, ...start] = ids.split('@');
-      final r = Routine('Test', [
-        for (final id in moves.split('+'))
-          Part(
-            id.split(':').first,
-            way: id.split(':').skip(1).map(spot).toList(),
-          ),
-      ], start: start.isEmpty ? null : spot(start.first));
-      r.parts.first.set['hand'] = double.parse(args[4]);
+      final r = ids.startsWith('#')
+          ? starters()[int.parse(ids.substring(1))]
+          : Routine('Test', [
+              for (final id in moves.split('+'))
+                Part(
+                  id.split(':').first,
+                  way: id.split(':').skip(1).map(spot).toList(),
+                ),
+            ], start: start.isEmpty ? null : spot(start.first));
+      if (!ids.startsWith('#'))
+        r.parts.first.set['hand'] = double.parse(args[4]);
       final side = Courtside(r);
       await side.prepare();
-      for (final view in args[3].split(',')) {
-        side.view.preset(view);
+      if (args[3].contains('cinema:')) await side.warm();
+      for (final name in args[3].split(',')) {
+        final view = name.split(':').last;
+        side.view
+          ..style = name.contains(':') ? name.split(':').first : ''
+          ..preset(view);
         for (int i = 0; i < count; i++) {
           final w = int.parse(args[1]);
           final im = await side.draw(i / max(1, count - 1), w, w * 3 ~/ 4);
           final data = await im.toByteData(format: ImageByteFormat.png);
           File(
-            '${out.path}/$n-$view-${i.toString().padLeft(2, '0')}.png',
+            '${out.path}/$n-${name.replaceAll(':', '_')}-${i.toString().padLeft(2, '0')}.png',
           ).writeAsBytesSync(data!.buffer.asUint8List());
           im.dispose();
         }

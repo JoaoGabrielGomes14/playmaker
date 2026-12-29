@@ -231,76 +231,30 @@ class Library {
   }
 }
 
-/// Only move files live here. Imported data never determines its path.
-extension MoveFiles on Library {
-  Directory get movesDirectory => Directory('${directory.path}/footwork');
-  List<Exercise> readMoves() {
-    if (!movesDirectory.existsSync()) return [];
-    final list =
-        movesDirectory
-            .listSync(followLinks: false)
-            .whereType<File>()
-            .where((f) => f.path.endsWith('.move'))
-            .toList()
-          ..sort(
-            (a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()),
-          );
-    final found = <Exercise>[];
-    for (final f in list) {
-      try {
-        final id = f.uri.pathSegments.last.split('.').first;
-        if (Exercise.validId(id))
-          found.add(Exercise.decode(f.readAsStringSync())..id = id);
-      } catch (_) {
-        continue;
-      }
-    }
-    return found;
+/// One folder of moves or movements. A name in a file never decides its path.
+class Files<T extends Work> {
+  final Library library;
+  final String folder, suffix;
+  final T Function(String) decode;
+  const Files(this.library, this.folder, this.suffix, this.decode);
+  Directory get directory => Directory('${library.directory.path}/$folder');
+  String _path(T w) {
+    if (!Exercise.validId(w.id)) throw const FormatException('Bad identifier');
+    return '$folder/${w.id}.$suffix';
   }
 
-  String _moveFile(Exercise m) {
-    if (!Exercise.validId(m.id)) throw const FormatException('Unknown move');
-    return 'footwork/${m.id}.move';
-  }
-
-  bool cacheCover(Exercise m, String before, Uint8List bytes) {
-    if (!hasMove(m) || jsonEncode(m) != before) return false;
-    final target = file(_moveFile(m));
-    final modified = target.lastModifiedSync();
-    final disk = Exercise.decode(target.readAsStringSync())..id = m.id;
-    if (jsonEncode(disk) != before) return false;
-    m.setCover(bytes, custom: false);
-    saveMove(m);
-    // Library order reflects the last edit, not background thumbnail work.
-    target.setLastModifiedSync(modified);
-    return true;
-  }
-
-  bool hasMove(Exercise m) => file(_moveFile(m)).existsSync();
-
-  void saveMove(Exercise m) {
-    movesDirectory.createSync(recursive: true);
-    write(_moveFile(m), jsonEncode(m));
-  }
-
-  void deleteMove(Exercise m) => file(_moveFile(m)).deleteSync();
-}
-
-/// Ball handling movements, and the single moves a coach saved for reuse.
-extension RoutineFiles on Library {
-  Directory get _routines => Directory('${directory.path}/handling');
-  List<Routine> readRoutines() {
-    if (!_routines.existsSync()) return [];
+  List<T> read() {
+    if (!directory.existsSync()) return [];
     final list = [
-      for (final f in _routines.listSync(followLinks: false))
-        if (f is File && f.path.endsWith('.routine')) f,
+      for (final f in directory.listSync(followLinks: false))
+        if (f is File && f.path.endsWith('.$suffix')) f,
     ]..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-    final found = <Routine>[];
+    final found = <T>[];
     for (final f in list) {
       try {
         final id = f.uri.pathSegments.last.split('.').first;
         if (Exercise.validId(id))
-          found.add(Routine.decode(f.readAsStringSync())..id = id);
+          found.add(decode(f.readAsStringSync())..id = id);
       } catch (_) {
         // A damaged file stays on disk and never hides the others.
         continue;
@@ -309,19 +263,35 @@ extension RoutineFiles on Library {
     return found;
   }
 
-  String _routineFile(Routine r) {
-    if (!Exercise.validId(r.id)) throw const FormatException('Bad identifier');
-    return 'handling/${r.id}.routine';
+  bool has(T w) => library.file(_path(w)).existsSync();
+  void save(T w) {
+    directory.createSync(recursive: true);
+    library.write(_path(w), jsonEncode(w));
   }
 
-  bool hasRoutine(Routine r) => file(_routineFile(r)).existsSync();
-  void saveRoutine(Routine r) {
-    _routines.createSync(recursive: true);
-    write(_routineFile(r), jsonEncode(r));
+  void delete(T w) => library.file(_path(w)).deleteSync();
+
+  /// Keeps an automatic picture, unless the work has changed meanwhile.
+  bool cacheCover(T w, String before, Uint8List bytes) {
+    if (!has(w) || jsonEncode(w) != before) return false;
+    final target = library.file(_path(w));
+    final modified = target.lastModifiedSync();
+    final disk = decode(target.readAsStringSync())..id = w.id;
+    if (jsonEncode(disk) != before) return false;
+    w.setCover(bytes, custom: false);
+    save(w);
+    // Library order reflects the last edit, not background thumbnail work.
+    target.setLastModifiedSync(modified);
+    return true;
   }
+}
 
-  void deleteRoutine(Routine r) => file(_routineFile(r)).deleteSync();
+extension Shelves on Library {
+  Files<Exercise> get moves => Files(this, 'footwork', 'move', Exercise.decode);
+  Files<Routine> get movements =>
+      Files(this, 'handling', 'routine', Routine.decode);
 
+  /// The single moves a coach saved for reuse.
   List<Part> readParts() {
     try {
       return [
@@ -334,7 +304,7 @@ extension RoutineFiles on Library {
   }
 
   void saveParts(List<Part> parts) {
-    _routines.createSync(recursive: true);
+    movements.directory.createSync(recursive: true);
     write('handling/moves', jsonEncode(parts));
   }
 }

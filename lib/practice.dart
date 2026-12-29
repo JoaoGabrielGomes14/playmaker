@@ -1,46 +1,5 @@
 part of 'main.dart';
 
-Future<Exercise?> _receiveMove(
-  BuildContext context,
-  Library lib,
-  String text,
-) async {
-  final m = Exercise.decode(text);
-  if (m.cover case final bytes?) validateCover(bytes);
-  if (lib.hasMove(m)) {
-    final replace = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: heading(d.tr('Update this move?'), 20),
-        content: Text(
-          d.tr(
-            '“{0}” is already on this device. Updating replaces it with the version you just opened.',
-            m.name,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: Text(d.tr('Cancel')),
-          ),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: Text(d.tr('Keep both')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: Text(d.tr('Update')),
-          ),
-        ],
-      ),
-    );
-    if (!context.mounted || replace == null) return null;
-    if (!replace) m.id = uid();
-  }
-  lib.saveMove(m);
-  return m;
-}
-
 Future<(String, String)?> _writeMove(
   BuildContext c,
   String title,
@@ -99,73 +58,31 @@ class Footwork extends StatefulWidget {
   State<Footwork> createState() => _Footwork();
 }
 
-class _Footwork extends State<Footwork> {
+class _Footwork extends _Shelf<Footwork, Exercise> {
+  @override
   Library get lib => widget.library;
-  late List<Exercise> lessons;
-  late List<Exercise> mine = lib.readMoves();
-  int generation = 0;
-
-  // Serialize uncached renders. Navigation invalidates pending writes so
-  // a background picture can never overwrite a later edit or deletion.
-  Future<void> pictures() async {
-    final token = ++generation;
-    for (final m in mine.where((m) => m.cover == null)) {
-      if (!mounted ||
-          token != generation ||
-          ModalRoute.of(context)?.isCurrent != true)
-        return;
-      final before = jsonEncode(m);
-      final studio = Studio(m, m.view);
-      bool loaded = false;
-      try {
-        await studio.prepare();
-        loaded = true;
-        final bytes = await renderCover(studio);
-        if (!mounted || token != generation || !mine.contains(m)) return;
-        if (!lib.cacheCover(m, before, bytes)) continue;
-        setState(() {});
-      } catch (_) {
-        // Keep the contact diagram when the platform cannot render 3D.
-        return;
-      } finally {
-        if (loaded) studio.dispose();
-      }
-    }
-  }
-
-  String filter = 'All';
+  @override
+  String get query => widget.query;
+  @override
+  Widget? get title => widget.title;
+  @override
+  Files<Exercise> get files => lib.moves;
+  @override
+  final words = (
+    options: 'Move options',
+    rename: 'Move details',
+    delete: 'Delete move?',
+    none: 'No moves of your own yet',
+    missing: 'No matching moves',
+    start: 'New move starts one, or copy a lesson',
+    glyph: I.footprints,
+  );
   int level = 0;
   static const levels = ['All levels', 'Beginner', 'Intermediate', 'Advanced'];
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    lessons = [for (final m in footworkLessons()) m.speak(context.tr)];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) pictures();
-    });
-  }
-
-  Future<void> open(Exercise m, bool edit) async {
-    generation++;
-    FocusManager.instance.primaryFocus?.unfocus();
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => Practice(lib, m, editable: edit)),
-    );
-    if (mounted) {
-      setState(() => mine = lib.readMoves());
-      pictures();
-    }
-  }
-
-  void keep(Exercise m) {
-    try {
-      lib.saveMove(m);
-    } catch (_) {
-      return context.message('Could not save. Check available storage.');
-    }
-    open(m, true);
-  }
+  List<Exercise> stock() => [
+    for (final m in footworkLessons()) m.speak(context.tr),
+  ];
 
   Future<void> create() async {
     final data = await _writeMove(context, 'New move', '', '');
@@ -173,246 +90,64 @@ class _Footwork extends State<Footwork> {
     keep(
       Exercise(data.$1.isEmpty ? context.tr('New move') : data.$1, [
         Moment('', Shoe(-.23, 0, -8), Shoe(.23, 0, 8)),
-      ], description: data.$2),
-    );
-  }
-
-  Widget card(Exercise m, bool own) {
-    final c = context;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => open(m, own),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: ColoredBox(
-                    color: c.colors.surfaceContainerHigh,
-                    child: SizedBox.expand(
-                      child: m.example != null
-                          ? Image.asset(
-                              lessonArt(m.example!),
-                              fit: BoxFit.cover,
-                              filterQuality: FilterQuality.medium,
-                            )
-                          : m.cover != null
-                          ? Image.memory(
-                              m.cover!,
-                              errorBuilder: (_, _, _) => CustomPaint(
-                                painter: _FootMap(
-                                  m.steps.last,
-                                  m.steps,
-                                  c.language,
-                                  preview: true,
-                                ),
-                              ),
-                              fit: BoxFit.cover,
-                              filterQuality: FilterQuality.medium,
-                            )
-                          : CustomPaint(
-                              painter: _FootMap(
-                                m.steps.last,
-                                m.steps,
-                                c.language,
-                                preview: true,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 54,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              m.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            quiet(
-                              c,
-                              [
-                                c.tr(own ? 'My moves' : m.category),
-                                if (m.drill) c.tr('Drill'),
-                                if (m.level > 0)
-                                  c.tr(levels[m.level])
-                                else
-                                  c.language.count(
-                                    m.steps.length,
-                                    slides: true,
-                                  ),
-                              ].join('  ·  '),
-                            ),
-                          ],
-                        ),
-                      ),
-                      choiceMenu(
-                        'Move options',
-                        I.ellipsis,
-                        {
-                          own ? 'Duplicate' : 'Copy & edit': I.copy,
-                          if (own) 'Delete': I.trash2,
-                        },
-                        (action) async {
-                          if (action != 'Delete') {
-                            keep(m.copy()..name = '${m.name} ${c.tr('copy')}');
-                          } else if (await confirm(
-                                c,
-                                'Delete move?',
-                                c.tr('Remove “{0}” from this device?', m.name),
-                              ) &&
-                              mounted) {
-                            lib.deleteMove(m);
-                            setState(() => mine.remove(m));
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      ], description: data.$2)..view.style = lib.look.style,
     );
   }
 
   @override
-  Widget build(BuildContext c) {
-    final data =
-        [
-              if (filter == 'All' || filter == 'My moves') ...mine,
-              ...lessons.where(
-                (m) =>
-                    filter == 'All' ||
-                    filter == m.category ||
-                    (filter == 'Drills' && m.drill),
-              ),
-            ]
-            .where(
-              (m) =>
-                  (level == 0 || level == m.level) &&
-                  m.name.toLowerCase().contains(widget.query),
-            )
-            .toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.title case final title?) ...[
-          Row(
-            children: [
-              Flexible(child: title),
-              gap,
-              quiet(c, '${data.length}'),
-            ],
-          ),
-          const SizedBox(height: 10),
-        ],
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              picker(
-                c,
-                'Difficulty',
-                levels,
-                levels[level],
-                (v) => setState(() => level = levels.indexOf(v)),
-              ),
-              gap,
-              steps(
-                c,
-                {
-                  'All',
-                  'My moves',
-                  'Drills',
-                  ...lessons.map((m) => m.category),
-                }.toList(),
-                filter,
-                (s) => setState(() {
-                  filter = s;
-                  if (s == 'My moves') level = 0;
-                }),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: data.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        widget.query.isEmpty ? I.footprints : I.search,
-                        size: 30,
-                        color: c.colors.outline,
-                      ),
-                      gap,
-                      heading(
-                        c.tr(
-                          widget.query.isEmpty
-                              ? 'No moves of your own yet'
-                              : 'No matching moves',
-                        ),
-                        19,
-                      ),
-                      const SizedBox(height: 4),
-                      quiet(
-                        c,
-                        c.tr(
-                          widget.query.isEmpty
-                              ? 'New move starts one, or copy a lesson'
-                              : 'Try another name',
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : LayoutBuilder(
-                  builder: (_, box) {
-                    final columns = math.max(1, (box.maxWidth / 320).round());
-                    final imageWidth =
-                        (box.maxWidth - 16 * (columns - 1)) / columns - 12;
-                    return GridView.builder(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        mainAxisExtent: 54 + 12 + imageWidth * 9 / 16,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 16,
-                      ),
-                      itemCount: data.length,
-                      itemBuilder: (_, i) =>
-                          card(data[i], mine.contains(data[i])),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
+  Widget editor(Exercise w, bool own) => Practice(lib, w, editable: own);
+  @override
+  Closeup stage(Exercise w) => Studio(w, w.view);
+  @override
+  Exercise copy(Exercise w) => w.copy();
+  @override
+  String about(Exercise w) => w.description;
+  @override
+  void describe(Exercise w, String note) => w.description = note;
+  @override
+  Widget sketch(Exercise w) => CustomPaint(
+    painter: _FootMap(w.steps.last, w.steps, context.language, preview: true),
+  );
+  @override
+  String summary(BuildContext c, Exercise w, bool own) => [
+    c.tr(own ? 'My moves' : w.category),
+    if (w.drill) c.tr('Drill'),
+    w.level > 0
+        ? c.tr(levels[w.level])
+        : c.language.count(w.steps.length, slides: true),
+  ].join('  ·  ');
+  @override
+  List<Exercise> get shown => [
+    if (filter == 'All' || filter == 'My moves') ...mine,
+    ...ready.where(
+      (m) =>
+          filter == 'All' ||
+          filter == m.category ||
+          (filter == 'Drills' && m.drill),
+    ),
+  ].where((m) => level == 0 || level == m.level).toList();
+  @override
+  Widget filters(BuildContext c) => Row(
+    children: [
+      picker(
+        c,
+        'Difficulty',
+        levels,
+        levels[level],
+        (v) => setState(() => level = levels.indexOf(v)),
+      ),
+      gap,
+      steps(
+        c,
+        {'All', 'My moves', 'Drills', ...ready.map((m) => m.category)}.toList(),
+        filter,
+        (s) => setState(() {
+          filter = s;
+          if (s == 'My moves') level = 0;
+        }),
+      ),
+    ],
+  );
 }
 
 /// The same overhead metres in the library and on the placement pad.
@@ -752,7 +487,7 @@ class _Practice extends State<Practice>
   void save() {
     saving?.cancel();
     try {
-      widget.library.saveMove(move);
+      widget.library.moves.save(move);
     } catch (_) {
       if (mounted) context.message('Could not save this move.');
     }
@@ -838,51 +573,37 @@ class _Practice extends State<Practice>
     });
   }
 
-  Future<void> cover() async {
+  Future<void> cover() {
     pause();
-    final selected = await _ask(context, context.tr('Thumbnail'), const [
-      ('pose', I.camera, 'Use current view', 'Save this moment and camera'),
-      ('file', I.image, 'Choose image', 'Crop a picture from this device'),
-      ('auto', I.sparkles, 'Automatic', 'Select a frame as the move changes'),
-    ]);
-    if (!mounted || selected == null) return;
-    try {
-      if (selected == 'auto') {
-        change(() => move.setCover(null), artwork: true);
-      } else {
-        if (selected == 'pose' && !ready) {
-          context.message('The 3D view is not ready.');
-          return;
-        }
-        final data = selected == 'pose'
-            ? await renderCover(
-                studio,
-                time: clock.value * move.duration,
-                camera: studio.recordingView(),
-              )
-            : await chooseCover();
-        if (data == null || !mounted) return;
-        change(() => move.setCover(data), artwork: true);
-      }
-      if (mounted) context.message(context.tr('Thumbnail updated'));
-    } catch (_) {
-      if (mounted) context.message(context.tr('Could not use that image.'));
-    }
+    return _chooseCover(
+      context,
+      move,
+      ready ? studio : null,
+      time: clock.value * move.duration,
+      camera: studio.recordingView,
+      change: (update) => change(update, artwork: true),
+    );
   }
 
   Future<void> send() async {
     pause();
     flush();
     final language = context.language;
-    final answer = await _ask(context, move.name, const [
-      ('move', I.fileInput, 'Share move', 'An editable Playmaker file'),
-      (
-        'mp4',
-        I.clapperboard,
-        'Share animation',
-        'Preview the camera, speed and guides',
-      ),
-    ]);
+    final answer =
+        await _ask(context, context.tr('Share “{0}”', move.name), const [
+          (
+            'move',
+            I.fileInput,
+            'Share move',
+            'A Playmaker file that another device can open and edit',
+          ),
+          (
+            'mp4',
+            I.clapperboard,
+            'Share animation',
+            'A video anyone can watch, in chat or on a computer',
+          ),
+        ]);
     if (!mounted || answer == null) return;
     if (answer == 'mp4') {
       if (!ready) {
@@ -891,7 +612,7 @@ class _Practice extends State<Practice>
       }
       final settings = await showDialog<(Orbit, double)>(
         context: context,
-        builder: (_) => FootworkExport(
+        builder: (_) => FilmDialog(
           (canvas, size, at, ratio, view) => studio.paint(
             canvas,
             size,
@@ -903,6 +624,7 @@ class _Practice extends State<Practice>
           studio.recordingView(),
           clock.value,
           speed,
+          ready: studio.ready,
         ),
       );
       if (!mounted || settings == null) return;
@@ -916,7 +638,7 @@ class _Practice extends State<Practice>
       try {
         if (move.cover == null) {
           if (move.example != null && !orbit.mirrored) {
-            final art = await rootBundle.load(lessonArt(move.example!));
+            final art = await rootBundle.load(packagedCover(move)!);
             move.setCover(
               art.buffer.asUint8List(art.offsetInBytes, art.lengthInBytes),
               custom: false,
@@ -953,7 +675,7 @@ class _Practice extends State<Practice>
       copy.refreshCover();
       copy.steps.insert(index + 1, slide);
     }
-    widget.library.saveMove(copy);
+    widget.library.moves.save(copy);
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(

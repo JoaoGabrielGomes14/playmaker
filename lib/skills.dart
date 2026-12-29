@@ -1459,7 +1459,7 @@ List<Routine> starters() {
     return part;
   }
 
-  return [
+  final all = [
     Routine('Between, behind and finish', [
       p('jog'),
       p('between'),
@@ -1520,4 +1520,8 @@ List<Routine> starters() {
       p('pass'),
     ], note: 'Stay calm under pressure and find the open player.'),
   ];
+  for (final (i, r) in all.indexed) {
+    r.example = i;
+  }
+  return all;
 }

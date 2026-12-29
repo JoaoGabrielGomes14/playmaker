@@ -4,7 +4,7 @@ import 'dart:ui' show Offset;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart';
 import 'arena.dart' show BasketHit, StudyFrame;
-import 'footwork.dart' show Exercise, Orbit, degree, number;
+import 'footwork.dart' show Work, Exercise, Orbit, degree, number;
 import 'model.dart';
 import 'skills.dart';
 
@@ -265,15 +265,23 @@ const bodyParts = {
 };
 
 /// A whole movement of one player with the ball.
-class Routine {
-  String id = uid(), name, note;
+class Routine extends Work {
+  String note;
   List<Part> parts;
 
   /// Where the player starts and faces, or null to fit the finish.
   Offset? start;
   double facing;
+  @override
   Orbit view = Orbit(guides: false, footprints: false);
-  Routine(this.name, this.parts, {this.note = '', this.start, this.facing = 0});
+  Routine(
+    super.name,
+    this.parts, {
+    this.note = '',
+    this.start,
+    this.facing = 0,
+  });
+  @override
   Json toJson() => {
     'handling': 1,
     'id': id,
@@ -282,6 +290,7 @@ class Routine {
     if (start != null) 'start': [start!.dx, start!.dy],
     'facing': facing,
     'view': view.toJson(),
+    ...art,
     'parts': [for (final p in parts) p.toJson()],
   };
   factory Routine.decode(String text) {
@@ -308,7 +317,8 @@ class Routine {
         throw const FormatException('Invalid identifier');
       return routine
         ..id = j['id']
-        ..view = Orbit.parse(j['view']);
+        ..view = Orbit.parse(j['view'])
+        ..readArt(j);
     } on FormatException {
       rethrow;
     } catch (_) {
@@ -351,6 +361,7 @@ class Routine {
     parts = o.parts;
     start = o.start;
     facing = o.facing;
+    setCover(o.cover, custom: o.customCover);
   }
 }
 

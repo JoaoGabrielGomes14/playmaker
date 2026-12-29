@@ -188,7 +188,8 @@ class Cinema extends Arena {
     _scene.antiAliasingMode = AntiAliasingMode.msaa;
     _scene.environmentSettings = EnvironmentSettings(
       environment: await _lamps(),
-      environmentIntensity: .7,
+      // A close view shows faces turned away from the lamps too.
+      environmentIntensity: _study ? 1.3 : .7,
       toneMapping: ToneMappingMode.aces,
       exposure: 1.12,
       colorGradingEnabled: true,

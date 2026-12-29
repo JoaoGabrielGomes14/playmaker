@@ -235,11 +235,15 @@ class Orbit {
   }
 }
 
-class Exercise {
-  String name, description, keyPoint, mistake, category;
-  String id = uid();
-  int level = 0;
-  bool drill = false;
+/// What a coach keeps in a library and shares as a file: a move or a movement,
+/// with the view it opens in and the picture on its card.
+abstract class Work {
+  String id = uid(), name;
+  Work(this.name);
+  Orbit get view;
+  Json toJson();
+
+  /// Which packaged picture belongs to it. Only ready-made ones have one.
   int? example;
   Uint8List? cover;
   bool customCover = false;
@@ -252,11 +256,38 @@ class Exercise {
     customCover = custom && bytes != null;
   }
 
+  Json get art => {
+    if (cover case final bytes?)
+      'cover': {'custom': customCover, 'jpeg': base64Encode(bytes)},
+  };
+  void readArt(Json j) {
+    if (!j.containsKey('cover')) return;
+    final art = j['cover'] as Json, code = art['jpeg'] as String;
+    if (code.length > 900000)
+      throw const FormatException('Thumbnail too large');
+    final data = base64Decode(code);
+    final info = jpeg.JpegDecoder().startDecode(data);
+    if (info == null ||
+        info.width != 640 ||
+        info.height != 360 ||
+        data[data.length - 2] != 255 ||
+        data.last != 217) {
+      throw const FormatException('Invalid thumbnail');
+    }
+    setCover(data, custom: art['custom']);
+  }
+}
+
+class Exercise extends Work {
+  String description, keyPoint, mistake, category;
+  int level = 0;
+  bool drill = false;
   bool rightHanded;
+  @override
   Orbit view = Orbit();
   List<Moment> steps;
   Exercise(
-    this.name,
+    super.name,
     this.steps, {
     this.description = '',
     this.keyPoint = '',
@@ -264,13 +295,13 @@ class Exercise {
     this.category = 'My moves',
     this.rightHanded = false,
   });
+  @override
   Json toJson() => {
     'footwork': 2,
     'id': id,
     if (level > 0) 'level': level,
     if (drill) 'drill': true,
-    if (cover case final bytes?)
-      'cover': {'custom': customCover, 'jpeg': base64Encode(bytes)},
+    ...art,
     'settings': view.toJson(),
     'rightHanded': rightHanded,
     'name': name,
@@ -316,22 +347,7 @@ class Exercise {
       rightHanded: legacy ? j['rightHanded'] ?? false : j['rightHanded'],
     );
     if (!legacy) {
-      if (j.containsKey('cover')) {
-        final art = j['cover'] as Json;
-        final code = art['jpeg'] as String;
-        if (code.length > 900000)
-          throw const FormatException('Thumbnail too large');
-        final data = base64Decode(code);
-        final info = jpeg.JpegDecoder().startDecode(data);
-        if (info == null ||
-            info.width != 640 ||
-            info.height != 360 ||
-            data[data.length - 2] != 255 ||
-            data.last != 217) {
-          throw const FormatException('Invalid thumbnail');
-        }
-        move.setCover(data, custom: art['custom']);
-      }
+      move.readArt(j);
       move.level = j['level'] ?? 0;
       move.drill = j['drill'] ?? false;
       if (move.level < 0 || move.level > 3)

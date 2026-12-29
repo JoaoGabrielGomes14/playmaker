@@ -76,7 +76,7 @@ void main() {
       await tap(find.text(lang.tr('Chest')).last);
       await tap(find.byTooltip(lang.tr('Precise values')));
       await tap(find.text(lang.tr('Apply')));
-      expect(lib.readMoves().single.steps.first.hold, Hold.chest);
+      expect(lib.moves.read().single.steps.first.hold, Hold.chest);
     });
   }
   for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
@@ -125,7 +125,7 @@ void main() {
         final pad = find.byKey(const ValueKey('floor handles'));
         await t.ensureVisible(pad);
         await idle();
-        final move = lib.readMoves().singleWhere((m) => m.name == name);
+        final move = lib.moves.read().singleWhere((m) => m.name == name);
         final view = FloorView.at(
           move,
           move.view,
@@ -142,7 +142,7 @@ void main() {
           kind: kind,
         );
         await idle();
-        final saved = lib.readMoves().singleWhere((m) => m.name == name);
+        final saved = lib.moves.read().singleWhere((m) => m.name == name);
         expect(saved.steps, hasLength(2));
         expect(
           (saved.steps.first.feet.first.toe - saved.steps.last.feet.first.toe)
@@ -153,8 +153,8 @@ void main() {
         await text('Pivot');
         await tap(find.byTooltip('Undo'));
         expect(
-          lib
-              .readMoves()
+          lib.moves
+              .read()
               .singleWhere((m) => m.name == name)
               .steps
               .last
@@ -174,9 +174,9 @@ void main() {
         await tap(find.byTooltip('Pause'));
         await tap(find.byTooltip('Footwork'));
       }
-      expect(lib.readMoves().length, 3);
+      expect(lib.moves.read().length, 3);
       expect(
-        lib.readMoves().every(
+        lib.moves.read().every(
           (m) => m.steps.last.feet.last.contact == Contact.pivot,
         ),
         true,
@@ -271,7 +271,7 @@ void main() {
         (stanceCentre(move.steps.last) - const Offset(.05, .56)).distance,
         lessThan(.01),
       );
-      final saved = lib.readMoves().single;
+      final saved = lib.moves.read().single;
       for (int i = 1; i < saved.steps.length; i++) {
         expect(
           [0, 1].where(
@@ -290,7 +290,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Undo'));
       await t.pumpAndSettle();
-      expect(lib.readMoves().single.steps, hasLength(1));
+      expect(lib.moves.read().single.steps, hasLength(1));
     });
   }
   testWidgets('mirror, share, copy, reopen and import from the move library', (
@@ -317,7 +317,7 @@ void main() {
     final sent = Exercise.decode(lib.sent.readAsStringSync());
     expect(sent.rightHanded, true);
     await tap(find.text('Copy & edit'));
-    final saved = lib.readMoves().single;
+    final saved = lib.moves.read().single;
     expect(saved.steps.first.feet.first.contact, Contact.pivot);
     expect(saved.rightHanded, true);
     await tap(find.byTooltip('Footwork'));
@@ -325,27 +325,30 @@ void main() {
     expect(find.text('Add slide'), findsOneWidget);
     await tap(find.byTooltip('Footwork'));
     await tap(find.text('Import'));
-    expect(lib.readMoves(), hasLength(2));
-    expect(lib.readMoves().every((m) => m.rightHanded), true);
+    expect(lib.moves.read(), hasLength(2));
+    expect(lib.moves.read().every((m) => m.rightHanded), true);
     await tap(find.byTooltip('Footwork'));
     sent.name = 'Edited on the phone';
     lib.sent.writeAsStringSync(sent.bundle());
     await tap(find.text('Import'));
     await tap(find.text('Cancel'));
-    expect(lib.readMoves().any((m) => m.name == sent.name), false);
+    expect(lib.moves.read().any((m) => m.name == sent.name), false);
     await tap(find.text('Import'));
     await tap(find.text('Update'));
-    expect(lib.readMoves().singleWhere((m) => m.id == sent.id).name, sent.name);
+    expect(
+      lib.moves.read().singleWhere((m) => m.id == sent.id).name,
+      sent.name,
+    );
     await tap(find.byTooltip('Footwork'));
     await tap(find.text('Import'));
     await tap(find.text('Keep both'));
     await tap(find.byTooltip('Footwork'));
-    expect(lib.readMoves().map((m) => m.id).toSet().length, 3);
+    expect(lib.moves.read().map((m) => m.id).toSet().length, 3);
     lib.sent.writeAsStringSync(sent.bundle().substring(0, 120));
     await tap(find.text('Import'));
     expect(find.text('This file could not be opened.'), findsOneWidget);
     expect(
-      lib.readMoves().singleWhere((m) => m.id == sent.id).bundle(),
+      lib.moves.read().singleWhere((m) => m.id == sent.id).bundle(),
       sent.bundle(),
     );
     expect(() => inputFile('Wrong.footwork', '[]'), throwsFormatException);
@@ -428,12 +431,12 @@ void main() {
       await t.enterText(find.byType(TextField).first, step.name);
       await t.enterText(find.byType(TextField).last, step.note);
       await tap('Save');
-      final result = lib.readMoves().single.steps[i];
+      final result = lib.moves.read().single.steps[i];
       expect(result.toJson()..remove('feet'), step.toJson()..remove('feet'));
       for (int side = 0; side < 2; side++)
         expect(result.feet[side].toJson(), step.feet[side].toJson());
     }
-    expect(lib.readMoves().single.name, lesson.name);
-    expect(lib.readMoves().single.duration, lesson.duration);
+    expect(lib.moves.read().single.name, lesson.name);
+    expect(lib.moves.read().single.duration, lesson.duration);
   });
 }

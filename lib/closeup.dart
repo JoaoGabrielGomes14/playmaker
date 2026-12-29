@@ -31,6 +31,9 @@ abstract class Closeup extends Scenes {
   /// Who stands on which floor. The movement comes later, with every picture.
   Play get cast;
 
+  /// The moment and camera of an automatic picture.
+  (double, Orbit) get shot;
+
   /// The middle of the movement on the floor, and how far it goes from there.
   (Offset, double) get site;
   void paint(

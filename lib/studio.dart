@@ -6,6 +6,7 @@ import 'footwork.dart';
 import 'language.dart';
 import 'model.dart';
 import 'closeup.dart';
+import 'cover.dart';
 export 'closeup.dart' show Orbit, Closeup;
 
 const shoes = shoeColors;
@@ -30,6 +31,8 @@ class Studio extends Closeup {
   Orbit get view => orbit;
   @override
   double get length => move.duration;
+  @override
+  (double, Orbit) get shot => suggestedCover(move);
   @override
   (Offset, double) get site => (origin, 6);
   @override

@@ -292,18 +292,6 @@ const _strings = <String, List<String>>{
     "Bewegung teilen",
     "Поделиться движением",
   ],
-  "An editable Playmaker file": [
-    "Um ficheiro editável do Playmaker",
-    "可编辑的 Playmaker 文件",
-    "Eine bearbeitbare Playmaker-Datei",
-    "Редактируемый файл Playmaker",
-  ],
-  "Preview the camera, speed and guides": [
-    "Pré-visualizar câmara, velocidade e guias",
-    "预览视角、速度和标记",
-    "Kamera, Tempo und Hilfen prüfen",
-    "Просмотр ракурса, скорости и меток",
-  ],
   "Current view": ["Vista atual", "当前视角", "Aktuelle Ansicht", "Текущий вид"],
   "Footprints": ["Pegadas", "脚印", "Fußspuren", "Следы"],
   "Export MP4": ["Exportar MP4", "导出 MP4", "MP4 exportieren", "Экспорт MP4"],

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
-import 'package:playmaker/footwork_cover.dart';
+import 'package:playmaker/cover.dart';
 import 'package:playmaker/drills.dart';
 import 'package:playmaker/studio.dart';
 import 'package:playmaker/video.dart';
@@ -18,6 +18,7 @@ Future<void> main(List<String> args) async {
       stdout.writeln('Reviewing ${lesson.name}');
       final move = args.contains('mirror') ? lesson.copy(mirror: true) : lesson;
       move.view
+        ..style = args.contains('cinema') ? 'cinema' : ''
         ..defender = args.contains('mark')
         ..speed = args.contains('slow') ? .5 : 1;
       if (args.contains('close')) move.view.preset('Feet');

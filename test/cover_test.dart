@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as jpeg;
 import 'package:playmaker/footwork.dart';
-import 'package:playmaker/footwork_cover.dart';
+import 'package:playmaker/cover.dart';
 import 'package:playmaker/drills.dart';
 import 'package:playmaker/storage.dart';
 
@@ -66,19 +66,19 @@ void main() {
     addTearDown(() => root.deleteSync(recursive: true));
     final lib = Library(root)..read('[]');
     final m = upUnder();
-    lib.saveMove(m);
+    lib.moves.save(m);
     final before = jsonEncode(m);
     final changed = Exercise.decode(before)..name = 'Changed';
-    lib.saveMove(changed);
-    expect(lib.cacheCover(m, before, art), false);
-    final saved = lib.movesDirectory.listSync().single as File;
+    lib.moves.save(changed);
+    expect(lib.moves.cacheCover(m, before, art), false);
+    final saved = lib.moves.directory.listSync().single as File;
     final stamp = DateTime(2020);
     saved.setLastModifiedSync(stamp);
-    expect(lib.cacheCover(changed, jsonEncode(changed), art), true);
+    expect(lib.moves.cacheCover(changed, jsonEncode(changed), art), true);
     expect(saved.lastModifiedSync(), stamp);
-    expect(lib.readMoves().single.cover, art);
-    lib.deleteMove(changed);
-    expect(lib.cacheCover(changed, jsonEncode(changed), art), false);
-    expect(lib.readMoves(), isEmpty);
+    expect(lib.moves.read().single.cover, art);
+    lib.moves.delete(changed);
+    expect(lib.moves.cacheCover(changed, jsonEncode(changed), art), false);
+    expect(lib.moves.read(), isEmpty);
   });
 }

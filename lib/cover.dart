@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image/image.dart' as jpeg;
 import 'footwork.dart';
-import 'studio.dart';
+import 'closeup.dart';
+import 'handling.dart';
 
 /// The time, yaw, elevation, magnification and second player for each lesson.
 /// For an authored move select the strongest change of base or ball position.
@@ -34,7 +35,65 @@ const lessonShots = <CoverShot>[
   (.407, .04, .32, 1.17, false),
   (.58, -1.39, .58, 1.17, false),
 ];
+
+/// The same for the ready-made ball movements.
+const movementShots = <CoverShot>[
+  (.25, -.5, .16, 1.32, false),
+  (.70, 2.5, .14, 1.0, false),
+  (.50, -.6, .2, 1.3, false),
+  (.35, .35, .12, 1.35, false),
+  (.70, 2.4, .12, 1.0, false),
+  (.65, -.35, .22, 1.2, false),
+  (.70, .8, .14, 1.05, false),
+  (.70, -.9, .14, 1.0, false),
+  (.80, -.9, .16, 1.3, false),
+];
 String lessonArt(int i) => 'assets/footwork/$i.jpg';
+String movementArt(int i) => 'assets/handling/$i.jpg';
+String? packagedCover(Work w) => switch (w.example) {
+  null => null,
+  final i => w is Routine ? movementArt(i) : lessonArt(i),
+};
+
+/// The most telling moment of a movement: its last finish or change of hand.
+(double, Orbit) suggestedShot(Routine r, Motion m) {
+  if (r.example case final i?) {
+    final (fraction, yaw, tilt, zoom, _) = movementShots[i];
+    return (
+      m.total * fraction,
+      Orbit(
+        angle: yaw,
+        tilt: tilt,
+        zoom: zoom,
+        guides: false,
+        style: r.view.style,
+      ),
+    );
+  }
+  double best = -1, at = 0;
+  for (final (i, clip) in m.clips.indexed) {
+    if (clip.link) continue;
+    for (final (t, name) in m.beats(clip.index)) {
+      final score =
+          i * .01 +
+          (clip.take.switches ? .5 : 0) +
+          switch (name) {
+            'Release' => .8,
+            'Bounce' => .3,
+            _ => .1,
+          };
+      if (score > best) {
+        best = score;
+        // The ball is still in the hand just before it leaves.
+        at = name == 'Release' ? t - .05 : t;
+      }
+    }
+  }
+  return (
+    at,
+    Orbit(angle: -.5, tilt: .2, zoom: 1.15, guides: false, style: r.view.style),
+  );
+}
 
 (double, Orbit) suggestedCover(Exercise move) {
   if (move.example case final i?) {
@@ -47,6 +106,7 @@ String lessonArt(int i) => 'assets/footwork/$i.jpg';
         zoom: zoom,
         defender: mark,
         mirrored: move.view.mirrored,
+        style: move.view.style,
       ),
     );
   }
@@ -76,6 +136,7 @@ String lessonArt(int i) => 'assets/footwork/$i.jpg';
       zoom: 1.04,
       mirrored: move.view.mirrored,
       defender: move.view.defender,
+      style: move.view.style,
     ),
   );
 }
@@ -92,16 +153,16 @@ Uint8List _encode(Uint8List bytes) => jpeg.encodeJpg(
 );
 
 Future<Uint8List> renderCover(
-  Studio studio, {
+  Closeup stage, {
   double? time,
   Orbit? camera,
 }) async {
-  final (t, view) = suggestedCover(studio.move);
+  final (t, view) = stage.shot;
   final preview = (camera ?? view).copy()
     ..guides = false
     ..footprints = false;
   final recorder = ui.PictureRecorder();
-  studio.paint(
+  stage.paint(
     ui.Canvas(recorder),
     const ui.Size(640, 360),
     time ?? t,

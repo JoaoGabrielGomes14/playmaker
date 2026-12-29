@@ -75,7 +75,7 @@ void main() {
     }
 
     List<String> ids() => [
-      for (final p in lib.readRoutines().single.parts) p.skill,
+      for (final p in lib.movements.read().single.parts) p.skill,
     ];
     await tap(find.text('Ball Handling'));
     expect(find.text('Between, behind and finish'), findsOneWidget);
@@ -132,9 +132,9 @@ void main() {
     }
     await tap(find.text('More settings'));
     await tap(find.byTooltip('More dribbles'));
-    expect(lib.readRoutines().single.parts.first.get('count'), 3);
+    expect(lib.movements.read().single.parts.first.get('count'), 3);
     await tap(find.text('Left').first);
-    expect(lib.readRoutines().single.parts.first.get('hand'), -1);
+    expect(lib.movements.read().single.parts.first.get('hand'), -1);
 
     // The menu of a move.
     Future<void> menu(String action) async {
@@ -165,8 +165,9 @@ void main() {
     await tap(find.text('0 cm').first);
     await t.enterText(find.byType(TextField).last, '12');
     await tap(find.text('Save'));
-    Part between() =>
-        lib.readRoutines().single.parts.firstWhere((p) => p.skill == 'between');
+    Part between() => lib.movements.read().single.parts.firstWhere(
+      (p) => p.skill == 'between',
+    );
     expect(between().edits.values.single.values.single[0].abs(), .12);
     await tap(find.byTooltip('Reset'));
     await tap(find.text('Reset all changes by hand'));
@@ -194,7 +195,7 @@ void main() {
     await tap(find.byTooltip('Ball Handling'));
     await tap(find.text('Import'));
     await tap(find.text('Keep both'));
-    expect(lib.readRoutines().length, 2);
+    expect(lib.movements.read().length, 2);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
   });
@@ -224,7 +225,7 @@ void main() {
             await wait();
           }
 
-          List<Part> parts() => lib.readRoutines().single.parts;
+          List<Part> parts() => lib.movements.read().single.parts;
           await tap(find.text('Ball Handling').first);
           await tap(find.text('New movement'));
           final court = t.getRect(find.byKey(const ValueKey('floor')));
@@ -265,7 +266,7 @@ void main() {
           expect(parts().length, 2);
           await tap(find.byTooltip('Undo'));
           expect(parts().length, 1);
-          expect(Motion(lib.readRoutines().single).troubles, isEmpty);
+          expect(Motion(lib.movements.read().single).troubles, isEmpty);
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 6));
         } finally {
@@ -279,7 +280,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {
       final lib = await open(t, const Size(393, 873));
-      lib.saveRoutine(
+      lib.movements.save(
         Routine('Order', [Part('jog'), Part('cross'), Part('spin')]),
       );
       await t.tap(find.text('Ball Handling').first);
@@ -297,7 +298,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       await t.pump(const Duration(milliseconds: 500));
       expect(
-        [for (final p in lib.readRoutines().single.parts) p.skill],
+        [for (final p in lib.movements.read().single.parts) p.skill],
         ['cross', 'jog', 'spin'],
       );
       await t.pumpWidget(const SizedBox());
@@ -318,22 +319,22 @@ void main() {
     final original = jsonEncode(starters().first);
     await tap(find.text('Ball Handling'));
     await tap(find.text('Between, behind and finish'));
-    expect(lib.readRoutines(), isEmpty);
+    expect(lib.movements.read(), isEmpty);
     await tap(find.text('Sprint'));
     expect(find.textContaining('Saved as your own copy'), findsOneWidget);
-    expect(lib.readRoutines().single.name, 'Between, behind and finish copy');
-    expect(lib.readRoutines().single.parts.first.skill, 'sprint');
+    expect(lib.movements.read().single.name, 'Between, behind and finish copy');
+    expect(lib.movements.read().single.parts.first.skill, 'sprint');
     expect(jsonEncode(starters().first).length, original.length);
     // Again, and it is still the same copy.
     await tap(find.text('Walk'));
-    expect(lib.readRoutines().length, 1);
+    expect(lib.movements.read().length, 1);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
   });
 
   testWidgets('problems are shown with a way out', (t) async {
     final lib = await open(t, const Size(1280, 860));
-    lib.saveRoutine(
+    lib.movements.save(
       Routine('Twice', [Part('jog'), Part('pickup'), Part('jog')]),
     );
     await t.tap(find.text('Ball Handling'));
@@ -345,7 +346,7 @@ void main() {
     await t.tap(find.text('Keep dribbling instead'));
     await t.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('Double dribble'), findsNothing);
-    expect(lib.readRoutines().single.parts.length, 2);
+    expect(lib.movements.read().single.parts.length, 2);
     await t.pumpWidget(const SizedBox());
   });
 
@@ -353,7 +354,7 @@ void main() {
     t,
   ) async {
     final lib = await open(t, const Size(1280, 860));
-    lib.saveRoutine(
+    lib.movements.save(
       Routine('Near', [
         Part('jog', way: const [Offset(7.5, 4.2)]),
         Part('cross'),
@@ -367,7 +368,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await t.tap(find.text('Fit the path to the finish'));
     await t.pump(const Duration(milliseconds: 500));
-    final r = lib.readRoutines().single;
+    final r = lib.movements.read().single;
     expect(Motion(r).troubles, isEmpty);
     // The player still goes where they were sent, only not as far.
     expect(
@@ -379,7 +380,7 @@ void main() {
 
   testWidgets('a path that leaves the court comes back', (t) async {
     final lib = await open(t, const Size(1280, 860));
-    lib.saveRoutine(
+    lib.movements.save(
       Routine('Out', [
         Part('jog')..set.addAll({'distance': 12, 'turn': 70}),
         Part('sprint')..set['distance'] = 14,
@@ -393,7 +394,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await t.tap(find.text('Bring it back onto the court'));
     await t.pump(const Duration(milliseconds: 500));
-    expect(Motion(lib.readRoutines().single).troubles, isEmpty);
+    expect(Motion(lib.movements.read().single).troubles, isEmpty);
     await t.pumpWidget(const SizedBox());
   });
 

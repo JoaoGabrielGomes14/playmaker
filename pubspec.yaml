@@ -26,6 +26,7 @@ flutter:
   assets:
     - assets/
     - assets/footwork/
+    - assets/handling/
     - flutter_scene_generated/
     - path: flutter_scene_generated/opengl_es_vulkan/
       platforms:

@@ -1,46 +1,5 @@
 part of 'main.dart';
 
-/// Opens a movement that came from a file.
-Future<Routine?> _receiveRoutine(
-  BuildContext context,
-  Library lib,
-  String text,
-) async {
-  final r = Routine.decode(text);
-  if (lib.hasRoutine(r)) {
-    final replace = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: heading(d.tr('Update this movement?'), 20),
-        content: Text(
-          d.tr(
-            '“{0}” is already on this device. Updating replaces it with the version you just opened.',
-            r.name,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: Text(d.tr('Cancel')),
-          ),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: Text(d.tr('Keep both')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: Text(d.tr('Update')),
-          ),
-        ],
-      ),
-    );
-    if (!context.mounted || replace == null) return null;
-    if (!replace) r.id = uid();
-  }
-  lib.saveRoutine(r);
-  return r;
-}
-
 /// Ready-made movements and the coach's own, as a section of the library.
 class Handling extends StatefulWidget {
   final Library library;
@@ -51,240 +10,81 @@ class Handling extends StatefulWidget {
   State<Handling> createState() => _Handling();
 }
 
-class _Handling extends State<Handling> {
-  Library get lib => widget.library;
-  late List<Routine> ready;
-  late List<Routine> mine = lib.readRoutines();
-  final paths = <Routine, Motion>{};
-  String filter = 'All';
+class _Handling extends _Shelf<Handling, Routine> {
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    ready = [
-      for (final r in starters())
-        r
-          ..name = context.tr(r.name)
-          ..note = context.tr(r.note),
-    ];
-  }
-
-  Future<void> open(Routine r, bool edit) async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => Workshop(lib, r, own: edit)),
-    );
-    if (mounted)
-      setState(() {
-        paths.clear();
-        mine = lib.readRoutines();
-      });
-  }
-
-  void keep(Routine r) {
-    try {
-      lib.saveRoutine(r);
-    } catch (_) {
-      return context.message('Could not save. Check available storage.');
-    }
-    open(r, true);
-  }
+  Library get lib => widget.library;
+  @override
+  String get query => widget.query;
+  @override
+  Widget? get title => widget.title;
+  @override
+  Files<Routine> get files => lib.movements;
+  @override
+  final words = (
+    options: 'Movement options',
+    rename: 'Rename movement',
+    delete: 'Delete movement?',
+    none: 'No movements of your own yet',
+    missing: 'No matching movements',
+    start: 'New movement starts one, or copy a ready-made one',
+    glyph: I.hand,
+  );
+  @override
+  List<Routine> stock() => [
+    for (final r in starters())
+      r
+        ..name = context.tr(r.name)
+        ..note = context.tr(r.note),
+  ];
 
   // Building starts right away. A name can wait.
   void create() {
     final base = context.tr('New movement');
-    final names = {for (final r in lib.readRoutines()) r.name};
+    final names = {for (final r in files.read()) r.name};
     var name = base;
     for (int i = 2; names.contains(name); i++) {
       name = '$base $i';
     }
-    keep(Routine(name, [])..view.preset('Court'));
-  }
-
-  Widget card(Routine r, bool own) {
-    final c = context;
-    final names = [
-      for (final p in r.parts) p.name.isEmpty ? c.tr(p.kind.name) : p.name,
-    ];
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => open(r, own),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: ColoredBox(
-                    color: c.colors.surfaceContainerHigh,
-                    child: SizedBox.expand(
-                      child: CustomPaint(
-                        painter: PathMap(paths[r] ??= Motion(r), c.dark),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 54,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              r.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            quiet(
-                              c,
-                              names.isEmpty
-                                  ? c.tr('No moves yet')
-                                  : names.join('  ·  '),
-                            ),
-                          ],
-                        ),
-                      ),
-                      choiceMenu(
-                        'Movement options',
-                        I.ellipsis,
-                        {
-                          own ? 'Duplicate' : 'Copy & edit': I.copy,
-                          if (own) 'Rename': I.pencil,
-                          if (own) 'Delete': I.trash2,
-                        },
-                        (action) async {
-                          if (action == 'Rename') {
-                            final data = await _writeMove(
-                              c,
-                              'Rename movement',
-                              r.name,
-                              r.note,
-                            );
-                            if (data == null || !mounted) return;
-                            setState(() {
-                              if (data.$1.isNotEmpty) r.name = data.$1;
-                              r.note = data.$2;
-                            });
-                            lib.saveRoutine(r);
-                          } else if (action != 'Delete') {
-                            keep(r.copy()..name = '${r.name} ${c.tr('copy')}');
-                          } else if (await confirm(
-                                c,
-                                'Delete movement?',
-                                c.tr('Remove “{0}” from this device?', r.name),
-                              ) &&
-                              mounted) {
-                            lib.deleteRoutine(r);
-                            setState(() => mine.remove(r));
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    keep(
+      Routine(name, [])
+        ..view.preset('Court')
+        ..view.style = lib.look.style,
     );
   }
 
   @override
-  Widget build(BuildContext c) {
-    final data = [
-      if (filter != 'Ready-made') ...mine,
-      if (filter != 'My movements') ...ready,
-    ].where((r) => r.name.toLowerCase().contains(widget.query)).toList();
-    final searching = widget.query.isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.title case final title?) ...[
-          Row(
-            children: [
-              Flexible(child: title),
-              gap,
-              quiet(c, '${data.length}'),
-            ],
-          ),
-          const SizedBox(height: 10),
-        ],
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: steps(
-            c,
-            const ['All', 'My movements', 'Ready-made'],
-            filter,
-            (s) => setState(() => filter = s),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: data.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        searching ? I.search : I.hand,
-                        size: 30,
-                        color: c.colors.outline,
-                      ),
-                      gap,
-                      heading(
-                        c.tr(
-                          searching
-                              ? 'No matching movements'
-                              : 'No movements of your own yet',
-                        ),
-                        19,
-                      ),
-                      const SizedBox(height: 4),
-                      quiet(
-                        c,
-                        c.tr(
-                          searching
-                              ? 'Try another name'
-                              : 'New movement starts one, or copy a ready-made one',
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : LayoutBuilder(
-                  builder: (_, box) => GridView.builder(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: math.max(1, (box.maxWidth / 320).round()),
-                      mainAxisExtent: 236,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 16,
-                    ),
-                    itemCount: data.length,
-                    itemBuilder: (_, i) =>
-                        card(data[i], mine.contains(data[i])),
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
+  Widget editor(Routine w, bool own) => Workshop(lib, w, own: own);
+  @override
+  Closeup stage(Routine w) => Courtside(w);
+  @override
+  bool drawable(Routine w) => w.parts.isNotEmpty;
+  @override
+  Routine copy(Routine w) => w.copy();
+  @override
+  String about(Routine w) => w.note;
+  @override
+  void describe(Routine w, String note) => w.note = note;
+  @override
+  Widget sketch(Routine w) =>
+      CustomPaint(painter: PathMap(Motion(w), context.dark));
+  @override
+  String summary(BuildContext c, Routine w, bool own) => w.parts.isEmpty
+      ? c.tr('No moves yet')
+      : [
+          for (final p in w.parts) p.name.isEmpty ? c.tr(p.kind.name) : p.name,
+        ].join('  ·  ');
+  @override
+  List<Routine> get shown => [
+    if (filter != 'Ready-made') ...mine,
+    if (filter != 'My movements') ...ready,
+  ];
+  @override
+  Widget filters(BuildContext c) => steps(
+    c,
+    const ['All', 'My movements', 'Ready-made'],
+    filter,
+    (s) => setState(() => filter = s),
+  );
 }
 
 /// The player's path seen from above. The line has the color of the hand
@@ -789,7 +589,22 @@ class _Workshop extends State<Workshop>
   }
 
   /// The same moment and place in the other style, still running if it was.
-  void restyle(String style) => changeView(() => orbit.style = style);
+  void restyle(String style) => changeView(() {
+    orbit.style = style;
+    routine.refreshCover();
+  });
+
+  Future<void> cover() {
+    pause();
+    return _chooseCover(
+      context,
+      routine,
+      ready ? court : null,
+      time: now,
+      camera: () => court.recordingView(lensSize),
+      change: (update) => change(update, artwork: true),
+    );
+  }
 
   /// Slides the wide camera to a part of the floor.
   void frame({Rect? at, bool jump = false}) {
@@ -857,7 +672,7 @@ class _Workshop extends State<Workshop>
     saving?.cancel();
     if (!own) return;
     try {
-      widget.library.saveRoutine(routine);
+      widget.library.movements.save(routine);
     } catch (_) {
       if (mounted) say('Could not save this movement.');
     }
@@ -875,19 +690,21 @@ class _Workshop extends State<Workshop>
   // A ready-made movement never changes. The work goes on in a copy.
   void fork() {
     if (own) return;
-    final names = {for (final r in widget.library.readRoutines()) r.name};
+    final names = {for (final r in widget.library.movements.read()) r.name};
     final base = '${routine.name} ${context.tr('copy')}';
     var name = base;
     for (int i = 2; names.contains(name); i++) {
       name = '$base $i';
     }
-    routine.name = name;
+    routine
+      ..name = name
+      ..example = null;
     own = true;
     say('Saved as your own copy. The ready-made one stays as it was.');
   }
 
   /// Every edit goes through here: one step of undo, one new solution.
-  void change(VoidCallback update, {bool drag = false}) {
+  void change(VoidCallback update, {bool drag = false, bool artwork = false}) {
     clock.stop();
     until = double.infinity;
     final time = DateTime.now();
@@ -902,6 +719,7 @@ class _Workshop extends State<Workshop>
     final at = now;
     setState(() {
       playing = false;
+      if (!artwork) routine.refreshCover();
       update();
       settle(at);
     });
@@ -1655,20 +1473,21 @@ class _Workshop extends State<Workshop>
   Future<void> send() async {
     pause();
     flush();
-    final answer = await _ask(context, routine.name, const [
-      (
-        'mp4',
-        I.clapperboard,
-        'Share animation',
-        'A video anyone can watch, in chat or on a computer',
-      ),
-      (
-        'file',
-        I.fileInput,
-        'Share movement',
-        'A Playmaker file that another device can open and edit',
-      ),
-    ]);
+    final answer =
+        await _ask(context, context.tr('Share “{0}”', routine.name), const [
+          (
+            'file',
+            I.fileInput,
+            'Share movement',
+            'A Playmaker file that another device can open and edit',
+          ),
+          (
+            'mp4',
+            I.clapperboard,
+            'Share animation',
+            'A video anyone can watch, in chat or on a computer',
+          ),
+        ]);
     if (!mounted || answer == null) return;
     if (answer == 'file') {
       try {
@@ -1685,7 +1504,7 @@ class _Workshop extends State<Workshop>
     if (!ready) return say('The 3D view is not ready.');
     final settings = await showDialog<(Orbit, double)>(
       context: context,
-      builder: (_) => FootworkExport(
+      builder: (_) => FilmDialog(
         (canvas, size, at, ratio, view) =>
             court.paint(canvas, size, at * motion.total, ratio, preview: view),
         motion.total,
@@ -1693,6 +1512,7 @@ class _Workshop extends State<Workshop>
         clock.value,
         orbit.speed,
         guides: false,
+        ready: court.ready,
         cameras: const [
           'Court',
           'Front',
@@ -2539,12 +2359,15 @@ class _Workshop extends State<Workshop>
             style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
           ),
         ],
-        if (routine.note.isNotEmpty) ...[
-          const Divider(height: 28),
-          label('About this movement'),
-          const SizedBox(height: 4),
-          Text(routine.note),
-        ],
+        const Divider(height: 28),
+        Row(
+          children: [
+            Expanded(child: label('About this movement')),
+            icon(I.image, 'Thumbnail', cover),
+            icon(I.notebookPen, 'Rename movement', rename),
+          ],
+        ),
+        if (routine.note.isNotEmpty) Text(routine.note),
       ],
     );
   }
