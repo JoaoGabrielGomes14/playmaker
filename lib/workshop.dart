@@ -3195,7 +3195,9 @@ List<(int, Offset)> _ends(Motion m) {
 
 /// Close up, the number of a slide steps ahead of the shoes it would cover.
 Offset _badge(Sight s, Motion m, int i, Offset p) =>
-    s.metre(p) < 62 ? p : p + ahead(m.course(m.clip(i)!.end - .001)) * .5;
+    s.metre(p) < s.area.shortestSide * .16
+    ? p
+    : p + ahead(m.course(m.clip(i)!.end - .001)) * .5;
 
 /// Everything that is drawn on the floor of the 3D view: the start, the way,
 /// the end of each slide and where the shoes of the selected one land.
