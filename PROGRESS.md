@@ -107,14 +107,40 @@ What gives them their feel
 
 Missing in our view: real cast and self shadows, dark surroundings and light falloff, varnish reflections, one continuous body instead of separate parts, cloth shape, captured motion (weight shift, hip and shoulder counter-rotation, relaxed arms), deep loading and held follow-through, the floor ring removed.
 
-Plan
-- [x] Study both videos, render the current style as a baseline, 113 tests green before changes
-- [ ] Motion data: tool that turns selected CMU captures into a small asset
-- [ ] New pose engine on the shared Acting timeline: captured cycles matched to planted steps, captured actions warped to release and catch, contact IK for feet and hands
-- [ ] One skinned body with cloth, both character types
-- [ ] Dark arena, real shadows, lit floor for every floor choice, hoop, net and fans
-- [ ] Run, stop, catch and shoot compared with the videos until it holds up
-- [ ] Every other movement
-- [ ] Switch during playback, saved per play, default for new plays, shared files, MP4, languages
-- [ ] Automatic detail reduction and phone measurements
-- [ ] Matrix of plays, seats and styles, tests, MP4s and comparisons, RPM and APK
+Done
+- [x] Both videos studied, 113 tests green before changes
+- [x] tool/capture.dart makes assets/motion.bin from nine CMU captures
+- [x] lib/performer.dart: captured movement over the shared timeline, planted steps, hands on the ball
+- [x] tool/sculpt.dart makes assets/figure.bin: one skinned body, both character types, two levels of detail
+- [x] lib/cinema.dart: dark hall, one key light with real shadows, varnished floor for every floor choice, hoop, net and fans
+- [x] Run, stop, catch and shoot compared with the videos, then every other movement in closely spaced frames
+- [x] Switch in the 3D view, in Colors and looks and for videos. Same moment and seat, also during playback, saved per play, in all languages
+- [x] Detail drops by itself, judged by the time between frames (tested), and starts lighter on Android
+- [x] Every seat with both character types, fans on and off, plain, wood and FIBA floors, full court with 14 players
+- [x] First style unchanged: 72 close-ups match the build from before this branch, as closely as two runs of one build match
+- [ ] A real phone. Only an emulator on this computer's graphics card was measured
+
+## For review: Claude-animations
+What changed: a second 3D style, "Cinema", beside the first, now called "Classic". Old plays and new plays open in Classic until the coach switches.
+
+Shared files changed
+- lib/acting.dart: loads performer.dart, and three optional settings for a deeper stop and a longer hold after a shot
+- lib/arena.dart: opens the style of the play, shapes used by both styles moved to functions, background and digits split out, frame gap for slow phones
+- lib/model.dart: `Look.style`, written only when it is not the first style
+- lib/editor.dart, lib/animate.dart, lib/share.dart, lib/main.dart: the switch, the choice when making a video, the frame gap, movement data credit in About
+- lib/language.dart: three new texts. assets/fans.fmat: a brightness for the dark hall
+- tool/review.dart and tool/performance.dart: both styles
+
+Likely merge conflicts (dry run against main 4897150)
+- lib/arena.dart: ball and cone shapes, and the arguments of `Arena.open` (keep both `style` and `study`)
+- lib/main.dart: imports, and the 3D part of Colors and looks. tool/performance.dart. The three session files
+- NOT reported by git: main renamed `_bend` to `bendJoint`. Rename it in lib/performer.dart too, or it will not compile
+- Footwork and Ball Handling on main have scenes of their own, which stay in the first style
+
+Performance (Spain Pick & Roll with ten players, release build, Pixel 4 emulator on this computer's graphics card, 60 Hz)
+PERF
+Unfinished or uncertain
+- A real mid-range phone and Windows are untested for this style
+- The camera does not move by itself and there are no arrows or labels as in the videos, so that switching keeps the angle
+- Floor reflections are painted light, not mirrored players. Cloth follows the body and does not swing. Shoulders crease a little with the arms straight up
+- Players still walk through each other when their paths cross

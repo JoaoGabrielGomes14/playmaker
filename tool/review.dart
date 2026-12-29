@@ -275,7 +275,14 @@ Future<void> main(List<String> args) async {
       exit(0);
     }
     if (args.length > 2 &&
-        !['uniform', 'fans', 'still', 'cinema'].contains(args.last)) {
+        ![
+          'uniform',
+          'fans',
+          'still',
+          'cinema',
+          'match',
+          'wide',
+        ].contains(args.last)) {
       final scenes = args.last == '2d'
           ? Diagram(play)
           : Stadium(play, Seat.all(play.full)[7]);
@@ -306,6 +313,42 @@ Future<void> main(List<String> args) async {
           im.dispose();
           p.dispose();
         }
+      }
+      exit(0);
+    }
+    if (args.contains('match')) {
+      // Upright and high behind the shooter, like the reference videos.
+      final shooter = arena.acting.actors[name == 'pullup' ? 1 : 0];
+      final transfer = arena.acting.movie.plans.first.transfers.last;
+      final from = transfer.start * 2.4 - 1.6;
+      for (int i = 0; i < 18; i++) {
+        final t = max(0.0, from) + i / 6, at = shooter.place(t);
+        final target = Vector3(at.dx, 1.3, at.dy - 1);
+        final r = PictureRecorder();
+        arena.paint(
+          Canvas(r),
+          const Size(360, 640),
+          t,
+          (0, .6),
+          pixelRatio: 1,
+          lens: PerspectiveCamera(
+            position: target + Vector3(-1.6, 4.1, 7.4),
+            target: target,
+            fovRadiansY: .82,
+            fovNear: .1,
+            fovFar: 100,
+          ),
+        );
+        final p = r.endRecording(), im = await p.toImage(360, 640);
+        File(
+          '$path/match-${i.toString().padLeft(2, '0')}.png',
+        ).writeAsBytesSync(
+          (await im.toByteData(
+            format: ImageByteFormat.png,
+          ))!.buffer.asUint8List(),
+        );
+        im.dispose();
+        p.dispose();
       }
       exit(0);
     }
