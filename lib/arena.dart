@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show ValueNotifier, Listenable;
+import 'package:flutter/foundation.dart'
+    show Listenable, TargetPlatform, ValueNotifier, defaultTargetPlatform;
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 import 'acting.dart';
@@ -11,6 +13,7 @@ import 'floors.dart';
 import 'model.dart';
 import 'video.dart';
 
+part 'cinema.dart';
 part 'stands.dart';
 
 typedef _V = vm.Vector3;
@@ -333,6 +336,67 @@ vm.Matrix4 _along(_V a, _V b, _V front) {
 const _skin = ui.Color(0xffe9e2d8), _dark = ui.Color(0xff3a4147);
 const _grey = ui.Color(0xffa9b0b0), _wall = ui.Color(0xff5b6a70);
 
+void _leather(_Shape s) {
+  s.color = const ui.Color(0xffe8772a);
+  s.sphere(ballSize, null, 1, 40);
+  s.color = const ui.Color(0xff361b10);
+  for (int axis = 0; axis < 2; axis++) {
+    s.torus(ballSize * .987, .0048, axis: axis, sides: 44);
+  }
+  for (final sign in [-1, 1]) {
+    _V seam(int i) {
+      final a = math.pi * i / 24;
+      final y = math.sin(a);
+      final z = sign * (.26 + .54 * y * y);
+      final r = math.sqrt(1 - z * z);
+      return _V(math.cos(a) * r, y * r, z) * (ballSize * .993);
+    }
+
+    for (int i = 0; i < 48; i++) {
+      s.tube(seam(i), seam(i + 1), .0042, sides: 6);
+    }
+  }
+}
+
+void _pylon(_Shape s) {
+  s.color = const ui.Color(0xfffc8b2f);
+  s.box(_V(-.2, 0, -.2), _V(.2, .03, .2));
+  s.rings(const [
+    (.55, .001, .001, 0),
+    (.545, .03, .03, 0),
+    (.4, .065, .065, 0),
+  ]);
+  s.color = const ui.Color(0xffffffff);
+  s.rings(const [(.4, .065, .065, 0), (.25, .1, .1, 0)]);
+  s.color = const ui.Color(0xfffc8b2f);
+  s.rings(const [(.25, .1, .1, 0), (.03, .15, .15, 0)]);
+}
+
+void _marker(_Shape s) {
+  s.color = const ui.Color(0xffffc34f);
+  s.rings(const [
+    (.05, .001, .001, 0),
+    (.05, .07, .07, 0),
+    (.045, .09, .09, 0),
+    (.0, .17, .17, 0),
+  ], sides: 28);
+}
+
+/// A soft round shadow.
+_Shape _pool() {
+  final pool = _Shape();
+  for (final (i, r) in [0.0, .22, .52, .78, 1.0].indexed) {
+    pool.color = ui.Color.fromARGB(255, [255, 225, 147, 72, 0][i], 0, 0);
+    for (int j = 0; j < 24; j++) {
+      final a = j * math.pi / 12;
+      final k = pool._add(_V(math.sin(a) * r, 0, math.cos(a) * r), _V(0, 1, 0));
+      final l = j == 23 ? k - 23 : k + 1;
+      if (i > 0) pool.indices.addAll([k - 24, k, l, l, l - 24, k - 24]);
+    }
+  }
+  return pool;
+}
+
 /// A play on a 3D court. Draws any moment from any side.
 class Arena {
   final Play play;
@@ -361,19 +425,25 @@ class Arena {
   final _seen = <_V>[];
   double? _posed;
 
-  Arena._(this.play, this.backdrop) : acting = Acting(play);
+  Arena._(this.play, this.backdrop, [Acting? acting])
+    : acting = acting ?? Acting(play);
 
-  /// Throws when this device cannot show 3D.
+  /// Throws when this device cannot show 3D. Shows the style of the play
+  /// unless another [style] is asked for.
   static Future<Arena> open(
     Play play, {
     required bool dark,
     bool film = false,
+    String? style,
   }) async {
     // Work on a copy, so that later edits cannot disturb a running animation.
-    final arena = Arena._(
-      Play.parse(play.toJson()),
-      dark ? const ui.Color(0xff0e1412) : const ui.Color(0xfff3f6f3),
-    );
+    final copy = Play.parse(play.toJson());
+    final arena = (style ?? play.look.style) == Look.cinema
+        ? await Cinema.create(copy, film)
+        : Arena._(
+            copy,
+            dark ? const ui.Color(0xff0e1412) : const ui.Color(0xfff3f6f3),
+          );
     await Scene.initializeStaticResources();
     // A film needs every frame, a screen may skip one when the GPU is behind.
     arena._scene.maxGpuFramesInFlight = film ? 0 : 2;
@@ -404,22 +474,9 @@ class Arena {
     _scene.antiAliasingMode = AntiAliasingMode.msaa;
     final solid = await loadFmatMaterial('assets/figure.fmat');
     final shade = await loadFmatMaterial('assets/shade.fmat');
-    final pool = _Shape();
-    for (final (i, r) in [0.0, .22, .52, .78, 1.0].indexed) {
-      pool.color = ui.Color.fromARGB(255, [255, 225, 147, 72, 0][i], 0, 0);
-      for (int j = 0; j < 24; j++) {
-        final a = j * math.pi / 12;
-        final k = pool._add(
-          _V(math.sin(a) * r, 0, math.cos(a) * r),
-          _V(0, 1, 0),
-        );
-        final l = j == 23 ? k - 23 : k + 1;
-        if (i > 0) pool.indices.addAll([k - 24, k, l, l, l - 24, k - 24]);
-      }
-    }
     _contact = _Part(
       _scene,
-      pool,
+      _pool(),
       await loadFmatMaterial('assets/contact.fmat'),
     );
     await _floor(shade, solid);
@@ -710,49 +767,9 @@ class Arena {
       }
     }, false);
     _ring = part((s) => s.washer(.432, .477, sides: 64), false);
-    _ball = part((s) {
-      s.color = const ui.Color(0xffe8772a);
-      s.sphere(ballSize, null, 1, 40);
-      s.color = const ui.Color(0xff361b10);
-      for (int axis = 0; axis < 2; axis++) {
-        s.torus(ballSize * .987, .0048, axis: axis, sides: 44);
-      }
-      for (final sign in [-1, 1]) {
-        _V seam(int i) {
-          final a = math.pi * i / 24;
-          final y = math.sin(a);
-          final z = sign * (.26 + .54 * y * y);
-          final r = math.sqrt(1 - z * z);
-          return _V(math.cos(a) * r, y * r, z) * (ballSize * .993);
-        }
-
-        for (int i = 0; i < 48; i++) {
-          s.tube(seam(i), seam(i + 1), .0042, sides: 6);
-        }
-      }
-    });
-    _cone = part((s) {
-      s.color = const ui.Color(0xfffc8b2f);
-      s.box(_V(-.2, 0, -.2), _V(.2, .03, .2));
-      s.rings(const [
-        (.55, .001, .001, 0),
-        (.545, .03, .03, 0),
-        (.4, .065, .065, 0),
-      ]);
-      s.color = const ui.Color(0xffffffff);
-      s.rings(const [(.4, .065, .065, 0), (.25, .1, .1, 0)]);
-      s.color = const ui.Color(0xfffc8b2f);
-      s.rings(const [(.25, .1, .1, 0), (.03, .15, .15, 0)]);
-    });
-    _disc = part((s) {
-      s.color = const ui.Color(0xffffc34f);
-      s.rings(const [
-        (.05, .001, .001, 0),
-        (.05, .07, .07, 0),
-        (.045, .09, .09, 0),
-        (.0, .17, .17, 0),
-      ], sides: 28);
-    });
+    _ball = part(_leather);
+    _cone = part(_pylon);
+    _disc = part(_marker);
     await _numerals();
     _look();
     _pose(0);
@@ -902,44 +919,11 @@ class Arena {
   Future<void> _numerals() async {
     final people = acting.actors.where((a) => a.person).toList();
     if (people.isEmpty) return;
-    const cell = 128;
     final columns = math.min(8, people.length);
     final rows = (people.length / columns).ceil();
-    final w = columns * cell, h = rows * cell;
-    final r = ui.PictureRecorder(), c = ui.Canvas(r);
-    for (final (i, a) in people.indexed) {
-      final p = a.piece;
-      final text = TextPainter(
-        text: TextSpan(
-          text: p.kind == 'Coach'
-              ? 'C'
-              : '${p.kind == 'Defense' ? 'x' : ''}${p.number}',
-          style: TextStyle(
-            fontFamily: 'Figtree',
-            fontSize: 100,
-            fontWeight: p.style == 'Regular'
-                ? FontWeight.w500
-                : FontWeight.w800,
-            fontStyle: p.style == 'Italic'
-                ? FontStyle.italic
-                : FontStyle.normal,
-            color: p.ink == null ? white : Color(p.ink!),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      c.save();
-      c.translate((i % columns + .5) * cell, (i ~/ columns + .5) * cell);
-      c.scale(math.min(1, (cell - 12) / text.width));
-      text.paint(c, Offset(-text.width / 2, -text.height / 2));
-      text.dispose();
-      c.restore();
-    }
-    final picture = r.endRecording(), image = await picture.toImage(w, h);
-    picture.dispose();
-    final sheet = UnlitMaterial(colorTexture: await Texture2D.fromImage(image))
-      ..alphaMode = AlphaMode.blend;
-    image.dispose();
+    final sheet = UnlitMaterial(
+      colorTexture: await _digits(people, columns, rows),
+    )..alphaMode = AlphaMode.blend;
     for (final (i, a) in people.indexed) {
       final u = (i % columns) / columns, v = (i ~/ columns) / rows;
       final du = 1 / columns, dv = 1 / rows;
@@ -967,6 +951,49 @@ class Arena {
       _scene.add(node);
       _numbers[a] = node;
     }
+  }
+
+  Future<Texture2D> _digits(
+    List<Actor> people,
+    int columns,
+    int rows, [
+    int cell = 128,
+  ]) async {
+    final w = columns * cell, h = rows * cell;
+    final r = ui.PictureRecorder(), c = ui.Canvas(r);
+    for (final (i, a) in people.indexed) {
+      final p = a.piece;
+      final text = TextPainter(
+        text: TextSpan(
+          text: p.kind == 'Coach'
+              ? 'C'
+              : '${p.kind == 'Defense' ? 'x' : ''}${p.number}',
+          style: TextStyle(
+            fontFamily: 'Figtree',
+            fontSize: cell * 100 / 128,
+            fontWeight: p.style == 'Regular'
+                ? FontWeight.w500
+                : FontWeight.w800,
+            fontStyle: p.style == 'Italic'
+                ? FontStyle.italic
+                : FontStyle.normal,
+            color: p.ink == null ? white : Color(p.ink!),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      c.save();
+      c.translate((i % columns + .5) * cell, (i ~/ columns + .5) * cell);
+      c.scale(math.min(1, (cell - 12 * cell / 128) / text.width));
+      text.paint(c, Offset(-text.width / 2, -text.height / 2));
+      text.dispose();
+      c.restore();
+    }
+    final picture = r.endRecording(), image = await picture.toImage(w, h);
+    picture.dispose();
+    final texture = await Texture2D.fromImage(image);
+    image.dispose();
+    return texture;
   }
 
   // Split each panel diagonally into diamonds. Keep the top twelve
@@ -1276,24 +1303,7 @@ class Arena {
     PerspectiveCamera? lens,
   }) {
     if (size.isEmpty) return;
-    // Blended by the corners, since Impeller breaks this gradient in two.
-    // The wall behind stays the app's own surface, a little deeper on top.
-    final top = Color.lerp(backdrop, navy, backdrop.r < .5 ? .3 : .14)!;
-    final low = Color.lerp(backdrop, navy, .03)!;
-    c.drawVertices(
-      ui.Vertices(
-        ui.VertexMode.triangleStrip,
-        [
-          Offset.zero,
-          Offset(size.width, 0),
-          Offset(0, size.height),
-          Offset(size.width, size.height),
-        ],
-        colors: [top, top, low, low],
-      ),
-      ui.BlendMode.dst,
-      ui.Paint(),
-    );
+    _behind(c, size);
     _painting = true;
     try {
       _pose(seconds);
@@ -1313,6 +1323,27 @@ class Arena {
     } finally {
       _painting = false;
     }
+  }
+
+  void _behind(ui.Canvas c, Size size) {
+    // Blended by the corners, since Impeller breaks this gradient in two.
+    // The wall behind stays the app's own surface, a little deeper on top.
+    final top = Color.lerp(backdrop, navy, backdrop.r < .5 ? .3 : .14)!;
+    final low = Color.lerp(backdrop, navy, .03)!;
+    c.drawVertices(
+      ui.Vertices(
+        ui.VertexMode.triangleStrip,
+        [
+          Offset.zero,
+          Offset(size.width, 0),
+          Offset(0, size.height),
+          Offset(size.width, size.height),
+        ],
+        colors: [top, top, low, low],
+      ),
+      ui.BlendMode.dst,
+      ui.Paint(),
+    );
   }
 }
 

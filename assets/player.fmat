@@ -1,0 +1,92 @@
+material {
+  name: "Player", shading_model: lit, blending: opaque,
+  parameters: [
+    { name: "shirt", type: vec4, default: [0.1, 0.2, 0.5, 1.0] },
+    { name: "shorts", type: vec4, default: [0.1, 0.2, 0.5, 1.0] },
+    { name: "trim", type: vec4, default: [0.9, 0.9, 0.9, 1.0] },
+    { name: "body", type: vec4, default: [0.4, 0.4, 0.4, 1.0] },
+    { name: "shoe", type: vec4, default: [0.9, 0.9, 0.9, 1.0] },
+    { name: "sole", type: vec4, default: [0.9, 0.9, 0.9, 1.0] },
+    { name: "cell", type: vec4, default: [0.0, 0.0, 1.0, 1.0] },
+    { name: "ink", type: vec4, default: [1.0, 1.0, 1.0, 0.0] },
+    { name: "number", type: sampler2D, hint: default_black }
+  ]
+}
+fragment {
+  // The first texture coordinates hold where a point lies on the unbent body,
+  // the second its depth and the part it belongs to.
+  float band(float x, float mid, float half_width) {
+    float soft = fwidth(x) + .0008;
+    return 1.0 - smoothstep(half_width - soft, half_width + soft, abs(x - mid));
+  }
+  void Surface(inout MaterialInputs material) {
+    vec2 at = GetUV0();
+    float deep = GetUV1().x;
+    float part = floor(GetUV1().y + .5);
+    float open = mix(.3, 1.0, GetVertexColor().r);
+    bool bare = material_params.ink.w > .5;
+    vec3 color = material_params.body.rgb;
+    float rough = .58;
+    float cloth = 0.0;
+    float side = abs(at.x);
+    if (part < .5) {
+      if (bare) {
+        // Mannequins wear their colors as a skin-tight suit.
+        float vest = step(at.y, 1.505) * step(.95, at.y) * max(step(at.y, 1.16), step(side, .163 - .075 * smoothstep(1.41, 1.5, at.y)));
+        float pants = step(at.y, .97) * step(.76, at.y);
+        color = mix(color, material_params.shirt.rgb, vest);
+        color = mix(color, material_params.shorts.rgb, pants);
+        rough = mix(rough, .7, max(vest, pants));
+      }
+    } else if (part < 1.5) {
+      color = material_params.shirt.rgb;
+      // Side panels, and trim around the neck and arms.
+      float panel = band(deep, .004, .021) * step(.12, side) * step(at.y, 1.36);
+      color = mix(color, material_params.trim.rgb, panel);
+      vec3 neck = (vec3(side, at.y, deep) - vec3(0.0, 1.585, -.045)) / vec3(.082, .088, .105);
+      vec3 hole = (vec3(side, at.y, deep) - vec3(.234, 1.462, -.004)) / vec3(.07, .089, .125);
+      float edge = max(1.0 - smoothstep(1.1, 1.13, length(neck)), 1.0 - smoothstep(1.1, 1.13, length(hole)));
+      color = mix(color, material_params.trim.rgb, edge);
+      cloth = 1.0;
+      rough = .82;
+    } else if (part < 2.5) {
+      color = material_params.shorts.rgb;
+      float panel = band(deep, .0, .023) * step(.09, side);
+      float hem = 1.0 - smoothstep(-.367, -.364, at.y);
+      color = mix(color, material_params.trim.rgb, max(panel, hem));
+      cloth = 1.0;
+      rough = .84;
+    } else if (part < 3.5) {
+      color = vec3(.80);
+      color = mix(color, material_params.shirt.rgb, band(at.y, -.69, .007) + band(at.y, -.715, .007));
+      rough = .9;
+    } else if (part < 4.5) {
+      color = material_params.shoe.rgb;
+      rough = .46;
+    } else {
+      color = material_params.sole.rgb;
+      rough = .5;
+    }
+    // The number, front and back.
+    if (part < 1.5 && (part > .5 || bare)) {
+      bool front = deep < 0.0;
+      float size = front ? .128 : .158;
+      vec2 mid = vec2(0.0, front ? 1.285 : 1.325);
+      vec2 uv = vec2((front ? -1.0 : 1.0) * (at.x - mid.x), mid.y - at.y) / (2.0 * size) + .5;
+      if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+        float a = texture(number, material_params.cell.xy + uv * material_params.cell.zw).a;
+        color = mix(color, material_params.ink.rgb, a);
+      }
+    }
+    vec3 n = normalize(GetWorldNormal());
+    vec3 v = normalize(GetViewDirection());
+    float edge = 1.0 - clamp(dot(n, v), 0.0, 1.0);
+    // Light from the hall behind draws every outline.
+    float rim = edge * edge * edge * (.35 + .65 * smoothstep(-.4, .8, n.y));
+    material.base_color = vec4(color * mix(1.0, .93 + .07 * open, cloth), 1.0);
+    material.roughness = rough;
+    material.specular = mix(1.0, .5, cloth);
+    material.occlusion = open * open;
+    material.emissive = (vec3(.30, .36, .46) * (color * .75 + .1)) * rim * open;
+  }
+}

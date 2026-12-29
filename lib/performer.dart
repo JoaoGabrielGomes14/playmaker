@@ -413,9 +413,12 @@ class Performer {
       );
       if (side == finish) {
         // The knee on the shooting side drives up, as the shared layup asks.
-        final w = .85 * _window(shot, -.3, -.12, .06, .3);
-        final foot = _planned(side, t, shot, finish);
-        final knee = _ankleOver(foot.sole, foot.yaw, max(0, foot.pitch));
+        final w = .85 * _window(shot, -.3, -.12, .05, .34);
+        final knee =
+            now.middle +
+            _front(now.yaw) * .13 +
+            _right(now.yaw) * (side == 0 ? -.1 : .1) -
+            Vector3(0, .5, 0);
         return (_blend(at, knee, w), yaw, _mix(dip, .35, w), false);
       }
       return (at, yaw, dip, false);
@@ -813,6 +816,16 @@ class Performer {
             across * (sign * .85) - up * .45 + ahead * .25,
             set * still * (1 - drop),
           );
+          if (finish != null) {
+            // The free arm guards the finish in front of the body.
+            aim(
+              point(.13, -.06, .3),
+              up * .8 + ahead * .5,
+              ahead * .5 - across * sign,
+              across * (sign * .8) - up * .7,
+              set * drop,
+            );
+          }
           if (gone && finish == null) {
             aim(
               point(-.03, .33 - .26 * drop, .27),

@@ -31,7 +31,7 @@ class Take {
 }
 
 const takes = [
-  Take('idle', '124_04', .3, 3.1),
+  Take('idle', '76_09', 1, 5.6),
   Take('ready', '78_26', 2.02, 2.68),
   Take('walk', '35_01', .07, 1.22, loop: [.07, .63, 1.22], travels: true),
   Take('jog', '35_17', .28, 1.03, loop: [.28, .66, 1.03], travels: true),

@@ -167,6 +167,7 @@ Future<void> main(List<String> args) async {
     final path = args.first, name = args[1], play = drill(name);
     play.look.uniforms = args.contains('uniform');
     play.look.fans = args.contains('fans');
+    if (args.contains('cinema')) play.look.style = Look.cinema;
     if (args.last == 'matrix') {
       for (final uniform in [false, true]) {
         for (final fans in [false, true]) {
@@ -201,7 +202,8 @@ Future<void> main(List<String> args) async {
       }
       exit(0);
     }
-    if (args.length > 2 && !['uniform', 'fans', 'still'].contains(args.last)) {
+    if (args.length > 2 &&
+        !['uniform', 'fans', 'still', 'cinema'].contains(args.last)) {
       final scenes = args.last == '2d'
           ? Diagram(play)
           : Stadium(play, Seat.all(play.full)[7]);
@@ -211,6 +213,30 @@ Future<void> main(List<String> args) async {
       exit(0);
     }
     final arena = await Arena.open(play, dark: false, film: true);
+    if (args.contains('wide')) {
+      // The whole picture, as the app shows it.
+      for (final seat in play.full ? [4, 7] : [6, 7, 3]) {
+        for (int j = 0; j < 4; j++) {
+          final r = PictureRecorder();
+          arena.paint(
+            Canvas(r),
+            const Size(1280, 720),
+            arena.acting.total * (j + .55) / 4,
+            Seat.all(play.full)[seat].angles(play.full),
+            pixelRatio: 1,
+          );
+          final p = r.endRecording(), im = await p.toImage(1280, 720);
+          File('$path/wide-$seat$j.png').writeAsBytesSync(
+            (await im.toByteData(
+              format: ImageByteFormat.png,
+            ))!.buffer.asUint8List(),
+          );
+          im.dispose();
+          p.dispose();
+        }
+      }
+      exit(0);
+    }
     final acting = arena.acting,
         a = name == "catch" || name == "pullup"
             ? acting.actors.last
