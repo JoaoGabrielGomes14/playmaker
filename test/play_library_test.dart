@@ -1,15 +1,24 @@
-import 'dart:typed_data';
-import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playmaker/acting.dart';
 import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart';
 
 const rim = Offset(7.5, 1.575);
+
+// Playmaker infers the target from distances when the screener arrives.
+const screenTargets = {
+  'clinic-02-ucla': 'x1',
+  'clinic-03-high-pick': 'x1',
+  'clinic-07-box-cross': 'x4',
+  'clinic-08-return': 'x1',
+  'clinic-09-hammer': 'x2',
+};
 
 void main() {
   final files =
@@ -50,6 +59,24 @@ void main() {
       expect(copy.description.trim(), isNotEmpty);
       final acting = Acting(copy);
       final movie = acting.movie;
+      if (screenTargets[copy.id] case final target?) {
+        final plan = movie.plans.singleWhere(
+          (plan) => plan.stage.lines.any((l) => l.kind == 'Screen'),
+        );
+        final screen = plan.stage.lines.singleWhere((l) => l.kind == 'Screen');
+        final end = plan.advance();
+        final spot = end.find(screen.from)!.pos;
+        double gap(Piece p) => (p.pos - spot).distance;
+        final defenders = end.items.where((p) => p.kind == 'Defense').toList()
+          ..sort((a, b) => gap(a).compareTo(gap(b)));
+        expect(defenders.first.id, target);
+        expect(gap(defenders.first), lessThan(1.65));
+        expect(
+          plan.next!.lines.where((l) => l.from == screen.from),
+          isEmpty,
+          reason: 'Hold the screen through the cut',
+        );
+      }
       final ids = copy.slides.first.items.map((p) => p.id).toSet();
       expect(copy.slides.length, greaterThanOrEqualTo(3));
       for (final (i, plan) in movie.plans.indexed) {

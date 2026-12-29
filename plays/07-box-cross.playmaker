@@ -73,7 +73,7 @@
           "from": "x5",
           "points": [
             {"x":8.75,"y":3.88},
-            {"x":7.86,"y":4.23}
+            {"x":8.31,"y":4.53}
           ]
         }
       ]
@@ -93,7 +93,7 @@
         {"id":"x2","kind":"Defense","num":"2","x":10.17,"y":0.92,"angle":42,"activeArms":true},
         {"id":"x3","kind":"Defense","num":"3","x":11.26,"y":5.43,"angle":32,"activeArms":true},
         {"id":"x4","kind":"Defense","num":"4","x":5.49,"y":3.8,"angle":39,"activeArms":true},
-        {"id":"x5","kind":"Defense","num":"5","x":7.86,"y":4.23,"angle":17,"activeArms":true}
+        {"id":"x5","kind":"Defense","num":"5","x":8.31,"y":4.53,"angle":6,"activeArms":true}
       ],
       "actions": [
         {
@@ -118,7 +118,7 @@
           "kind": "Move",
           "from": "x5",
           "points": [
-            {"x":7.86,"y":4.23},
+            {"x":8.31,"y":4.53},
             {"x":8.54,"y":3.57}
           ]
         },
