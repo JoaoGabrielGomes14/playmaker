@@ -210,6 +210,9 @@ class Orbit {
 class Exercise {
   String name, description, keyPoint, mistake, category;
   String id = uid();
+  int level = 0;
+  bool drill = false;
+  int? example;
   bool rightHanded;
   Orbit view = Orbit();
   List<Moment> steps;
@@ -225,6 +228,8 @@ class Exercise {
   Json toJson() => {
     'footwork': 2,
     'id': id,
+    if (level > 0) 'level': level,
+    if (drill) 'drill': true,
     'settings': view.toJson(),
     'rightHanded': rightHanded,
     'name': name,
@@ -270,6 +275,10 @@ class Exercise {
       rightHanded: legacy ? j['rightHanded'] ?? false : j['rightHanded'],
     );
     if (!legacy) {
+      move.level = j['level'] ?? 0;
+      move.drill = j['drill'] ?? false;
+      if (move.level < 0 || move.level > 3)
+        throw const FormatException('Unknown difficulty');
       final id = j['id'] as String;
       if (!validId(id)) throw const FormatException('Invalid move ID');
       move

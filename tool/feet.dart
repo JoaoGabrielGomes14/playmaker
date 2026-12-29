@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
-import 'package:playmaker/lessons.dart';
+import 'package:playmaker/drills.dart';
 import 'package:playmaker/studio.dart';
 import 'package:playmaker/video.dart';
 
@@ -9,7 +9,7 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final out = Directory(args.first)..createSync(recursive: true);
-    final lessons = curriculum();
+    final lessons = footworkLessons();
     for (final (n, lesson) in lessons.indexed) {
       final picks = args.skip(1).map(int.tryParse).whereType<int>();
       if (picks.isNotEmpty && !picks.contains(n)) continue;

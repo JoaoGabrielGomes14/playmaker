@@ -103,10 +103,12 @@ class _Footwork extends State<Footwork> {
   late List<Exercise> lessons;
   late List<Exercise> mine = lib.readMoves();
   String filter = 'All';
+  int level = 0;
+  static const levels = ['All levels', 'Beginner', 'Intermediate', 'Advanced'];
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    lessons = [for (final m in curriculum()) m.speak(context.tr)];
+    lessons = [for (final m in footworkLessons()) m.speak(context.tr)];
   }
 
   Future<void> open(Exercise m, bool edit) async {
@@ -190,7 +192,17 @@ class _Footwork extends State<Footwork> {
                             const SizedBox(height: 1),
                             quiet(
                               c,
-                              '${c.language.count(m.steps.length, slides: true)}  ·  ${c.tr(own ? 'My moves' : m.category)}',
+                              [
+                                c.tr(own ? 'My moves' : m.category),
+                                if (m.drill) c.tr('Drill'),
+                                if (m.level > 0)
+                                  c.tr(levels[m.level])
+                                else
+                                  c.language.count(
+                                    m.steps.length,
+                                    slides: true,
+                                  ),
+                              ].join('  ·  '),
                             ),
                           ],
                         ),
@@ -229,10 +241,22 @@ class _Footwork extends State<Footwork> {
 
   @override
   Widget build(BuildContext c) {
-    final data = [
-      if (filter == 'All' || filter == 'My moves') ...mine,
-      ...lessons.where((m) => filter == 'All' || filter == m.category),
-    ].where((m) => m.name.toLowerCase().contains(widget.query)).toList();
+    final data =
+        [
+              if (filter == 'All' || filter == 'My moves') ...mine,
+              ...lessons.where(
+                (m) =>
+                    filter == 'All' ||
+                    filter == m.category ||
+                    (filter == 'Drills' && m.drill),
+              ),
+            ]
+            .where(
+              (m) =>
+                  (level == 0 || level == m.level) &&
+                  m.name.toLowerCase().contains(widget.query),
+            )
+            .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -242,11 +266,31 @@ class _Footwork extends State<Footwork> {
         ],
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: steps(
-            c,
-            {'All', 'My moves', ...lessons.map((m) => m.category)}.toList(),
-            filter,
-            (s) => setState(() => filter = s),
+          child: Row(
+            children: [
+              picker(
+                c,
+                'Difficulty',
+                levels,
+                levels[level],
+                (v) => setState(() => level = levels.indexOf(v)),
+              ),
+              gap,
+              steps(
+                c,
+                {
+                  'All',
+                  'My moves',
+                  'Drills',
+                  ...lessons.map((m) => m.category),
+                }.toList(),
+                filter,
+                (s) => setState(() {
+                  filter = s;
+                  if (s == 'My moves') level = 0;
+                }),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),

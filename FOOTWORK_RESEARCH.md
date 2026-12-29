@@ -58,3 +58,10 @@ The numbered beats are key frames, including a defender response where appropria
 
 ## Rule check
 [FIBA 2026 Article 25, pp. 30–31](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-1.pdf#page=30). Distinguish the moving contact at control from the next new landing. After a stationary two-foot catch, keep the same pivot until release or takeoff. After one then a simultaneous two on step two, neither foot may pivot. A shooting pivot can lift but cannot return before release. Defensive and other off-ball work has no possession count.
+
+## Drill joins
+These are practice progressions designed from the key frames above.
+- Pivot compass joins forward and reverse at square with the R anchor unchanged. Reverse into jab takes the same return into a low probe without a new catch.
+- Double jab and rise uses a shorter first probe and a longer second one. Stop and scan repeats the outlet turn on L after the one-two, keeping the ball protected.
+- Show twice and step through links the middle read and another high fake. Middle read to hook reloads low and opens the shoulder before the final extension. Both use the same R pivot throughout.
+- Slide shuttle reverses the lead foot at each end. Retreat and recover adds diagonal depth on both sides. On each change, widen, brake, then push without standing upright.
