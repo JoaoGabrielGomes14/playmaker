@@ -2236,22 +2236,32 @@ class _Workshop extends State<Workshop>
         borderRadius: BorderRadius.circular(9),
         hoverColor: on ? c.colors.primary : null,
         onTap: () => toBeat(i),
-        child: Container(
-          height: c.touch ? 40 : 34,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                many ? '${i + 1} ${c.tr(name)}' : c.tr(name),
-                style: TextStyle(fontWeight: FontWeight.w600, color: ink),
+        child: Stack(
+          children: [
+            Container(
+              height: c.touch ? 40 : 34,
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    many ? '${i + 1} ${c.tr(name)}' : c.tr(name),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: ink),
+                  ),
+                ],
               ),
-              if (touched) ...[
-                const SizedBox(width: 6),
-                Icon(I.pencil, size: 11, color: ink),
-              ],
-            ],
-          ),
+            ),
+            // Changed by hand. The mark takes no room, so nothing moves.
+            if (touched)
+              Positioned(
+                top: 5,
+                right: 5,
+                child: CircleAvatar(
+                  radius: 2.5,
+                  backgroundColor: on ? ink : c.colors.primary,
+                ),
+              ),
+          ],
         ),
       ),
     );
