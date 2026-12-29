@@ -168,3 +168,4 @@ Standalone files in plays/. Checked items passed test/play_library_test.dart inc
 - [x] 08 Sideline · Inbounder Cut. Curved the chase and corner fill to keep X1 clear of 2. [Sideline throw-in](https://www.breakthroughbasketball.com/playcreator/view.asp?ID=32&type=play)
 - [x] 09 Hammer · Late Corner Three. Shooter arrives before the pass, release inside six seconds. [Spurs Hammer](https://www.breakthroughbasketball.com/plays/spurshammer)
 - [x] Screen review. X5 initially edged out X4 as the inferred target in 07. Shifted X5, replayed both views, tested all five assignments and stationary holds.
+- [x] 10 Baseline Help · X-Out. X3 takes 4 in the corner, X4 closes to 3 on the wing. [Help-side rotation](https://www.basketball-assistant.com/drills/team-defense/help-side-x-out-rotation)
