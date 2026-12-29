@@ -160,3 +160,4 @@ Standalone files in plays/. Checked items passed test/play_library_test.dart inc
 - [x] 01 Dribble At · Backdoor (3v3). Widened the bounce lane past X2. [5-out, progression 4](https://www.basketballforcoaches.com/5-out-motion-offense/)
 - [x] 02 UCLA Cut · Elbow Screen. Rounded the recovery around 5 and separated the two rebound routes. [Coach’s Clipboard, UCLA cut](https://www.coachesclipboard.net/CuttingAndFaking.html)
 - [x] 03 High Pick · Pocket Pass. Adjusted the shoulder path to clear X1. [Pick and roll guide](https://www.basketballforcoaches.com/pick-and-roll/)
+- [x] 04 2–3 Zone · Short Corner. Moved X5 higher on the closeout to leave a real baseline passing window. [Zone-23](https://www.coachesclipboard.net/23ZoneOffense.html)
