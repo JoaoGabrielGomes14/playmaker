@@ -1,0 +1,37 @@
+material {
+  name: "Hall", shading_model: unlit, blending: opaque, culling: none,
+  parameters: [
+    { name: "mid", type: vec4, default: [7.5, 7.0, 34.0, 0.0] }
+  ]
+}
+fragment {
+  // Small steps only, so that phones with little precision agree.
+  highp float rand(highp vec2 p) {
+    highp vec2 q = fract(p * vec2(.1031, .1137) + .37);
+    q += dot(q, q.yx + 19.19);
+    return fract((q.x + q.y) * q.x);
+  }
+  void Surface(inout MaterialInputs material) {
+    highp vec3 p = GetWorldPosition();
+    highp vec2 d = p.xz - material_params.mid.xy;
+    highp float turn = atan(d.y, d.x);
+    float up = p.y;
+    vec3 color = mix(vec3(.014, .018, .029), vec3(.0045, .006, .011), smoothstep(-2.0, 14.0, up));
+    // The glow of the floor on the lowest rows.
+    color += vec3(.020, .015, .010) * exp(-pow((up - 1.0) / 2.4, 2.0));
+    // Rows of people, no more than shapes in the dark.
+    for (int k = 0; k < 4; k++) {
+      float row = float(k);
+      float base = .9 + row * 1.15;
+      highp float x = turn * material_params.mid.z / .82 + row * .37;
+      highp float id = floor(x);
+      float r = rand(vec2(id, row));
+      vec2 q = vec2((fract(x) - .5) * .82 + (r - .5) * .16, up - base - r * .16);
+      float head = 1.0 - smoothstep(.115, .15, length(q - vec2(0.0, .62)));
+      float body = 1.0 - smoothstep(.0, .05, max(abs(q.x) - .25 + .1 * smoothstep(.2, .45, q.y), max(q.y - .47, -q.y - .2)));
+      float shape = max(head, body) * step(.16, rand(vec2(id, row + 9.0))) * (1.0 - material_params.mid.w);
+      color = mix(color, vec3(.045, .052, .072) * (1.25 - .2 * row) * (.6 + .8 * r), shape * .55);
+    }
+    material.base_color = vec4(color, 1.0);
+  }
+}

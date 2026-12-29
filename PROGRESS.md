@@ -200,3 +200,60 @@ Plan
 - [ ] Untested: Windows, a real Redmi, a coach's opinion, native check of the new terms
 
 Next: a coach should judge the motion, then decide on merging.
+
+# Second 3D style (branch Claude-animations)
+References: two portrait reels of a Spain pick-and-roll (35 s and 61 s, 1080x1920, 30 fps), viewed as whole-video sheets and 7.5 to 10 frames a second around the pop and shot, roll and finish, screens and help. Not in git.
+
+What gives them their feel
+- Timing: bursts between held poses. Fast first step, short braking step, then a settled stance that still shifts weight. The catch turns straight into the dip, about 0.3 s from catch to set and 0.2 s to release. The follow-through is held for about half a second, then the arms fall loosely.
+- Weight: hips drop well before a stop or shot, long split strides with a straight push-off leg, trunk leaning into the run, defenders low and wide with arms out. Everyone turns the hips before the feet.
+- Characters: tall and slim, about 7.5 heads, long smooth tapered limbs, sculpted shoulders, fitted tank top, loose shorts with a contrast hem and side stripe, high-contrast shoes with a dark sole.
+- Light: a dark arena with a warm pool on the court, one high key light, soft shaped shadows a body length long, shoes darkened where they touch, light streaks on the varnish, edges fading to dark.
+- Court: visible boards, strong painted lane, clean white lines, dark padded stand, dim silhouettes behind.
+- Camera: high, 35 to 50 degrees down, slow drift and push-in. Effects are floor arrows and labels, which explain a narrated video and are not part of a coach's play.
+
+Missing in our view: real cast and self shadows, dark surroundings and light falloff, varnish reflections, one continuous body instead of separate parts, cloth shape, captured motion (weight shift, hip and shoulder counter-rotation, relaxed arms), deep loading and held follow-through, the floor ring removed.
+
+Done
+- [x] Both videos studied, 113 tests green before changes
+- [x] tool/capture.dart makes assets/motion.bin from nine CMU captures
+- [x] lib/performer.dart: captured movement over the shared timeline, planted steps, hands on the ball
+- [x] tool/sculpt.dart makes assets/figure.bin: one skinned body, both character types, two levels of detail
+- [x] lib/cinema.dart: dark hall, one key light with real shadows, varnished floor for every floor choice, hoop, net and fans
+- [x] Run, stop, catch and shoot compared with the videos, then every other movement in closely spaced frames
+- [x] Switch in the 3D view, in Colors and looks and for videos. Same moment and seat, also during playback, saved per play, in all languages
+- [x] Detail drops by itself, judged by the time between frames (tested), and starts lighter on Android
+- [x] Every seat with both character types, fans on and off, plain, wood and FIBA floors, full court with 14 players
+- [x] First style unchanged: 72 close-ups match the build from before this branch, as closely as two runs of one build match
+- [ ] A real phone. Only an emulator on this computer's graphics card was measured
+
+## For review: Claude-animations
+What changed: a second 3D style, "Cinema", beside the first, now called "Classic". Old plays and new plays open in Classic until the coach switches.
+
+Shared files changed
+- lib/acting.dart: loads performer.dart, and three optional settings for a deeper stop and a longer hold after a shot
+- lib/arena.dart: opens the style of the play, shapes used by both styles moved to functions, background and digits split out, frame gap for slow phones
+- lib/model.dart: `Look.style`, written only when it is not the first style
+- lib/editor.dart, lib/animate.dart, lib/share.dart, lib/main.dart: the switch, the choice when making a video, the frame gap, movement data credit in About
+- lib/language.dart: three new texts. assets/fans.fmat: a brightness for the dark hall
+- tool/review.dart and tool/performance.dart: both styles
+
+Likely merge conflicts (dry run against main 4897150)
+- lib/arena.dart: ball and cone shapes, and the arguments of `Arena.open` (keep both `style` and `study`)
+- lib/main.dart: imports, and the 3D part of Colors and looks. tool/performance.dart. The three session files
+- NOT reported by git: main renamed `_bend` to `bendJoint`. Rename it in lib/performer.dart too, or it will not compile
+- Footwork and Ball Handling on main have scenes of their own, which stay in the first style
+
+Performance (Spain Pick & Roll with ten players, release build, Pixel 4 emulator on this computer's graphics card, 60 Hz)
+- Classic: 60 frames a second, with and without fans
+- Cinema at full Android detail with fans: 47 to 49 at first. It then gives up detail by itself, and holds 60 at the lightest level, reached within seconds if needed. Without fans: 53 to 54 at first
+- Building a frame takes 1.2 ms (95%: 1.9 ms) against 1.0 ms. Memory 137 MB. Another program was using the processor in one of the two runs
+- Leaving unused lighting out of the release shaders is what made it usable: the first build started near 45
+- Switching in the debug app without a graphics card: first picture after 20 to 830 ms
+
+Outputs, not in git: dist/native (RPM and signed APK, version still 2.2.2) and dist/comparisons (four MP4s, both styles in one MP4, and pictures beside the reference videos)
+Unfinished or uncertain
+- A real mid-range phone and Windows are untested for this style
+- The camera does not move by itself and there are no arrows or labels as in the videos, so that switching keeps the angle
+- Floor reflections are painted light, not mirrored players. Cloth follows the body and does not swing. Shoulders crease a little with the arms straight up
+- Players still walk through each other when their paths cross

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show FrameTiming;
+import 'dart:ui' show FramePhase, FrameTiming;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -675,6 +675,9 @@ class _Looks extends State<Looks> {
         toggle(name, on, set),
       const SizedBox(height: 16),
       label('3D animation'),
+      gap,
+      Styles(look.style, (v) => setState(() => look.style = v)),
+      const SizedBox(height: 6),
       toggle('Players in uniform', look.uniforms, (v) => look.uniforms = v),
       toggle('Stands and fans', look.fans, (v) => look.fans = v),
     ];
@@ -1263,6 +1266,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SelectableText('João Gabriel Bexiga Gomes'),
           gap,
           const SelectableText('GitHub: JoaoGabrielGomes14'),
+          gap,
+          Text(c.tr('Movement data')),
+          const SelectableText(
+            'mocap.cs.cmu.edu\nCreated with funding from NSF EIA-0196217',
+          ),
         ],
       ),
       actions: [

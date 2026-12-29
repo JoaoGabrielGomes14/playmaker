@@ -114,10 +114,62 @@ class _Plan extends CustomPainter {
   bool shouldRepaint(_Plan old) => old.line != line || old.full != full;
 }
 
-/// Asks where the camera of a 3D video stands.
-Future<Seat?> askSeat(BuildContext c, bool full) {
-  var view = Seat.first(full);
-  return showDialog<Seat>(
+/// The looks of the 3D view, by name.
+const styles = [('Classic', ''), ('Cinema', Look.cinema)];
+
+/// Switches between the looks of the 3D view.
+class Styles extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> pick;
+
+  /// Whether a look can be shown right away.
+  final bool Function(String)? ready;
+  const Styles(this.value, this.pick, {this.ready, super.key});
+  @override
+  Widget build(BuildContext c) => Padding(
+    padding: const EdgeInsets.all(3),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (name, id) in styles)
+          Semantics(
+            button: true,
+            selected: id == value,
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: ready == null || ready!(id) ? () => pick(id) : null,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 40, minWidth: 72),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: ShapeDecoration(
+                  shape: const StadiumBorder(),
+                  color: id == value ? c.colors.primary : Colors.transparent,
+                ),
+                child: Text(
+                  c.tr(name),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: id == value
+                        ? c.colors.onPrimary
+                        : c.colors.onSurface.withValues(
+                            alpha: ready == null || ready!(id) ? 1 : .45,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Asks where the camera of a 3D video stands, and which look it shows.
+Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
+  final full = play.full;
+  var view = Seat.first(full), style = play.look.style;
+  return showDialog<(Seat, String)>(
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
@@ -129,6 +181,8 @@ Future<Seat?> askSeat(BuildContext c, bool full) {
               Seats(full, view, (v) => set(() => view = v), cell: 64),
               const SizedBox(height: 12),
               label(view.name),
+              const SizedBox(height: 16),
+              Styles(style, (v) => set(() => style = v)),
             ],
           ),
         ),
@@ -138,7 +192,7 @@ Future<Seat?> askSeat(BuildContext c, bool full) {
             child: Text(c.tr('Cancel')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(d, view),
+            onPressed: () => Navigator.pop(d, (view, style)),
             child: Text(c.tr('Make video')),
           ),
         ],
@@ -175,16 +229,28 @@ class _ArenaView extends State<ArenaView> with SingleTickerProviderStateMixin {
     WidgetsBinding.instance.addTimingsCallback(_timings);
   }
 
+  /// When the last frame of a running playback was shown.
+  int? _shown;
   void _timings(List<FrameTiming> frames) {
-    if (!mounted || !widget.arena.hasStands) return;
+    if (!mounted || !widget.arena.adapts) return;
     for (final frame in frames) {
-      widget.arena.sampleFrame(frame.buildDuration, frame.rasterDuration);
+      final at = frame.timestampInMicroseconds(FramePhase.vsyncStart);
+      final before = _shown;
+      _shown = widget.clock.isAnimating ? at : null;
+      widget.arena.sampleFrame(
+        frame.buildDuration,
+        frame.rasterDuration,
+        before == null || _shown == null
+            ? null
+            : Duration(microseconds: at - before),
+      );
     }
   }
 
   @override
   void didUpdateWidget(ArenaView old) {
     super.didUpdateWidget(old);
+    if (old.arena != widget.arena) _shown = null;
     if (old.view.name == widget.view.name) return;
     from = now;
     final (turn, tilt) = widget.view.angles(widget.arena.play.full);

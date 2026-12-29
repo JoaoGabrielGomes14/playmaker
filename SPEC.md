@@ -545,3 +545,18 @@ Work only on the ball-handling branch, never merge, keep changes to shared files
 - Interface: a simple movement in under a minute without instructions. Common actions first, details out of the way. Smooth on a computer, tablet and phone.
 - Animation: one continuous action. Momentum, weight and rhythm carry through the slides, also in movements made with a few taps. Pauses only where the move needs them. Compare with real references.
 - Finish: five movements from nothing with mouse and touch (straight, curved, pivot, fake, many slides), number of actions, everything old still works, Fedora package and APK, before and after pictures and videos.
+
+SECOND 3D STYLE FROM REFERENCE VIDEOS (branch Claude-animations, takes precedence)
+
+Add a new animation and graphics style to the 3D view, based on the user's two reference videos. The user can switch between the style we have now and the new one at any time.
+- Work only in the separate worktree on Claude-animations. Another agent works on the Footwork section in the main folder. Never edit its folder or any other branch, never merge, rebase or force push. Prefer new files and small changes to shared ones, and list every shared file changed, with the reason, in PROGRESS.md. Use an own emulator and separate test data. Never create a signing key or commit the existing one.
+- A clear, easy switch in the 3D view. It works instantly, even during playback, and keeps the same moment and camera angle.
+- The current style stays exactly as it is and remains the default for existing plays.
+- The new style must truly have the feel, smoothness and graphics quality of the videos, not be the current style with small changes. Do not copy real people, logos, team brands or characters. Characters stay faceless and without skin color.
+- Any way of animating is allowed, including motion capture and blending. Downloads must be free to use and redistribute, with source and license in DECISIONS.md. Never add the reference videos to git.
+- Both styles work for any play, with any number of players, slides, paths and actions. Positions, paths, order and timing come from the shared logic and match 2D. Everyone still arrives together and passing then moving still works.
+- Every feature works in both styles: all actions, layups, bounce passes, active arms, character types, floors, fans, cameras, speeds, saving, sharing and MP4 export.
+- Modular: styles share the play logic, and another can be added later without rewriting it.
+- Native, offline and smooth on a mid-range Android phone. Reduce detail automatically on slower devices and report real performance numbers.
+- First make running, stopping, catching and shooting excellent, compare closely spaced frames with the videos from the same kind of angle, then expand to every movement. Fix stiffness, sliding feet, snapping, bad joints, poor lighting and a ball away from the hands.
+- Test many plays from every angle in both styles, switching during playback. Test the switch, saving, sharing and older plays. Export MP4s of the same plays in both styles and comparisons with the videos. Build the RPM and APK in this folder. Add a "For review" section with changes, likely conflicts and what is unfinished. Commit, do not merge.

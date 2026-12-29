@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:playmaker/arena.dart';
 import 'package:playmaker/main.dart' show ArenaView, StudyLens;
 import 'package:playmaker/studio.dart';
-import 'package:playmaker/lessons.dart';
+import 'package:playmaker/drills.dart';
 import 'package:playmaker/model.dart';
 
 void main() => runApp(const _Bench());
@@ -29,47 +29,58 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
   }
 
   Future<void> measure() async {
-    const footwork = bool.fromEnvironment('FOOTWORK');
-    for (final second in [false, true]) {
+    final data = jsonDecode(await rootBundle.loadString('assets/plays.json'));
+    final play = Play.parse(data[1]);
+    const section = String.fromEnvironment('SECTION', defaultValue: 'plays');
+    for (final (style, second, level) in [
+      ('', false, 0),
+      ('', true, 0),
+      for (int i = 0; i < (section == 'plays' ? 4 : 1); i++)
+        (Look.cinema, true, i),
+      (Look.cinema, false, 0),
+    ]) {
       final String mode;
-      if (footwork) {
-        final lens = Orbit(defender: true);
-        if (second) lens.preset('Feet');
-        mode = second ? 'feet' : 'body';
-        final scene = Studio(
-          curriculum().singleWhere((m) => m.name == 'Dream Shake'),
-          lens,
-        );
-        await scene.prepare(live: true);
-        final previous = studio;
-        setState(() => studio = scene);
+      if (section == 'plays') {
+        mode = 'fans=$second';
+        play.look
+          ..style = style
+          ..uniforms = true
+          ..fans = second
+          ..floor = 'fiba';
+        final ready = await Arena.open(play, dark: false);
+        if (ready is Cinema) {
+          for (int i = 0; i < level; i++) {
+            ready.simplify();
+          }
+        }
+        final previous = arena;
+        setState(() => arena = ready);
         clock.repeat(
-          period: Duration(milliseconds: (scene.seconds * 1000).round()),
+          period: Duration(milliseconds: (ready.acting.total * 1000).round()),
         );
         await WidgetsBinding.instance.endOfFrame;
         previous?.dispose();
       } else {
-        mode = 'fans=$second';
-        final data = jsonDecode(
-          await rootBundle.loadString('assets/plays.json'),
+        // Footwork: the whole body and the feet.
+        mode = second ? 'feet' : 'body';
+        final lens = Orbit(defender: true);
+        if (second) lens.preset('Feet');
+        final ready = Studio(
+          footworkLessons().singleWhere((m) => m.name == 'Dream Shake'),
+          lens,
         );
-        final play = Play.parse(data[1]);
-        play.look
-          ..uniforms = true
-          ..fans = second
-          ..floor = 'fiba';
-        final scene = await Arena.open(play, dark: false);
-        final previous = arena;
-        setState(() => arena = scene);
+        await ready.prepare(live: true);
+        final previous = studio;
+        setState(() => studio = ready);
         clock.repeat(
-          period: Duration(milliseconds: (scene.acting.total * 1000).round()),
+          period: Duration(milliseconds: (ready.seconds * 1000).round()),
         );
         await WidgetsBinding.instance.endOfFrame;
         previous?.dispose();
       }
       await Future<void>.delayed(const Duration(seconds: 3));
       times.clear();
-      await Future<void>.delayed(const Duration(seconds: 12));
+      await Future<void>.delayed(const Duration(seconds: 6));
       final duration =
           times.last.timestampInMicroseconds(FramePhase.vsyncStart) -
           times.first.timestampInMicroseconds(FramePhase.vsyncStart);
@@ -82,7 +93,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
       }
 
       debugPrint(
-        'PlaymakerBench $mode frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
+        'PlaymakerBench $section style=${style.isEmpty ? 'classic' : style} $mode level=$level to ${arena is Cinema ? (arena! as Cinema).simplified : 0} frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
       );
     }
     clock.stop();

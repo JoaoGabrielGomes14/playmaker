@@ -76,6 +76,12 @@ const _strings = <String, List<String>>{
   "Language": ["Idioma", "语言", "Sprache", "Язык"],
   "About": ["Sobre", "关于", "Über Playmaker", "О приложении"],
   "Made by": ["Criado por", "作者", "Entwickelt von", "Автор"],
+  "Movement data": [
+    "Dados de movimento",
+    "动作数据",
+    "Bewegungsdaten",
+    "Данные движений",
+  ],
   "Options": ["Opções", "设置", "Einstellungen", "Настройки"],
   "Share all plays": [
     "Partilhar todas as jogadas",
@@ -237,6 +243,8 @@ const _strings = <String, List<String>>{
     "Spieler im Trikot",
     "Игроки в форме",
   ],
+  "Classic": ["Clássico", "经典", "Klassisch", "Классический"],
+  "Cinema": ["Cinema", "影院", "Kino", "Кино"],
   "Stands and fans": [
     "Bancadas e adeptos",
     "看台和观众",

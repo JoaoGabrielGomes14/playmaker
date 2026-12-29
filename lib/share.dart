@@ -26,9 +26,10 @@ Future<void> share(BuildContext c, Library library, Play play) async {
   if (kind == '2D') {
     return shareFilm(c, library, play.name, () => Diagram(play));
   }
-  final view = await askSeat(c, play.full);
-  if (view == null || !c.mounted) return;
-  await shareFilm(c, library, play.name, () => Stadium(play, view));
+  final asked = await askSeat(c, play);
+  if (asked == null || !c.mounted) return;
+  final (view, style) = asked;
+  await shareFilm(c, library, play.name, () => Stadium(play, view, style));
 }
 
 Future<String?> _ask(

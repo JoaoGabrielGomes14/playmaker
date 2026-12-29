@@ -2,11 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
+import 'package:material_ui/material_ui.dart' show MaterialApp;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'package:playmaker/arena.dart';
+import 'package:playmaker/floors.dart';
+import 'package:playmaker/main.dart' show Playback, skin;
 import 'package:playmaker/model.dart';
+import 'package:playmaker/storage.dart' show Library;
 import 'package:playmaker/video.dart';
 
 // flutter build linux --debug -t tool/review.dart
@@ -156,9 +161,71 @@ Play drill(String name) {
         jsonDecode(File('assets/plays.json').readAsStringSync())[1],
       )..look.floor = 'fiba';
     default:
-      throw ArgumentError(name);
+      // The sample plays, by number.
+      final plays = jsonDecode(File('assets/plays.json').readAsStringSync());
+      return Play.parse(plays[int.parse(name)]);
   }
   return play;
+}
+
+/// Plays the real playback page and keeps changing the 3D style.
+Future<void> _switching(String path, Play play) async {
+  final library = Library(Directory('$path/library')..createSync())..read('[]');
+  library.add(play);
+  final sheet = GlobalKey();
+  runApp(
+    MaterialApp(
+      theme: skin(false),
+      home: RepaintBoundary(
+        key: sheet,
+        child: Playback(play, library, solid: true),
+      ),
+    ),
+  );
+  Future<void> wait(int ms) => Future.delayed(Duration(milliseconds: ms));
+  dynamic page() {
+    State? found;
+    void look(Element e) {
+      if (e is StatefulElement && e.widget is Playback) found = e.state;
+      e.visitChildren(look);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(look);
+    return found;
+  }
+
+  while (page() == null || page().arenas.length < 2) {
+    await wait(50);
+  }
+  final p = page();
+  p.clock.value = 0.0;
+  p.start();
+  for (int i = 0; i < 8; i++) {
+    await wait(330);
+    final from = p.style as String, before = p.length * p.clock.value;
+    final watch = Stopwatch()..start();
+    p.restyle(from.isEmpty ? Look.cinema : '');
+    final after = p.length * p.clock.value;
+    await WidgetsBinding.instance.endOfFrame;
+    final running = p.clock.isAnimating as bool;
+    final saved = (Library(
+      Directory('$path/library'),
+    )..read('[]')).plays.single;
+    stdout.writeln(
+      'Switch to "${p.style}" at ${before.toStringAsFixed(0)} ms, now '
+      '${after.toStringAsFixed(0)} ms, first frame after '
+      '${watch.elapsedMilliseconds} ms, running $running, saved '
+      '"${saved.look.style}", seat ${p.view.name}',
+    );
+    await wait(40);
+    final box =
+        sheet.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final im = await box.toImage();
+    File('$path/switch-$i.png').writeAsBytesSync(
+      (await im.toByteData(format: ImageByteFormat.png))!.buffer.asUint8List(),
+    );
+  }
+  exit(0);
 }
 
 Future<void> main(List<String> args) async {
@@ -167,6 +234,11 @@ Future<void> main(List<String> args) async {
     final path = args.first, name = args[1], play = drill(name);
     play.look.uniforms = args.contains('uniform');
     play.look.fans = args.contains('fans');
+    for (final floor in [Floors.wood, Floors.fiba]) {
+      if (args.contains(floor)) play.look.floor = floor;
+    }
+    if (args.contains('cinema')) play.look.style = Look.cinema;
+    if (args.contains('switch')) return await _switching(path, play);
     if (args.last == 'matrix') {
       for (final uniform in [false, true]) {
         for (final fans in [false, true]) {
@@ -175,7 +247,8 @@ Future<void> main(List<String> args) async {
             ..fans = fans;
           final a = await Arena.open(play, dark: false, film: true);
           for (final (i, seat) in Seat.all(play.full).indexed) {
-            for (int j = 0; j < 4; j++) {
+            // Every seat with every look, each at another moment.
+            for (final j in [(i + (uniform ? 2 : 0) + (fans ? 1 : 0)) % 4]) {
               final r = PictureRecorder();
               a.paint(
                 Canvas(r),
@@ -201,7 +274,15 @@ Future<void> main(List<String> args) async {
       }
       exit(0);
     }
-    if (args.length > 2 && !['uniform', 'fans', 'still'].contains(args.last)) {
+    if (args.length > 2 &&
+        ![
+          'uniform',
+          'fans',
+          'still',
+          'cinema',
+          'match',
+          'wide',
+        ].contains(args.last)) {
       final scenes = args.last == '2d'
           ? Diagram(play)
           : Stadium(play, Seat.all(play.full)[7]);
@@ -211,6 +292,66 @@ Future<void> main(List<String> args) async {
       exit(0);
     }
     final arena = await Arena.open(play, dark: false, film: true);
+    if (args.contains('wide')) {
+      // The whole picture, as the app shows it.
+      for (final seat in play.full ? [4, 7] : [6, 7, 3]) {
+        for (int j = 0; j < 4; j++) {
+          final r = PictureRecorder();
+          arena.paint(
+            Canvas(r),
+            const Size(1280, 720),
+            arena.acting.total * (j + .55) / 4,
+            Seat.all(play.full)[seat].angles(play.full),
+            pixelRatio: 1,
+          );
+          final p = r.endRecording(), im = await p.toImage(1280, 720);
+          File('$path/wide-$seat$j.png').writeAsBytesSync(
+            (await im.toByteData(
+              format: ImageByteFormat.png,
+            ))!.buffer.asUint8List(),
+          );
+          im.dispose();
+          p.dispose();
+        }
+      }
+      exit(0);
+    }
+    if (args.contains('match')) {
+      // Upright and high behind the shooter, like the reference videos.
+      final shooter = arena.acting.actors[name == 'pullup' ? 1 : 0];
+      final transfer = arena.acting.movie.plans.first.transfers.last;
+      final from = transfer.start * 2.4 - 1.6;
+      for (int i = 0; i < 18; i++) {
+        final t = max(0.0, from) + i / 6, at = shooter.place(t);
+        final target = Vector3(at.dx, 1.3, at.dy - 1);
+        final r = PictureRecorder();
+        arena.paint(
+          Canvas(r),
+          const Size(360, 640),
+          t,
+          (0, .6),
+          pixelRatio: 1,
+          lens: PerspectiveCamera(
+            position: target + Vector3(-1.6, 4.1, 7.4),
+            target: target,
+            fovRadiansY: .82,
+            fovNear: .1,
+            fovFar: 100,
+          ),
+        );
+        final p = r.endRecording(), im = await p.toImage(360, 640);
+        File(
+          '$path/match-${i.toString().padLeft(2, '0')}.png',
+        ).writeAsBytesSync(
+          (await im.toByteData(
+            format: ImageByteFormat.png,
+          ))!.buffer.asUint8List(),
+        );
+        im.dispose();
+        p.dispose();
+      }
+      exit(0);
+    }
     final acting = arena.acting,
         a = name == "catch" || name == "pullup"
             ? acting.actors.last

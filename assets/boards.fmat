@@ -1,0 +1,39 @@
+material {
+  name: "Boards", shading_model: lit, blending: opaque,
+  parameters: [
+    { name: "ground", type: sampler2D, hint: default_white },
+    { name: "area", type: vec4, default: [0.0, 0.0, 1.0, 1.0] },
+    { name: "pool", type: vec4, default: [7.5, 7.0, 9.0, 1.0] }
+  ]
+}
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec3 p = GetWorldPosition();
+    vec2 uv = (p.xz - material_params.area.xy) / material_params.area.zw;
+    vec3 seen = texture(ground, uv).rgb;
+    vec3 wood = pow(seen, vec3(2.2));
+    // White paint stays white in the warm light.
+    float paint = smoothstep(.93, .99, min(seen.r, min(seen.g, seen.b)));
+    // A warm pool of light over the play, falling off towards the dark hall.
+    vec2 off = (p.xz - material_params.pool.xy) / material_params.pool.z;
+    float lit = 1.0 - smoothstep(.2, 1.5, length(off));
+    vec3 v = normalize(GetViewDirection());
+    // Lamps mirrored in the varnish, drawn out towards the watcher.
+    vec2 away = -normalize(v.xz + vec2(1e-4));
+    vec2 across = vec2(-away.y, away.x);
+    float lane = dot(p.xz - material_params.pool.xy, across);
+    float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
+    highp float cell = lane / .74;
+    highp float row = floor(cell);
+    float rand = fract(row * row * .3713 + row * .619 + .23);
+    float line = exp(-pow((fract(cell) - .5) * (3.6 + 5.0 * rand), 2.0));
+    float along = dot(p.xz - material_params.pool.xy, away);
+    float fade = smoothstep(-6.5, -1.0, along + 5.0 * rand) * (1.0 - smoothstep(3.0, 9.0, along + 3.0 * rand));
+    float streak = line * fade * graze * smoothstep(.25, 1.0, rand);
+    vec3 warm = mix(vec3(.62, .50, .365), vec3(1.0, .97, .90), paint);
+    material.base_color = vec4(wood * mix(vec3(.05, .055, .08), warm, lit), 1.0);
+    material.roughness = .36;
+    material.specular = .6 * (.25 + .75 * lit);
+    material.emissive = vec3(1.0, .9, .74) * streak * .62;
+  }
+}

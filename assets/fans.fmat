@@ -1,7 +1,8 @@
 material {
   name: "Fans", shading_model: unlit, blending: opaque, culling: none,
   parameters: [
-    { name: "clock", type: vec4, default: [0.0, 10.0, 0.0, 0.0] }
+    { name: "clock", type: vec4, default: [0.0, 10.0, 0.0, 0.0] },
+    { name: "mood", type: vec4, default: [1.0, 1.0, 1.0, 1.0] }
   ]
 }
 vertex {
@@ -51,6 +52,6 @@ fragment {
     vec3 n = normalize(GetWorldNormal());
     vec3 cloth = GetVertexColor().rgb;
     if(abs(GetUV0().y)>1.5 || GetUV0().x>.5) cloth=vec3(.35,.39,.41);
-    material.base_color = vec4(cloth*(.52+.24*n.y+.09*n.x)+vec3(.012,.024,.035),1.0);
+    material.base_color = vec4((cloth*(.52+.24*n.y+.09*n.x)+vec3(.012,.024,.035))*material_params.mood.rgb,1.0);
   }
 }
