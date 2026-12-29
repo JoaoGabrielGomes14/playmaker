@@ -138,3 +138,16 @@ Baseline observations
 - [ ] Untested: Windows, a real Redmi, a coach's opinion of the moves. Coaching terms need a native check.
 
 Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork there. Try the APK on the Redmi, above all stands and Footwork speed.
+
+# Ball Handling (branch ball-handling)
+- [x] Engine: 24 moves for both hands as one continuous motion, checked at three speeds and in 40 random orders for sliding feet, limb length, floor, ball contact with the body and sudden jumps (automated)
+- [x] Frame sequences viewed from front and side, both hands, single moves and combinations
+- [x] Library, editor, settings, path map, problems with a one-tap fix, own moves, nine ready-made movements
+- [x] By hand: drag on the player, typed values, timing, resets. Foot edits land exactly where dragged for every move and moment (automated)
+- [x] The user's example built on Fedora, then feet in the between the legs changed by hand and viewed
+- [x] Undo/redo, replace, duplicate, delete, share as .playmaker and import next to the original (automated)
+- [x] Five languages at five window sizes without overflow (automated). Light and dark viewed on Fedora
+- [x] MP4 of the example made on Fedora and viewed
+- [x] Android emulator: build, drag a foot by touch, portrait and landscape, steady 60 fps
+- [ ] MP4 of a movement on Android, anything on Windows, and a real Redmi Note 12 Pro+ 5G
+- [ ] Small leftovers: the ball can brush the thigh by up to 2 cm while it is picked up for a jump shot at speed. From the front camera the basket stands before the shooter

@@ -1372,7 +1372,7 @@ class _Workshop extends State<Workshop>
                       c,
                       posed ? I.move : I.pencil,
                       posed
-                          ? 'Drag a dot. Drag anywhere else to turn the view.'
+                          ? 'Drag a dot to change the pose'
                           : 'Choose a key moment to change it.',
                     ),
                   ),
@@ -1495,82 +1495,93 @@ class _Workshop extends State<Workshop>
   Widget transport(BuildContext c) {
     final clip = motion.clip(index);
     final list = detail ? motion.beats(index) : const <(double, String)>[];
-    final width = MediaQuery.sizeOf(c).width, narrow = width < 520;
-    // On the smallest phones the row of moves does the skipping.
-    final tiny = width < 380 && !detail;
-    return Row(
-      children: [
-        if (!tiny)
-          icon(
-            I.skipBack,
-            detail ? 'Previous moment' : 'Previous move',
-            () => detail ? toBeat(math.max(0, beat - 1)) : select(index - 1),
-          ),
-        IconButton.filled(
-          style: IconButton.styleFrom(foregroundColor: c.colors.onPrimary),
-          tooltip: c.tr(playing ? 'Pause' : 'Play'),
-          onPressed: playing ? pause : play,
-          icon: Icon(playing ? I.pause : I.play, size: 18),
+    final from = detail ? (clip?.start ?? 0) : 0.0;
+    final to = detail ? (clip?.end ?? motion.total) : motion.total;
+    final line = AnimatedBuilder(
+      animation: clock,
+      builder: (_, _) => Slider(
+        value: now.clamp(from, to),
+        min: from,
+        max: to,
+        onChanged: seek,
+      ),
+    );
+    final time = AnimatedBuilder(
+      animation: clock,
+      builder: (_, _) => SizedBox(
+        width: 74,
+        child: quiet(
+          c,
+          '${math.max(0, now - from).toStringAsFixed(1)} / ${(to - from).toStringAsFixed(1)} s',
         ),
-        if (!tiny)
-          icon(
-            I.skipForward,
-            detail ? 'Next moment' : 'Next move',
-            () => detail
-                ? toBeat(math.min(list.length - 1, beat + 1))
-                : select(index + 1),
-          ),
-        Expanded(
-          child: AnimatedBuilder(
-            animation: clock,
-            builder: (_, child) {
-              final from = detail ? (clip?.start ?? 0) : 0.0;
-              final to = detail ? (clip?.end ?? motion.total) : motion.total;
-              return Row(
-                children: [
-                  Expanded(
-                    child: Slider(
-                      value: now.clamp(from, to),
-                      min: from,
-                      max: to,
-                      onChanged: seek,
-                    ),
-                  ),
-                  if (!narrow)
-                    SizedBox(
-                      width: 74,
-                      child: quiet(
-                        c,
-                        '${(now - from).toStringAsFixed(1)} / ${(to - from).toStringAsFixed(1)} s',
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+      ),
+    );
+    final moving = [
+      icon(
+        I.skipBack,
+        detail ? 'Previous moment' : 'Previous move',
+        () => detail ? toBeat(math.max(0, beat - 1)) : select(index - 1),
+      ),
+      IconButton.filled(
+        style: IconButton.styleFrom(foregroundColor: c.colors.onPrimary),
+        tooltip: c.tr(playing ? 'Pause' : 'Play'),
+        onPressed: playing ? pause : play,
+        icon: Icon(playing ? I.pause : I.play, size: 18),
+      ),
+      icon(
+        I.skipForward,
+        detail ? 'Next moment' : 'Next move',
+        () => detail
+            ? toBeat(math.min(list.length - 1, beat + 1))
+            : select(index + 1),
+      ),
+    ];
+    final options = [
+      icon(I.chevronLeft, 'One frame back', () => seek(now - 1 / 30)),
+      icon(I.chevronRight, 'One frame forward', () => seek(now + 1 / 30)),
+      IconButton(
+        tooltip: c.tr('Repeat'),
+        isSelected: orbit.loop,
+        style: IconButton.styleFrom(
+          backgroundColor: orbit.loop ? c.colors.primaryContainer : null,
+          foregroundColor: orbit.loop
+              ? c.colors.primary
+              : c.colors.onSurfaceVariant,
         ),
-        if (width >= 380 || !detail) ...[
-          icon(I.chevronLeft, 'One frame back', () => seek(now - 1 / 30)),
-          icon(I.chevronRight, 'One frame forward', () => seek(now + 1 / 30)),
-        ],
-        IconButton(
-          tooltip: c.tr('Repeat'),
-          isSelected: orbit.loop,
-          style: IconButton.styleFrom(
-            backgroundColor: orbit.loop ? c.colors.primaryContainer : null,
-            foregroundColor: orbit.loop
-                ? c.colors.primary
-                : c.colors.onSurfaceVariant,
-          ),
-          onPressed: () => changeView(() => orbit.loop = !orbit.loop),
-          icon: const Icon(I.repeat, size: 18),
-        ),
-        rates(orbit.speed, (v) {
-          final going = playing;
-          changeView(() => orbit.speed = v);
-          if (going) play();
-        }, speeds: viewSpeeds),
-      ],
+        onPressed: () => changeView(() => orbit.loop = !orbit.loop),
+        icon: const Icon(I.repeat, size: 18),
+      ),
+      rates(orbit.speed, (v) {
+        final going = playing;
+        changeView(() => orbit.speed = v);
+        if (going) play();
+      }, speeds: viewSpeeds),
+    ];
+    return LayoutBuilder(
+      builder: (_, box) => box.maxWidth < 520
+          // On a phone the timeline gets the whole width.
+          ? Column(
+              children: [
+                SizedBox(height: 34, child: line),
+                Row(
+                  children: [
+                    // The smallest phones skip with the row of moves.
+                    if (box.maxWidth < 340) moving[1] else ...moving,
+                    const Spacer(),
+                    if (box.maxWidth > 430) time,
+                    ...options,
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                ...moving,
+                Expanded(child: line),
+                time,
+                ...options,
+              ],
+            ),
     );
   }
 
@@ -1761,7 +1772,12 @@ class _Workshop extends State<Workshop>
       groups[s.group]!.add(Part(s.id));
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+      padding: EdgeInsets.fromLTRB(
+        8,
+        0,
+        8,
+        14 + MediaQuery.viewPaddingOf(c).bottom,
+      ),
       children: [
         for (final MapEntry(key: name, value: list) in groups.entries) ...[
           Padding(

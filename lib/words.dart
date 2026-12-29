@@ -508,11 +508,11 @@ const moveWords = <String, List<String>>{
     'Wähle einen ersten Move. Jeder schließt an den letzten an.',
     'Выберите первый приём. Каждый следующий продолжит предыдущий.',
   ],
-  'Drag a dot. Drag anywhere else to turn the view.': [
-    'Arraste um ponto. Arraste fora dele para rodar a vista.',
-    '拖动圆点进行调整，拖动其他位置旋转视角。',
-    'Einen Punkt ziehen. Woanders ziehen dreht die Ansicht.',
-    'Тяните точку. В другом месте – поворот вида.',
+  'Drag a dot to change the pose': [
+    'Arraste um ponto para mudar a pose',
+    '拖动圆点调整姿势',
+    'Punkt ziehen, um die Haltung zu ändern',
+    'Тяните точку, чтобы изменить позу',
   ],
   'Choose a key moment to change it.': [
     'Escolha um momento-chave para o alterar.',
