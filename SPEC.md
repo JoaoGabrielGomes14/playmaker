@@ -480,3 +480,48 @@ TEST IT
 - Confirm that playback is still smooth, and report real numbers.
 
 Update PROGRESS.md and commit after each part. When everything is done, build the Fedora package and the APK, and commit to ChatGPT-footwork without merging. Then give me before and after videos and the location of all the files, and tell me honestly what still does not look good enough.
+
+FOOTWORK REDESIGN, RESEARCH AND DRILLS
+
+My usage limit has reset, and you have internet access and live web search. Continue on ChatGPT-footwork with the same rules: work only in this folder and on this branch, never merge or touch other branches, and leave the plays section as it is. Check git status and PROGRESS.md first, and add everything below to SPEC.md and PROGRESS.md.
+
+Really think about this one. I want the Footwork section to be beautiful, extremely detailed and correct.
+
+1. FINISH THE REDESIGN FIRST
+Finish what I already asked for: moving the player directly on the floor by tapping or with a curved path, always-visible slides with a clear plus button, and a simpler interface. Do not move on until it no longer feels janky.
+
+2. INVESTIGATE REAL FOOTWORK VIDEOS
+- Search for real footage and detailed breakdowns of great footwork, starting with Hakeem Olajuwon: the Dream Shake, his post moves, counters and the sessions where he taught other players. Then find other excellent players and coaches for the moves he does not cover.
+- Also study my own reference videos, in: /home/joao/Desktop/basketball app/reference_videos/references links.txt
+- Look at the actual movement, not only titles and descriptions. If you cannot play a video, study closely spaced frames, photo sequences and written breakdowns. If a site blocks access, do not work around it. Give me the links and tell me which clips to put in the folder, and continue with other sources.
+- Never claim you watched something you could not see.
+- For each move, write down frame by frame: foot order, angle and contact, pivot, weight, knees, hips, shoulders, head, arms, hands, ball, rhythm, speed changes, the fake, and the defender's reaction. Save these notes and the source links in a research file, and use them while animating.
+- Use the footage only to learn the movement. Do not add videos to git or the app, and do not recreate real people, names, logos or team brands.
+
+3. MAKE THE ANIMATION BEAUTIFUL AND DETAILED
+- Build whatever system is needed to reach this quality, for both ready-made and user-made moves. Do not only adjust the numbers of the current one if it is not good enough. Research the best approach first and record the decision.
+- Detail the entire body, not only the feet: ankles, knees, hips, spine, shoulders, neck, arms, wrists, fingers, breathing, balance and small corrections.
+- Clothing, shoes, ball, shadows, floor contact and lighting must also look excellent, especially up close.
+- Every part of a move flows into the next with believable weight, momentum and rhythm.
+- The characters stay faceless, with grey bodies.
+- Another agent is building a new graphics style for plays on the branch Claude-animations. Put your visual improvements in separate Footwork files, without changing shared models, materials or lighting. Keep movement separate from appearance, so that style can also be applied here later.
+
+4. EXAMPLE DRILLS
+- Create a large, polished collection of ready-to-use footwork moves and drills, based on your research. Organize it clearly, for example by post moves, pivots, fakes, stops, finishes, perimeter and defense, and by difficulty.
+- Drills are practice routines, with repetitions, both sides, or several moves linked together. They are not just single moves with another name.
+- Each one has a clear name, purpose, key points and common mistakes, and follows FIBA traveling rules.
+- Every example must be excellent. Finish a few perfectly before adding more, and do not add weak ones to increase the number.
+
+5. THUMBNAILS
+- Every example has its own beautiful thumbnail, showing a recognizable moment of that move, not a generic default image.
+- The user's own moves automatically get a good thumbnail from the move. The user can choose another moment and angle, use an image from their device, or go back to the automatic one.
+- Thumbnails look consistent and sharp in the library, load quickly, and are included when a move is shared.
+
+HOW TO WORK
+Do one move at a time: research, animate, compare with the references side by side from several angles and up close, fix, and repeat until it is truly good. Be your own harshest critic. Work on one thing at a time, test it, update PROGRESS.md and commit. Only stop if you are truly blocked.
+
+BEFORE YOU FINISH
+- Run all the tests, and add tests for thumbnails, drills and older saved moves. Confirm that sharing, MP4 export and plays still work, and that playback stays smooth on a mid-range Android phone.
+- Build the Fedora package and the APK. Commit to ChatGPT-footwork and do not merge.
+
+At the end, show me the library, before and after videos, and the sources you used. Tell me honestly which moves are excellent, which still look weak, and which videos you could not actually see.

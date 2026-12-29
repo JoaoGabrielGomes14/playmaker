@@ -138,3 +138,12 @@ Baseline observations
 - [ ] Untested: Windows, a real Redmi, a coach's opinion of the moves. Coaching terms need a native check.
 
 Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork there. Try the APK on the Redmi, above all stands and Footwork speed.
+
+# Footwork redesign and drills
+- [x] Isolated the existing ChatGPT-footwork branch in dist/ChatGPT-footwork. Clean b7649cf, Linux launched, all 148 tests passed.
+- [ ] First, direct taps and curved floor paths, fixed slide strip and plus, simpler phone and desktop controls. Test before continuing.
+- [ ] Review Olajuwon, other coaches and both supplied links. Save per-move contact, body, ball, timing and defender observations with evidence and inaccessible clips in the research file. No footage or likenesses in the app.
+- [ ] Research a movement system for all moves. Compare each from multiple views, improve whole-body mechanics and rhythm, and isolate close-up graphics from shared play rendering.
+- [ ] Organize by skill and difficulty. Add actual multi-rep or linked drills, purpose, key points, mistakes and FIBA checks.
+- [ ] Sharp automatic, chosen-view and imported thumbnails, reset and portable sharing.
+- [ ] Full tests including old moves, drills, thumbnails, plays, sharing, MP4, mobile measurements, RPM, APK, library captures, before/after, sources and honest review.
