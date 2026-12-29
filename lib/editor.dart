@@ -194,9 +194,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     return best;
   }
 
-  Offset clamp(Offset q) => Offset(
-    q.dx.clamp(0, 15).toDouble(),
-    q.dy.clamp(0, p.full ? 28 : 14).toDouble(),
+  /// Keeps a point on the court, or up to [room] metres outside its lines.
+  /// The halfway line is no edge to stand behind.
+  Offset clamp(Offset q, [double room = 0]) => Offset(
+    q.dx.clamp(-room, 15 + room).toDouble(),
+    q.dy.clamp(-room, p.full ? 28 + room : 14).toDouble(),
   );
   void finish() {
     final l = s.draft;
@@ -359,9 +361,10 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
 
   void down(Offset q, CourtView v) {
     keys.requestFocus();
+    final press = q;
     q = clamp(q);
     final radius = math.max(.68, math.min(1.1, 17 / v.scale));
-    final hit = near(q, radius: radius);
+    final hit = near(press, radius: radius);
     if (actions.contains(tool)) {
       if (s.draft == null) {
         final before = snapshot();
@@ -404,6 +407,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       }, sync: true);
       return;
     }
+    // What is already there may stand outside the lines.
+    q = press;
     final plan = TransitionPlan(s);
     handle = -1;
     turning = dragging = false;
@@ -462,8 +467,10 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     // A tap that trembles is still a tap.
     if (!dragging && (q - grab!).distance < slop) return;
     dragging = true;
-    final pos = clamp(origin! + (q - grab!));
     final obj = selected;
+    // A player may stand behind the line to throw the ball in.
+    final out = obj is Piece && player(obj.kind) ? .45 : 0.0;
+    final pos = clamp(origin! + (q - grab!), out);
     if (obj is Piece) {
       obj.pos = pos;
       obj.manual = true;

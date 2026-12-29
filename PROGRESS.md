@@ -15,6 +15,13 @@ Ticked means exercised in the native app, by test or by hand. The history of eac
 - [x] 2D and 3D from one timeline, checked against each other by tests. Eight cameras, fans, speeds
 - [x] Shots, layups, passes, bounce passes, handoffs, screens, stops, dribbles against pressure, defenders' arms
 
+- [x] A player who throws the ball in can be dragged behind the line and stays there
+
+## Coaching plays (branch ChatGPT-plays)
+Ten plays with 44 slides in plays/, to import with Import. Not part of the six bundled examples. test/play_library_test.dart checks passing order, spacing, screens, speeds and ball position. Positions, timing and notes are original.
+- [x] 01 Backdoor, 02 UCLA cut, 03 High pick, 04 Short corner against a 2–3 zone, 05 Three lanes 3-on-2, 06 Diamond press breaker, 07 Baseline box, 08 Sideline inbounder cut, 09 Hammer corner three, 10 X-out on the help side
+- [ ] Coach review: the long advance against a live trap (06), screen timing and switching (07 to 09), the weak-side exchange (10)
+
 ## Footwork
 - [x] 22 lessons and drills, defender, mirror, guides, close-ups, picture chooser
 - [x] Editor on the floor: tap, drag a toe, draw a route, exact values, reorder slides
@@ -37,6 +44,5 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
 - [ ] Coach and native-speaker review of the technique and translations
-- [ ] Branch ChatGPT-plays, started from the old main on Dec 29 by another agent, is not part of this. It will need merging when done
 
 Next step: the open points above, when the user asks.
