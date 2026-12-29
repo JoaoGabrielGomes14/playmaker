@@ -250,7 +250,7 @@ Exercise _post(_Read read) {
       return Exercise(
         'Turnaround',
         [
-          start,
+          start..seconds = .43,
           onPost(
             'Find the rim',
             'Swing around the pivot. Spot the target before you rise.',
@@ -263,7 +263,7 @@ Exercise _post(_Read read) {
             .21,
             twist: 4,
           ),
-          ..._jump(square, drift: .12),
+          ..._jump(square..seconds = .225, drift: .19),
         ],
         category: 'Post',
         description: 'Rise into space when the defender gives ground.',
@@ -316,11 +316,11 @@ Exercise _post(_Read read) {
       return Exercise(
         'Shake to baseline',
         [
-          start,
-          middle,
-          show,
-          coil,
-          baseline,
+          start..seconds = .46,
+          middle..seconds = .215,
+          show..seconds = .345,
+          coil..seconds = .355,
+          baseline..seconds = .195,
           ..._jump(
             onPost(
               'Take the gap',

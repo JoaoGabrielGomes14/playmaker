@@ -612,13 +612,15 @@ class Study {
             (1 - smooth(u * a.seconds / min(.085, a.seconds))) +
         impact(a, b) * smooth(u) +
         (departing ? .16 * sin(pi * air) : 0) +
+        // Release heel pressure before winding the toe. Keep the heel up
+        // through the fast part of the turn and settle it after rotation.
         (pivot
-                ? .20
-                : step && !g.lifted && !f.lifted
-                ? .36
-                : 0) *
-            swing *
-            (pivot ? 1 : 1 - travel);
+            ? (.115 + .079 * rotation(f.angle, g.angle).abs().clamp(0, 1.8)) *
+                  smooth(u / .23) *
+                  (1 - smooth((u - .74) / .26))
+            : step && !g.lifted && !f.lifted
+            ? .23 * smooth(u / .175) * (1 - smooth((u - .18) / .5))
+            : 0);
     return Foot(_point(anchor - ahead(yaw) * .15, h), yaw, pitch, h < 1e-7);
   }
 
@@ -684,8 +686,8 @@ class Study {
     Hold.set => Vector3(-.12 * sign, .22, .31),
     Hold.fake => Vector3(-.09 * sign, .235, .32),
     Hold.hook => Vector3(-.31 * sign, .265, .235),
-    Hold.layup => Vector3(-.26 * sign, .48, .38),
-    Hold.release => Vector3(-.21 * sign, .54, .27),
+    Hold.layup => Vector3(-.26 * sign, .58, .38),
+    Hold.release => Vector3(-.21 * sign, .629, .27),
     _ => Vector3(0, -.15, .36),
   };
   void _arm(
@@ -819,7 +821,7 @@ class Study {
         : v;
     final pocket = _lerp(_pocket(a.hold), _pocket(b.hold), armTime);
     if (a.hold == Hold.hook && b.hold == Hold.release) {
-      pocket.x -= .055 * sign * arc;
+      pocket.x -= .079 * sign * arc;
       pocket.z -= .085 * arc;
     }
     // Carry across a defender's hands above the hip on a change of lane.
@@ -828,6 +830,17 @@ class Study {
       pocket.z += .065 * arc;
     }
     pocket.x += .028 * shift;
+    // A hook finishes beside the head. Keep the hand on the same side
+    // through the release frame, including after a scrub to that frame.
+    final hookStart = previous?.hold == Hold.hook && a.hold == Hold.release;
+    final hookEnd = a.hold == Hold.hook && b.hold == Hold.release;
+    final hook = hookEnd
+        ? armTime
+        : hookStart
+        ? 1 - armTime
+        : 0.0;
+    pocket.x -= .081 * sign * hook;
+    pocket.z -= .103 * hook;
     final ball = p.neck + f * pocket.z + r * pocket.x + up * pocket.y;
     double influence(Hold h) =>
         mix(a.hold == h ? 1 : 0, b.hold == h ? 1 : 0, armTime);
