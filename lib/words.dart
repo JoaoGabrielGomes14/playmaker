@@ -738,11 +738,11 @@ const moveWords = <String, List<String>>{
     'Tippe auf den Boden, um dorthin zu dribbeln, oder wähle eine Bewegung.',
     'Нажмите на площадку, чтобы вести туда, или выберите движение.',
   ],
-  'Press the floor where the player should go': [
-    'Toque no campo onde o jogador deve ir',
-    '点按球员要去的位置',
-    'Tippe dorthin, wohin der Spieler soll',
-    'Нажмите, куда должен идти игрок',
+  'Press where the player should go, or draw the path': [
+    'Toque onde o jogador deve ir, ou desenhe o percurso',
+    '点按球员要去的位置，或画出路线',
+    'Tippe auf das Ziel oder zeichne den Laufweg',
+    'Нажмите, куда идти игроку, или нарисуйте путь',
   ],
   'Remove point': ['Remover ponto', '删除此点', 'Punkt entfernen', 'Удалить точку'],
   'Remove slide {0} from this movement?': [

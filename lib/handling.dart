@@ -258,6 +258,29 @@ class Part {
 /// The nearest spot with room for a player inside the lines.
 Offset onCourt(Offset p) => Offset(p.dx.clamp(.4, 14.6), p.dy.clamp(.5, 27.5));
 
+/// The few points that keep the shape of a line drawn with a finger.
+List<Offset> thin(List<Offset> line, {double off = .16}) {
+  if (line.length < 3) return [...line];
+  final a = line.first, b = line.last, d = b - a;
+  var far = 0.0, at = 0;
+  for (int i = 1; i < line.length - 1; i++) {
+    final p = line[i] - a;
+    final u = d.distanceSquared < 1e-9
+        ? 0.0
+        : ((p.dx * d.dx + p.dy * d.dy) / d.distanceSquared).clamp(0.0, 1.0);
+    final gap = (p - d * u).distance;
+    if (gap > far) {
+      far = gap;
+      at = i;
+    }
+  }
+  if (far < off) return [a, b];
+  return [
+    ...thin(line.sublist(0, at + 1), off: off)..removeLast(),
+    ...thin(line.sublist(at), off: off),
+  ];
+}
+
 /// What can be moved by hand. 1 is the side the ball starts on, 0 the other.
 const bodyParts = {
   'foot0', 'foot1', 'knee0', 'knee1', 'hips', 'chest', 'shoulders', 'head', //

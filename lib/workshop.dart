@@ -420,6 +420,10 @@ class _Workshop extends State<Workshop>
   bool holding = false;
   _Hold? held;
   Offset grab = Offset.zero;
+
+  /// The stroke being drawn on the floor, in metres.
+  List<Offset>? ink;
+  double turned = 0;
   Print? moved;
   List<double> footStart = const [0, 0, 0];
   Part? get part => index < routine.parts.length ? routine.parts[index] : null;
@@ -750,12 +754,18 @@ class _Workshop extends State<Workshop>
     until = double.infinity;
     dragged = DateTime(0);
     final at = now;
+    final count = routine.parts.length, open = index;
     setState(() {
       playing = false;
       routine.restore(Routine.decode(data));
       index = i;
       foot = knot = null;
-      drawing = drawing && (part?.way.isNotEmpty ?? false);
+      // Still the same way, or that slide is gone and the next one is new.
+      drawing =
+          drawing &&
+          count == routine.parts.length &&
+          open == i &&
+          (part?.way.isNotEmpty ?? false);
       settle(at);
     });
     save();
@@ -807,6 +817,36 @@ class _Workshop extends State<Workshop>
       });
       track();
     }
+    preview();
+  }
+
+  /// Sends the player along a curve drawn in one stroke.
+  void draw(List<Offset> line) {
+    final p = part, more = drawing && p != null && p.way.isNotEmpty;
+    final ends = p != null && (p.kind.finishes || p.skill == 'pass');
+    final from = more
+        ? p.way.last
+        : p == null
+        ? motion.root(0)
+        : after(ends ? index - 1 : index).$1;
+    final way = <Offset>[];
+    for (final q in thin([from, ...line.map(onCourt)]).skip(1)) {
+      if ((q - (way.lastOrNull ?? from)).distance >= .45) way.add(q);
+    }
+    if (way.isEmpty) return;
+    change(() {
+      if (more) {
+        p.way.addAll(way);
+        p.steps.clear();
+      } else {
+        pin();
+        index = routine.insert(index, Part('jog', way: way));
+      }
+      drawing = adding = swapping = false;
+      foot = knot = null;
+    });
+    track();
+    frame();
     preview();
   }
 
@@ -1099,6 +1139,8 @@ class _Workshop extends State<Workshop>
     scaleStart = orbit.zoom;
     holding = false;
     held = null;
+    turned = 0;
+    if (ink != null) setState(() => ink = null);
     if (d.pointerCount > 1) return;
     if (posed) {
       if (hit(d.localFocalPoint) case final g?) {
@@ -1110,7 +1152,13 @@ class _Workshop extends State<Workshop>
       return;
     }
     final h = find(d.localFocalPoint);
-    if (h == null) return;
+    if (h == null) {
+      final spot = sight.floor(d.localFocalPoint);
+      if (detail || orbit.focus != 'court' || spot == null) return;
+      if (Motion.outside(spot) > 1.2) return;
+      if (playing) pause();
+      return setState(() => ink = [spot]);
+    }
     if (playing) pause();
     held = h;
     final s = sight, spot = s.floor(d.localFocalPoint) ?? Offset.zero;
@@ -1162,13 +1210,22 @@ class _Workshop extends State<Workshop>
   void drag(ScaleUpdateDetails d) {
     if (holding) return pull(d.focalPointDelta);
     final h = held;
+    if (ink case final line? when d.pointerCount == 1) {
+      final spot = sight.floor(d.localFocalPoint);
+      if (spot != null && (line.last - spot).distance > .08)
+        setState(() => line.add(spot));
+      return;
+    }
     if (h == null) {
       return setState(() {
+        ink = null;
         if (d.pointerCount > 1 && orbit.focus == 'court') {
           // Two fingers move the court.
           final s = sight, c = lensSize.center(Offset.zero);
           final a = s.floor(c), b = s.floor(c - d.focalPointDelta);
           if (a != null && b != null) court.pan += b - a;
+          orbit.angle += d.rotation - turned;
+          turned = d.rotation;
         } else {
           orbit.angle -= d.focalPointDelta.dx * .012;
           orbit.tilt = (orbit.tilt + d.focalPointDelta.dy * .009).clamp(
@@ -1220,6 +1277,14 @@ class _Workshop extends State<Workshop>
   }
 
   void release() {
+    if (ink case final line?) {
+      ink = null;
+      // A press that slipped is still a press.
+      (line.last - line.first).distance < .4 && line.length < 6
+          ? go(line.last)
+          : draw(line);
+      return;
+    }
     if (held != null) {
       final feet = held!.kind == 'foot' || held!.kind == 'toe';
       held = null;
@@ -1687,7 +1752,10 @@ class _Workshop extends State<Workshop>
       ]);
     }
     if (routine.parts.isEmpty) {
-      return bar(I.mousePointer2, 'Press the floor where the player should go');
+      return bar(
+        I.mousePointer2,
+        'Press where the player should go, or draw the path',
+      );
     }
     return null;
   }
@@ -1704,6 +1772,17 @@ class _Workshop extends State<Workshop>
             fit: StackFit.expand,
             children: [
               Listener(
+                // With a mouse the right button turns the view.
+                onPointerMove: (e) {
+                  if (e.buttons != kSecondaryButton) return;
+                  changeView(() {
+                    orbit.angle -= e.delta.dx * .012;
+                    orbit.tilt = (orbit.tilt + e.delta.dy * .009).clamp(
+                      orbit.focus == 'court' ? .3 : .06,
+                      1.55,
+                    );
+                  });
+                },
                 onPointerSignal: (e) {
                   if (e is PointerScrollEvent)
                     changeView(
@@ -1722,7 +1801,11 @@ class _Workshop extends State<Workshop>
                     dragStartBehavior: DragStartBehavior.down,
                     onTapUp: (d) => press(d.localPosition),
                     onScaleStart: take,
-                    onScaleEnd: (_) => release(),
+                    onScaleEnd: (d) {
+                      // A second finger moves the court instead.
+                      if (d.pointerCount > 0) ink = null;
+                      release();
+                    },
                     onScaleUpdate: drag,
                     child: CustomPaint(
                       foregroundPainter: detail
@@ -1748,6 +1831,7 @@ class _Workshop extends State<Workshop>
                               index,
                               c.language,
                               live: !playing || drawing,
+                              ink: ink,
                               knot: knot,
                               foot: foot,
                               touch: c.touch,
@@ -2825,6 +2909,7 @@ class _Marks extends CustomPainter {
   final int selected;
   final Language language;
   final bool live, touch;
+  final List<Offset>? ink;
   final int? knot, foot;
   _Marks(
     this.court,
@@ -2833,6 +2918,7 @@ class _Marks extends CustomPainter {
     this.language, {
     required this.live,
     required this.touch,
+    this.ink,
     this.knot,
     this.foot,
   }) : super(repaint: clock);
@@ -2857,11 +2943,26 @@ class _Marks extends CustomPainter {
   @override
   void paint(Canvas c, Size size) {
     final m = court.motion, now = clock.value * m.total;
-    if (m.routine.parts.isEmpty && !live) return;
+    if (m.routine.parts.isEmpty && !live && ink == null) return;
     final s = court.sight(now, size);
     c.save();
     c.clipRect(Offset.zero & size);
     c.saveLayer(Offset.zero & size, Paint());
+    if (ink case final line?) {
+      final path = Path()
+        ..addPolygon([for (final p in line) ?s.spot(p)], false);
+      for (final (wide, color) in [(9.0, navy), (5.0, white)]) {
+        c.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = wide
+            ..color = color.withValues(alpha: .85),
+        );
+      }
+    }
     // The way, slide by slide. A thin dark edge keeps it readable on wood.
     final still = Paint()
       ..style = PaintingStyle.stroke

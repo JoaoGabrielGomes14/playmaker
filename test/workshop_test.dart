@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show max, sin;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -267,6 +268,39 @@ void main() {
           await tap(find.byTooltip('Undo'));
           expect(parts().length, 1);
           expect(Motion(lib.movements.read().single).troubles, isEmpty);
+
+          // One stroke is a slide that keeps the curve of the line.
+          final pen = await t.startGesture(at(.68, .5), kind: kind);
+          for (int i = 1; i <= 20; i++) {
+            await pen.moveTo(at(.68 + .1 * sin(i * .157), .5 + .016 * i));
+            await t.pump(const Duration(milliseconds: 16));
+          }
+          await pen.up();
+          await wait();
+          expect(parts().length, 2);
+          final curve = parts().last.way;
+          expect(curve.length, inInclusiveRange(2, 9));
+          expect(
+            curve.map((p) => p.dx).reduce(max) - curve.last.dx,
+            greaterThan(.4),
+          );
+          expect(find.text('Done'), findsNothing);
+
+          // Two fingers move the court and never draw.
+          if (touch) {
+            final a = await t.startGesture(at(.4, .8), pointer: 7);
+            await a.moveBy(const Offset(4, 4));
+            final b = await t.startGesture(at(.6, .8), pointer: 8);
+            for (int i = 0; i < 6; i++) {
+              await a.moveBy(const Offset(0, -12));
+              await b.moveBy(const Offset(0, -12));
+              await t.pump(const Duration(milliseconds: 16));
+            }
+            await a.up();
+            await b.up();
+            await wait();
+            expect(parts().length, 2);
+          }
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 6));
         } finally {
