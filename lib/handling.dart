@@ -432,6 +432,7 @@ class Motion {
   Motion(this.routine) {
     _arrange();
     _travel();
+    _lines();
     _stand();
     _change();
     _level();
@@ -695,16 +696,42 @@ class Motion {
       if (last?.take.rim case final rim? when xs.isNotEmpty) {
         final t = last!.start + last.take.rimAt;
         final i = min(xs.length - 1, (t * _grid).round());
-        final want = last.take.approach * degree * last.sign;
-        by = want - hs[i];
-        final f = frontOf(want), r = rightOf(want);
-        final body =
-            rimSpot -
-            Offset(
-              f.x * rim.dy + r.x * rim.dx * last.sign,
-              f.z * rim.dy + r.z * rim.dx * last.sign,
-            );
-        to = body - _spun(Offset(xs[i], zs[i]), by);
+        // Turn the approach only as far as the lines of the court ask for.
+        var least = double.infinity;
+        for (final turn in const [
+          0,
+          8,
+          -8,
+          16,
+          -16,
+          24,
+          -24,
+          32,
+          -32,
+          42,
+          56,
+        ]) {
+          final want = (last.take.approach + turn) * degree * last.sign;
+          final f = frontOf(want), r = rightOf(want);
+          final body =
+              rimSpot -
+              Offset(
+                f.x * rim.dy + r.x * rim.dx * last.sign,
+                f.z * rim.dy + r.z * rim.dx * last.sign,
+              );
+          final angle = want - hs[i];
+          final place = body - _spun(Offset(xs[i], zs[i]), angle);
+          var out = 0.0;
+          for (int k = 0; k < i; k += 24) {
+            out = max(out, outside(_spun(Offset(xs[k], zs[k]), angle) + place));
+          }
+          if (out < least - .01) {
+            least = out;
+            by = angle;
+            to = place;
+          }
+          if (least == 0) break;
+        }
       } else {
         // Without a finish, centre the movement in front of the basket.
         by = 0;
@@ -734,6 +761,27 @@ class Motion {
     _x = xs;
     _z = zs;
     _h = hs;
+  }
+
+  /// How far a point is outside the lines, with room for the body.
+  static double outside(Offset p) =>
+      [0.0, .3 - p.dx, p.dx - 14.7, .2 - p.dy, p.dy - 27.8].reduce(max);
+
+  void _lines() {
+    for (final c in clips) {
+      if (c.take.shoots) continue;
+      for (double t = c.start; t < c.end; t += .1) {
+        if (outside(root(t)) < .3) continue;
+        troubles.add(
+          Trouble(
+            c.index,
+            'The path leaves the court.',
+            'Bring it back onto the court',
+          ),
+        );
+        return;
+      }
+    }
   }
 
   static Offset _spun(Offset p, double a) =>

@@ -361,6 +361,7 @@ class PathMap extends CustomPainter {
         ..color = const Color(0xffd86a2b),
     );
     final live = selected != null;
+    final teal = dark ? const Color(0xff27aba2) : _left;
     for (final part in motion.clips) {
       final path = Path();
       for (double t = part.start; ; t += .04) {
@@ -376,7 +377,7 @@ class PathMap extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
           ..strokeWidth = on ? 4 : 3
-          ..color = (part.sign > 0 ? _rightHand : _left).withValues(
+          ..color = (part.sign > 0 ? _rightHand : teal).withValues(
             alpha: on ? 1 : .55,
           ),
       );
@@ -391,7 +392,7 @@ class PathMap extends CustomPainter {
       dot(
         at(motion.root(part.end)),
         live && part.index == selected ? 6.5 : 4,
-        part.sign * (part.take.switches ? -1 : 1) > 0 ? _rightHand : _left,
+        part.sign * (part.take.switches ? -1 : 1) > 0 ? _rightHand : teal,
       );
     }
     final start = at(motion.begin);
@@ -568,7 +569,7 @@ class _Workshop extends State<Workshop>
   late final court = Courtside(routine, dark: context.dark);
   Motion get motion => court.motion;
   final keys = FocusNode(debugLabel: 'ball handling');
-  final strip = ScrollController(), moments = ScrollController();
+  final strip = ScrollController();
   final history = <(String, int)>[], future = <(String, int)>[];
   late List<Part> saved = widget.library.readParts();
   Timer? saving;
@@ -576,7 +577,8 @@ class _Workshop extends State<Workshop>
   bool ready = false, failed = false, playing = false, editing = false;
 
   /// Editing by hand, a replacement being chosen, and the map being open.
-  bool detail = false, swapping = false, map = true;
+  bool detail = false, swapping = false;
+  late bool map = MediaQuery.sizeOf(context).shortestSide > 560;
   int index = 0, beat = 0;
   String? grip;
   // How far the camera was before the close look.
@@ -626,7 +628,6 @@ class _Workshop extends State<Workshop>
     keys.dispose();
     clock.dispose();
     strip.dispose();
-    moments.dispose();
     if (ready) court.dispose();
     super.dispose();
   }
@@ -829,6 +830,34 @@ class _Workshop extends State<Workshop>
             if (i >= t.index || p.skill != 'pickup' && !p.kind.needsHold) p,
         ];
         routine.parts = kept;
+      case 'Bring it back onto the court':
+        bool out() => Motion(routine).troubles.any((x) => x.fix == t.fix);
+        routine.start = null;
+        if (out()) {
+          for (final p in routine.parts) {
+            p.set.remove('turn');
+          }
+        }
+        // Still too long for the floor: the longest moves become shorter.
+        for (int k = 0; k < 12 && out(); k++) {
+          for (final p in routine.parts) {
+            final o = p.kind.option('distance'), c = p.set['distance'];
+            if (o == null || !p.kind.travels(p)) continue;
+            Routine.tune(
+              p,
+              'distance',
+              math.max(
+                o.low,
+                (c ??
+                        Motion(
+                          routine,
+                        ).clip(routine.parts.indexOf(p))?.take.distance.abs() ??
+                        o.normal) *
+                    .85,
+              ),
+            );
+          }
+        }
       default:
         routine.start = null;
     }
@@ -863,14 +892,6 @@ class _Workshop extends State<Workshop>
     final list = motion.beats(index);
     setState(() => beat = i.clamp(0, list.length - 1));
     seek(list[beat].$1);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !moments.hasClients) return;
-      moments.animateTo(
-        (beat * 92.0 - 90).clamp(0, moments.position.maxScrollExtent),
-        duration: const Duration(milliseconds: 170),
-        curve: Curves.easeOut,
-      );
-    });
   }
 
   // Edits are kept for the ball's side, so that a mirrored move keeps them.
@@ -1474,27 +1495,31 @@ class _Workshop extends State<Workshop>
   Widget transport(BuildContext c) {
     final clip = motion.clip(index);
     final list = detail ? motion.beats(index) : const <(double, String)>[];
-    final narrow = MediaQuery.sizeOf(c).width < 520;
+    final width = MediaQuery.sizeOf(c).width, narrow = width < 520;
+    // On the smallest phones the row of moves does the skipping.
+    final tiny = width < 380 && !detail;
     return Row(
       children: [
-        icon(
-          I.skipBack,
-          detail ? 'Previous moment' : 'Previous move',
-          () => detail ? toBeat(math.max(0, beat - 1)) : select(index - 1),
-        ),
+        if (!tiny)
+          icon(
+            I.skipBack,
+            detail ? 'Previous moment' : 'Previous move',
+            () => detail ? toBeat(math.max(0, beat - 1)) : select(index - 1),
+          ),
         IconButton.filled(
           style: IconButton.styleFrom(foregroundColor: c.colors.onPrimary),
           tooltip: c.tr(playing ? 'Pause' : 'Play'),
           onPressed: playing ? pause : play,
           icon: Icon(playing ? I.pause : I.play, size: 18),
         ),
-        icon(
-          I.skipForward,
-          detail ? 'Next moment' : 'Next move',
-          () => detail
-              ? toBeat(math.min(list.length - 1, beat + 1))
-              : select(index + 1),
-        ),
+        if (!tiny)
+          icon(
+            I.skipForward,
+            detail ? 'Next moment' : 'Next move',
+            () => detail
+                ? toBeat(math.min(list.length - 1, beat + 1))
+                : select(index + 1),
+          ),
         Expanded(
           child: AnimatedBuilder(
             animation: clock,
@@ -1524,8 +1549,10 @@ class _Workshop extends State<Workshop>
             },
           ),
         ),
-        icon(I.chevronLeft, 'One frame back', () => seek(now - 1 / 30)),
-        icon(I.chevronRight, 'One frame forward', () => seek(now + 1 / 30)),
+        if (width >= 380 || !detail) ...[
+          icon(I.chevronLeft, 'One frame back', () => seek(now - 1 / 30)),
+          icon(I.chevronRight, 'One frame forward', () => seek(now + 1 / 30)),
+        ],
         IconButton(
           tooltip: c.tr('Repeat'),
           isSelected: orbit.loop,
@@ -2090,53 +2117,12 @@ class _Workshop extends State<Workshop>
           padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
           child: label('Key moment'),
         ),
-        SizedBox(
-          height: c.touch ? 42 : 36,
-          child: ListView.separated(
-            controller: moments,
-            scrollDirection: Axis.horizontal,
-            itemCount: list.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (_, i) {
-              final on = i == beat;
-              final touched = p.edits.containsKey(i) || p.pace.containsKey(i);
-              return Material(
-                color: on ? c.colors.primary : c.colors.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(9),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(9),
-                  hoverColor: on ? c.colors.primary : null,
-                  onTap: () => toBeat(i),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        Text(
-                          many
-                              ? '${i + 1} ${c.tr(list[i].$2)}'
-                              : c.tr(list[i].$2),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: on ? c.colors.onPrimary : c.colors.onSurface,
-                          ),
-                        ),
-                        if (touched) ...[
-                          const SizedBox(width: 6),
-                          Icon(
-                            I.pencil,
-                            size: 11,
-                            color: on
-                                ? c.colors.onPrimary
-                                : c.colors.onSurfaceVariant,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final (i, (_, name)) in list.indexed) moment(c, i, name, many),
+          ],
         ),
         gap,
         if (beat > 0)
@@ -2220,6 +2206,38 @@ class _Workshop extends State<Workshop>
           quiet(c, c.tr('This moment has changes by hand.')),
         ],
       ],
+    );
+  }
+
+  Widget moment(BuildContext c, int i, String name, bool many) {
+    final on = i == beat, p = part!;
+    final touched = p.edits.containsKey(i) || p.pace.containsKey(i);
+    final ink = on ? c.colors.onPrimary : c.colors.onSurface;
+    return Material(
+      color: on ? c.colors.primary : c.colors.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        hoverColor: on ? c.colors.primary : null,
+        onTap: () => toBeat(i),
+        child: Container(
+          height: c.touch ? 40 : 34,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                many ? '${i + 1} ${c.tr(name)}' : c.tr(name),
+                style: TextStyle(fontWeight: FontWeight.w600, color: ink),
+              ),
+              if (touched) ...[
+                const SizedBox(width: 6),
+                Icon(I.pencil, size: 11, color: ink),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 

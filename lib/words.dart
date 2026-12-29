@@ -736,5 +736,17 @@ const moveWords = <String, List<String>>{
     'Abläufe suchen',
     'Поиск связок',
   ],
+  'The path leaves the court.': [
+    'O percurso sai do campo.',
+    '路线超出了球场。',
+    'Der Laufweg verlässt das Feld.',
+    'Путь выходит за площадку.',
+  ],
+  'Bring it back onto the court': [
+    'Trazer de volta ao campo',
+    '移回球场内',
+    'Zurück aufs Feld holen',
+    'Вернуть на площадку',
+  ],
   'Push down': ['Empurrar', '下推', 'Drücken', 'Толчок мяча'],
 };
