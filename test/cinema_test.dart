@@ -3,12 +3,30 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/acting.dart';
+import 'package:playmaker/arena.dart' show Pace;
 import 'package:playmaker/main.dart';
 import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart';
 import '../tool/review.dart' show drill;
 
 void main() {
+  test('detail drops only when playback really stutters', () {
+    int steps(int Function(int i) ms, [int frames = 600]) {
+      final pace = Pace();
+      return [
+        for (int i = 0; i < frames; i++)
+          if (pace.stutters(Duration(milliseconds: ms(i)))) i,
+      ].length;
+    }
+
+    expect(steps((i) => 17), 0);
+    expect(steps((i) => i % 10 == 0 ? 33 : 17), 0);
+    expect(steps((i) => i < 60 ? 200 : 17), 0);
+    expect(steps((i) => 33), 9);
+    expect(steps((i) => 33, 120), 1);
+    expect(steps((i) => i.isEven ? 33 : 17), 9);
+  });
+
   final seed = File('assets/plays.json').readAsStringSync();
   final clips = Captures(
     File('assets/motion.bin').readAsBytesSync().buffer.asByteData(),

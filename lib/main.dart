@@ -1,4 +1,4 @@
-import 'dart:ui' show FrameTiming;
+import 'dart:ui' show FramePhase, FrameTiming;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -1123,6 +1123,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SelectableText('João Gabriel Bexiga Gomes'),
           gap,
           const SelectableText('GitHub: JoaoGabrielGomes14'),
+          gap,
+          Text(c.tr('Movement data')),
+          const SelectableText(
+            'mocap.cs.cmu.edu\nCreated with funding from NSF EIA-0196217',
+          ),
         ],
       ),
       actions: [

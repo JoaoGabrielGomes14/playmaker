@@ -131,6 +131,27 @@ class _Star {
   }
 }
 
+/// Judges playback by the time between frames on the screen. How long drawing
+/// takes says little, because it also waits for the screen.
+class Pace {
+  static const late = Duration(milliseconds: 25);
+  // The first second also prepares the shaders.
+  int _frames = -60, _late = 0;
+
+  /// True when a quarter of the last 60 frames came late.
+  bool stutters(Duration gap) {
+    if (++_frames <= 0) return false;
+    if (gap > late) _late++;
+    if (_frames < 60) return false;
+    final slow = _late >= 15;
+    _frames = _late = 0;
+    return slow;
+  }
+}
+
+/// Release builds then leave every other kind of light out of the shaders.
+final _lighting = SceneFeatures.define(const {SceneFeature.shadows});
+
 /// The second style: captured movement and sculpted bodies in a dark arena
 /// under warm lamps. The play itself comes from the same [Acting] logic.
 class Cinema extends Arena {
@@ -163,10 +184,11 @@ class Cinema extends Arena {
     // Phones get the lighter bodies and shadows from the start.
     final small = !film && defaultTargetPlatform == TargetPlatform.android;
     _detail = small ? 1 : 0;
+    _scene.features = _lighting;
     _scene.antiAliasingMode = AntiAliasingMode.msaa;
     _scene.environmentSettings = EnvironmentSettings(
       environment: await _lamps(),
-      environmentIntensity: .75,
+      environmentIntensity: .55,
       toneMapping: ToneMappingMode.aces,
       exposure: 1.12,
       colorGradingEnabled: true,
@@ -182,14 +204,14 @@ class Cinema extends Arena {
     );
     _scene.directionalLight = DirectionalLight(
       direction: _V(-.46, -.92, -.42),
-      color: _V(1, .945, .86),
-      intensity: 3.1,
+      color: _V(1, .925, .81),
+      intensity: 3.5,
       castsShadow: true,
       shadowCascadeCount: 1,
       shadowMaxDistance: 46,
       shadowMapResolution: small ? 1536 : 4096,
       shadowSoftness: .055,
-      shadowStrength: .92,
+      shadowStrength: .96,
     );
     PhysicallyBasedMaterial plain(double rough, [double metal = 0]) =>
         PhysicallyBasedMaterial()
@@ -450,23 +472,22 @@ class Cinema extends Arena {
   @override
   bool get adapts => !film;
 
-  int _frames = 0, _slow = 0, _tier = 0;
+  final _pace = Pace();
+  int _tier = 0;
 
-  /// Gives up detail for good, one step at a time, once a phone has been too
-  /// slow for most of a second.
+  /// How many steps of detail were given up, from 0 to 3.
+  int get simplified => _tier;
+
+  /// Gives up detail for good, one step at a time, while playback stutters.
   @override
-  void sampleFrame(Duration build, Duration raster) {
-    super.sampleFrame(build, raster);
-    if (film || _tier == 3) return;
-    _frames++;
-    if (math.max(build.inMicroseconds, raster.inMicroseconds) > 15500) _slow++;
-    if (_frames < 50) return;
-    final late = _slow > 25;
-    _frames = _slow = 0;
-    if (late) _simplify();
+  void sampleFrame(Duration build, Duration raster, Duration? gap) {
+    if (film || gap == null) return;
+    // The fans have steps of their own, and count only what is truly late.
+    _crowd?.sample(Duration.zero, gap > Pace.late ? gap : Duration.zero);
+    if (_tier < 3 && _pace.stutters(gap)) simplify();
   }
 
-  void _simplify() {
+  void simplify() {
     _tier++;
     switch (_tier) {
       case 1:

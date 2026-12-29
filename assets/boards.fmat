@@ -13,23 +13,23 @@ fragment {
     vec3 wood = pow(texture(ground, uv).rgb, vec3(2.2));
     // A warm pool of light over the play, falling off towards the dark hall.
     vec2 off = (p.xz - material_params.pool.xy) / material_params.pool.z;
-    float lit = 1.0 - smoothstep(.35, 1.75, length(off));
+    float lit = 1.0 - smoothstep(.2, 1.5, length(off));
     vec3 v = normalize(GetViewDirection());
     // Lamps mirrored in the varnish, drawn out towards the watcher.
     vec2 away = -normalize(v.xz + vec2(1e-4));
     vec2 across = vec2(-away.y, away.x);
     float lane = dot(p.xz - material_params.pool.xy, across);
     float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
-    highp float cell = lane / 1.55;
+    highp float cell = lane / .62;
     highp float row = floor(cell);
     float rand = fract(row * row * .3713 + row * .619 + .23);
-    float line = exp(-pow((fract(cell) - .5) * (7.0 + 5.0 * rand), 2.0));
+    float line = exp(-pow((fract(cell) - .5) * (3.6 + 5.0 * rand), 2.0));
     float along = dot(p.xz - material_params.pool.xy, away);
     float fade = smoothstep(-6.5, -1.0, along + 5.0 * rand) * (1.0 - smoothstep(3.0, 9.0, along + 3.0 * rand));
     float streak = line * fade * graze * (.25 + .75 * rand);
-    material.base_color = vec4(wood * mix(vec3(.10, .115, .16), vec3(.70, .635, .545), lit), 1.0);
+    material.base_color = vec4(wood * mix(vec3(.05, .055, .08), vec3(.70, .585, .445), lit), 1.0);
     material.roughness = .36;
     material.specular = .6 * (.25 + .75 * lit);
-    material.emissive = vec3(1.0, .9, .74) * streak * .55;
+    material.emissive = vec3(1.0, .9, .74) * streak * .62;
   }
 }

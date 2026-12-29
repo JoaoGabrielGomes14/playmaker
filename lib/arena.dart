@@ -419,7 +419,9 @@ class Arena {
 
   /// Whether this scene grows simpler when frames take too long.
   bool get adapts => hasStands;
-  void sampleFrame(Duration build, Duration raster) =>
+
+  /// The [gap] since the frame before is known only during playback.
+  void sampleFrame(Duration build, Duration raster, Duration? gap) =>
       _crowd?.sample(build, raster);
   bool _netResting = false;
   late final _Part _short, _shoe, _ring, _ball, _cone, _disc;

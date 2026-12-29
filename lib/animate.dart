@@ -229,16 +229,28 @@ class _ArenaView extends State<ArenaView> with SingleTickerProviderStateMixin {
     WidgetsBinding.instance.addTimingsCallback(_timings);
   }
 
+  /// When the last frame of a running playback was shown.
+  int? _shown;
   void _timings(List<FrameTiming> frames) {
     if (!mounted || !widget.arena.adapts) return;
     for (final frame in frames) {
-      widget.arena.sampleFrame(frame.buildDuration, frame.rasterDuration);
+      final at = frame.timestampInMicroseconds(FramePhase.vsyncStart);
+      final before = _shown;
+      _shown = widget.clock.isAnimating ? at : null;
+      widget.arena.sampleFrame(
+        frame.buildDuration,
+        frame.rasterDuration,
+        before == null || _shown == null
+            ? null
+            : Duration(microseconds: at - before),
+      );
     }
   }
 
   @override
   void didUpdateWidget(ArenaView old) {
     super.didUpdateWidget(old);
+    if (old.arena != widget.arena) _shown = null;
     if (old.view.name == widget.view.name) return;
     from = now;
     final (turn, tilt) = widget.view.angles(widget.arena.play.full);

@@ -28,11 +28,11 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
   Future<void> measure() async {
     final data = jsonDecode(await rootBundle.loadString('assets/plays.json'));
     final play = Play.parse(data[1]);
-    for (final (style, crowd) in [
-      ('', false),
-      ('', true),
-      (Look.cinema, false),
-      (Look.cinema, true),
+    for (final (style, crowd, level) in [
+      ('', false, 0),
+      ('', true, 0),
+      for (int i = 0; i < 4; i++) (Look.cinema, true, i),
+      (Look.cinema, false, 0),
     ]) {
       play.look
         ..style = style
@@ -40,6 +40,11 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
         ..fans = crowd
         ..floor = 'fiba';
       final scene = await Arena.open(play, dark: false);
+      if (scene is Cinema) {
+        for (int i = 0; i < level; i++) {
+          scene.simplify();
+        }
+      }
       final previous = arena;
       setState(() => arena = scene);
       clock.repeat(
@@ -49,7 +54,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
       previous?.dispose();
       await Future<void>.delayed(const Duration(seconds: 3));
       times.clear();
-      await Future<void>.delayed(const Duration(seconds: 12));
+      await Future<void>.delayed(const Duration(seconds: 6));
       final duration =
           times.last.timestampInMicroseconds(FramePhase.vsyncStart) -
           times.first.timestampInMicroseconds(FramePhase.vsyncStart);
@@ -62,7 +67,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
       }
 
       debugPrint(
-        'PlaymakerBench style=${style.isEmpty ? 'classic' : style} fans=$crowd frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
+        'PlaymakerBench style=${style.isEmpty ? 'classic' : style} fans=$crowd level=$level to ${scene is Cinema ? scene.simplified : 0} frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
       );
     }
     clock.stop();
