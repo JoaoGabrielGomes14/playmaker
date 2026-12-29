@@ -138,8 +138,7 @@ class Styles extends StatelessWidget {
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: ready == null || ready!(id) ? () => pick(id) : null,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
+              child: Container(
                 constraints: const BoxConstraints(minHeight: 40, minWidth: 72),
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 14),

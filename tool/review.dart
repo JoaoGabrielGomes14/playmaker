@@ -195,6 +195,7 @@ Future<void> _switching(String path, Play play) async {
     await wait(50);
   }
   final p = page();
+  p.clock.value = 0.0;
   p.start();
   for (int i = 0; i < 8; i++) {
     await wait(330);

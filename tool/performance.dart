@@ -28,8 +28,14 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
   Future<void> measure() async {
     final data = jsonDecode(await rootBundle.loadString('assets/plays.json'));
     final play = Play.parse(data[1]);
-    for (final crowd in [false, true]) {
+    for (final (style, crowd) in [
+      ('', false),
+      ('', true),
+      (Look.cinema, false),
+      (Look.cinema, true),
+    ]) {
       play.look
+        ..style = style
         ..uniforms = true
         ..fans = crowd
         ..floor = 'fiba';
@@ -56,7 +62,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
       }
 
       debugPrint(
-        'PlaymakerBench fans=$crowd frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
+        'PlaymakerBench style=${style.isEmpty ? 'classic' : style} fans=$crowd frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
       );
     }
     clock.stop();
