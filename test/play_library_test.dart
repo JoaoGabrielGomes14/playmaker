@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +9,21 @@ import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart';
 
 const rim = Offset(7.5, 1.575);
+
+// Ball handlers in order, including the final shooter. A changed target
+// can otherwise round-trip correctly while teaching the wrong read.
+const touches = {
+  'clinic-01-backdoor': '12',
+  'clinic-02-ucla': '121',
+  'clinic-03-high-pick': '15',
+  'clinic-04-short-corner': '31254',
+  'clinic-05-three-lanes': '123',
+  'clinic-06-diamond': '3145',
+  'clinic-07-box-cross': '24',
+  'clinic-08-return': '141',
+  'clinic-09-hammer': '12',
+  'clinic-10-x-out': '143',
+};
 
 // Playmaker infers the target from distances when the screener arrives.
 const screenTargets = {
@@ -29,8 +43,8 @@ void main() {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
   test('Playbook imports together without replacing another play', () {
-    expect(files, isNotEmpty);
     final plays = files.map((f) => Play.decode(f.readAsStringSync())).toList();
+    expect(plays.map((p) => p.id), containsAll(touches.keys));
     final ids = Play.decodeAll(
       File('assets/plays.json').readAsStringSync(),
     ).map((p) => p.id).toSet();
@@ -59,6 +73,27 @@ void main() {
       expect(copy.description.trim(), isNotEmpty);
       final acting = Acting(copy);
       final movie = acting.movie;
+      final passes = [for (final plan in movie.plans) ...plan.transfers];
+      if (touches[copy.id] case final order?) {
+        expect(passes.map((f) => f.from), order.split('').map((n) => 'a$n'));
+      }
+      if (copy.id == 'clinic-09-hammer') {
+        final shot = movie.plans.last;
+        final release =
+            acting.startOf(movie.plans.length - 1) +
+            shot.transfers.single.start * shot.duration / 1000;
+        expect(release / copy.rate, lessThan(6));
+        expect(shot.inside, isEmpty);
+        final shooter = acting.actors.singleWhere((a) => a.id == 'a2');
+        for (final foot
+            in shooter.pose(acting.startOf(movie.plans.length - 1)).foot) {
+          expect(
+            foot.sole.x,
+            inInclusiveRange(.17, .7),
+            reason: 'Leave room for the shoes between sideline and arc',
+          );
+        }
+      }
       if (screenTargets[copy.id] case final target?) {
         final plan = movie.plans.singleWhere(
           (plan) => plan.stage.lines.any((l) => l.kind == 'Screen'),
@@ -85,13 +120,18 @@ void main() {
         expect(s.name.trim(), isNotEmpty);
         expect(s.description.trim(), isNotEmpty);
         expect(s.items.map((p) => p.id).toSet(), ids);
+        for (final p in s.items) {
+          final original = copy.slides.first.find(p.id)!;
+          expect((p.kind, p.number), (original.kind, original.number));
+        }
         expect(s.find(s.owner)?.kind, 'Attack');
         expect(s.draft, isNull);
         expect(s.lines, isNotEmpty);
         for (final l in s.lines) {
           expect(l.points.first, s.find(l.from)?.pos, reason: msg);
-          if (flight(l.kind) || l.kind == 'Dribble')
+          if (flight(l.kind) || l.kind == 'Dribble') {
             expect(l.from, s.owner, reason: msg);
+          }
           if (l.kind == 'Move') expect(l.from, isNot(s.owner), reason: msg);
           if (l.kind == 'Pass') {
             expect(s.find(l.to)?.kind, 'Attack');
@@ -179,7 +219,6 @@ void checkMotion(Acting acting, int index, TransitionPlan plan, String msg) {
       }
     }
   }
-  print('$msg space $pair $gap ball $block $lane max $runner $fastest');
   expect(gap, greaterThanOrEqualTo(1), reason: '$msg $pair');
   expect(lane, greaterThan(.55), reason: '$msg $block');
   expect(fastest, lessThan(7.6), reason: '$msg $runner');
