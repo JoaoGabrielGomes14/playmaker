@@ -162,3 +162,5 @@ Standalone files in plays/. Checked items passed test/play_library_test.dart inc
 - [x] 03 High Pick · Pocket Pass. Adjusted the shoulder path to clear X1. [Pick and roll guide](https://www.basketballforcoaches.com/pick-and-roll/)
 - [x] 04 2–3 Zone · Short Corner. Moved X5 higher on the closeout to leave a real baseline passing window. [Zone-23](https://www.coachesclipboard.net/23ZoneOffense.html)
 - [x] 05 Three Lanes · 3-on-2. Checked the full-court sprint and X2 boxing out after the pass across. [Transition drill](https://www.breakthroughbasketball.com/drills/3on2on1-SteveNash)
+- [x] 06 Diamond Press · Up the Line. Full-court entry, sideline advance and two against the safety. [1–2–1–1 press breaker](https://www.coachesclipboard.net/Animations/1211PressBreaker.htm)
+- App issue for review. The editor clamps dragged players to the lines (lib/editor.dart, clamp). Imported throwers can start outside, but dragging them loses that spot and the 2D margin clips part of the circle. Left shared code alone.
