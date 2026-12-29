@@ -317,6 +317,34 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a way that ends under the basket makes room for the finish', (
+    t,
+  ) async {
+    final lib = await open(t, const Size(1280, 860));
+    lib.saveRoutine(
+      Routine('Near', [
+        Part('jog', way: const [Offset(7.5, 4.2)]),
+        Part('cross'),
+        Part('layup'),
+      ], start: const Offset(7.5, 11)),
+    );
+    await t.tap(find.text('Ball Handling'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Near'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Fit the path to the finish'));
+    await t.pump(const Duration(milliseconds: 500));
+    final r = lib.readRoutines().single;
+    expect(Motion(r).troubles, isEmpty);
+    // The player still goes where they were sent, only not as far.
+    expect(
+      (r.parts.first.way.last - const Offset(7.5, 4.2)).distance,
+      lessThan(3),
+    );
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a path that leaves the court comes back', (t) async {
     final lib = await open(t, const Size(1280, 860));
     lib.saveRoutine(

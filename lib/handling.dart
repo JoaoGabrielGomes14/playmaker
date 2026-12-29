@@ -745,6 +745,16 @@ class Motion {
                 bend.head(bend.length) -
                 (back ? pi : 0),
           );
+        } else if (then != null &&
+            (_runs(then) ||
+                then.skill == 'pullup' &&
+                    (rimSpot - bend.points.last).distance > 7.8)) {
+          final way = rimSpot - bend.points.last;
+          final off = wrap(
+            atan2(way.dx, -way.dy) - bend.head(bend.length) - (back ? pi : 0),
+          );
+          next = min(next, _runUp(way.distance));
+          if (off.abs() > 70 * degree) next *= _corner(off);
         }
         take = kind.build(p, entry(bend, next, speed));
       } else {
@@ -753,6 +763,7 @@ class Motion {
       final tempo = p.set['tempo'] ?? 1;
       if (tempo != 1) take.warp((t) => t / tempo);
       _slow(take, p);
+      if (drawn && p.way.isEmpty && take.rim == null) _keepIn(p, take, sign);
       if (take.rim != null && _from != null)
         take = _aim(i, p, take, entry, add);
       add(i, p.name.isEmpty ? kind.name : p.name, false, take);
@@ -793,6 +804,38 @@ class Motion {
     );
   }
 
+  // A finish on the move, not a shot from where the player stands.
+  static bool _runs(Part p) =>
+      p.kind.finishes && p.skill != 'pullup' && p.skill != 'pass';
+
+  /// The speed for a finish that starts this far from the basket. Near it a
+  /// player takes two short steps instead of two long ones.
+  static double _runUp(double far) =>
+      (.3 + .85 * (far - .7)).clamp(1.1, 3.1).toDouble();
+  static const _least = 1.75;
+
+  // A move that would carry over a line of the court travels less.
+  void _keepIn(Part p, Take take, double sign) {
+    if (p.set['distance'] != null || take.course != null) return;
+    if (take.distance.abs() < .4) return;
+    final last = clips.lastOrNull?.take;
+    final enter = last == null ? 0.0 : _meet(last.leave, take.enter);
+    final whole = take.distance, leave = take.leave;
+    for (double k = 1; k > .1; k -= .1) {
+      take
+        ..distance = whole * k
+        ..enter = min(enter, 2.2 * k)
+        ..leave = min(leave, 2.2 * k);
+      if (k == 1) {
+        take
+          ..enter = enter
+          ..leave = leave;
+      }
+      final to = _go(Phase(0, '', false, take, 0, sign), _here, 0, 1 / 60).$1;
+      if (outside(to) <= .1) return;
+    }
+  }
+
   // A run that ends under the basket leaves room for the finish after it.
   void _makeRoom(Bend bend, Part then, double sign, bool held) {
     if (!then.kind.finishes || held) return;
@@ -800,6 +843,11 @@ class Motion {
     final p = least == null ? then : (then.copy()..set['range'] = least.low);
     final k = then.kind.build(p, Entry(sign, false, true, 0, speed: 3));
     if (k.rim == null) return;
+    if (_runs(then)) {
+      k
+        ..distance = _least
+        ..enter = 1.1;
+    }
     final room = (k.rim! + _advance(k, k.rimAt)).distance;
     double far(double d) => (rimSpot - bend.at(d)).distance;
     if (far(bend.length) >= room) return;
@@ -841,7 +889,8 @@ class Motion {
     final now = entry(), dribbling = !now.held, s = now.sign;
     // A shot leaves from where the coach sent the player.
     final range = p.kind.option('range');
-    if (drawn && range != null && p.set['range'] == null) {
+    void place() {
+      if (!drawn || range == null || p.set['range'] != null) return;
       final far = (rimSpot - _here.$1).distance - _advance(take, take.rimAt).dy;
       final near = p.copy()..set['range'] = far.clamp(range.low, range.high);
       take = p.kind.build(near, now);
@@ -849,6 +898,8 @@ class Motion {
       if (tempo != 1) take.warp((t) => t / tempo);
       _slow(take, p);
     }
+
+    place();
     // Where the body has to be when the ball leaves, seen from the basket.
     (double, double) aim() {
       final (at, h) = _here;
@@ -861,6 +912,38 @@ class Motion {
 
     var (travel, angle) = aim();
     final shot = p.kind.id == 'pullup';
+    final runs = drawn && dribbling && _runs(p);
+    // The run-up takes the room there is.
+    void fit() {
+      if (!runs || travel >= 0) return;
+      take.enter = min(take.enter, _runUp((rimSpot - _here.$1).distance));
+      for (int k = 0; k < 5 && travel < -.01; k++) {
+        take.distance = max(_least, take.distance + travel * 1.2);
+        (travel, angle) = aim();
+      }
+    }
+
+    // Facing away, the player turns to the basket with a dribble first.
+    if (runs && angle.abs() > 70 * degree) {
+      final at = _here.$1;
+      final way = rimSpot - at, far = way.distance;
+      final step = min(1.3, far - _least - .55);
+      if (step > .45) {
+        final (bend, speed) = _bend([
+          at + way * (max(step, travel) / far),
+        ], false);
+        final next = _runUp(far - max(step, travel));
+        add(
+          index,
+          'Drive to the basket',
+          true,
+          drive(entry(bend, min(take.enter, next), speed), bend.length),
+        );
+        place();
+        (travel, angle) = aim();
+      }
+    }
+    fit();
     if (travel < -.35 || !dribbling && travel > .35 && !take.shoots) {
       troubles.add(
         Trouble(

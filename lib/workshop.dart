@@ -2184,7 +2184,12 @@ class _Workshop extends State<Workshop>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(26, 5, 8, 21),
                     child: CustomPaint(
-                      painter: _Glyph(motion, c.colors.onSurface, i),
+                      painter: p.way.isEmpty
+                          ? _Glyph.of(
+                              Part(p.skill, set: {...p.set}),
+                              c.colors.onSurface,
+                            )
+                          : _Glyph(motion, c.colors.onSurface, i),
                     ),
                   ),
                 Positioned(
@@ -2258,6 +2263,8 @@ class _Workshop extends State<Workshop>
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: addSlide,
+            hoverColor: Colors.white24,
+            focusColor: Colors.white24,
             child: SizedBox(
               width: 74,
               height: double.infinity,
@@ -2360,6 +2367,13 @@ class _Workshop extends State<Workshop>
   Widget shelf(BuildContext c, {VoidCallback? then}) {
     final groups = <String, List<Part>>{
       if (saved.isNotEmpty) 'My moves': saved,
+      // Dribbling on is a press on the floor, so what comes after a run is
+      // moves and finishes.
+      if (routine.parts.isNotEmpty) ...{
+        'Moves': [],
+        'Finishes': [],
+        'With both hands': [],
+      },
       for (final s in catalogue) s.group: [],
     };
     for (final s in catalogue) {
@@ -2637,6 +2651,8 @@ class _Workshop extends State<Workshop>
     }
     for (final o in p.kind.options) {
       if (travels && (o.key == 'distance' || o.key == 'turn')) continue;
+      // On real places the shot leaves from where the player stands.
+      if (motion.drawn && o.key == 'range') continue;
       final first = const {'hand', 'finish', 'way', 'angle', 'range'};
       (first.contains(o.key) || p.skill == 'pass' && o.key == 'height'
               ? main

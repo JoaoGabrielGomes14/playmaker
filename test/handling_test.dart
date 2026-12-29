@@ -155,6 +155,35 @@ void main() {
     });
   }
 
+  test('a finish works from wherever the player was sent', () {
+    for (final to in const [
+      Offset(6.6, 6.5),
+      Offset(5, 6),
+      Offset(3, 3),
+      Offset(9, 7),
+      Offset(13, 9),
+    ]) {
+      for (final before in ['hesitation', 'spin', 'behind', '']) {
+        for (final last in ['layup', 'reverse', 'euro', 'floater', 'pullup']) {
+          final m = Motion(
+            Routine('Finish', [
+              Part('jog', way: [to]),
+              if (before.isNotEmpty) Part(before),
+              Part(last),
+            ], start: const Offset(7.5, 11)),
+          );
+          final why = '$to $before $last';
+          expect(m.troubles, isEmpty, reason: why);
+          expect(m.hit, isNotNull, reason: why);
+          for (double t = .1; t < m.total - .1; t += .05) {
+            final a = m.root(t + .05) - m.root(t) * 2 + m.root(t - .05);
+            expect(a.distance / .0025, lessThan(36), reason: '$why at $t');
+          }
+        }
+      }
+    }
+  });
+
   test('a landing can be moved and the rest stays natural', () {
     final r = Routine('Way', [
       Part('jog', way: const [Offset(7.5, 6)]),
