@@ -75,3 +75,4 @@
 - lib/phrases.dart holds the lesson texts. Lessons are translated when the library opens, so copies, shares and films need no translation of their own.
 - Work inside an ignored linked worktree of the existing branch because the main folder is in use. No separate history.
 - Use the actual camera ray for taps and lock it during a drag. A route creates ordinary off-ball steps using Track.line, one foot at a time. This avoids inventing dribbles or changing the rules for older moves. Keep one fixed add button, copy lessons on add, and fold finer controls under Body.
+- [Footskate cleanup](https://research.cs.wisc.edu/graphics/Gallery/kovar.vol/Cleanup/) describes the discontinuities from independent per-frame IK. Keep the existing analytic toe constraints and add a time-continuous upper body and pressure layer across slide boundaries. Derive every pose from time for exact scrubbing and avoid recording-dependent motion. Use Footwork-only shaders and detail meshes.
