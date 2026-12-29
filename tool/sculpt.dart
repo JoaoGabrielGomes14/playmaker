@@ -358,8 +358,8 @@ double shoe(Vector3 p) {
   d = smin(d, cut, .03);
   final hole = limb(
     Vector3(x, q.y, q.z),
-    Vector3(0, .125, .013),
-    Vector3(0, .17, .013),
+    Vector3(0, .165, .013),
+    Vector3(0, .2, .013),
     const [.034, .038],
   );
   d = smax(d, -hole, .006);
@@ -432,7 +432,8 @@ List<(int, double)> weigh(Vector3 p, String part) {
       final bend = part == 'shorts'
           ? 0.0
           : ease((-y - thighLength + .055) / .11);
-      final ankle = ease((-y - thighLength - shinLength + .035) / .05);
+      // Bends above the shoe's collar, which would otherwise gape behind.
+      final ankle = ease((-y - thighLength - shinLength + .135) / .085);
       final mid = 4 * bend * (1 - bend) * .55;
       // Both legs share the cloth between them.
       final other = part == 'shorts' ? .5 * (1 - ease(p.x.abs() / .05)) : 0.0;

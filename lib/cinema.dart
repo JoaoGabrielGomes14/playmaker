@@ -188,7 +188,7 @@ class Cinema extends Arena {
     _scene.antiAliasingMode = AntiAliasingMode.msaa;
     _scene.environmentSettings = EnvironmentSettings(
       environment: await _lamps(),
-      environmentIntensity: .55,
+      environmentIntensity: .7,
       toneMapping: ToneMappingMode.aces,
       exposure: 1.12,
       colorGradingEnabled: true,
