@@ -416,6 +416,9 @@ class Arena {
   bool get _uniform => play.look.uniforms;
   _Bleachers? _crowd;
   bool get hasStands => _crowd != null;
+
+  /// Whether this scene grows simpler when frames take too long.
+  bool get adapts => hasStands;
   void sampleFrame(Duration build, Duration raster) =>
       _crowd?.sample(build, raster);
   bool _netResting = false;
@@ -460,6 +463,16 @@ class Arena {
   void _wake() {
     // Node mutations during this paint are already visible in this frame.
     if (!_painting) _redraw.value++;
+  }
+
+  /// Draws one picture nobody sees, so that the first real one comes quickly.
+  Future<void> rehearse() async {
+    const size = Size(192, 108);
+    final r = ui.PictureRecorder();
+    paint(ui.Canvas(r), size, 0, Seat.first(play.full).angles(play.full));
+    final p = r.endRecording(), image = await p.toImage(192, 108);
+    image.dispose();
+    p.dispose();
   }
 
   void dispose() {
@@ -1351,13 +1364,16 @@ class Arena {
 class Stadium extends Scenes {
   final Play play;
   final Seat view;
+
+  /// The look of the 3D view, or the play's own.
+  final String? style;
   Arena? _arena;
   double _seconds = 0;
   bool get ready => _arena != null;
-  Stadium(this.play, this.view);
+  Stadium(this.play, this.view, [this.style]);
   @override
   Future<void> prepare() async {
-    _arena = await Arena.open(play, dark: false, film: true);
+    _arena = await Arena.open(play, dark: false, film: true, style: style);
     _seconds = _arena!.acting.total / play.rate;
   }
 

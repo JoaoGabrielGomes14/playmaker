@@ -227,6 +227,8 @@ const _strings = <String, List<String>>{
     "Spieler im Trikot",
     "Игроки в форме",
   ],
+  "Classic": ["Clássico", "经典", "Klassisch", "Классический"],
+  "Cinema": ["Cinema", "影院", "Kino", "Кино"],
   "Stands and fans": [
     "Bancadas e adeptos",
     "看台和观众",

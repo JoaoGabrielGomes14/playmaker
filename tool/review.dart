@@ -161,6 +161,64 @@ Play drill(String name) {
   return play;
 }
 
+/// Plays the real playback page and keeps changing the 3D style.
+Future<void> _switching(String path, Play play) async {
+  final library = Library(Directory('$path/library')..createSync())..read('[]');
+  library.add(play);
+  final sheet = GlobalKey();
+  runApp(
+    MaterialApp(
+      home: RepaintBoundary(
+        key: sheet,
+        child: Playback(play, library, solid: true),
+      ),
+    ),
+  );
+  Future<void> wait(int ms) => Future.delayed(Duration(milliseconds: ms));
+  dynamic page() {
+    State? found;
+    void look(Element e) {
+      if (e is StatefulElement && e.widget is Playback) found = e.state;
+      e.visitChildren(look);
+    }
+
+    WidgetsBinding.instance.rootElement!.visitChildren(look);
+    return found;
+  }
+
+  while (page() == null || page().arenas.length < 2) {
+    await wait(50);
+  }
+  final p = page();
+  p.start();
+  for (int i = 0; i < 8; i++) {
+    await wait(330);
+    final from = p.style as String, before = p.length * p.clock.value;
+    final watch = Stopwatch()..start();
+    p.restyle(from.isEmpty ? Look.cinema : '');
+    final after = p.length * p.clock.value;
+    await WidgetsBinding.instance.endOfFrame;
+    final running = p.clock.isAnimating as bool;
+    final saved = (Library(Directory('$path/library'))..read('[]')).plays.single;
+    stdout.writeln(
+      'Switch to "${p.style}" at ${before.toStringAsFixed(0)} ms, now '
+      '${after.toStringAsFixed(0)} ms, first frame after '
+      '${watch.elapsedMilliseconds} ms, running $running, saved '
+      '"${saved.look.style}", seat ${p.view.name}',
+    );
+    await wait(40);
+    final box =
+        sheet.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final im = await box.toImage();
+    File('$path/switch-$i.png').writeAsBytesSync(
+      (await im.toByteData(
+        format: ImageByteFormat.png,
+      ))!.buffer.asUint8List(),
+    );
+  }
+  exit(0);
+}
+
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -168,6 +226,7 @@ Future<void> main(List<String> args) async {
     play.look.uniforms = args.contains('uniform');
     play.look.fans = args.contains('fans');
     if (args.contains('cinema')) play.look.style = Look.cinema;
+    if (args.contains('switch')) return await _switching(path, play);
     if (args.last == 'matrix') {
       for (final uniform in [false, true]) {
         for (final fans in [false, true]) {

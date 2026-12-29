@@ -448,6 +448,46 @@ class Cinema extends Arena {
   }
 
   @override
+  bool get adapts => !film;
+
+  int _frames = 0, _slow = 0, _tier = 0;
+
+  /// Gives up detail for good, one step at a time, once a phone has been too
+  /// slow for most of a second.
+  @override
+  void sampleFrame(Duration build, Duration raster) {
+    super.sampleFrame(build, raster);
+    if (film || _tier == 3) return;
+    _frames++;
+    if (math.max(build.inMicroseconds, raster.inMicroseconds) > 15500) _slow++;
+    if (_frames < 50) return;
+    final late = _slow > 25;
+    _frames = _slow = 0;
+    if (late) _simplify();
+  }
+
+  void _simplify() {
+    _tier++;
+    switch (_tier) {
+      case 1:
+        _detail = 1;
+        for (final star in _cast.values) {
+          star.body.mesh!.primitives.first.geometry = (_uniform
+              ? _statue.dressed
+              : _statue.bare)[1];
+        }
+        _scene.environmentSettings = _scene.environmentSettings
+          ..bloomEnabled = false;
+        _scene.directionalLight!.shadowMapResolution = 1024;
+      case 2:
+        _scene.renderScale = .75;
+      default:
+        _scene.antiAliasingMode = AntiAliasingMode.fxaa;
+        _scene.renderScale = .6;
+    }
+  }
+
+  @override
   void _behind(ui.Canvas c, Size size) =>
       c.drawRect(Offset.zero & size, ui.Paint()..color = backdrop);
 }

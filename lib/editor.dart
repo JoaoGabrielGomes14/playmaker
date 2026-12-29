@@ -1384,7 +1384,10 @@ class _Playback extends State<Playback>
   late final Movie movie = Movie(widget.play);
   late final AnimationController clock = AnimationController(vsync: this);
   final keys = FocusNode(debugLabel: 'playback');
-  Arena? arena;
+  // The styles that are ready. Both follow the same clock.
+  final arenas = <String, Arena>{};
+  late String style = widget.play.look.style;
+  Arena? get arena => arenas[style];
   bool failed = false, seats = true, closed = false;
   late Seat view = Seat.first(widget.play.full);
   // Milliseconds. In 3D a last shot also drops through the net.
@@ -1401,14 +1404,54 @@ class _Playback extends State<Playback>
     await Future.delayed(const Duration(milliseconds: 320));
     if (!mounted) return;
     try {
-      final ready = await Arena.open(widget.play, dark: context.dark);
-      if (closed) return ready.dispose();
-      setState(() => arena = ready);
+      try {
+        await prepare(style);
+      } catch (e) {
+        // A device that cannot show the heavier style still has the first.
+        if (style.isEmpty) rethrow;
+        debugPrint('$style could not start: $e');
+        style = '';
+        await prepare(style);
+      }
+      if (!mounted) return;
       start();
     } catch (e) {
       debugPrint('3D could not start: $e');
       if (mounted) setState(() => failed = true);
+      return;
     }
+    // The other style waits behind the scenes, so that switching is instant.
+    try {
+      await Future.delayed(const Duration(milliseconds: 600));
+      for (final (_, other) in styles) {
+        if (mounted && !arenas.containsKey(other)) await prepare(other);
+      }
+    } catch (e) {
+      debugPrint('The other 3D style could not start: $e');
+    }
+  }
+
+  Future<void> prepare(String wanted) async {
+    final ready = await Arena.open(
+      widget.play,
+      dark: context.dark,
+      style: wanted,
+    );
+    await ready.rehearse();
+    if (closed) return ready.dispose();
+    setState(() => arenas[wanted] = ready);
+  }
+
+  /// Shows the same moment in another style, still running if it was.
+  void restyle(String wanted) {
+    if (wanted == style || !arenas.containsKey(wanted)) return;
+    final moment = length * clock.value, running = clock.isAnimating;
+    clock.stop();
+    setState(() => style = wanted);
+    clock.value = (moment / length).clamp(0.0, 1.0);
+    if (running) start();
+    widget.play.look.style = wanted;
+    widget.library.save(widget.play);
   }
 
   void start() {
@@ -1441,7 +1484,9 @@ class _Playback extends State<Playback>
     clock.dispose();
     keys.dispose();
     closed = true;
-    arena?.dispose();
+    for (final a in arenas.values) {
+      a.dispose();
+    }
     super.dispose();
   }
 
@@ -1481,6 +1526,15 @@ class _Playback extends State<Playback>
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: ArenaView(ready, clock, view),
+          ),
+        ),
+        Positioned(
+          left: 8,
+          top: 8,
+          child: Material(
+            color: c.colors.surface.withValues(alpha: .86),
+            shape: const StadiumBorder(),
+            child: Styles(style, restyle, ready: arenas.containsKey),
           ),
         ),
         if (seats)

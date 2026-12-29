@@ -227,6 +227,9 @@ class Performer {
     return (d, hand, gather);
   }
 
+  /// Whoever has the ball at the end keeps it while everyone comes to rest.
+  double _holding(double t) => actor._reach(min(t, acting.movie.total / 1000));
+
   static double _window(double t, double a, double b, double c, double d) =>
       smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c)));
 
@@ -257,7 +260,7 @@ class Performer {
     final v = a._read(a._speed, t);
     final still = max(0.0, 1 - act - run);
     final guard = a._read(a._guard, t), screen = a._read(a._screen, t);
-    final ball = a._reach(t);
+    final ball = _holding(t);
     // How low someone stands who is part of the action.
     final low = max(guard, max(.85 * screen, .34 + .3 * ball));
     // Back and forth, so that waiting never repeats a jump.
@@ -431,9 +434,12 @@ class Performer {
     }
     final p = list[i];
     if (t > p.off && i < list.length - 1 && shot.abs() > .5) {
+      // The planned take-off and landing take over little by little.
+      final free = smooth((shot.abs() - .5) / .16);
       final q = list[i + 1], u = (t - p.off) / (q.on - p.off);
       final far = Offset(q.x - p.x, q.z - p.z).distance;
-      final w = smooth((far - .45) / .5) * actor._read(actor._running, t);
+      final w =
+          smooth((far - .45) / .5) * actor._read(actor._running, t) * free;
       final plain = _ankleOver(foot.sole, foot.yaw, max(0, foot.pitch));
       if (w > 0) {
         final (at, yaw, dip) = swing(p.off, q.on, u);
@@ -456,7 +462,7 @@ class Performer {
     final run = a._read(a._running, t), guard0 = a._read(a._guard, t);
     final guard = guard0 * (1 - run * .85);
     final screen = a._read(a._screen, t) * (1 - run);
-    final reach = a._reach(t), ball = acting.ball(t);
+    final reach = _holding(t), ball = acting.ball(t);
     final (i, u) = a._when(t);
     final plan = acting.movie.plans[i], beat = plan.dribble(u);
     final handling = beat != null && beat.owner == a.id;
