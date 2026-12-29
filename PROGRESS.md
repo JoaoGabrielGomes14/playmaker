@@ -93,3 +93,28 @@ Baseline observations
 - [x] 113 tests, analyzer, RPM digest and seven decoded H.264s under dist/animation/videos. tool/review.dart accepts a drill and matrix for all combinations.
 - [x] tool/performance.dart, release Pixel 4 emulator (host GPU, 1080×2400, 10 uniformed players). After warmup, off/on 59.76/59.56 fps, p95 build 1.78/1.99 ms and raster 16.92/16.98 ms. Desktop GPU contention during simultaneous exports gave 51.97/38.78 fps.
 - [ ] Physical Redmi and Windows untested. No collision solver. Tight handoffs and arms can overlap, very fast paths can slip, short successive actions look hurried. The net response is procedural. Camera changes can pop whole stands into view.
+
+# Second 3D style (branch Claude-animations)
+References: two portrait reels of a Spain pick-and-roll (35 s and 61 s, 1080x1920, 30 fps), viewed as whole-video sheets and 7.5 to 10 frames a second around the pop and shot, roll and finish, screens and help. Not in git.
+
+What gives them their feel
+- Timing: bursts between held poses. Fast first step, short braking step, then a settled stance that still shifts weight. The catch turns straight into the dip, about 0.3 s from catch to set and 0.2 s to release. The follow-through is held for about half a second, then the arms fall loosely.
+- Weight: hips drop well before a stop or shot, long split strides with a straight push-off leg, trunk leaning into the run, defenders low and wide with arms out. Everyone turns the hips before the feet.
+- Characters: tall and slim, about 7.5 heads, long smooth tapered limbs, sculpted shoulders, fitted tank top, loose shorts with a contrast hem and side stripe, high-contrast shoes with a dark sole.
+- Light: a dark arena with a warm pool on the court, one high key light, soft shaped shadows a body length long, shoes darkened where they touch, light streaks on the varnish, edges fading to dark.
+- Court: visible boards, strong painted lane, clean white lines, dark padded stand, dim silhouettes behind.
+- Camera: high, 35 to 50 degrees down, slow drift and push-in. Effects are floor arrows and labels, which explain a narrated video and are not part of a coach's play.
+
+Missing in our view: real cast and self shadows, dark surroundings and light falloff, varnish reflections, one continuous body instead of separate parts, cloth shape, captured motion (weight shift, hip and shoulder counter-rotation, relaxed arms), deep loading and held follow-through, the floor ring removed.
+
+Plan
+- [x] Study both videos, render the current style as a baseline, 113 tests green before changes
+- [ ] Motion data: tool that turns selected CMU captures into a small asset
+- [ ] New pose engine on the shared Acting timeline: captured cycles matched to planted steps, captured actions warped to release and catch, contact IK for feet and hands
+- [ ] One skinned body with cloth, both character types
+- [ ] Dark arena, real shadows, lit floor for every floor choice, hoop, net and fans
+- [ ] Run, stop, catch and shoot compared with the videos until it holds up
+- [ ] Every other movement
+- [ ] Switch during playback, saved per play, default for new plays, shared files, MP4, languages
+- [ ] Automatic detail reduction and phone measurements
+- [ ] Matrix of plays, seats and styles, tests, MP4s and comparisons, RPM and APK
