@@ -2,11 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
+import 'package:material_ui/material_ui.dart' show MaterialApp;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'package:playmaker/arena.dart';
+import 'package:playmaker/main.dart' show Playback, skin;
 import 'package:playmaker/model.dart';
+import 'package:playmaker/storage.dart' show Library;
 import 'package:playmaker/video.dart';
 
 // flutter build linux --debug -t tool/review.dart
@@ -168,6 +172,7 @@ Future<void> _switching(String path, Play play) async {
   final sheet = GlobalKey();
   runApp(
     MaterialApp(
+      theme: skin(false),
       home: RepaintBoundary(
         key: sheet,
         child: Playback(play, library, solid: true),
@@ -182,7 +187,7 @@ Future<void> _switching(String path, Play play) async {
       e.visitChildren(look);
     }
 
-    WidgetsBinding.instance.rootElement!.visitChildren(look);
+    WidgetsBinding.instance.rootElement?.visitChildren(look);
     return found;
   }
 
@@ -199,7 +204,9 @@ Future<void> _switching(String path, Play play) async {
     final after = p.length * p.clock.value;
     await WidgetsBinding.instance.endOfFrame;
     final running = p.clock.isAnimating as bool;
-    final saved = (Library(Directory('$path/library'))..read('[]')).plays.single;
+    final saved = (Library(
+      Directory('$path/library'),
+    )..read('[]')).plays.single;
     stdout.writeln(
       'Switch to "${p.style}" at ${before.toStringAsFixed(0)} ms, now '
       '${after.toStringAsFixed(0)} ms, first frame after '
@@ -211,9 +218,7 @@ Future<void> _switching(String path, Play play) async {
         sheet.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final im = await box.toImage();
     File('$path/switch-$i.png').writeAsBytesSync(
-      (await im.toByteData(
-        format: ImageByteFormat.png,
-      ))!.buffer.asUint8List(),
+      (await im.toByteData(format: ImageByteFormat.png))!.buffer.asUint8List(),
     );
   }
   exit(0);
