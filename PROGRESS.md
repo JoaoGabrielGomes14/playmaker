@@ -154,3 +154,22 @@ Next: run Build-Windows.cmd on a Windows PC and test video, 3D and Footwork ther
 - [ ] Small leftovers: the ball can brush the thigh by up to 2 cm while it is picked up for a jump shot at speed. From the front camera the basket stands before the shooter
 
 Next: run Build-Windows.cmd on a Windows PC and test Ball Handling there. Try the APK on the Redmi. Have a coach judge the form of the moves and the translated terms.
+
+# Ball Handling, second brief (branch ball-handling, not to be merged)
+Used as a first-time coach at 1366×820 and 412×914. What was confusing, slow, awkward or ugly:
+1. The floor does nothing when pressed. Moving means dragging 4 px dots on a corner map, which can only stretch or turn a move, so a drawn way is impossible and one drag shifts everything behind it.
+2. On a phone the map covers the player or hides behind a button. The floor shows neither the way nor a single step.
+3. No plus while watching. Watch, Edit and Copy & edit are three doors to one room.
+4. The plus says Add and moves away. Slides have no numbers or pictures, and duplicate and delete sit in another panel than in plays.
+5. A new movement asks for a choice among 23 names before anything happens. Two panels, a map and seven camera buttons stand around a small view.
+6. Direction and distance are sliders with angles. Feet can only be reached after Adjust by hand, a key moment and a body part.
+7. The camera follows so closely that nobody sees where the player is on the court.
+8. Speed is flat (3.8 m/s for a second), falls to a 0.9 m/s crawl at each change of hand and jumps up again. That is the stop at every slide.
+9. The body keeps one half squat, the free arm is stiff, and a shot ends with over a second of standing.
+
+Plan
+- [ ] 1 Moving. A slide keeps points on the court. The engine fits a curve, brakes for bends, plants for sharp turns, chooses the steps and carries speed on. The floor of the main view shows start, way, points and numbered shoes, all of which can be tapped and dragged. A wide Court camera. No map.
+- [ ] 2 Slides. One row with pictures, numbers and a fixed plus, always there. Same menu, order and dragging as in plays. Changing a ready-made movement continues in a copy.
+- [ ] 3 Interface. One screen instead of Watch and Edit. One panel: the slide's few settings, or the choice of the next move. The rest under More settings.
+- [ ] 4 Animation. Speed carried through every slide, rhythm in stride and body, livelier arms and landings. Measure speed at the joins and look at close frames.
+- [ ] 5 Five movements from nothing by mouse and touch, all tests, packages, before and after.

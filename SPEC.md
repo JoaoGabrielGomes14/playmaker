@@ -491,3 +491,12 @@ Add a section called Ball Handling directly below Footwork. It is about the whol
 - Planted feet never slide, the ball never passes through the body, the hand meets the ball in time with the steps, finishes use the correct foot and hand, no pops between moves.
 - Alcove style in light and dark, no clutter, no technical terms, no scores or game features. Ready-made movements to start from. Comfortable on a PC, good by touch.
 - Play, pause, loop, slow motion, frame by frame, free camera and useful angles. Save, reopen, rename, duplicate and export MP4 with the existing exporter.
+
+BALL HANDLING, SECOND BRIEF (takes precedence for that section)
+
+Work only on the ball-handling branch, never merge, keep changes to shared files small, leave plays exactly as they are. Rethink the parts below instead of patching them.
+- Moving the player: tap the main floor where the player should go. Press several points for a smooth curve, like movement lines in plays. Points can be dragged afterwards. The app works out natural steps (number, length, order, direction, first foot) and any foot can be dragged. Show the start, the way and where each foot lands. No detours, crossed legs, tiny shuffles or sudden turns. A small map is never the main way to work and never covers the view.
+- Slides: always visible with an obvious plus, while watching too, which leads straight into editing. Changing a ready-made movement makes the user's own copy automatically and says so. Selecting, adding, duplicating, reordering and deleting work as in plays. Watching and editing need not be two places.
+- Interface: a simple movement in under a minute without instructions. Common actions first, details out of the way. Smooth on a computer, tablet and phone.
+- Animation: one continuous action. Momentum, weight and rhythm carry through the slides, also in movements made with a few taps. Pauses only where the move needs them. Compare with real references.
+- Finish: five movements from nothing with mouse and touch (straight, curved, pivot, fake, many slides), number of actions, everything old still works, Fedora package and APK, before and after pictures and videos.
