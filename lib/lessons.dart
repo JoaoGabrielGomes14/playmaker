@@ -274,11 +274,11 @@ Exercise _post(_Read read) {
       return Exercise(
         'Dream Shake',
         [
-          start,
-          middle,
-          show,
-          coil,
-          baseline,
+          start..seconds = .46,
+          middle..seconds = .215,
+          show..seconds = .345,
+          coil..seconds = .355,
+          baseline..seconds = .22,
           onPost(
             'Show again',
             'Watch for the second reach. Keep the pivot down.',
@@ -286,9 +286,9 @@ Exercise _post(_Read read) {
             -.48,
             54,
             Hold.fake,
-            .26,
+            .35,
             .41,
-            .29,
+            .34,
             twist: -38,
           ),
           onPost(

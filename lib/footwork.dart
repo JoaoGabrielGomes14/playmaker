@@ -694,15 +694,37 @@ class Study {
     Vector3 aim,
     Vector3 pole,
     Vector3 tips,
-    Vector3 palm,
-  ) {
+    Vector3 palm, {
+    double elevation = 0,
+  }) {
     final shoulder =
         p.neck - p.spine * .065 + _right(p.chestYaw) * (i == 0 ? -.196 : .196);
+    shoulder.y += elevation;
     p.shoulder.add(shoulder);
     p.elbow.add(bendJoint(shoulder, aim, .30, .31, pole));
     p.hand.add(aim);
     p.fingers.add(tips..normalize());
     p.palm.add(palm);
+  }
+
+  // Keep velocity through intermediate poses, with zero tangent at a
+  // reversal, a held fake or an extremum. Time-weighted harmonic slopes
+  // cannot overshoot the coach's pressure or joint limits.
+  double _curve(int i, double u, double Function(Moment) read) {
+    final a = moment(i), b = moment(min(i + 1, move.steps.length - 1));
+    final from = read(a), to = read(b);
+    double slope(int j) {
+      if (j <= 0 || j >= move.steps.length - 1 || moment(j).hold == Hold.fake)
+        return 0;
+      final l = moment(j - 1), c = moment(j), r = moment(j + 1);
+      final x = (read(c) - read(l)) / l.seconds,
+          y = (read(r) - read(c)) / c.seconds;
+      if (x * y <= 0) return 0;
+      return 2 * x * y / (x + y);
+    }
+
+    return mix(from, to, smooth(u)) +
+        a.seconds * u * (1 - u) * ((1 - u) * slope(i) - u * slope(i + 1));
   }
 
   (Pose, Vector3?) _body(double t) {
@@ -731,7 +753,20 @@ class Study {
     final settle = landed
         ? 1 - smooth(u * a.seconds / min(.115, a.seconds))
         : 0.0;
-    final weight = mix(a.weight, b.weight, v);
+    final breath = sin(t * 2.65 + .37);
+    final weight = _curve(i, u, (m) => m.weight);
+    final show = mix(
+      a.hold == Hold.fake ? 1 : 0,
+      b.hold == Hold.fake ? 1 : 0,
+      v,
+    );
+    final anticipation = rotation(
+      a.yaw + a.twist,
+      b.yaw + b.twist,
+    ).clamp(-1.1, 1.1);
+    final shift = (weight - .5) * 2;
+    final sink = (a.hold == Hold.fake ? .09 : 0) * arc;
+
     // During a pivot or a jab the support leg carries the hips through the swing.
     double drive(int side) {
       final f = a.feet[side], g = b.feet[side];
@@ -741,26 +776,34 @@ class Study {
 
     final load = (drive(0) - drive(1)) * arc;
     final bend =
-        mix(
-          a.bend,
-          b.bend,
-          lands
-              ? u * u
-              : launches
-              ? smooth(u / .78)
-              : v,
-        ) -
+        (lands || launches
+            ? mix(a.bend, b.bend, lands ? u * u : smooth(u / .78))
+            : _curve(i, u, (m) => m.bend)) -
         .36 * (settle + (lands ? u * u : 0)) +
         .08 * load.abs() +
+        sink +
+        .012 * breath +
         (launches ? .08 * sin(2 * pi * v) : 0);
     final p = _lower(
       feet,
       yaw,
       weight + .21 * load,
       bend.clamp(0, 1),
-      mix(a.twist, b.twist, v) * degree - .16 * wind,
+      _curve(i, u, (m) => m.twist) * degree - .19 * wind + .018 * shift,
     );
-    p.headYaw += .46 * wind;
+    // Counterbalance over the stance leg. Keep the sternum and the ball
+    // attached as the eyes lead the turn and the shooting shoulder rises.
+    p.headYaw +=
+        .29 * wind +
+        .28 * anticipation * sin(pi * sqrt(v)) +
+        .019 * sign * sin(t * 3.1);
+    p.lean += .024 * breath - .065 * show + .035 * arc * load.abs();
+    p.spine =
+        (Vector3(0, cos(p.lean), 0) +
+              _forward(yaw) * sin(p.lean) +
+              _right(yaw) * (.087 * shift + .046 * load))
+          ..normalize();
+    p.neck = p.hips + p.spine * (.53 + .005 * breath + .012 * show);
     final f = _forward(p.chestYaw),
         r = _right(p.chestYaw),
         up = Vector3(0, 1, 0);
@@ -779,6 +822,12 @@ class Study {
       pocket.x -= .055 * sign * arc;
       pocket.z -= .085 * arc;
     }
+    // Carry across a defender's hands above the hip on a change of lane.
+    if (a.hold == Hold.sweep && b.hold == Hold.hip) {
+      pocket.y += .19 * arc;
+      pocket.z += .065 * arc;
+    }
+    pocket.x += .028 * shift;
     final ball = p.neck + f * pocket.z + r * pocket.x + up * pocket.y;
     double influence(Hold h) =>
         mix(a.hold == h ? 1 : 0, b.hold == h ? 1 : 0, armTime);
@@ -793,13 +842,14 @@ class Study {
     final free = influence(Hold.empty) + guard;
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0, shoot = s == -sign;
-      final grip = ball + r * (s * .144);
+      final grip =
+          ball + r * (s * .137) - f * .031 + up * (shoot ? -.028 : .014);
       final seat = shoot
           ? ball - up * .129 - f * .058
           : p.neck + r * (s * .23) + f * .32 - up * .08;
       final arm = _lerp(grip, seat, lift);
       final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
-      final shade = s * (mix(a.weight, b.weight, v) - .5);
+      final shade = s * (weight - .5);
       final relaxed = influence(Hold.empty);
       final ready =
           p.neck +
@@ -807,8 +857,14 @@ class Study {
           f * (.29 - .12 * relaxed + (.064 - shade * .22) * guard) -
           up * (.24 + .31 * relaxed + (.09 * s * sign + .36 * shade) * guard);
       // The guide hand peels away as the shooting hand extends.
-      final target = _lerp(arm, ready, free);
-      final socket = p.neck - p.spine * .065 + r * (s * .196);
+      final target =
+          _lerp(arm, ready, free) +
+          up * (free * .018 * sin(t * 4 + s * sign)) +
+          f * (relaxed * (.13 * load * s + .019 * cos(3 * t + s * sign)));
+      final shoulderLift =
+          .024 * show + (shoot ? .054 : .005) * lift - .028 * s * shift;
+      final socket =
+          p.neck - p.spine * .065 + r * (s * .196) + up * shoulderLift;
       final reach = target - socket;
       if (reach.length > .606)
         target.setFrom(socket + reach.normalized() * .606);
@@ -822,7 +878,12 @@ class Study {
           f * .31 - up,
           relaxed,
         ),
-        _lerp(-r * s, up * (1 - 2 * snap) - f * .24, shoot ? lift : 0),
+        _lerp(
+          -r * s + f * .23,
+          up * (1 - 2 * snap) - f * .24,
+          shoot ? lift : 0,
+        ),
+        elevation: shoulderLift,
       );
     }
     return (p, free == 1 ? null : ball);
@@ -976,6 +1037,8 @@ class Study {
       bend.clamp(0, 1),
       0,
     );
+    p.headYaw += sway * .33;
+    p.gaze += .34 * reach;
     final front = _forward(yaw), across = _right(yaw), up = Vector3(0, 1, 0);
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? -1.0 : 1.0;
@@ -986,7 +1049,7 @@ class Study {
         i,
         p.neck +
             across * (s * (.53 - .28 * raise)) +
-            up * (-.16 + .66 * raise) +
+            up * (-.16 + .66 * raise + s * sign * .049 * cos(t * 5.4)) +
             front * (.29 + .03 * sin(t * 4 + i * 2)),
         across * s - up - front * .28,
         across * (s * .23) + up * (.56 + raise) + front * .48,

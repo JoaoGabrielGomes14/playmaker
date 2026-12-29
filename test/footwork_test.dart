@@ -237,6 +237,52 @@ void main() {
     });
   }
 
+  test(
+    'pressure, ball grip and shoulder motion remain continuous through the shows',
+    () {
+      final move = curriculum().singleWhere((m) => m.name == 'Dream Shake');
+      final study = Study(move);
+      final release = move.at(move.steps.indexWhere((m) => m.hold.released));
+      for (double t = .001; t < release; t += .005) {
+        final a = study.sample(t), b = study.sample(t - .001);
+        expect(
+          (a.ball! - b.ball!).length,
+          lessThan(.015),
+          reason: 'ball at $t',
+        );
+        final p = a.players.first;
+        expect(
+          p.hand.map((h) => (h - a.ball!).length).reduce(min),
+          lessThan(.17),
+          reason: 'grip at $t',
+        );
+        for (int j = 0; j < 2; j++) {
+          expect(
+            (p.shoulder[j] - b.players.first.shoulder[j]).length,
+            lessThan(.015),
+          );
+        }
+      }
+      final shows = [
+        for (int i = 0; i < move.steps.length; i++)
+          if (move.steps[i].hold == Hold.fake) move.at(i),
+      ];
+      expect(
+        study.sample(shows.first + .22).players.last.foot.first.planted,
+        true,
+      );
+      expect(
+        study.sample(shows.last + .22).players.last.foot.first.planted,
+        false,
+      );
+      final held = Study(
+        Exercise('Hold', [move.steps.first.copy()..seconds = 2]),
+      );
+      final a = held.sample(0).players.first, b = held.sample(.5).players.first;
+      expect(a.foot.first.sole, b.foot.first.sole);
+      expect((a.neck - b.neck).length, inInclusiveRange(.001, .025));
+    },
+  );
   test('the defender never teleports, skates or crowds, in any move', () {
     final random = Random(7);
     final moves = [
