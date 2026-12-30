@@ -1,4 +1,4 @@
-# Playmaker 2.6.1: Plays, Footwork and Ball Handling in one app
+# Playmaker 2.7.0: Plays, Footwork and Ball Handling in one app
 Ticked means exercised in the native app, by test or by hand. The history of each part is in git.
 
 ## Shared by all three sections
@@ -77,6 +77,9 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Memory checked by opening and closing arenas ten times: no leak (Classic with fans steady near 720 MB, Cinema near 1200 MB; Cinema memory is not returned to Windows after it closes)
 - Frame rates after 2.7 are the same as before (Classic 144 fps, with fans 112, Cinema full detail 43, simplified 81). The GPU is the cost; nothing found that is faster without changing the picture
 - Tried and left out: removing flutter_scene's shader bundles (Cinema needs the physical material), re-encoding floor pictures (lower quality)
+
+## Windows 2.7.0
+- [x] Playmaker-Setup.exe (19 MB, was 20.6) built with Build-Windows.cmd: tests pass, installs for the user without administrator, Start menu and Desktop shortcuts, .playmaker opens with a double-click, updating from 2.6.1 kept all plays, silent uninstall removes the app, shortcuts and association and keeps the plays. Visual C++ runtime bundled, no developer paths. Left installed; the installer is on the Desktop
 
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
