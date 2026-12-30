@@ -306,6 +306,59 @@ void ball(Canvas c, Offset p) {
   c.restore();
 }
 
+// The same labels are drawn in the library, strip, editor and every frame.
+// Their unscaled layout is independent of the canvas transform.
+final _labels = _Labels();
+
+class _Labels {
+  final _layouts = <(String, bool, bool, Color), TextPainter>{};
+
+  _Labels() {
+    PaintingBinding.instance.systemFonts.addListener(clear);
+  }
+
+  void clear() {
+    for (final painter in _layouts.values) {
+      painter.dispose();
+    }
+    _layouts.clear();
+  }
+
+  void paint(Canvas c, String label, Piece p) {
+    final regular = p.style == 'Regular', italic = p.style == 'Italic';
+    final ink = p.ink == null ? white : Color(p.ink!);
+
+    final key = (label, regular, italic, ink);
+    final cached = _layouts[key];
+    final text =
+        cached ??
+        (TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              fontFamily: 'Figtree',
+              fontSize: 55,
+              fontWeight: regular ? FontWeight.w400 : FontWeight.w800,
+              fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+              color: ink,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout());
+    c.scale(math.min(.01, .78 / text.width));
+    text.paint(c, Offset(-text.width / 2, -text.height / 2));
+    if (cached != null) return;
+    if (label.length > 32) {
+      text.dispose();
+      return;
+    }
+    if (_layouts.length == 96) {
+      _layouts.remove(_layouts.keys.first)!.dispose();
+    }
+    _layouts[key] = text;
+  }
+}
+
 void token(
   Canvas c,
   Piece p,
@@ -368,22 +421,7 @@ void token(
     }
     if (wide) c.rotate(math.pi / 2);
     final label = p.kind == 'Coach' ? 'C' : '${defense ? 'x' : ''}${p.number}';
-    final text = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          fontFamily: 'Figtree',
-          fontSize: 55,
-          fontWeight: p.style == 'Regular' ? FontWeight.w400 : FontWeight.w800,
-          fontStyle: p.style == 'Italic' ? FontStyle.italic : FontStyle.normal,
-          color: p.ink == null ? white : Color(p.ink!),
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    c.scale(math.min(.01, .78 / text.width));
-    text.paint(c, Offset(-text.width / 2, -text.height / 2));
-    text.dispose();
+    _labels.paint(c, label, p);
   }
   c.restore();
 }
