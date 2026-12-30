@@ -7,8 +7,8 @@ The user's briefs follow below, word for word, in the order they came. Where two
 - In Ball Handling the floor of the main view is the editor: tap it or draw a curve. There is no separate map.
 - The separation rules of the parallel branches (work only on this branch, keep Footwork apart, leave plays as they are) ended with the last brief, which unified them. "Never force push", private signing material and never touching Alcove still hold.
 - The Windows installer is one file, Playmaker-Setup.exe, made by double-clicking Build-Windows.cmd on a Windows PC. It needs no administrator password, terminal, internet or other installation, adds Desktop and Start menu icons, opens .playmaker and .footwork files, keeps saved work on update and asks before deleting it on uninstall. It is never put in git. No GitHub run is spent on it.
-- Merging into main and pushing is allowed. Never discard work, force push or delete branches.
-- The GitHub repository is public by the user's choice (30 December 2026), so signing material and secrets must never enter it.
+- Merging into main and pushing is allowed. Never discard work or force push. A branch may be deleted only when all its commits are in main.
+- The GitHub repository is public by the user's choice (30 December 2026, confirmed again for 2.7.0 although the finish brief asked to check it was private), so signing material and secrets must never enter it.
 - The energy wall on screens and on-screen captions are options, off by default; nothing else about default behaviour changes. The better animations are the new default. Speed work must not change the picture (30 December 2026).
 - The coach's positions, paths, order and timing never change in 3D, and everyone arrives together. The timing of a slide changes only when the coach accepts a held end for a long caption.
 
