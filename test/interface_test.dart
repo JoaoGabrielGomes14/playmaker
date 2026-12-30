@@ -79,8 +79,13 @@ void main() {
         t.view.physicalSize = size;
         await t.pumpAndSettle();
         await tap(find.text('Horns Flare'));
-        await tap(find.byTooltip(lang.tr('Slide options')));
-        await tap(find.text(lang.tr('Transition speed')));
+        // In sight on wider screens, in the slide menu on the smallest.
+        if (find.byTooltip(lang.tr('Transition speed')).evaluate().isEmpty) {
+          await tap(find.byTooltip(lang.tr('Slide options')));
+          await tap(find.text(lang.tr('Transition speed')));
+        } else {
+          await tap(find.byTooltip(lang.tr('Transition speed')));
+        }
         await tap(find.text('1.5×'));
         await tap(find.byTooltip(lang.tr('Playbook')));
         await tap(find.text(lang.tr('New play')));
@@ -112,8 +117,13 @@ void main() {
       }
 
       await tap(find.text('Horns Flare'));
-      await tap(find.byTooltip('Slide options'));
-      await tap(find.text('Transition speed'));
+      if (size.width < 400) {
+        await tap(find.byTooltip('Slide options'));
+        await tap(find.text('Transition speed'));
+      } else {
+        expect(find.text('Transition speed'), findsNothing);
+        await tap(find.byTooltip('Transition speed'));
+      }
       await tap(find.text('1.5×'));
       expect(lib.plays.first.slides.first.rate, 1.5);
       await tap(find.text('Attack'));

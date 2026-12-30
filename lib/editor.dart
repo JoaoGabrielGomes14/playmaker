@@ -1143,6 +1143,22 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       if (!narrow || MediaQuery.sizeOf(context).width >= 350)
         rates(p.rate, (v) => edit(() => p.rate = v)),
       if (!side) const Spacer(),
+      // The slide's own settings, in sight. They light up when set; the
+      // smallest phones keep them in the menu.
+      if (!small) ...[
+        icon(
+          I.timer,
+          'Transition speed',
+          () => slideOp('Transition speed'),
+          color: s.rate != 1 ? context.colors.primary : null,
+        ),
+        icon(
+          I.captions,
+          'Caption',
+          () => slideOp('Caption'),
+          color: s.caption != null ? context.colors.primary : null,
+        ),
+      ],
       if (!narrow)
         quiet(
           context,
@@ -1150,8 +1166,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         ),
       icon(I.stickyNote, 'Slide notes', () => changeDetails(true)),
       choiceMenu('Slide options', I.ellipsis, {
-        'Transition speed': I.timer,
-        'Caption': I.captions,
+        if (small) 'Transition speed': I.timer,
+        if (small) 'Caption': I.captions,
         'Duplicate': I.copy,
         if (index > 0) 'Move earlier': I.arrowLeft,
         if (index < p.slides.length - 1) 'Move later': I.arrowRight,
