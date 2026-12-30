@@ -103,6 +103,7 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 
 ## Release 2.7.2 (tag v2.7.2, built on Fedora)
 - [x] analyze clean, 273 tests pass. The app from the RPM opens with its library. Not tried on a phone
+- [x] Windows installer built from the tag with Build-Windows.cmd: 273 tests pass, installs over 2.7.1 and keeps the plays, shows 2.7.2, the user saw a 3D play run. On the release as Playmaker-Windows.exe, and the download is identical to the build
 
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
@@ -117,11 +118,11 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - User rule: the energy wall and captions are options, off by default, and nothing else about default behaviour changes. The better animations ARE the new default. Speed work must not change the picture
 
 ## Open
-- [ ] Windows installer for 2.7.2: build it from tag v2.7.2 with Build-Windows.cmd, add it to the release as Playmaker-Windows.exe, and take "coming soon" out of the release page and README. The GitHub workflow was cancelled after waiting for a machine, so its version fix is untried
+- [ ] README still says the Windows version is coming soon. The GitHub workflow was cancelled after waiting for a machine, so its version fix is untried
 - [ ] The installer is unsigned: SmartScreen warns, and Smart App Control blocks it where it is on. Only paid code signing fixes that
 - [ ] A real mid-range Android phone (Redmi Note 12 Pro+ 5G)
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
 - [ ] Coach and native-speaker review of the technique and translations
 
-Next step: the Windows installer for 2.7.2; then the open points above, when the user asks.
+Next step: take "coming soon" out of the README; then the open points above, when the user asks.
