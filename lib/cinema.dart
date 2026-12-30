@@ -4,8 +4,10 @@ part of 'arena.dart';
 class _Statue {
   static const parts = ['skin', 'shirt', 'shorts', 'sock', 'shoe', 'sole'];
 
-  /// Meshes by detail: a dressed one and a bare one.
-  final dressed = <SkinnedGeometry>[], bare = <SkinnedGeometry>[];
+  // A device only needs the chosen kit and the levels it can display.
+  final _meshes = <(bool, int), SkinnedGeometry>{};
+  final _pieces = <(int, int, int, int, int)>[];
+  ByteData? _data;
   final binds = <vm.Matrix4>[];
 
   static Future<_Statue>? _once;
@@ -36,61 +38,83 @@ class _Statue {
       final z = _V(next(), next(), next());
       binds.add(_matrix(p, vm.Matrix3.columns(x, y, z))..invert());
     }
-    final pieces = <(int, int, int, int, int)>[];
+    _data = d;
     for (final line in title.trim().split('\n')) {
       final w = line.split(' '), n = int.parse(w[2]), m = int.parse(w[3]);
-      pieces.add((parts.indexOf(w[0]), int.parse(w[1]), n, m, at));
+      _pieces.add((parts.indexOf(w[0]), int.parse(w[1]), n, m, at));
       at += n * 26 + m * 2;
     }
-    for (int detail = 0; detail < 2; detail++) {
-      for (final uniform in [true, false]) {
-        final mine = [
-          for (final p in pieces)
-            if (p.$2 == detail && (uniform || p.$1 != 1 && p.$1 != 2)) p,
-        ];
-        final count = mine.fold(0, (n, p) => n + p.$3);
-        const stride = 26;
-        final points = Float32List(count * stride), faces = <int>[];
-        int first = 0;
-        for (final (part, _, n, m, from) in mine) {
-          for (int i = 0; i < n; i++) {
-            final o = (first + i) * stride, s = from + i * 26;
-            for (int k = 0; k < 3; k++) {
-              points[o + k] = d.getInt16(s + k * 2, little) / 16000;
-              points[o + 3 + k] = d.getInt8(s + 6 + k) / 127;
-            }
-            points[o + 6] = d.getInt16(s + 18, little) / 16000;
-            points[o + 7] = d.getInt16(s + 20, little) / 16000;
-            points[o + 8] = d.getInt16(s + 22, little) / 16000;
-            points[o + 9] = part.toDouble();
-            final open = d.getUint8(s + (part == 0 && !uniform ? 9 : 24)) / 255;
-            points[o + 10] = points[o + 11] = points[o + 12] = open;
-            points[o + 13] = 1;
-            for (int k = 0; k < 4; k++) {
-              points[o + 18 + k] = d.getUint8(s + 10 + k).toDouble();
-              points[o + 22 + k] = d.getUint8(s + 14 + k) / 255;
-            }
-          }
-          final list = from + n * 26;
-          bool hidden(int i) =>
-              // Skin below socks and, in uniform, below the clothes.
-              part == 0 &&
-              d.getUint8(from + i * 26 + 25) & (uniform ? 3 : 2) != 0;
-          for (int i = 0; i < m; i += 3) {
-            final a = d.getUint16(list + i * 2, little),
-                b = d.getUint16(list + i * 2 + 2, little),
-                c = d.getUint16(list + i * 2 + 4, little);
-            if (hidden(a) && hidden(b) && hidden(c)) continue;
-            faces.addAll([first + a, first + b, first + c]);
-          }
-          first += n;
-        }
-        (uniform ? dressed : bare).add(
-          SkinnedGeometry()
-            ..uploadVertexData(points, count, Uint16List.fromList(faces)),
-        );
+  }
+
+  SkinnedGeometry model(bool uniform, int detail) {
+    final key = (uniform, detail);
+    final found = _meshes[key];
+    if (found != null) return found;
+    final d = _data!;
+    const little = Endian.little, stride = 26;
+    final mine = [
+      for (final p in _pieces)
+        if (p.$2 == detail && (uniform || p.$1 != 1 && p.$1 != 2)) p,
+    ];
+
+    // Count only vertices referenced by the original visible triangles.
+    // Preserve triangle order, source order and all input attributes.
+    final used = Uint8List(mine.fold<int>(0, (n, p) => n + p.$3));
+    final faces = Uint16List(mine.fold<int>(0, (n, p) => n + p.$4));
+    int base = 0, end = 0;
+    for (final (part, _, n, m, from) in mine) {
+      final list = from + n * 26;
+      bool hidden(int i) =>
+          part == 0 && d.getUint8(from + i * 26 + 25) & (uniform ? 3 : 2) != 0;
+      for (int i = 0; i < m; i += 3) {
+        final a = d.getUint16(list + i * 2, little),
+            b = d.getUint16(list + i * 2 + 2, little),
+            c = d.getUint16(list + i * 2 + 4, little);
+        if (hidden(a) && hidden(b) && hidden(c)) continue;
+        used[base + a] = used[base + b] = used[base + c] = 1;
+        faces[end++] = base + a;
+        faces[end++] = base + b;
+        faces[end++] = base + c;
       }
+      base += n;
     }
+    final id = Uint16List(used.length);
+    int count = 0;
+    for (int i = 0; i < used.length; i++) {
+      if (used[i] != 0) id[i] = count++;
+    }
+    for (int i = 0; i < end; i++) {
+      faces[i] = id[faces[i]];
+    }
+    final points = Float32List(count * stride);
+    base = 0;
+    for (final (part, _, n, _, from) in mine) {
+      for (int i = 0; i < n; i++) {
+        if (used[base + i] == 0) continue;
+        final o = id[base + i] * stride, s = from + i * 26;
+        for (int k = 0; k < 3; k++) {
+          points[o + k] = d.getInt16(s + k * 2, little) / 16000;
+          points[o + 3 + k] = d.getInt8(s + 6 + k) / 127;
+        }
+        points[o + 6] = d.getInt16(s + 18, little) / 16000;
+        points[o + 7] = d.getInt16(s + 20, little) / 16000;
+        points[o + 8] = d.getInt16(s + 22, little) / 16000;
+        points[o + 9] = part.toDouble();
+        final open = d.getUint8(s + (part == 0 && !uniform ? 9 : 24)) / 255;
+        points[o + 10] = points[o + 11] = points[o + 12] = open;
+        points[o + 13] = 1;
+        for (int k = 0; k < 4; k++) {
+          points[o + 18 + k] = d.getUint8(s + 10 + k).toDouble();
+          points[o + 22 + k] = d.getUint8(s + 14 + k) / 255;
+        }
+      }
+      base += n;
+    }
+    final mesh = SkinnedGeometry()
+      ..uploadVertexData(points, count, Uint16List.sublistView(faces, 0, end));
+    _meshes[key] = mesh;
+    if (_meshes.length == 4) _data = null;
+    return mesh;
   }
 }
 
@@ -367,7 +391,9 @@ class Cinema extends Arena {
     final columns = math.min(8, people.length);
     final rows = (people.length / columns).ceil();
     final digits = await _digits(people, columns, rows, 256);
-    final shape = (_uniform ? _statue.dressed : _statue.bare)[_detail];
+    final shape = _statue.model(_uniform, _detail);
+    // Keep an adaptive change instant during live desktop playback.
+    if (!film && _detail == 0) _statue.model(_uniform, 1);
     for (final (i, a) in people.indexed) {
       final p = a.piece, defense = p.kind == 'Defense';
       final coach = p.kind == 'Coach';
@@ -509,9 +535,10 @@ class Cinema extends Arena {
       case 1:
         _detail = 1;
         for (final star in _cast.values) {
-          star.body.mesh!.primitives.first.geometry = (_uniform
-              ? _statue.dressed
-              : _statue.bare)[1];
+          star.body.mesh!.primitives.first.geometry = _statue.model(
+            _uniform,
+            1,
+          );
         }
         _scene.environmentSettings = _scene.environmentSettings
           ..bloomEnabled = false;
