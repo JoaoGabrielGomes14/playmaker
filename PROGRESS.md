@@ -33,13 +33,21 @@ Ten plays with 44 slides in plays/, to import with Import. Not part of the six b
 - [x] Shoes, body and ball by hand at each key moment, own moves
 - [x] Hesitation without the unreal burst, slide numbers apart, camera never inside the net
 
+## Windows (release build on a Windows 11 laptop, RTX 5060, 125% scale)
+- [x] All 261 tests pass and analyze is clean with Flutter 3.50.4 and Visual Studio Build Tools 2022
+- [x] Plays, Footwork and Ball Handling open; 2D and 3D in Classic and Cinema, cameras, fans, uniforms, wood floor, defender
+- [x] MP4 through Media Foundation from all three sections, checked frame by frame: plays 2D and Cinema, footwork Cinema, ball handling Classic
+- [x] Save, close, reopen; share a play into a folder named "pasta ção" and import it back (Update or Keep both); import a coaching play
+- [x] Drag players and draw a Ball Handling path with the real mouse
+- [x] Window opens centered inside the free screen area, cannot shrink below 480 × 520; checked at 100, 125 and 150 % scale
+
 ## Performance
 Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, whole screen. Not a real phone.
 - [x] Plays: Classic 60 fps, with fans 60. Cinema 58, with fans 51 at first, then 60 after it lowered its detail by itself
 - [x] Close views: Classic 60 fps. Cinema 57 to 58 for the body and 52 to 53 for the feet, measured while it lowers its detail
 
 ## Open
-- [ ] Windows: nothing has run there. Build-Windows.cmd is checked for syntax only
+- [ ] Windows installer: built and installed on a real Windows 11 PC (in progress on branch release)
 - [ ] A real mid-range Android phone (Redmi Note 12 Pro+ 5G)
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees

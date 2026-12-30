@@ -134,11 +134,20 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  // Playmaker: the window fits the screen's free area, above the taskbar, and
+  // opens in its middle. A fixed size would hide the slides on small screens.
+  MONITORINFO screen{sizeof(MONITORINFO)};
+  GetMonitorInfo(monitor, &screen);
+  const RECT area = screen.rcWork;
+  const int free_width = area.right - area.left, free_height = area.bottom - area.top;
+  int width = Scale(size.width, scale_factor), height = Scale(size.height, scale_factor);
+  if (width > free_width) width = free_width;
+  if (height > free_height) height = free_height;
+
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
-      nullptr, nullptr, GetModuleHandle(nullptr), this);
+      area.left + (free_width - width) / 2, area.top + (free_height - height) / 2,
+      width, height, nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
     return false;
@@ -195,6 +204,14 @@ Win32Window::MessageHandler(HWND hwnd,
       SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
                    newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
 
+      return 0;
+    }
+    case WM_GETMINMAXINFO: {
+      // Playmaker: smaller windows leave no room for the court.
+      const double scale = GetDpiForWindow(hwnd) / 96.0;
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      limits->ptMinTrackSize.x = Scale(480, scale);
+      limits->ptMinTrackSize.y = Scale(520, scale);
       return 0;
     }
     case WM_SIZE: {

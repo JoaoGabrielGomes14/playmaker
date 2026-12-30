@@ -70,6 +70,13 @@ const char* playmaker_video_error() { return error.c_str(); }
 
 void* playmaker_video_open(const char* path, int width, int height, int fps) {
   join();
+  // Media Foundation is loaded late (see CMakeLists.txt). The N editions of
+  // Windows lack it until the Media Feature Pack is added.
+  if (!LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32) ||
+      !LoadLibraryExW(L"mfreadwrite.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+    error = "Windows has no video features. Add the Media Feature Pack in Settings, Optional features";
+    return nullptr;
+  }
   if (failed(MFStartup(MF_VERSION, MFSTARTUP_LITE), "Windows has no media features installed"))
     return nullptr;
   auto* f = new Film;

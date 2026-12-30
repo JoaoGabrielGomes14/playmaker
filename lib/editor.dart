@@ -1008,11 +1008,14 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 58),
                 child: SingleChildScrollView(
+                  // Narrow windows and phones would put it against the edge.
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     [
                       s.name,
                       s.description,
                     ].where((e) => e.isNotEmpty).join('  ·  '),
+                    textAlign: TextAlign.center,
                   ),
                 ),
               ),
