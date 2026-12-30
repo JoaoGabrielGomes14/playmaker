@@ -43,6 +43,12 @@ class CourtView {
     final q = (p - size.center(zero)) / scale;
     return center + (wide ? Offset(-q.dy, q.dx) : q);
   }
+
+  /// Where a point of the court is on the picture: the reverse of [local].
+  Offset screen(Offset p) {
+    final d = p - center;
+    return size.center(zero) + (wide ? Offset(d.dy, -d.dx) : d) * scale;
+  }
 }
 
 Paint stroke(Color color, double w) => Paint()

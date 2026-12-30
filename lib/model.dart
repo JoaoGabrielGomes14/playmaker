@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
+import 'caption.dart' show Caption, Captions;
+export 'caption.dart' show Caption;
 
 typedef Json = Map<String, dynamic>;
 const actions = ['Move', 'Dribble', 'Pass', 'Screen', 'Handoff', 'Shot'];
@@ -138,6 +140,7 @@ class Stage {
   double rate = 1;
   String name = '', description = '';
   bool manualBall = false;
+  Caption? caption;
   Piece? find(String? id) => items.where((p) => p.id == id).firstOrNull;
   Stage();
   Stage.parse(Json j) {
@@ -152,6 +155,7 @@ class Stage {
     description = j['description'] ?? '';
     rate = speed(j);
     manualBall = j['manualBall'] == true;
+    caption = Caption.read(j);
   }
   Stage copy() => Stage.parse(toJson());
   Json toJson() => {
@@ -164,6 +168,7 @@ class Stage {
     'ball': loose == null ? null : coords(loose!),
     'pending': draft?.toJson(),
     'manualBall': manualBall,
+    ...Caption.write(caption),
   };
 }
 
@@ -1161,6 +1166,29 @@ class Movie {
       ends.add(ms);
     }
   }
+
+  /// The captions of [p] on its playback clock, [ms] long at speed 1.
+  Captions captions(Play p, [double? ms]) => Captions([
+    for (int i = 0; i < ends.length; i++)
+      (
+        (i == 0 ? 0 : ends[i - 1]) / 1000 / p.rate,
+        ends[i] / 1000 / p.rate,
+        p.slides[i].caption,
+      ),
+  ], (ms ?? total) / 1000 / p.rate);
+
+  /// Where the players and the ball go during slide [i], on the court.
+  Iterable<Offset> spots(int i) sync* {
+    final plan = plans[i];
+    for (int k = 0; k <= 5; k++) {
+      final u = k / 5;
+      for (final track in plan.tracks.values) {
+        yield track.at(u);
+      }
+      if (plan.ball(u) case final ball?) yield ball;
+    }
+  }
+
   (int, double) sample(double ms) {
     for (int i = 0; i < ends.length; i++) {
       final start = i == 0 ? 0.0 : ends[i - 1];

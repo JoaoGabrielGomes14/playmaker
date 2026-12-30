@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'language.dart';
+import 'caption.dart';
 import 'model.dart';
 import 'arena.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;

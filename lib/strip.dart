@@ -221,3 +221,168 @@ class SlideStrip extends StatelessWidget {
           );
   }
 }
+
+/// Writes the caption of one slide. [name] and [note] can be copied in with
+/// one tap. [seconds] is how long the slide plays, to warn when the line is
+/// too long to read; holding the end is offered, never done unasked. Gives
+/// null when cancelled and an empty caption when it is removed.
+Future<Caption?> editCaption(
+  BuildContext context,
+  Caption? current, {
+  String name = '',
+  String note = '',
+  required double seconds,
+}) {
+  final text = TextEditingController(text: current?.text ?? '');
+  var at = current?.at ?? Caption.auto;
+  var hold = current?.hold ?? 0.0;
+  return showDialog<Caption>(
+    context: context,
+    builder: (d) => StatefulBuilder(
+      builder: (c, update) {
+        final need = Caption.reading(text.text);
+        final short =
+            text.text.trim().isNotEmpty && need > seconds + hold + .05;
+        String s(double v) => v.toStringAsFixed(1);
+        // Enough to read it, in half seconds.
+        final extra = ((need - seconds) * 2).ceil() / 2;
+        Widget copy(String label, String value) => ActionChip(
+          avatar: const Icon(I.copy, size: 14),
+          label: Text(c.tr(label)),
+          onPressed: () => update(() => text.text = value),
+        );
+        return AlertDialog(
+          title: heading(c.tr('Caption'), 20),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.tr(
+                      'A short line that explains the action. It shows during this slide in 2D, in 3D and in videos.',
+                    ),
+                    style: TextStyle(color: c.colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: text,
+                    autofocus: true,
+                    minLines: 1,
+                    maxLines: 3,
+                    maxLength: 90,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      hintText: c.tr('Ball screen'),
+                      helperText: c.tr(
+                        'A second line shows in the accent color.',
+                      ),
+                      helperMaxLines: 2,
+                    ),
+                    onChanged: (_) => update(() {}),
+                  ),
+                  if (name.trim().isNotEmpty || note.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (name.trim().isNotEmpty)
+                          copy('Use the slide name', name.trim()),
+                        if (note.trim().isNotEmpty)
+                          copy('Use the notes', note.trim()),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  label('Position'),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final (v, l) in [
+                        (Caption.auto, 'Automatic'),
+                        (Caption.top, 'Top'),
+                        (Caption.bottom, 'Bottom'),
+                      ])
+                        ButtonSegment(value: v, label: Text(c.tr(l))),
+                    ],
+                    selected: {at},
+                    onSelectionChanged: (v) => update(() => at = v.first),
+                  ),
+                  if (short) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Icon(I.timer, size: 18, color: c.colors.tertiary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            c.tr(
+                              'This slide plays for {0} s. Reading the line takes about {1} s.',
+                              s(seconds + hold),
+                              s(need),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FilledButton.tonalIcon(
+                      onPressed: () => update(() => hold = extra),
+                      icon: const Icon(I.pause, size: 16),
+                      label: Text(c.tr('Hold the end for {0} s', s(extra))),
+                    ),
+                  ] else if (hold > 0) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            c.tr(
+                              'The end of this slide is held for {0} s.',
+                              s(hold),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => update(() => hold = 0),
+                          child: Text(c.tr('Do not hold')),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (current != null)
+              TextButton(
+                onPressed: () => Navigator.pop(c, Caption('')),
+                child: Text(c.tr('Remove')),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(c.tr('Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                c,
+                Caption(
+                  text.text.trim(),
+                  at: at,
+                  hold: text.text.trim().isEmpty ? 0 : hold,
+                ),
+              ),
+              child: Text(c.tr('Save')),
+            ),
+          ],
+        );
+      },
+    ),
+  ).whenComplete(text.dispose);
+}

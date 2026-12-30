@@ -70,6 +70,7 @@ class Moment {
   List<Shoe> feet;
   double yaw, weight, bend, seconds, twist, rise;
   Hold hold;
+  Caption? caption;
   Moment(
     this.name,
     Shoe left,
@@ -82,6 +83,7 @@ class Moment {
     this.twist = 0,
     this.rise = .12,
     this.hold = Hold.chest,
+    this.caption,
   }) : feet = [left, right];
   Moment copy() => Moment.parse(toJson());
   Moment mirror() => Moment(
@@ -96,6 +98,7 @@ class Moment {
     twist: -twist,
     rise: rise,
     hold: hold,
+    caption: caption == null ? null : Caption.read(Caption.write(caption)),
   );
   Json toJson() => {
     'name': name,
@@ -108,6 +111,7 @@ class Moment {
     'twist': twist,
     'rise': rise,
     'hold': hold.name,
+    ...Caption.write(caption),
   };
   factory Moment.parse(Json j) => Moment(
     j['name'],
@@ -121,6 +125,7 @@ class Moment {
     twist: number(j, 'twist', -70, 70),
     rise: number(j, 'rise', .03, .4),
     hold: Hold.values.byName(j['hold']),
+    caption: Caption.read(j),
   );
 }
 

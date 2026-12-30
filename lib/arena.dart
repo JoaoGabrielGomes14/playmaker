@@ -1444,6 +1444,29 @@ class Arena {
     );
   }
 
+  /// Where the players stand and reach on a picture of [size] seen from
+  /// [angles] between [from] and [to] seconds, from 0 to 1 across and down.
+  Iterable<Offset> spots(
+    double from,
+    double to,
+    (double, double) angles,
+    Size size,
+  ) sync* {
+    final view = camera(angles, size.aspectRatio);
+    final area = Size2D(size.width, size.height);
+    for (int k = 0; k <= 5; k++) {
+      final t = from + (to - from) * k / 5;
+      for (final a in acting.actors) {
+        if (!a.person || !a.here(t)) continue;
+        final p = a.place(t);
+        for (final high in const [0.0, 1.9]) {
+          final uv = view.projectToScreenUv(_V(p.dx, high, p.dy), area);
+          if (uv != null) yield Offset(uv.x, uv.y);
+        }
+      }
+    }
+  }
+
   void paint(
     ui.Canvas c,
     Size size,
@@ -1508,6 +1531,7 @@ class Stadium extends Scenes {
   Arena? _arena;
   double _seconds = 0;
   bool get ready => _arena != null;
+  Arena? get arena => _arena;
   Stadium(this.play, this.view, [this.style]);
   @override
   Future<void> prepare() async {

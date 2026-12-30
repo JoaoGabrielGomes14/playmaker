@@ -23,13 +23,62 @@ Future<void> share(BuildContext c, Library library, Play play) async {
     ('3D', I.box, '3D animation', 'Players acting it out, seen from any side'),
   ]);
   if (kind == null || !c.mounted) return;
-  if (kind == '2D') {
-    return shareFilm(c, library, play.name, () => Diagram(play));
+  Seat? view;
+  String? style;
+  if (kind == '3D') {
+    final asked = await askSeat(c, play);
+    if (asked == null || !c.mounted) return;
+    (view, style) = asked;
   }
-  final asked = await askSeat(c, play);
-  if (asked == null || !c.mounted) return;
-  final (view, style) = asked;
-  await shareFilm(c, library, play.name, () => Stadium(play, view, style));
+  final captioned = await withCaptions(c, play.slides.map((s) => s.caption));
+  if (captioned == null || !c.mounted) return;
+  final movie = Movie(play);
+  if (view == null) {
+    return shareFilm(
+      c,
+      library,
+      play.name,
+      () => captioned
+          ? Captioned(Diagram(play), () => movie.captions(play), (i, size) {
+              final court = CourtView(size, play.full);
+              return topFree(
+                movie.spots(i).map((s) {
+                  final q = court.screen(s);
+                  return Offset(q.dx / size.width, q.dy / size.height);
+                }),
+              );
+            })
+          : Diagram(play),
+    );
+  }
+  final seat = view;
+  await shareFilm(c, library, play.name, () {
+    final stadium = Stadium(play, seat, style);
+    if (!captioned) return stadium;
+    return Captioned(
+      stadium,
+      () => movie.captions(play, stadium.arena!.acting.total * 1000),
+      (i, size) => topFree(
+        stadium.arena!.spots(
+          i == 0 ? 0 : movie.ends[i - 1] / 1000,
+          movie.ends[i] / 1000,
+          seat.angles(play.full),
+          size,
+        ),
+      ),
+    );
+  });
+}
+
+/// Asks whether a video shows the captions of its slides, only when there
+/// are any. Gives null when cancelled.
+Future<bool?> withCaptions(BuildContext c, Iterable<Caption?> captions) async {
+  if (captions.every((x) => x == null)) return false;
+  final answer = await _ask(c, c.tr('Captions'), const [
+    ('with', I.captions, 'With captions', 'The lines you wrote, on the video'),
+    ('without', I.film, 'Without captions', 'Only the animation'),
+  ]);
+  return answer == null ? null : answer == 'with';
 }
 
 Future<String?> _ask(

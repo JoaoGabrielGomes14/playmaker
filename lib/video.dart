@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'caption.dart';
 import 'court.dart';
 import 'floors.dart';
 import 'model.dart';
@@ -62,6 +63,57 @@ class Diagram extends Scenes {
 
   @override
   void dispose() => _floor?.dispose();
+}
+
+/// Any of the animations with the captions of its slides on top, and the
+/// holds the coach chose. [captions] is asked once [inner] is ready, since a
+/// 3D animation only knows its length then. [top] places automatic captions.
+class Captioned extends Scenes {
+  final Scenes inner;
+  final Captions Function() captions;
+  final bool Function(int slide, ui.Size size) top;
+  late Captions _track;
+  Captioned(this.inner, this.captions, this.top);
+  @override
+  Future<void> prepare() async {
+    await inner.prepare();
+    _track = captions();
+  }
+
+  @override
+  ui.Size get size => inner.size;
+  @override
+  double get seconds => _track.total;
+  @override
+  Future<ui.Image> draw(double t, int width, int height) async {
+    final real = t * _track.total;
+    final content = _track.content(real);
+    final image = await inner.draw(
+      _track.length <= 0 ? 0 : (content / _track.length).clamp(0.0, 1.0),
+      width,
+      height,
+    );
+    final now = _track.at(real);
+    if (now == null) return image;
+    final (c, show, slide) = now;
+    final area = ui.Size(width.toDouble(), height.toDouble());
+    final r = ui.PictureRecorder();
+    final canvas = ui.Canvas(r)..drawImage(image, ui.Offset.zero, ui.Paint());
+    paintCaption(
+      canvas,
+      area,
+      c,
+      show,
+      top: placeOf(c, () => top(slide, area)),
+    );
+    image.dispose();
+    final p = r.endRecording(), out = await p.toImage(width, height);
+    p.dispose();
+    return out;
+  }
+
+  @override
+  void dispose() => inner.dispose();
 }
 
 class Cancelled implements Exception {}

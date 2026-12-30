@@ -558,6 +558,23 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       await changeDetails(true);
       return;
     }
+    if (op == 'Caption') {
+      final last = index == p.slides.length - 1;
+      // As long as Movie plays it: a last slide without actions only shows
+      // where everyone ended.
+      final plays = last && s.lines.isEmpty && index > 0;
+      final value = await editCaption(
+        context,
+        s.caption,
+        name: s.name,
+        note: s.description,
+        seconds: plays ? 0 : 2.4 / s.rate / p.rate,
+      );
+      if (mounted && value != null) {
+        edit(() => s.caption = value.empty ? null : value);
+      }
+      return;
+    }
     if (op == 'Delete slide' &&
         !await confirm(
           context,
@@ -1134,6 +1151,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       icon(I.stickyNote, 'Slide notes', () => changeDetails(true)),
       choiceMenu('Slide options', I.ellipsis, {
         'Transition speed': I.timer,
+        'Caption': I.captions,
         'Duplicate': I.copy,
         if (index > 0) 'Move earlier': I.arrowLeft,
         if (index < p.slides.length - 1) 'Move later': I.arrowRight,
@@ -1330,6 +1348,35 @@ class _Playback extends State<Playback>
   late Seat view = Seat.first(widget.play.full);
   // Milliseconds. In 3D a last shot also drops through the net.
   double get length => (arena?.acting.total ?? movie.total / 1000) * 1000;
+
+  /// Captions show unless the coach hides them, and then their holds go too.
+  bool captioned = true;
+  Captions get captions => captioned
+      ? movie.captions(widget.play, length)
+      : Captions.none(length / 1000 / widget.play.rate);
+
+  /// The animation's own clock, which stands still while a slide is held.
+  Animation<double> get shown => Held(clock, captions);
+
+  bool top3D(int i, Size size) => topFree(
+    arena!.spots(
+      movie.plans.isEmpty ? 0 : (i == 0 ? 0 : movie.ends[i - 1] / 1000),
+      movie.ends[i] / 1000,
+      view.angles(widget.play.full),
+      size,
+    ),
+  );
+
+  bool top2D(int i, Size size) {
+    final v = CourtView(size, widget.play.full);
+    return topFree(
+      movie.spots(i).map((s) {
+        final q = v.screen(s);
+        return Offset(q.dx / size.width, q.dy / size.height);
+      }),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1436,9 +1483,7 @@ class _Playback extends State<Playback>
   }
 
   void start() {
-    clock.duration = Duration(
-      microseconds: (length * 1000 / widget.play.rate).round(),
-    );
+    clock.duration = Duration(microseconds: (captions.total * 1000000).round());
     if (clock.isCompleted) clock.reset();
     clock.forward();
   }
@@ -1506,9 +1551,10 @@ class _Playback extends State<Playback>
         Positioned.fill(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: ArenaView(ready, clock, view),
+            child: ArenaView(ready, shown, view),
           ),
         ),
+        Positioned.fill(child: CaptionLayer(captions, clock, top3D)),
         Positioned(
           left: 8,
           top: 8,
@@ -1542,7 +1588,8 @@ class _Playback extends State<Playback>
   @override
   Widget build(BuildContext context) {
     final p = widget.play;
-    (int, double) now() => movie.sample(length * clock.value);
+    final shown = this.shown;
+    (int, double) now() => movie.sample(length * shown.value);
     final c = context;
     return Shortcut(
       node: keys,
@@ -1576,18 +1623,31 @@ class _Playback extends State<Playback>
                                   : 16.4 / 15.4,
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(14),
-                                child: diagram(
-                                  Board(
-                                    p,
-                                    movie.plans.first,
-                                    playing: true,
-                                    dark: c.dark,
-                                    live: () {
-                                      final (i, t) = now();
-                                      return (movie.plans[i], t);
-                                    },
-                                    repaint: clock,
-                                  ),
+                                child: Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: diagram(
+                                        Board(
+                                          p,
+                                          movie.plans.first,
+                                          playing: true,
+                                          dark: c.dark,
+                                          live: () {
+                                            final (i, t) = now();
+                                            return (movie.plans[i], t);
+                                          },
+                                          repaint: clock,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned.fill(
+                                      child: CaptionLayer(
+                                        captions,
+                                        clock,
+                                        top2D,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -1631,6 +1691,25 @@ class _Playback extends State<Playback>
                                 'Camera',
                                 () => setState(() => seats = !seats),
                                 color: seats ? c.colors.primary : null,
+                              ),
+                            if (p.slides.any((s) => s.caption != null))
+                              icon(
+                                I.captions,
+                                captioned ? 'Hide captions' : 'Show captions',
+                                () => setState(() {
+                                  // The same moment of the play, now with or
+                                  // without its holds.
+                                  final moment = shown.value,
+                                      running = clock.isAnimating;
+                                  clock.stop();
+                                  captioned = !captioned;
+                                  final c = captions;
+                                  clock.value = c.total <= 0
+                                      ? 0
+                                      : c.real(moment * c.length) / c.total;
+                                  if (running) start();
+                                }),
+                                color: captioned ? c.colors.primary : null,
                               ),
                             if (widget.solid && arena != null)
                               choiceMenu(

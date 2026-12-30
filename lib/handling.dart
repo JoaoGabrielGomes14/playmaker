@@ -157,6 +157,7 @@ class Bend {
 /// hand. Edits are offsets from the normal move, mirrored with its hand.
 class Part {
   String skill, name;
+  Caption? caption;
   final Map<String, double> set;
 
   /// Key moment → body part → sideways, up, forward (m) and an angle (°).
@@ -179,6 +180,7 @@ class Part {
     Map<int, double>? pace,
     List<Offset>? way,
     Map<int, List<double>>? steps,
+    this.caption,
   }) : way = way ?? [],
        steps = steps ?? {},
        set = set ?? {},
@@ -211,6 +213,7 @@ class Part {
       ],
     if (steps.isNotEmpty)
       'steps': {for (final e in steps.entries) '${e.key}': e.value},
+    ...Caption.write(caption),
   };
   factory Part.parse(Json j) {
     final kind = skills[j['skill']];
@@ -219,6 +222,7 @@ class Part {
     return Part(
       j['skill'],
       name: j['name'] ?? '',
+      caption: Caption.read(j),
       set: {
         for (final o in kind.options)
           if (given[o.key] is num)
