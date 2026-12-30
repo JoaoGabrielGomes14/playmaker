@@ -106,7 +106,7 @@ try {
   if ($LASTEXITCODE -ne 0) { $warnings += 'Some automatic tests failed. Please send the text above.' }
 
   Step '4 of 6  Build'
-  & $flutter build windows --release
+  & $flutter build windows --release --split-debug-info=build/symbols
   Check 'The build'
   $release = "$source\build\windows\x64\runner\Release"
   if (!(Test-Path "$release\playmaker.exe") -or !(Test-Path "$release\data\app.so") -or !(Test-Path "$release\playmaker_video.dll")) { throw 'The build is incomplete.' }

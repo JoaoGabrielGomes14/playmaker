@@ -71,6 +71,13 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Hips ease down as a leg straightens instead of jolting (99.9th percentile hip jolt 140 to 105 m/s2). Planted feet still never slide. Seen before and after in still frames; test/acting_test.dart guards it
 - [x] Footwork and Ball Handling close-ups measured the same way: planted feet never slide (a pivot about any point of the shoe allowed), turns at most 514 and 566 degrees a second, no drags. Two softer hip curves were tried and undone: they changed the standing pose or did not help
 
+## Speed and size (2.7)
+- [x] Icons: only the 81 used, in a 28 KB font (was 3.9 MB of Lucide fonts). Screens pixel-identical
+- [x] Debug symbols kept out of the app (app.so 11.25 to 9.33 MB); native/windows.ps1 uses --split-debug-info
+- [x] Memory checked by opening and closing arenas ten times: no leak (Classic with fans steady near 720 MB, Cinema near 1200 MB; Cinema memory is not returned to Windows after it closes)
+- Frame rates after 2.7 are the same as before (Classic 144 fps, with fans 112, Cinema full detail 43, simplified 81). The GPU is the cost; nothing found that is faster without changing the picture
+- Tried and left out: removing flutter_scene's shader bundles (Cinema needs the physical material), re-encoding floor pictures (lower quality)
+
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
 
