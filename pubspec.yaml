@@ -12,7 +12,6 @@ dependencies:
   # 2.3 adds a host JVM library to desktop releases.
   path_provider_android: 2.2.23
   file_picker: ^10.3.10
-  lucide_icons_flutter: ^3.1.9
   image: ^4.15.1
   ffi: ^2.2.0
   flutter_scene: ^0.25.1
@@ -40,3 +39,6 @@ flutter:
     - family: Bricolage
       fonts:
         - asset: assets/bricolagegrotesque.ttf
+    - family: Icons
+      fonts:
+        - asset: assets/icons.ttf
