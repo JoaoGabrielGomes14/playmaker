@@ -69,7 +69,7 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Plays in 3D: the body turns with weight (zero-phase smoothing of the 2D facing; 2D unchanged). Fastest turn 1787 to 688 degrees a second, 99th percentile 652 to 424
 - [x] Passes: the trunk winds and unwinds at a human pace, at most 70 degrees from the hips (fastest 2451 to 1027 degrees a second). A catch near the end of a slide settles into the next one and fades into the next pass, so the ball no longer swings across the body (hand speed peak 23 to 16 m/s); the ball is the same in 2D and 3D
 - [x] Hips ease down as a leg straightens instead of jolting (99.9th percentile hip jolt 140 to 105 m/s2). Planted feet still never slide. Seen before and after in still frames; test/acting_test.dart guards it
-- [ ] Footwork and Ball Handling close-ups
+- [x] Footwork and Ball Handling close-ups measured the same way: planted feet never slide (a pivot about any point of the shoe allowed), turns at most 514 and 566 degrees a second, no drags. Two softer hip curves were tried and undone: they changed the standing pose or did not help
 
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
