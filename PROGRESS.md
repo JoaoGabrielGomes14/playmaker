@@ -86,6 +86,7 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Pictures unchanged: the same frames on Intel and RTX differ by 0.04 of 255 on average, the close views paused at the same moment by under 0.1
 - [x] Android: same fix (shared code) and the engine's one GPU frame in flight. Emulator Footwork Classic 1.3 fps before, 40 after (emulated GPU, not a phone). Fedora shares the Dart fix; the runner change is Windows only, not built on Fedora here
 - Why 2.7.0 missed it: the bug came in on 29 December with the shared close view, after the last close-view benchmark; the 2.7 speed check ran only Plays (tool/performance.dart's default) and on the Intel graphics, without checking which GPU drew
+- [x] README rewritten: architecture, data model, motion, video and speed as Mermaid diagrams and charts, with pictures in media/
 - Benchmark: run the installed app with PLAYMAKER_FRAMES=<file> (and PLAYMAKER_OFF=part to leave one out), play a view, then python tool/frames.py <file>. It prints fps, frame times, stutters, paints per shown frame (must be 1.0) and the cost of each part
 
 ## Windows 2.7.0
