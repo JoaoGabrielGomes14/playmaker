@@ -28,6 +28,35 @@ Future<Uint8List> sample(int w, int h) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'sparse saves retain the original defaults and attacker angle marker',
+    () {
+      final p = Play('Test');
+      final stage = p.slides.single;
+      stage.items.addAll([
+        Piece('Attack', const Offset(4, 5), angle: 87),
+        Piece('Defense', const Offset(8, 6), angle: -0.0, activeArms: true),
+      ]);
+      stage.lines.add(Line('Move', const [Offset(4, 5), Offset(5, 6)]));
+      final encoded = jsonEncode(p);
+      final raw = jsonDecode(encoded);
+      expect(raw['attackArms'], true);
+      expect(raw['slides'].single['items'].first.containsKey('shape'), false);
+      final copy = Play.decode(encoded);
+      final s = copy.slides.single;
+      expect(s.items.first.angle, 87);
+      expect(s.items.last.angle.isNegative, true);
+      expect(s.items.last.activeArms, true);
+      expect(s.items.first.number, '1');
+      expect(s.items.first.shape, 'Circle');
+      expect(s.items.first.style, 'Bold');
+      expect(s.lines.single.straight, false);
+      expect(s.manualBall, false);
+      expect(s.rate, 1);
+      expect(copy.rate, 1);
+      expect(jsonEncode(copy), encoded);
+    },
+  );
   final seed = File('assets/plays.json').readAsStringSync();
   test(
     'technique choices survive disk, bundle and import, old plays use defaults',

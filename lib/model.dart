@@ -76,17 +76,19 @@ class Piece {
     activeArms: j['kind'] == 'Defense' && j['activeArms'] == true,
     manual: j['manual'] == true,
   );
+  // Omit only fields whose absent value is defined by the original reader.
+  // Keep the sign of -0.0, used by angle calculations.
   Json toJson() => {
     'id': id,
     'kind': kind,
     ...coords(pos),
-    'num': number,
-    'angle': angle,
-    'shape': shape,
-    'style': style,
-    'color': colorHex(fill),
-    'text': colorHex(ink),
-    'manual': manual,
+    if (number != '1') 'num': number,
+    if (angle != 0 || angle.isNegative) 'angle': angle,
+    if (shape != 'Circle') 'shape': shape,
+    if (style != 'Bold') 'style': style,
+    if (fill != null) 'color': colorHex(fill),
+    if (ink != null) 'text': colorHex(ink),
+    if (manual) 'manual': manual,
     if (activeArms) 'activeArms': true,
   };
 }
@@ -121,9 +123,9 @@ class Line {
   Json toJson() => {
     'kind': kind,
     'points': points.map(coords).toList(),
-    'from': from,
-    'to': to,
-    'straight': straight,
+    if (from != null) 'from': from,
+    if (to != null) 'to': to,
+    if (straight) 'straight': straight,
     if (layup) 'layup': true,
     if (bounce) 'bounce': true,
   };
@@ -157,13 +159,13 @@ class Stage {
   Json toJson() => {
     'items': items.map((p) => p.toJson()).toList(),
     'actions': lines.map((l) => l.toJson()).toList(),
-    'name': name,
-    'description': description,
-    'speed': rate,
-    'owner': owner,
-    'ball': loose == null ? null : coords(loose!),
-    'pending': draft?.toJson(),
-    'manualBall': manualBall,
+    if (name.isNotEmpty) 'name': name,
+    if (description.isNotEmpty) 'description': description,
+    if (rate != 1) 'speed': rate,
+    if (owner != null) 'owner': owner,
+    if (loose != null) 'ball': coords(loose!),
+    if (draft != null) 'pending': draft?.toJson(),
+    if (manualBall) 'manualBall': manualBall,
   };
 }
 
@@ -266,13 +268,13 @@ class Play {
   Json toJson() => {
     'version': 1,
     'name': name,
-    'description': description,
+    if (description.isNotEmpty) 'description': description,
     'id': id,
-    'full': full,
-    'star': star,
+    if (full) 'full': full,
+    if (star) 'star': star,
     ...look.toJson(),
-    'speed': rate,
-    'changed': changed,
+    if (rate != 1) 'speed': rate,
+    if (changed != 0) 'changed': changed,
     'slides': slides.map((s) => s.toJson()).toList(),
   };
   // Someone added late still belongs on the slides that follow.

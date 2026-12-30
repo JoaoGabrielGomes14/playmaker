@@ -47,7 +47,7 @@ phone install -r "$out/bench.apk"
 for ((i=1; i<=${2:-3}; ++i)); do
     mkdir -p "$out/$i"
     phone logcat -c
-    phone shell am start -S -W -n org.playmaker/.MainActivity > "$out/$i/start"
+    phone shell am start -S -W -n org.playmaker/.MainActivity --esal dart_entrypoint_args "measure,${3:-0}" > "$out/$i/start"
     for ((j=0; j<300+${3:-0}; ++j)); do
         sleep 1
         phone shell pidof org.playmaker >/dev/null || break
