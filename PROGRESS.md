@@ -96,10 +96,13 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 ## Android 2.7.0
 - [x] Tools on Windows in C:\playmaker-build\android (Microsoft OpenJDK 21, Google command-line tools 24, checksums checked); the user accepted the SDK licence. Test APK built with PLAYMAKER_TEST_SIGNING=1 (debug key, the real key is not on this PC): 70 MB universal, 30.8 MB for arm64 phones
 - [x] Tested on an Android 16 emulator: touch, caption dialog with the keyboard, 3D with the caption (now clear of the style switch), background and back, Footwork, a 3D video with captions to the share sheet
-- [ ] On Fedora: sh native/android.sh builds the signed APKs into dist/android (stops if the key is missing)
+- [x] On Fedora: sh native/android.sh builds the signed APKs into dist/android (stops if the key is missing). 2.7.2 has the same certificate as the earlier APKs
 
 ## Final check 2.7.0
 - [x] analyze clean, 272 tests pass. Installed app rebuilt from the final code. Sample MP4 (Spain Pick & Roll, Cinema, energy wall and captions) made with the installed app: 1920 x 1080, 11.7 s, frames checked. It is on the Desktop, not in git
+
+## Release 2.7.2 (tag v2.7.2, built on Fedora)
+- [x] analyze clean, 273 tests pass. The app from the RPM opens with its library. Not tried on a phone
 
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
@@ -114,11 +117,11 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - User rule: the energy wall and captions are options, off by default, and nothing else about default behaviour changes. The better animations ARE the new default. Speed work must not change the picture
 
 ## Open
-- [ ] On Fedora: the package (native/fedora.sh) and the signed APK (sh native/android.sh) for 2.7.2
+- [ ] Windows installer for 2.7.2: build it from tag v2.7.2 with Build-Windows.cmd, add it to the release as Playmaker-Windows.exe, and take "coming soon" out of the release page and README. The GitHub workflow was cancelled after waiting for a machine, so its version fix is untried
 - [ ] The installer is unsigned: SmartScreen warns, and Smart App Control blocks it where it is on. Only paid code signing fixes that
 - [ ] A real mid-range Android phone (Redmi Note 12 Pro+ 5G)
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
 - [ ] Coach and native-speaker review of the technique and translations
 
-Next step: on Fedora, build the RPM and the signed APK (sh native/android.sh) for 2.7.2; then the open points above, when the user asks.
+Next step: the Windows installer for 2.7.2; then the open points above, when the user asks.
