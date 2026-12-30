@@ -323,6 +323,16 @@ class Practice extends StatefulWidget {
 class _Practice extends State<Practice>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final clock = AnimationController(vsync: this)..addListener(advance);
+
+  /// Captions show unless the coach hides them, and then their holds go too.
+  bool captioned = true;
+  Captions get captions => captioned
+      ? Captions([
+          for (final (i, m) in move.steps.indexed)
+            (move.at(i), move.at(i + 1), m.caption),
+        ], move.duration)
+      : Captions.none(move.duration);
+  late final pauses = Pauses(captions, clock, () => move.duration, play);
   Orbit get orbit => move.view;
   late final studio = Studio(
     move,
@@ -393,6 +403,7 @@ class _Practice extends State<Practice>
     WidgetsBinding.instance.removeObserver(this);
     flush();
     keys.dispose();
+    pauses.dispose();
     clock.dispose();
     strip.dispose();
     if (ready) studio.dispose();
@@ -452,8 +463,23 @@ class _Practice extends State<Practice>
   }
 
   void pause() {
+    pauses.cancel();
     clock.stop();
     setState(() => playing = false);
+  }
+
+  Future<void> caption() async {
+    final m = move.steps[index];
+    final value = await editCaption(
+      context,
+      m.caption,
+      name: m.name,
+      note: m.note,
+      seconds: m.seconds / speed,
+    );
+    if (mounted && value != null) {
+      change(() => m.caption = value.empty ? null : value);
+    }
   }
 
   void seek(double value) {
@@ -628,12 +654,29 @@ class _Practice extends State<Practice>
         ),
       );
       if (!mounted || settings == null) return;
-      await shareFilm(
+      final captioned = await withCaptions(
         context,
-        widget.library,
-        move.name,
-        () => Studio(move, settings.$1, speed: settings.$2, language: language),
+        move.steps.map((m) => m.caption),
       );
+      if (!mounted || captioned == null) return;
+      final rate = settings.$2, film = move;
+      await shareFilm(context, widget.library, move.name, () {
+        final studio = Studio(
+          film,
+          settings.$1,
+          speed: rate,
+          language: language,
+        );
+        if (!captioned) return studio;
+        return Captioned(
+          studio,
+          () => Captions([
+            for (final (i, m) in film.steps.indexed)
+              (film.at(i) / rate, film.at(i + 1) / rate, m.caption),
+          ], film.duration / rate),
+          (_, _) => true,
+        );
+      });
     } else {
       try {
         if (move.cover == null) {
@@ -892,8 +935,15 @@ class _Practice extends State<Practice>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
+                  if (ready) CloseupView(studio, clock),
                   if (ready)
-                    CloseupView(studio, clock)
+                    CaptionLayer(
+                      pauses.captions = captions,
+                      Listenable.merge([clock, pauses]),
+                      (_, _) => true,
+                      real: pauses.real,
+                      inset: const EdgeInsets.only(top: 48, bottom: 40),
+                    )
                   else
                     Center(
                       child: failed
@@ -1017,6 +1067,16 @@ class _Practice extends State<Practice>
             pause();
             changeView(() => orbit.loop = !loop);
           }),
+          if (move.steps.any((m) => m.caption != null))
+            icon(
+              I.captions,
+              captioned ? 'Hide captions' : 'Show captions',
+              () => setState(() {
+                pauses.cancel();
+                captioned = !captioned;
+              }),
+              color: captioned ? c.colors.primary : null,
+            ),
           rates(speed, (v) {
             changeView(() => orbit.speed = v);
             if (playing) play();
@@ -1449,6 +1509,7 @@ class _Practice extends State<Practice>
               icon(I.image, 'Thumbnail', cover),
               icon(I.slidersHorizontal, 'Precise values', precision),
               icon(I.notebookPen, 'Slide notes', () => rename(true)),
+              icon(I.captions, 'Caption', caption),
               icon(
                 I.trash2,
                 'Delete slide',

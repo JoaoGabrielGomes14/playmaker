@@ -385,6 +385,17 @@ class _Workshop extends State<Workshop>
   late bool own = widget.own;
   Orbit get orbit => routine.view;
   late final court = Courtside(routine, dark: context.dark);
+
+  /// Captions show unless the coach hides them, and then their holds go too.
+  bool captioned = true;
+  Captions get captions =>
+      captioned ? court.captions(1) : Captions.none(motion.total);
+  late final pauses = Pauses(
+    captions,
+    clock,
+    () => motion.total,
+    () => run(until == double.infinity ? motion.total : until),
+  );
   Motion get motion => court.motion;
   final keys = FocusNode(debugLabel: 'ball handling');
   final strip = ScrollController();
@@ -470,6 +481,7 @@ class _Workshop extends State<Workshop>
     flush();
     fading?.cancel();
     keys.dispose();
+    pauses.dispose();
     clock.dispose();
     glide.dispose();
     strip.dispose();
@@ -548,12 +560,14 @@ class _Workshop extends State<Workshop>
   }
 
   void pause() {
+    pauses.cancel();
     clock.stop();
     until = double.infinity;
     setState(() => playing = false);
   }
 
   void seek(double seconds) {
+    pauses.cancel();
     clock.stop();
     until = double.infinity;
     clock.value = (seconds / motion.total).clamp(0, 1);
@@ -917,6 +931,17 @@ class _Workshop extends State<Workshop>
     final p = part;
     if (p == null) return;
     switch (op) {
+      case 'Caption':
+        final clip = motion.clip(index);
+        final value = await editCaption(
+          context,
+          p.caption,
+          name: p.name,
+          seconds: clip == null ? 0 : (clip.end - clip.start) / orbit.speed,
+        );
+        if (mounted && value != null) {
+          change(() => p.caption = value.empty ? null : value);
+        }
       case 'Replace':
         setState(() => swapping = true);
         if (!wide) await sheet();
@@ -1590,13 +1615,17 @@ class _Workshop extends State<Workshop>
       ),
     );
     if (!mounted || settings == null) return;
-    final film = routine.copy(), pan = court.pan;
-    await shareFilm(
+    final captioned = await withCaptions(
       context,
-      widget.library,
-      routine.name,
-      () => Courtside(film, view: settings.$1, speed: settings.$2)..pan = pan,
+      routine.parts.map((p) => p.caption),
     );
+    if (!mounted || captioned == null) return;
+    final film = routine.copy(), pan = court.pan, rate = settings.$2;
+    await shareFilm(context, widget.library, routine.name, () {
+      final side = Courtside(film, view: settings.$1, speed: rate)..pan = pan;
+      if (!captioned) return side;
+      return Captioned(side, () => side.captions(rate), (_, _) => true);
+    });
   }
 
   // --- What is on the screen ------------------------------------------------
@@ -1838,7 +1867,22 @@ class _Workshop extends State<Workshop>
                             )
                           : null,
                       child: ready
-                          ? CloseupView(court, clock)
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                CloseupView(court, clock),
+                                CaptionLayer(
+                                  pauses.captions = captions,
+                                  Listenable.merge([clock, pauses]),
+                                  (_, _) => true,
+                                  real: pauses.real,
+                                  inset: const EdgeInsets.only(
+                                    top: 48,
+                                    bottom: 40,
+                                  ),
+                                ),
+                              ],
+                            )
                           : Center(
                               child: failed
                                   ? label('This device cannot show 3D')
@@ -1946,6 +1990,16 @@ class _Workshop extends State<Workshop>
         orbit.loop,
         () => changeView(() => orbit.loop = !orbit.loop),
       ),
+      if (routine.parts.any((p) => p.caption != null))
+        icon(
+          I.captions,
+          captioned ? 'Hide captions' : 'Show captions',
+          () => setState(() {
+            pauses.cancel();
+            captioned = !captioned;
+          }),
+          color: captioned ? c.colors.primary : null,
+        ),
       rates(orbit.speed, (v) {
         final going = playing;
         changeView(() => orbit.speed = v);
@@ -2374,6 +2428,7 @@ class _Workshop extends State<Workshop>
               ),
             ),
             choiceMenu('Slide options', I.ellipsis, {
+              'Caption': I.captions,
               'Duplicate': I.copy,
               'Replace': I.repeat2,
               if (index > 0) 'Move earlier': I.arrowLeft,

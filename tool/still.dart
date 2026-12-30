@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:playmaker/arena.dart';
 import 'package:playmaker/model.dart';
+import 'package:playmaker/video.dart';
 
 // Draws still 3D frames of a play, to compare looks and motion by eye.
 // flutter build windows --release -t tool/still.dart, then run the exe with
@@ -39,6 +40,54 @@ Future<void> _run() async {
         ..fans = job['fans'] == true
         ..uniforms = job['uniforms'] ?? play.look.uniforms;
       if (job['floor'] is String) play.look.floor = job['floor'];
+      // Captions by slide, and frames of the finished video at fractions of
+      // its length, captions and holds included.
+      final captions = job['captions'] as List?;
+      if (captions != null) {
+        for (final (i, text) in captions.indexed) {
+          if (text is String && i < play.slides.length)
+            play.slides[i].caption = Caption(
+              text,
+              hold: (job['hold'] ?? 0).toDouble(),
+            );
+        }
+        final movie = Movie(play);
+        final Scenes inner = job['style'] == '2d'
+            ? Diagram(play)
+            : Stadium(
+                play,
+                Seat.all(play.full)[job['seat'] ?? 6],
+                job['style'],
+              );
+        final film = Captioned(
+          inner,
+          () => movie.captions(
+            play,
+            inner is Stadium ? inner.arena!.acting.total * 1000 : null,
+          ),
+          (i, size) => true,
+        );
+        await film.prepare();
+        final size = film.size;
+        for (final num f in job['times']) {
+          final image = await film.draw(
+            f.toDouble(),
+            size.width.round(),
+            size.height.round(),
+          );
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          File(
+            '${job['out']}-${f.toStringAsFixed(2)}.png',
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+          image.dispose();
+        }
+        log.writeAsStringSync(
+          '${play.name} film ${film.seconds}s\n',
+          mode: FileMode.append,
+        );
+        film.dispose();
+        continue;
+      }
       final arena = await Arena.open(
         play,
         dark: false,

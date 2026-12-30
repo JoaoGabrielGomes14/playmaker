@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
@@ -160,9 +161,8 @@ void paintCaption(
 }) {
   if (show <= 0 || size.isEmpty) return;
   final ease = Curves.easeOutCubic.transform(show.clamp(0.0, 1.0));
-  final short = math.min(size.width, size.height * 1.5);
-  // Big on a television, still large enough on a phone held upright.
-  final font = (short * .058).clamp(17.0, 64.0);
+  // About as tall as in the reels, and never wider than a phone allows.
+  final font = math.min(size.width * .05, size.height * .058).clamp(15.0, 64.0);
   final lines = c.text.trim().split(RegExp(r'\s*\n\s*'));
   final first = lines.first, rest = lines.skip(1).join(' ');
   TextStyle style(ui.Color color, double scale) => TextStyle(
@@ -174,7 +174,6 @@ void paintCaption(
     fontVariations: const [
       ui.FontVariation('wght', 800),
       ui.FontVariation('wdth', 75),
-      ui.FontVariation('opsz', 96),
     ],
     shadows: [
       ui.Shadow(color: const ui.Color(0x99000000), blurRadius: font * .14),
@@ -245,30 +244,51 @@ bool topFree(Iterable<Offset> spots) {
 }
 
 /// The caption of the moment over any animation. [clock] is the playback
-/// clock, holds included; [top] chooses the place of an automatic caption for
-/// a slide on a picture of the given size.
+/// clock, holds included, unless [real] gives the seconds of playback some
+/// other way. [top] chooses the place of an automatic caption for a slide on
+/// a picture of the given size.
 class CaptionLayer extends StatelessWidget {
   final Captions captions;
-  final Animation<double> clock;
+  final Listenable clock;
+  final double Function()? real;
   final bool Function(int slide, Size size) top;
-  const CaptionLayer(this.captions, this.clock, this.top, {super.key});
+
+  /// Room left free for the buttons over the view.
+  final EdgeInsets inset;
+  const CaptionLayer(
+    this.captions,
+    this.clock,
+    this.top, {
+    this.real,
+    this.inset = EdgeInsets.zero,
+    super.key,
+  });
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: CustomPaint(
-      size: Size.infinite,
-      painter: _Line(captions, clock, top),
+    child: Padding(
+      padding: inset,
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: _Line(
+          captions,
+          clock,
+          real ?? () => (clock as Animation<double>).value * captions.total,
+          top,
+        ),
+      ),
     ),
   );
 }
 
 class _Line extends CustomPainter {
   final Captions captions;
-  final Animation<double> clock;
+  final Listenable clock;
+  final double Function() real;
   final bool Function(int, Size) top;
-  _Line(this.captions, this.clock, this.top) : super(repaint: clock);
+  _Line(this.captions, this.clock, this.real, this.top) : super(repaint: clock);
   @override
   void paint(ui.Canvas canvas, Size size) {
-    final now = captions.at(clock.value * captions.total);
+    final now = captions.at(real());
     if (now == null) return;
     final (c, show, slide) = now;
     paintCaption(
@@ -281,8 +301,79 @@ class _Line extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Line old) =>
-      old.captions != captions || old.clock != clock;
+  bool shouldRepaint(_Line old) => true;
+}
+
+/// Holds the end of slides in an editor whose clock is the animation itself:
+/// playback stops there for the hold, then [resume] goes on. [length] is the
+/// animation in seconds, so that [clock] times it gives the moment.
+class Pauses extends ChangeNotifier {
+  Captions captions;
+  final AnimationController clock;
+  final double Function() length;
+  final VoidCallback resume;
+  int? _holding;
+  final _since = Stopwatch();
+  Timer? _timer;
+  double _last = 0;
+  Pauses(this.captions, this.clock, this.length, this.resume) {
+    clock.addListener(_tick);
+  }
+
+  bool get holding => _holding != null;
+
+  /// Seconds of playback, holds included, for the captions.
+  double real() {
+    final i = _holding;
+    if (i == null) return captions.real(clock.value * length());
+    final (_, end, c) = captions.slides[i];
+    return captions.real(end) +
+        math.min(c!.hold, _since.elapsedMicroseconds / 1e6);
+  }
+
+  void _tick() {
+    final now = clock.value * length();
+    if (clock.isAnimating && _holding == null) {
+      for (final (i, (_, end, c)) in captions.slides.indexed) {
+        final hold = c?.hold ?? 0;
+        if (hold <= 0 || end >= length() - 1e-6) continue;
+        if (_last < end - 1e-6 && now >= end - 1e-6) {
+          clock.stop();
+          // Just short of the end, so the slide stays the current one.
+          clock.value = (end - 1e-5) / length();
+          _holding = i;
+          _since
+            ..reset()
+            ..start();
+          _timer = Timer(Duration(microseconds: (hold * 1e6).round()), () {
+            _holding = null;
+            _last = end;
+            notifyListeners();
+            resume();
+          });
+          notifyListeners();
+          break;
+        }
+      }
+    }
+    _last = clock.value * length();
+  }
+
+  /// Leaves a hold when the coach pauses, scrubs or edits.
+  void cancel() {
+    _timer?.cancel();
+    if (_holding != null) {
+      _holding = null;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    clock.removeListener(_tick);
+    super.dispose();
+  }
 }
 
 /// Whether [c] stands at the top: its own choice, or [auto] when automatic.

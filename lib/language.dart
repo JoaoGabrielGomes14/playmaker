@@ -910,11 +910,11 @@ const _strings = <String, List<String>>{
     "Einblendungen zeigen",
     "Показать подписи",
   ],
-  "A short line that explains the action. It shows during this slide in 2D, in 3D and in videos.": [
-    "Uma frase curta que explica a ação. Aparece durante este diapositivo em 2D, em 3D e nos vídeos.",
-    "一句解释动作的简短文字。它会在此页的 2D、3D 动画和视频中显示。",
-    "Eine kurze Zeile, die die Aktion erklärt. Sie erscheint während dieser Folie in 2D, in 3D und in Videos.",
-    "Короткая строка, объясняющая действие. Она показывается во время этого слайда в 2D, в 3D и в видео.",
+  "A short line that explains the action. It shows while this slide plays and in videos.": [
+    "Uma frase curta que explica a ação. Aparece enquanto este diapositivo é reproduzido e nos vídeos.",
+    "一句解释动作的简短文字。它会在此页播放时和视频中显示。",
+    "Eine kurze Zeile, die die Aktion erklärt. Sie erscheint, während diese Folie abgespielt wird, und in Videos.",
+    "Короткая строка, объясняющая действие. Она показывается во время воспроизведения этого слайда и в видео.",
   ],
   "Ball screen": [
     "Bloqueio direto",

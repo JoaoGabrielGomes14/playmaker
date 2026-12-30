@@ -7,6 +7,7 @@ import 'handling.dart';
 import 'model.dart';
 import 'closeup.dart';
 import 'cover.dart';
+import 'caption.dart' show Captions;
 export 'closeup.dart' show Orbit, Sight, Closeup;
 
 /// Films a [Routine]. The camera travels with the player.
@@ -47,6 +48,15 @@ class Courtside extends Closeup {
     motion = Motion(routine);
     site = _site();
   }
+
+  /// The captions of the moves, on a clock running at [rate].
+  Captions captions(double rate) => Captions([
+    for (final (i, p) in routine.parts.indexed)
+      if (motion.clip(i) case final c?)
+        (c.start / rate, c.end / rate, p.caption)
+      else
+        (0, 0, null),
+  ], motion.total / rate);
 
   @override
   late (Offset, double) site = _site();

@@ -245,7 +245,7 @@ Future<Caption?> editCaption(
             text.text.trim().isNotEmpty && need > seconds + hold + .05;
         String s(double v) => v.toStringAsFixed(1);
         // Enough to read it, in half seconds.
-        final extra = ((need - seconds) * 2).ceil() / 2;
+        final extra = ((need - seconds) * 2 - 1e-6).ceil() / 2;
         Widget copy(String label, String value) => ActionChip(
           avatar: const Icon(I.copy, size: 14),
           label: Text(c.tr(label)),
@@ -262,7 +262,7 @@ Future<Caption?> editCaption(
                 children: [
                   Text(
                     c.tr(
-                      'A short line that explains the action. It shows during this slide in 2D, in 3D and in videos.',
+                      'A short line that explains the action. It shows while this slide plays and in videos.',
                     ),
                     style: TextStyle(color: c.colors.onSurfaceVariant),
                   ),

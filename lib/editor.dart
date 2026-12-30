@@ -1589,7 +1589,9 @@ class _Playback extends State<Playback>
   Widget build(BuildContext context) {
     final p = widget.play;
     final shown = this.shown;
-    (int, double) now() => movie.sample(length * shown.value);
+    // A held end still belongs to its own slide.
+    (int, double) now() =>
+        movie.sample(math.max(0, length * shown.value - .01));
     final c = context;
     return Shortcut(
       node: keys,

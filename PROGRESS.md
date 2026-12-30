@@ -60,6 +60,11 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Option per play (new play, play details, Appearance menu in 3D) and default for new plays, off by default, saved and shared only when on
 - [x] Glass pane in front of the screener, turning with the body: rises as they slow into the screen, stays while it is held, fades as they run off. Several at once. Seen in Classic and Cinema from four seats, with fans, on plain, FIBA and wood floors (tool/still.dart). test/acting_test.dart checks timing and saving
 
+## Captions (2.7)
+- [x] Per slide in Plays, Footwork and Ball Handling (slide menu or slide bar, Caption). None by default, separate from the name and notes, with one tap to copy either. Automatic, top or bottom place
+- [x] Shown over 2D and 3D playback and in MP4 when chosen (Share asks with or without). A hide/show button while watching. Long lines warn and offer to hold the end of the slide; nothing is held unless the coach accepts
+- [x] Saved and shared as caption, captionAt, captionHold; older files open. test/caption_test.dart. Seen in the real app: 2D, Classic, Cinema with energy wall, hold, hide, Footwork and Ball Handling editors, and a 1920 x 1080 MP4 from Share (13.2 s with a 2.5 s hold)
+
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
 

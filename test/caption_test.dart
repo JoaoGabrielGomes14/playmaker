@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playmaker/caption.dart';
 import 'package:playmaker/drills.dart';
@@ -92,5 +93,41 @@ void main() {
     expect(topFree([const Offset(.5, .8), const Offset(.4, .9)]), true);
     expect(topFree([const Offset(.5, .1), const Offset(.4, .2)]), false);
     expect(topFree(const []), true);
+  });
+
+  testWidgets('an editor stops for a held end, then goes on', (t) async {
+    final clock = AnimationController(vsync: const TestVSync());
+    var resumed = 0;
+    final captions = Captions([
+      (0, 1, Caption('Read me', hold: .5)),
+      (1, 2, null),
+    ], 2);
+    late final Pauses pauses;
+    void go() {
+      resumed++;
+      final left = (1 - clock.value) * 2;
+      clock.animateTo(
+        1,
+        duration: Duration(milliseconds: (left * 1000).round()),
+      );
+    }
+
+    pauses = Pauses(captions, clock, () => 2, go);
+    clock.animateTo(1, duration: const Duration(seconds: 2));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1100));
+    expect(pauses.holding, true);
+    expect(clock.isAnimating, false);
+    expect(clock.value * 2, closeTo(1, 1e-3));
+    final during = pauses.real();
+    expect(during, greaterThan(1));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(pauses.holding, false);
+    expect(resumed, 1);
+    await t.pump(const Duration(milliseconds: 1100));
+    expect(clock.value, 1);
+    expect(resumed, 1);
+    pauses.dispose();
+    clock.dispose();
   });
 }
