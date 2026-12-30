@@ -45,4 +45,7 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
 - [ ] Coach and native-speaker review of the technique and translations
 
-Next step: the open points above, when the user asks.
+## ChatGPT-performance from 19cdbf9
+- [x] Isolated Fedora launch, 261 tests, signed baseline APK and RPM, three AOT samples with 28 screenshots/frames and three complete MP4s each in dist/perf/base. Median Cinema raster ~93 ms, floor upload and mipmaps ~200 ms per style.
+- [ ] Android AVD samples, hour-long playback, optimize and compare against both baselines, rebuild packages. Targets 100× speed, 90% less memory and storage with identical features and quality.
+Next: verify Android capture and profile the rendering and export bottlenecks.

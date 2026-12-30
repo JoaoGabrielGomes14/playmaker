@@ -1,6 +1,6 @@
 /Playmaker-Setup.exe
 .history/
-.signing/
+.signing
 node_modules/
 dist/
 __pycache__/

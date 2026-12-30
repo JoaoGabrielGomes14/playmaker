@@ -612,3 +612,53 @@ Check for anything I forgot.
 - Never force push. Check for secrets, confirm that the GitHub repository is private, then push. Keep all branches and folders until I say they can be deleted.
 
 Think thoroughly, make no mistakes, commit often, and only stop if you are truly blocked. At the end, tell me briefly what is in the app now, how to install it, what I should try first, and what is still weak.
+
+PERFORMANCE (takes precedence)
+
+Make Playmaker 100 times faster, using 90% less memory and 90% less storage, without losing anything.
+
+Yes, I am serious. Treat these as real targets, not as a joke or a figure of speech. Do not tell me it is impossible and stop at a few easy improvements. Assume that every slow, heavy or wasteful part has a much better solution, and go and find it.
+
+WHAT YOU MAY NOT DO
+- Do not remove, hide, simplify or limit a single feature.
+- Do not worsen the animations or graphics in any way: no less detail, smoothness, frame rate, resolution, shadows, fans, characters or movement, in either animation style.
+- Do not make exported videos worse.
+- Do not break saved plays, moves, shared files or older versions of them.
+- Do not cheat: no lower quality hidden behind a setting, no changed defaults, no loading screens that hide slowness, no weakened tests, and no measurements chosen to look good.
+If an optimization changes what the user sees or can do, reject it and find another.
+
+RULES
+- Create the branch ChatGPT-performance from the latest main and work only there, in this folder. Never merge, force push or touch other branches. Claude will review it.
+- Read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md first. Use separate test data, never my real saved plays. Run only one heavy build or emulator at a time.
+
+1. MEASURE FIRST
+Build repeatable benchmarks in release mode, on Fedora and on an Android configuration similar to a mid-range phone. Measure:
+- Opening the app, the library, a play, and each 3D view.
+- The time to prepare each frame while editing, in 2D, and in 3D with 10 players and fans, including the slowest frames.
+- Memory when idle, while editing, in 3D, and after an hour of use.
+- MP4 export, saving, opening and sharing.
+- The size of the installed app, the APK, the Fedora package and saved files.
+Save the results, reference screenshots, animation frames and videos from the current version. These are the baseline that quality is compared against.
+
+2. FIND THE WASTE
+Profile everything instead of guessing. Question every layer: algorithms, repeated calculations, unnecessary redraws, memory allocations, data formats, models, textures, animation data, shaders, crowd drawing, caching, loading, background work, unused code, packages, fonts and duplicated files. For each important cost, ask why it exists at all before trying to make it faster.
+
+3. REBUILD WHAT DESERVES IT
+- Start with the biggest measured cost, then continue to the next.
+- Prefer deep improvements over small tweaks: better algorithms, work done once instead of every frame, compact data, sharing instead of copying, using the graphics card properly, and loading only what is needed.
+- You may rewrite internal parts completely if the result is identical for the user and proven by tests.
+- Try several approaches for the hardest problems, measure them all, and keep the best. Record failures in DECISIONS.md so they are not repeated.
+
+4. PROVE THAT NOTHING GOT WORSE
+After every optimization:
+- Run all the tests.
+- Compare screenshots, 3D frames and exported videos with the baseline, in both styles and from several angles. Investigate every visible difference.
+- Repeat the benchmark several times. If it did not clearly help, undo it.
+- Commit it separately, with the numbers before and after.
+
+5. DO NOT STOP EARLY
+When you think you are finished, profile again and attack the new biggest cost. Continue until you have measured evidence that what remains comes from a real limit of the hardware, the system or Flutter itself, and explain that limit. "Good enough" is not a reason to stop.
+
+Think extremely deeply and make no mistakes. Update PROGRESS.md and commit often, because the session could end at any moment.
+
+At the end, build the Fedora package and APK, and give me an honest table with every measurement before and after, how many times better it is, and what limits it now. Be ambitious in the work and completely honest in the numbers. If something improved 8 times instead of 100, say 8. Commit and stop without merging.
