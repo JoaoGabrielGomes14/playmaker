@@ -138,3 +138,10 @@
 - Tried and undone: a palm offset that kept the hand on its side of the ball (hand jolts got worse), softer hip curves in Footwork (lowered the standing pose or did nothing).
 - Icons ship as assets/icons.ttf with only the glyphs used, made with fonttools from Lucide. Flutter did not shrink the Lucide fonts, which cost 3.9 MB. Removing flutter_scene's shader bundles was rejected because Cinema uses its physical material.
 - An Android build without the key fails, unless PLAYMAKER_TEST_SIGNING=1 asks for a debug-signed test build. A silent fallback could have produced a wrongly signed release on Fedora.
+
+## Speed (2.7.1)
+- The Windows runner asks for the high-performance GPU twice over: Flutter's DXGI preference and the NvOptimusEnablement and AmdPowerXpressRequestHighPerformance exports, which the drivers read from the program. Without them a two-GPU laptop drew on the integrated graphics. A Windows graphics setting was rejected: it would not travel with the installer.
+- A scene's repaint request in the middle of a Flutter frame waits for the frame's end (Redraw). Marking a view that is painting queues it once more in every later frame, which is how the close views fell to 2 fps. Code that runs while a view paints changes the scene only when something changed.
+- Measuring happens in the installed release with an opt-in log (PLAYMAKER_FRAMES, PLAYMAKER_OFF) rather than PresentMon, which needs administrator rights. Paints per shown frame are part of every report, since that number exposed the bug.
+- Android keeps flutter_scene's own limit of one GPU frame in flight: its authors found a second blocks the app on Vulkan. Windows and Linux keep two.
+

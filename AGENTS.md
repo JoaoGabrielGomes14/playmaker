@@ -13,6 +13,6 @@ Plays: court.dart painting, editor.dart the editor and playback. plays/ holds te
 Footwork: footwork.dart solver, lessons.dart and drills.dart moves, phrases.dart translations, footwork_style.dart and footwork_grip.dart shoes and fingers, studio.dart camera and guides, practice.dart library and editor.
 Ball Handling: handling.dart engine, skills.dart moves and ready-made movements, words.dart translations, court_side.dart camera and handles, workshop.dart library and editor.
 Add a move by writing one Take for the right hand in skills.dart and listing it in catalogue. test/handling_test.dart checks it.
-tool/moves.dart and tool/feet.dart render close-up frames in either style, films.dart one MP4 per section, review.dart plays, still.dart still 3D frames from a job file, covers.dart the packaged pictures, performance.dart frame rates.
+tool/moves.dart and tool/feet.dart render close-up frames in either style, films.dart one MP4 per section, review.dart plays, still.dart still 3D frames from a job file, covers.dart the packaged pictures, performance.dart frame rates. Speed of the installed app: run it with PLAYMAKER_FRAMES=<file> (lib/bench.dart), then python tool/frames.py <file>; paints per frame must be 1.0.
 Keep signing material private. Never accept Android licenses on behalf of the user.
 Alcove source is in ../Discord Project. Use isolated demo data only, never modify Alcove.

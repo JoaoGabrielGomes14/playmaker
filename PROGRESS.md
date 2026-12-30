@@ -1,4 +1,4 @@
-# Playmaker 2.7.0: Plays, Footwork and Ball Handling in one app
+# Playmaker 2.7.1: Plays, Footwork and Ball Handling in one app
 Ticked means exercised in the native app, by test or by hand. The history of each part is in git.
 
 ## Shared by all three sections
@@ -75,8 +75,18 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Icons: only the 81 used, in a 28 KB font (was 3.9 MB of Lucide fonts). Screens pixel-identical
 - [x] Debug symbols kept out of the app (app.so 11.25 to 9.33 MB); native/windows.ps1 uses --split-debug-info
 - [x] Memory checked by opening and closing arenas ten times: no leak (Classic with fans steady near 720 MB, Cinema near 1200 MB; Cinema memory is not returned to Windows after it closes)
-- Frame rates after 2.7 are the same as before (Classic 144 fps, with fans 112, Cinema full detail 43, simplified 81). The GPU is the cost; nothing found that is faster without changing the picture
+- Frame rates then were measured on the Intel graphics and only for Plays; see Speed 2.7.1 for what that missed
 - Tried and left out: removing flutter_scene's shader bundles (Cinema needs the physical material), re-encoding floor pictures (lower quality)
+
+## Speed 2.7.1 (installed release, RTX 5060 laptop, 1920 x 1200 at 165 Hz, maximised)
+- [x] Cause 1: Footwork and Ball Handling set the floor light on every frame. The material change made the scene ask for a repaint in the middle of Flutter's paint, so the view was painted once more in every frame (28 to 59 paints per shown frame, memory up to 6.8 GB). light() now changes the material only when the light changes, and Redraw (arena.dart) moves a request made during a frame to its end. test/redraw_test.dart fails on the old behaviour
+- [x] Cause 2: the app drew on the Intel graphics (98 % busy) while the RTX 5060 idled. The runner asks for the high-performance GPU (Flutter's DXGI preference and the NVIDIA/AMD exports); after a normal installation the app draws on the RTX
+- [x] Before (2.7.0 code, Intel) and after (installed 2.7.1, RTX), fps / stutters in 7 to 10 s: Footwork Classic 6 / - to 165 / 0, Footwork Cinema 2 to 165 / 0, Ball Handling Classic 5 to 165 / 0, Ball Handling Cinema 2 to 166 / 0, Plays Classic 75 to 166 / 0, Plays Cinema with 10 players, fans, shadows, wall and captions 57 / 22 to 165 / 0. 2D playback 165 before and after. 60 s of Footwork Cinema: 166 fps, no detail step, memory flat at 1.26 GB
+- [x] Per frame after: UI thread 1 to 2 ms (bodies 0.03 to 0.3, scene to GPU 0.4 to 1.0), raster 1.1 to 1.8 ms, one paint per frame, no readback or rebuilding. RTX 12 to 41 % busy. In full Cinema it drops from 38 % to: fans 25, MSAA 28, bloom 29, lighting 30, grading 32, wall 33, shadows 37. Everything stays on
+- [x] Pictures unchanged: the same frames on Intel and RTX differ by 0.04 of 255 on average, the close views paused at the same moment by under 0.1
+- [x] Android: same fix (shared code) and the engine's one GPU frame in flight. Emulator Footwork Classic 1.3 fps before, 40 after (emulated GPU, not a phone). Fedora shares the Dart fix; the runner change is Windows only, not built on Fedora here
+- Why 2.7.0 missed it: the bug came in on 29 December with the shared close view, after the last close-view benchmark; the 2.7 speed check ran only Plays (tool/performance.dart's default) and on the Intel graphics, without checking which GPU drew
+- Benchmark: run the installed app with PLAYMAKER_FRAMES=<file> (and PLAYMAKER_OFF=part to leave one out), play a view, then python tool/frames.py <file>. It prints fps, frame times, stutters, paints per shown frame (must be 1.0) and the cost of each part
 
 ## Windows 2.7.0
 - [x] Playmaker-Setup.exe (19 MB, was 20.6) built with Build-Windows.cmd: tests pass, installs for the user without administrator, Start menu and Desktop shortcuts, .playmaker opens with a double-click, updating from 2.6.1 kept all plays, silent uninstall removes the app, shortcuts and association and keeps the plays. Visual C++ runtime bundled, no developer paths. Left installed; the installer is on the Desktop
@@ -102,11 +112,11 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - User rule: the energy wall and captions are options, off by default, and nothing else about default behaviour changes. The better animations ARE the new default. Speed work must not change the picture
 
 ## Open
-- [ ] On Fedora: the package (native/fedora.sh) and the signed APK (sh native/android.sh) for 2.7.0
+- [ ] On Fedora: the package (native/fedora.sh) and the signed APK (sh native/android.sh) for 2.7.1
 - [ ] The installer is unsigned: SmartScreen warns, and Smart App Control blocks it where it is on. Only paid code signing fixes that
 - [ ] A real mid-range Android phone (Redmi Note 12 Pro+ 5G)
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
 - [ ] Coach and native-speaker review of the technique and translations
 
-Next step: on Fedora, build the RPM and the signed APK (sh native/android.sh); then the open points above, when the user asks.
+Next step: on Fedora, build the RPM and the signed APK (sh native/android.sh) for 2.7.1; then the open points above, when the user asks.

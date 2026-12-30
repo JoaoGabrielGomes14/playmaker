@@ -10,6 +10,7 @@ The user's briefs follow below, word for word, in the order they came. Where two
 - Merging into main and pushing is allowed. Never discard work or force push. A branch may be deleted only when all its commits are in main.
 - The GitHub repository is public by the user's choice (30 December 2026, confirmed again for 2.7.0 although the finish brief asked to check it was private), so signing material and secrets must never enter it.
 - The energy wall on screens and on-screen captions are options, off by default; nothing else about default behaviour changes. The better animations are the new default. Speed work must not change the picture (30 December 2026).
+- Speed is measured in the installed release on the real GPU and never bought with lower quality; Cinema matches the screen's refresh rate on a capable PC. A large README explains the architecture with diagrams and pictures (30 December 2026).
 - The coach's positions, paths, order and timing never change in 3D, and everyone arrives together. The timing of a slide changes only when the coach accepts a held end for a long caption.
 
 THE FIRST BRIEF
@@ -735,3 +736,37 @@ reference videos link: https://www.instagram.com/reels/DfvqXNUkrrc/     | https:
 Then, in two short messages:
 i forgot to say, do not change the default behavior, these should come as options, find a way to make them lool in place, and well but dont change the default behavior as is(except for the performance of course)
 no the animations are better by default as well
+
+THE SPEED BRIEF (30 December 2026)
+
+Playmaker is painfully slow on this PC, especially in Cinema mode. This laptop has an RTX 5060, 32 GB of RAM and a fast Intel i7, is plugged in, and runs demanding games at hundreds of FPS. The hardware is not the problem. Find the real cause and fix it before finishing anything else.
+
+1. DIAGNOSE WITH EVIDENCE
+Reproduce it in the installed release version, with no other heavy build running. Do not guess. Measure and tell me:
+- Whether I am running a debug or a release build.
+- Which GPU is really drawing the app: the RTX 5060, the integrated Intel graphics, or software rendering on the processor.
+- For Cinema and the normal style: FPS, average and slowest frame times, processor use per core, use of each GPU, and memory.
+- How long each frame spends on animation, bodies and joints, shadows, lighting, effects, reflections, fans, court, interface, and sending work to the GPU.
+- What happens when each of these is temporarily turned off, one at a time.
+- Whether something waits, copies data between the processor and GPU, or rebuilds the scene, models, textures or shaders every frame.
+
+2. FIX THE REAL CAUSE
+- Make the app use the powerful GPU automatically on laptops with two GPUs, including after a normal installation. I should not have to change Windows settings.
+- Move work that belongs on the GPU to the GPU. Create models, materials, textures and shaders once and reuse them. Draw repeated things, such as fans and seats, together. Calculate things only when they change.
+- If the 3D engine itself is the limit on Windows, prove it with a small test, then use a better rendering path or engine. Do not just accept it.
+- Do not lower the quality, remove effects, reduce the crowd or limit features to make the numbers look better. Cinema must look the same or better.
+
+3. TARGET
+On this PC, full screen, with 10 players, fans, shadows, energy wall and captions on, Cinema must match my screen's refresh rate without visible stutters. The normal style must have plenty of power to spare. The rest of the app must respond instantly.
+Also check that the changes help on a mid-range Android phone and do not break Fedora.
+
+4. PROVE IT
+Repeat the same measurements in the installed version, compare images before and after, and run all the tests. If you earlier reported that performance was good, explain why that measurement missed this problem, and add a repeatable benchmark for Cinema so it cannot happen again.
+
+Then rebuild and reinstall the Windows app, update Playmaker-Setup.exe on my Desktop, commit and push. Tell me in simple words what was wrong, what you changed, and the real FPS before and after.
+
+at the end add a beutifful big README using graphs connections example images , explainng the arquitecture and so on, kinda like this one, but obviously bigger considering the scale of this projecty https://github.com/JoaoGabrielGomes14/Fundamentos-da-Programa-o-Projeto-FInal/commit/b5e34b175e902a4dd6670f3ca2c58456129866d5
+
+Then, in a short message:
+i saw the most lag specially in the footwork and in the ball handling, ther it is litterally unusable
+
