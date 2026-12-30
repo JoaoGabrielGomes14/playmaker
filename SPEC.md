@@ -8,6 +8,7 @@ The user's briefs follow below, word for word, in the order they came. Where two
 - The separation rules of the parallel branches (work only on this branch, keep Footwork apart, leave plays as they are) ended with the last brief, which unified them. "Never force push", private signing material and never touching Alcove still hold.
 - The Windows installer is one file, Playmaker-Setup.exe, made by double-clicking Build-Windows.cmd on a Windows PC. It needs no administrator password, terminal, internet or other installation, adds Desktop and Start menu icons, opens .playmaker and .footwork files, keeps saved work on update and asks before deleting it on uninstall. It is never put in git. No GitHub run is spent on it.
 - Merging into main and pushing is allowed. Never discard work, force push or delete branches.
+- The GitHub repository is public by the user's choice (30 December 2026), so signing material and secrets must never enter it.
 
 THE FIRST BRIEF
 
