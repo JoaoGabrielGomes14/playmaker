@@ -5,14 +5,14 @@ Change SPEC only for user changes. Use real .git with approval. Do not use .hist
 export JAVA_HOME=$HOME/development/jdk-21 ANDROID_HOME=$HOME/Android/Sdk FLUTTER_SUPPRESS_ANALYTICS=true
 export PATH="$HOME/development/flutter/bin:$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/19.0/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 Flutter commands: flutter pub get, flutter run -d linux, flutter analyze lib test tool, flutter test
-Build the Fedora RPM with native/fedora.sh (output in dist/native) and the APK with flutter build apk --release. On Windows run Build-Windows.cmd.
+Build the Fedora RPM with native/fedora.sh (output in dist/native) and the signed APKs with sh native/android.sh (dist/android). On Windows run Build-Windows.cmd; Android tools there are in C:\playmaker-build\android, and PLAYMAKER_TEST_SIGNING=1 makes a debug-signed test APK.
 Shared: lib/model.dart plays and motion, storage.dart files, share.dart sharing, video.dart and native/video MP4, language.dart translations, main.dart theme and library, floors.dart floor pictures.
-Shared looks: strip.dart slide row, shelf.dart library page of Footwork and Ball Handling, animate.dart playback, cameras and style switch, film_dialog.dart video dialog, cover.dart card pictures.
+Shared looks: caption.dart captions and holds, icons.dart icons, strip.dart slide row and caption dialog, shelf.dart library page of Footwork and Ball Handling, animate.dart playback, cameras and style switch, film_dialog.dart video dialog, cover.dart card pictures.
 3D: arena.dart is the scene and the Classic style, cinema.dart and performer.dart the Cinema style, acting.dart the poses of plays, stands.dart the fans, closeup.dart the close view of one player.
 Plays: court.dart painting, editor.dart the editor and playback. plays/ holds ten coaching plays to import.
 Footwork: footwork.dart solver, lessons.dart and drills.dart moves, phrases.dart translations, footwork_style.dart and footwork_grip.dart shoes and fingers, studio.dart camera and guides, practice.dart library and editor.
 Ball Handling: handling.dart engine, skills.dart moves and ready-made movements, words.dart translations, court_side.dart camera and handles, workshop.dart library and editor.
 Add a move by writing one Take for the right hand in skills.dart and listing it in catalogue. test/handling_test.dart checks it.
-tool/moves.dart and tool/feet.dart render close-up frames in either style, films.dart one MP4 per section, review.dart plays, covers.dart the packaged pictures, performance.dart frame rates.
+tool/moves.dart and tool/feet.dart render close-up frames in either style, films.dart one MP4 per section, review.dart plays, still.dart still 3D frames from a job file, covers.dart the packaged pictures, performance.dart frame rates.
 Keep signing material private. Never accept Android licenses on behalf of the user.
 Alcove source is in ../Discord Project. Use isolated demo data only, never modify Alcove.

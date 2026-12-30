@@ -9,6 +9,8 @@ The user's briefs follow below, word for word, in the order they came. Where two
 - The Windows installer is one file, Playmaker-Setup.exe, made by double-clicking Build-Windows.cmd on a Windows PC. It needs no administrator password, terminal, internet or other installation, adds Desktop and Start menu icons, opens .playmaker and .footwork files, keeps saved work on update and asks before deleting it on uninstall. It is never put in git. No GitHub run is spent on it.
 - Merging into main and pushing is allowed. Never discard work, force push or delete branches.
 - The GitHub repository is public by the user's choice (30 December 2026), so signing material and secrets must never enter it.
+- The energy wall on screens and on-screen captions are options, off by default; nothing else about default behaviour changes. The better animations are the new default. Speed work must not change the picture (30 December 2026).
+- The coach's positions, paths, order and timing never change in 3D, and everyone arrives together. The timing of a slide changes only when the coach accepts a held end for a long caption.
 
 THE FIRST BRIEF
 
@@ -661,3 +663,75 @@ Install what is missing to build the app, from official and free sources only: t
 - Note in PROGRESS.md that the Fedora package and the signed APK must be rebuilt from this version on my Fedora system.
 
 Do not say something works unless you saw it work here. At the end, tell me briefly: which ChatGPT work was merged, what you adapted or left out, the real speed improvements, where Playmaker-Setup.exe is, what my friend will see when installing it, and anything I still need to do.
+
+THE FINISH BRIEF (30 December 2026)
+
+This replaces my previous instructions. Keep any useful work you have already done. Finish Playmaker completely on this Windows PC, in one go: four improvements, then the Windows app, then the phone app, then clean up GitHub. You have my permission to merge into main and push. Don't stop to ask me between steps.
+
+RULES
+- Think very deeply and make no mistakes. Work on one thing at a time, test it, commit it and update PROGRESS.md, so another session can continue if this one ends.
+- Never lose a feature, a saved play or existing work. Never force push or rewrite history.
+- Only stop for something I must do myself, such as an administrator prompt, a license or a restart. Tell me exactly what to click, then continue.
+- Never say something works unless you saw it work.
+
+START
+Commit any current work, run git fetch --all, and read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md. Another agent, ChatGPT, was working on some of the improvements below. Look for its work in every GitHub branch, such as ChatGPT-performance, ChatGPT-polish, ChatGPT-plays and screen-wall. Where it exists, review it critically, adapt it, finish it and merge it instead of starting again. Where it does not exist, do the work yourself and tell me, because it may still be on my Fedora system.
+
+REFERENCE VIDEOS
+My reference videos are in: [PUT THE PATH TO THE VIDEOS FOLDER HERE, IF YOU HAVE THEM]
+Watch them before starting, because the first three improvements are based on them. If you cannot play video, extract closely spaced frames. If the videos are not on this PC, use the research notes in the project, my descriptions below and other real basketball references, and tell me what still needs comparing with the videos. Never claim you saw something you did not. Do not add the videos to git.
+
+1. ANIMATIONS
+- Make the 3D animations in Plays, Footwork and Ball Handling beautiful, fluid and realistic, with the feel and smoothness of the reference videos.
+- Actions flow into each other with believable weight, momentum and rhythm. Runs, stops and turns adapt to speed and direction. Shots, layups, passes, catches, handoffs, screens, dribbles and defense use correct technique.
+- No sliding feet, snapping, stiff poses, broken joints, or ball away from the hands.
+- Keep the faceless characters, grey bodies and both animation styles. The coach's positions, paths, order and timing never change, and everyone moving between two slides still arrives together.
+
+2. ENERGY WALL ON SCREENS
+- Add an option in each play's settings, plus a default for new plays in the app settings. It is off by default. When it is on, a transparent wall, almost like an energy wall, appears in 3D whenever a player sets a screen.
+- One of the reference videos shows it. Find it and match its look and behavior.
+- It follows the direction of the screener's body and clearly shows the blocked path. It appears smoothly as the screen is set, stays while it is held, and fades when the player leaves.
+- It never hides the players or ball, or changes the play. It works with several screens, every camera angle, both styles, all floors, and MP4 export. It is saved and shared with the play.
+
+3. ON-SCREEN CAPTIONS
+- In the reference videos, text sometimes appears on the screen explaining what is happening. It is not a subtitle of someone speaking. It is a short explanation of the action. Find those moments and study the position, size, font, background, colors, timing, and how the text appears and disappears.
+- Add this as an option for each slide. The coach writes a short text, and it appears during that part of the animation, in the 2D view, the 3D view and the exported MP4. By default a slide has no caption, and nothing about it clutters the editor.
+- It is separate from the slide's name and notes, but the coach can copy one of them into the caption with one tap.
+- Match the look of the videos while fitting Playmaker's style. The text appears and disappears smoothly, and is easy to read on a phone and on every floor.
+- It never covers the important part of the play. Place it well automatically, and let the coach choose another position.
+- If the text is too long to read before the slide ends, warn the coach and offer to hold the end of that slide for longer. Never change the timing without asking.
+- The coach can show or hide all captions while watching, and choose whether to include them when exporting a video.
+- It works in the same way in Plays, Footwork and Ball Handling. It is saved and shared with the file, supports accents and long words, and older files still open.
+
+4. MAKE IT 100 TIMES FASTER AND 90% LIGHTER
+Treat this as a real target, on both computer and phone, for speed, memory and storage.
+- Do not remove or limit any feature. Do not reduce the quality of the animations, graphics or videos. No cheating with hidden lower settings, changed defaults or misleading measurements.
+- Measure first, in release mode: opening, editing, 2D and 3D with 10 players and fans, slowest frames, memory, MP4 export, and the size of the app and its files.
+- Find the biggest waste and rebuild it with a better solution: algorithms, redrawing, memory, models, textures, animation data, crowd, loading and packages. Then attack the next biggest one.
+- After each change, run the tests, compare images and animations with the original, and measure again. Undo anything that does not help or looks worse.
+- Continue until what remains is a real limit of the hardware or Flutter. Report honest numbers: if something is 8 times faster, say 8.
+
+5. FINAL CHECK
+Merge everything into one version. Use the whole app as a new coach would, with mouse and touch: every section, setting, animation style, the energy wall and captions together, saving, older files, sharing, importing and MP4 export. Fix bugs, confusing parts and inconsistencies. Add tests for the new features and run all the tests.
+
+6. WINDOWS APP
+- Build one file, Playmaker-Setup.exe, that I can send to a friend who knows nothing about computers. It contains everything, needs no internet or other installation and, if possible, no administrator password. It creates shortcuts, opens Playmaker files with a double-click, keeps saved plays when updating, and uninstalls cleanly.
+- Test the real installer, check that it does not depend on the developer tools on this PC, leave the final version installed, and copy Playmaker-Setup.exe to my Desktop.
+- Make building it again a single double-click.
+
+7. PHONE APP
+- Install the free Android tools if they are missing. Build the release APK and test it on an emulator or connected phone, including touch, 3D, captions, sharing and closing it in the background.
+- The original signing key may only exist on my Fedora system. Never create a replacement, because an APK signed with another key cannot update the installed app. If the key is missing, do everything else, give me a clearly named test APK, and prepare one simple command that builds the final signed APK on Fedora.
+
+8. CLEAN UP AND GITHUB
+- Remove dead code, temporary files, duplicated tests, outdated notes and build files that should not be in the repository. Keep one short, accurate version of each document and a simple README.
+- Check for keys, passwords and tokens, and confirm that the repository is private. If a secret is in the history, stop and tell me before pushing.
+- Give the app a new version number, commit everything, merge into main, push, and add a version tag.
+- Delete a GitHub branch only when you have confirmed that all its commits are already in main. Keep and list any other branch.
+
+At the end, tell me briefly: what was done for each of the four improvements, the real numbers before and after, where the Windows and Android files are, what my friend will see when installing, and exactly what is left for me to do. Also give me one sample MP4 that shows the new animations, the energy wall and the captions together.
+reference videos link: https://www.instagram.com/reels/DfvqXNUkrrc/     | https://www.instagram.com/reels/DgPu3tdueZ1/
+
+Then, in two short messages:
+i forgot to say, do not change the default behavior, these should come as options, find a way to make them lool in place, and well but dont change the default behavior as is(except for the performance of course)
+no the animations are better by default as well

@@ -1,5 +1,5 @@
-// The icons Playmaker shows, from Lucide (ISC, lucide.dev), kept in
-// assets/icons.ttf with only these glyphs.
+// The icons Playmaker shows, from Lucide (ISC, see assets/icons.LICENSE),
+// kept in assets/icons.ttf with only these glyphs.
 import 'package:flutter/widgets.dart';
 
 abstract final class I {
