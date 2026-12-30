@@ -185,20 +185,22 @@ class Cinema extends Arena {
     final small = !film && defaultTargetPlatform == TargetPlatform.android;
     _detail = small ? 1 : 0;
     _scene.features = _lighting;
-    _scene.antiAliasingMode = AntiAliasingMode.msaa;
+    _scene.antiAliasingMode = Bench.without('msaa')
+        ? AntiAliasingMode.none
+        : AntiAliasingMode.msaa;
     _scene.environmentSettings = EnvironmentSettings(
       environment: await _lamps(),
       // A close view shows faces turned away from the lamps too.
-      environmentIntensity: _study ? 1.3 : .7,
+      environmentIntensity: Bench.without('light') ? 0 : (_study ? 1.3 : .7),
       toneMapping: ToneMappingMode.aces,
       exposure: 1.12,
-      colorGradingEnabled: true,
+      colorGradingEnabled: !Bench.without('grade'),
       contrast: 1.05,
       saturation: 1.06,
-      bloomEnabled: !small,
+      bloomEnabled: !small && !Bench.without('bloom'),
       bloomThreshold: 1.1,
       bloomIntensity: .1,
-      vignetteEnabled: true,
+      vignetteEnabled: !Bench.without('grade'),
       vignetteIntensity: .42,
       vignetteRadius: .78,
       vignetteSmoothness: .6,
@@ -207,7 +209,7 @@ class Cinema extends Arena {
       direction: _V(-.46, -.92, -.42),
       color: _V(1, .925, .81),
       intensity: 3.5,
-      castsShadow: true,
+      castsShadow: !Bench.without('shadows'),
       shadowCascadeCount: 1,
       // Close views of one or two people need fine shadows, not far ones.
       shadowMaxDistance: _study ? 16 : 46,
@@ -230,7 +232,7 @@ class Cinema extends Arena {
     await _addWall();
     await _floor(_boards, solid);
     _hoops(solid);
-    if (play.look.fans) {
+    if (play.look.fans && !Bench.without('fans')) {
       final fans = await loadFmatMaterial('assets/fans.fmat');
       fans.parameters.setVec4('mood', vm.Vector4(.16, .17, .22, 1));
       _crowd = _Bleachers(
@@ -357,7 +359,7 @@ class Cinema extends Arena {
   }
 
   @override
-  void light(Offset at, double reach) => _boards.parameters.setVec4(
+  void _spot(Offset at, double reach) => _boards.parameters.setVec4(
     'pool',
     vm.Vector4(at.dx, at.dy, math.max(6.5, reach * 1.15), 1),
   );
@@ -502,11 +504,14 @@ class Cinema extends Arena {
     if (film || gap == null) return;
     // The fans have steps of their own, and count only what is truly late.
     _crowd?.sample(Duration.zero, gap > Pace.late ? gap : Duration.zero);
-    if (_tier < 3 && _pace.stutters(gap)) simplify();
+    if (_tier < 3 && _pace.stutters(gap) && !Bench.without('adapt')) {
+      simplify();
+    }
   }
 
   void simplify() {
     _tier++;
+    Bench.mark('Cinema gave up detail, step $_tier');
     switch (_tier) {
       case 1:
         _detail = 1;

@@ -289,8 +289,11 @@ class _CloseupLens extends CustomPainter {
     : super(repaint: Listenable.merge([clock, stage.wake]));
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.shortestSide > 1)
+    if (size.shortestSide > 1) {
+      Bench.view.start();
       stage.paint(canvas, size, clock.value * stage.length, ratio);
+      Bench.view.stop();
+    }
   }
 
   @override
@@ -470,8 +473,12 @@ class _Lens extends CustomPainter {
   _Lens(this.arena, this.time, this.angles, this.ratio, Listenable repaint)
     : super(repaint: repaint);
   @override
-  void paint(Canvas c, Size size) =>
-      arena.paint(c, size, time(), angles(), pixelRatio: ratio);
+  void paint(Canvas c, Size size) {
+    Bench.view.start();
+    arena.paint(c, size, time(), angles(), pixelRatio: ratio);
+    Bench.view.stop();
+  }
+
   @override
   bool shouldRepaint(_Lens old) => old.arena != arena || old.ratio != ratio;
 }

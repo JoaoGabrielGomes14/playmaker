@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/painting.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'arena.dart' show StudyFrame, shoeColors;
+import 'bench.dart';
 import 'footwork.dart';
 import 'language.dart';
 import 'model.dart';
@@ -81,7 +82,8 @@ class Studio extends Closeup {
       lens: lensAt(floor.eye, floor.target),
       study: frame,
     );
-    if (orbit.guides || orbit.footprints) {
+    if ((orbit.guides || orbit.footprints) && !Bench.without('guides')) {
+      Bench.guides.start();
       canvas.save();
       canvas.clipRect(Offset.zero & area);
       drawSteps(
@@ -97,6 +99,7 @@ class Studio extends Closeup {
         language,
       );
       canvas.restore();
+      Bench.guides.stop();
     }
   }
 }

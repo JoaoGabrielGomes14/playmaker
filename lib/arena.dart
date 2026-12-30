@@ -2,12 +2,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart'
-    show Listenable, TargetPlatform, ValueNotifier, defaultTargetPlatform;
+    show ChangeNotifier, Listenable, TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/painting.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 import 'acting.dart';
+import 'bench.dart';
 import 'court.dart';
 import 'floors.dart';
 import 'footwork_grip.dart';
@@ -418,8 +420,23 @@ class Arena {
   _Part? _joints;
   FmatMaterial? _boardsLit;
 
-  /// Lights the part of the floor a close view is about.
-  void light(Offset at, double reach) => _boardsLit?.parameters.setVec4(
+  /// Lights the part of the floor a close view is about. Only a change
+  /// touches the material, since every change makes the scene ask for
+  /// another picture, and this runs while the view paints.
+  void light(Offset at, double reach) {
+    if (_lit == (at, reach)) return;
+    _lit = (at, reach);
+    final was = _painting;
+    _painting = true;
+    try {
+      _spot(at, reach);
+    } finally {
+      _painting = was;
+    }
+  }
+
+  (Offset, double)? _lit;
+  void _spot(Offset at, double reach) => _boardsLit?.parameters.setVec4(
     'spot',
     vm.Vector4(at.dx, at.dy, .99 / math.max(6, reach), 0),
   );
@@ -477,7 +494,12 @@ class Arena {
     arena._study = study;
     await Scene.initializeStaticResources();
     // A film needs every frame, a screen may skip one when the GPU is behind.
-    arena._scene.maxGpuFramesInFlight = film ? 0 : 2;
+    // Android keeps the engine's one frame: a second blocks the app there.
+    if (film) {
+      arena._scene.maxGpuFramesInFlight = 0;
+    } else if (defaultTargetPlatform != TargetPlatform.android) {
+      arena._scene.maxGpuFramesInFlight = 2;
+    }
     await arena._build();
     if (!film)
       arena._scene.repaintRequested.listenable.addListener(arena._wake);
@@ -485,12 +507,12 @@ class Arena {
   }
 
   /// Asks for another paint after a skipped frame.
-  final _redraw = ValueNotifier(0);
+  final _redraw = Redraw();
   Listenable get wake => _redraw;
   bool _painting = false;
   void _wake() {
     // Node mutations during this paint are already visible in this frame.
-    if (!_painting) _redraw.value++;
+    if (!_painting) _redraw.request();
   }
 
   /// Draws one picture nobody sees, so that the first real one comes quickly.
@@ -528,7 +550,7 @@ class Arena {
     await _addWall();
     await _floor(shade, solid);
     _hoops(solid);
-    if (play.look.fans) {
+    if (play.look.fans && !Bench.without('fans')) {
       _crowd = _Bleachers(
         this,
         solid,
@@ -1292,7 +1314,7 @@ class Arena {
 
   /// The panes of light for screens, only when the play asks for them.
   Future<void> _addWall() async {
-    if (!play.look.wall || _study) return;
+    if (!play.look.wall || _study || Bench.without('wall')) return;
     // Red runs across the pane and green up it, for the material to read.
     const across = .7, tall = 2.45;
     final g = MeshGeometry.fromArrays(
@@ -1480,20 +1502,29 @@ class Arena {
     _behind(c, size);
     _painting = true;
     try {
+      if (Bench.on) {
+        Bench.painted++;
+        Bench.pose.start();
+      }
       _pose(seconds, study);
+      Bench.pose.stop();
       final (turn, tilt) = angles;
       // From right behind a hoop, only its frame, rim and net stay in the way.
       for (final (node, end) in _stands) {
         node.visible = -math.cos(turn) * end < .78;
       }
       final view = lens ?? camera(angles, size.aspectRatio);
+      Bench.fans.start();
       _crowd?.update(view.position, seconds);
+      Bench.fans.stop();
+      Bench.scene.start();
       _scene.render(
         view,
         c,
         viewport: Offset.zero & size,
         pixelRatio: pixelRatio == null ? null : math.max(1.25, pixelRatio),
       );
+      Bench.scene.stop();
     } finally {
       _painting = false;
     }
@@ -1560,4 +1591,31 @@ class Stadium extends Scenes {
 
   @override
   void dispose() => _arena?.dispose();
+}
+
+/// Asks a view for another paint. A request in the middle of a frame waits
+/// for its end: marking a view while it paints would paint it once more in
+/// every following frame, which made the close views unusable.
+class Redraw extends ChangeNotifier {
+  bool _waiting = false, _gone = false;
+  void request() {
+    if (_gone) return;
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      if (_waiting) return;
+      _waiting = true;
+      binding.addPostFrameCallback((_) {
+        _waiting = false;
+        request();
+      });
+      return;
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _gone = true;
+    super.dispose();
+  }
 }

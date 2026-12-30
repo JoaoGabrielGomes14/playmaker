@@ -5,6 +5,14 @@
 #include "flutter_window.h"
 #include "utils.h"
 
+// Playmaker: laptops with two GPUs draw with the powerful one. The NVIDIA and
+// AMD drivers read these exports from the program itself, so this holds after
+// a normal installation, with no Windows setting.
+extern "C" {
+__declspec(dllexport) DWORD NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // Attach to console when present (e.g., 'flutter run') or create a
@@ -24,6 +32,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   flutter::DartProject project(L"data");
   // For the 3D animation.
   project.set_enable_flutter_gpu(true);
+  // Flutter picks its GPU through DXGI; ask for the high-performance one.
+  project.set_gpu_preference(flutter::GpuPreference::HighPerformancePreference);
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
