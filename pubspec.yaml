@@ -40,3 +40,27 @@ flutter:
     - family: Bricolage
       fonts:
         - asset: assets/bricolagegrotesque.ttf
+
+# Playmaker draws text with Flutter. Arena uses its own materials and
+# Cinema uses one directional light with the rotated Poisson shadow filter.
+hooks:
+  user_defines:
+    flutter_scene:
+      material_features:
+        parallax_occlusion: false
+        canvas: false
+      lighting_features: &unusedLighting
+        irradiance_field: false
+        rect_area_lights: false
+        environment_blending: false
+        parallax_reflection: false
+        ambient_occlusion: false
+        advanced_ambient_occlusion: false
+        point_shadows: false
+        spot_shadows: false
+        pcss_shadows: false
+        variance_shadows: false
+        shadow_transmission: false
+        bilinear_shadows: false
+    playmaker:
+      flutter_scene_lighting_features: *unusedLighting

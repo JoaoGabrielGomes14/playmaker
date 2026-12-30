@@ -49,4 +49,5 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Isolated Fedora launch, 261 tests, signed baseline APK and RPM, three AOT samples with 28 screenshots/frames and three complete MP4s each in dist/perf/base. Median Cinema raster ~93 ms, floor upload and mipmaps ~200 ms per style.
 - [x] Three Android AOT samples on disposable 4-core 4 GiB Android 15 host-GPU AVD, production cold launches 215/160/157 ms. Full MP4 and reference captures in dist/perf/base/phone.
 - [ ] Hour-long playback, optimize and compare against both baselines, rebuild packages. Targets 100× speed, 90% less memory and storage with identical features and quality.
-Next: test unused scene shader variants against the Fedora reference. Cinema export spent 11.4 s of 12.3 s waiting for GPU results and readback.
+- [x] Shader builds, 261 tests, three Fedora runs and frame comparisons. Assets 35.56 → 18.26 MB, Cinema export 12.78 → 9.33 s. One transient first frame in DECISIONS.
+Next: share identical high-resolution courts across active scenes.
