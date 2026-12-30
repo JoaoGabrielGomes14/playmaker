@@ -399,6 +399,7 @@ class Actor {
       }
     }
     if (person) {
+      _turning();
       _feel();
       for (final (a, b) in _present) {
         _walk(a, min(b, acting.total));
@@ -429,15 +430,101 @@ class Actor {
     return acting.movie.plans[i].tracks[id]!.at(u);
   }
 
-  double bearing(double t) {
+  /// The facing of the 2D animation, which turns sharply.
+  double _drawn(double t) {
     final (i, u) = _when(t);
     return acting.movie.plans[i].bearing(id, u);
+  }
+
+  /// Where the body faces. A body has weight: it starts a turn a moment
+  /// early and ends it a moment late instead of snapping round. At the
+  /// edges of its time on the court it faces exactly as drawn.
+  double bearing(double t) => _yaw == null ? _drawn(t) : _read(_yaw!, t);
+  Float32List? _yaw;
+
+  // How far the chest turns from the hips to pass or catch, times how much
+  // of the body does it. Smoothed, so the spine winds up and unwinds at a
+  // human pace, and never past what a spine allows.
+  late final Float32List _twist, _twisting;
+
+  void _turning() {
+    final n = (acting.total * _rate).ceil() + 1;
+    final raw = Float64List(n);
+    var last = 0.0;
+    for (int i = 0; i < n; i++) {
+      final t = i / _rate;
+      var b = _drawn(t);
+      if (i > 0) b = last + wrap(b - last);
+      raw[i] = last = b;
+    }
+    // A wide enough window to turn half round in about a third of a second.
+    const sigma = .075 * _rate;
+    final reach = (3 * sigma).ceil();
+    final weight = [
+      for (int k = 0; k <= reach; k++) exp(-k * k / (2 * sigma * sigma)),
+    ];
+    final yaw = Float32List(n);
+    // Each time on court is smoothed by itself, as if it stood still before
+    // and after: a body already turning at the start keeps its weight.
+    final inside = [for (int i = 0; i < n; i++) here(i / _rate)];
+    var from = 0;
+    for (int i = 0; i < n; i++) {
+      if (i > 0 && inside[i] != inside[i - 1]) from = i;
+      var to = i;
+      while (to + 1 < n && inside[to + 1] == inside[i]) {
+        to++;
+        if (to - i >= reach) break;
+      }
+      double at(int k) => raw[k.clamp(from, to)];
+      var sum = raw[i], total = 1.0;
+      for (int k = 1; k <= reach; k++) {
+        sum += (at(i - k) + at(i + k)) * weight[k];
+        total += 2 * weight[k];
+      }
+      yaw[i] = sum / total;
+    }
+    _yaw = yaw;
+
+    final twist = Float64List(n), share = Float64List(n);
+    for (int i = 0; i < n; i++) {
+      final t = i / _rate;
+      final (k, u) = _when(t);
+      final x = acting.movie.plans[k].exchangePose(id, u);
+      if (x == null || !inside[i]) continue;
+      // The same way to face as in 2D, measured from where the body faces.
+      final turn = wrap(_drawn(t) + x.turn - yaw[i]).clamp(-1.22, 1.22);
+      twist[i] = turn * x.weight;
+      share[i] = x.weight;
+    }
+    const soft = .045 * _rate;
+    final near = (3 * soft).ceil();
+    final w = [for (int k = 0; k <= near; k++) exp(-k * k / (2 * soft * soft))];
+    Float32List blur(Float64List v) {
+      final out = Float32List(n);
+      for (int i = 0; i < n; i++) {
+        var sum = v[i], total = 1.0;
+        for (int k = 1; k <= near; k++) {
+          sum += (v[max(0, i - k)] + v[min(n - 1, i + k)]) * w[k];
+          total += 2 * w[k];
+        }
+        out[i] = sum / total;
+      }
+      return out;
+    }
+
+    _twist = blur(twist);
+    _twisting = blur(share);
   }
 
   /// How firmly a screen stands: rising as the screener slows into place,
   /// full while it is held and falling as they run off.
   double screening(double t) =>
       _read(_setting, t) * (1 - smooth(_read(_speed, t) / 2.4));
+
+  static double _softMin(double a, double b, double k) {
+    final h = (.5 + .5 * (b - a) / k).clamp(0.0, 1.0);
+    return b + (a - b) * h - k * h * (1 - h);
+  }
 
   double _read(Float32List list, double t) {
     final k = (t * _rate).clamp(0, list.length - 1).toDouble(), i = k.floor();
@@ -1044,9 +1131,12 @@ class Actor {
       p.foot.add(foot);
       final dx = ankle.x - joint.x, dz = ankle.z - joint.z;
       const leg = (_thigh + _shin) * .99;
-      height = min(
+      // A soft limit: the hips ease down as a leg straightens instead of
+      // stopping on it with a jolt.
+      height = _softMin(
         height,
         ankle.y + sqrt(max(.09, leg * leg - dx * dx - dz * dz)),
+        .04,
       );
     }
     p.hips = middle + Vector3(0, height + jump, 0);
@@ -1078,8 +1168,9 @@ class Actor {
         .4 * focus +
         swing * (.12 + .115 * drive) +
         .5 * reach * (1 - dribble * .8) * (1 - set);
+    final share = _read(_twisting, t);
+    p.chestYaw = p.chestYaw * (1 - share) + p.yaw * share + _read(_twist, t);
     if (pass != null) {
-      p.chestYaw = _mix(p.chestYaw, p.yaw + pass.turn, pass.weight);
       p.lean +=
           pass.weight *
           (pass.offer != null

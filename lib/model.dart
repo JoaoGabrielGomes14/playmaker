@@ -592,6 +592,8 @@ class TransitionPlan {
             double? offer,
             bool sending,
             bool bounce,
+            // The way round to turn, when it was chosen on an earlier slide.
+            double? toward,
           })
         >
       >{};
@@ -822,6 +824,7 @@ class TransitionPlan {
             offer: offer,
             sending: true,
             bounce: send.bounce,
+            toward: null,
           ));
           if (send.to != null && target != null) {
             (_passes[send.to!] ??= []).add((
@@ -835,6 +838,7 @@ class TransitionPlan {
               after: min(360 / duration, (i + 1) * span - end),
               sending: false,
               bounce: send.bounce,
+              toward: null,
             ));
           }
         }
@@ -1052,6 +1056,9 @@ class TransitionPlan {
   ExchangePose? exchangePose(String id, double t) {
     final list = _passes[id];
     if (list == null) return null;
+    // Where a catch overlaps the next pass, one pose fades into the other.
+    ExchangePose? out;
+    var keep = 0.0, sum = 0.0, turns = 0.0, reaches = 0.0;
     for (final x in list) {
       final dt = t - x.time;
       if (dt <= -x.before || dt >= x.after) continue;
@@ -1062,20 +1069,36 @@ class TransitionPlan {
           .clamp(0, 1)
           .toDouble();
       final at = bearing(id, x.time);
-      final turn = (at + wrap(x.angle - at) - bearing(id, t))
+      final turn = ((x.toward ?? at + wrap(x.angle - at)) - bearing(id, t))
           .clamp(-1.68, 1.68)
           .toDouble();
-      return (
-        turn: turn,
-        weight: weight,
-        extension: ease(reach),
-        dt: seconds,
-        offer: x.offer,
-        sending: x.sending,
-        bounce: x.bounce,
-      );
+      if (out == null || weight > out.weight) {
+        out = (
+          turn: turn,
+          weight: weight,
+          extension: ease(reach),
+          dt: seconds,
+          offer: x.offer,
+          sending: x.sending,
+          bounce: x.bounce,
+        );
+      }
+      keep *= 1 - weight;
+      if (sum == 0) keep = 1 - weight;
+      sum += weight;
+      turns += turn * weight;
+      reaches += ease(reach) * weight;
     }
-    return null;
+    if (out == null || sum <= 0) return out;
+    return (
+      turn: turns / sum,
+      weight: 1 - keep,
+      extension: reaches / sum,
+      dt: out.dt,
+      offer: out.offer,
+      sending: out.sending,
+      bounce: out.bounce,
+    );
   }
 
   Offset? location(String? id, double t, Offset? fallback) {
@@ -1154,6 +1177,7 @@ class Movie {
           plan = TransitionPlan(s, next, facing, length, screeners, ms);
         }
       }
+      if (plans.isNotEmpty) _carry(plans.last, plan);
       plans.add(plan);
       facing = {for (final id in plan.tracks.keys) id: plan.bearing(id, 1)};
       screeners = {
@@ -1164,6 +1188,48 @@ class Movie {
       };
       if (!last || s.lines.isNotEmpty || i == 0) ms += 2400 / s.rate;
       ends.add(ms);
+    }
+  }
+
+  // A catch just before a slide ends would leave the catcher only a moment
+  // to bring the ball back in. Let it settle into the next slide instead,
+  // fading into the next pass if one begins.
+  static void _carry(TransitionPlan from, TransitionPlan to) {
+    const settle = 360.0;
+    for (final MapEntry(key: id, value: list) in from._passes.entries) {
+      if (!to.tracks.containsKey(id)) continue;
+      for (final (k, x) in list.indexed) {
+        final used = x.after * from.duration;
+        if (x.sending ||
+            x.time + x.after < 1 - 1e-9 ||
+            used >= settle - 1e-6 ||
+            x.time >= 1) {
+          continue;
+        }
+        final after = settle;
+        final at = from.bearing(id, x.time);
+        final toward = x.toward ?? at + wrap(x.angle - at);
+        list[k] = (
+          time: x.time,
+          angle: x.angle,
+          before: x.before,
+          after: after / from.duration,
+          offer: x.offer,
+          sending: false,
+          bounce: x.bounce,
+          toward: x.toward,
+        );
+        (to._passes[id] ??= []).insert(0, (
+          time: -used / to.duration,
+          angle: x.angle,
+          before: 0,
+          after: after / to.duration,
+          offer: x.offer,
+          sending: false,
+          bounce: x.bounce,
+          toward: toward,
+        ));
+      }
     }
   }
 

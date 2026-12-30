@@ -280,4 +280,46 @@ void main() {
     p.look.wall = true;
     expect(Play.parse(jsonDecode(jsonEncode(p.toJson()))).look.wall, true);
   });
+
+  test('bodies have weight: no whip turns or flung hands in real plays', () {
+    final real = [
+      ...examples(),
+      for (final f in Directory('plays').listSync())
+        Play.parse(jsonDecode(File(f.path).readAsStringSync())),
+    ];
+    const dt = 1 / 120;
+    var turn = 0.0, chest = 0.0, hand = 0.0, catches = 0.0;
+    for (final p in real) {
+      final a = Acting(p);
+      for (final actor in a.actors.where((x) => x.person)) {
+        Pose? old;
+        Offset? was;
+        for (double t = 0; t < a.total; t += dt) {
+          if (!actor.here(t)) {
+            old = null;
+            continue;
+          }
+          final q = actor.pose(t), at = actor.place(t);
+          if (old != null) {
+            turn = max(turn, wrap(q.yaw - old.yaw).abs() / dt);
+            chest = max(chest, wrap(q.chestYaw - old.chestYaw).abs() / dt);
+            final moved = Vector3(at.dx - was!.dx, 0, at.dy - was.dy);
+            for (int side = 0; side < 2; side++) {
+              final v = (q.hand[side] - old.hand[side] - moved).length / dt;
+              hand = max(hand, v);
+              if (v > 12) catches++;
+            }
+          }
+          old = q;
+          was = at;
+        }
+      }
+    }
+    // A hard cut turns about 700 degrees a second; 2.6 had 1787.
+    expect(turn * 180 / pi, lessThan(750));
+    expect(chest * 180 / pi, lessThan(1200));
+    // Before 2.7 a caught ball swung across the body at over 20 m/s.
+    expect(hand, lessThan(18));
+    expect(catches, lessThan(40));
+  });
 }

@@ -65,6 +65,12 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Shown over 2D and 3D playback and in MP4 when chosen (Share asks with or without). A hide/show button while watching. Long lines warn and offer to hold the end of the slide; nothing is held unless the coach accepts
 - [x] Saved and shared as caption, captionAt, captionHold; older files open. test/caption_test.dart. Seen in the real app: 2D, Classic, Cinema with energy wall, hold, hide, Footwork and Ball Handling editors, and a 1920 x 1080 MP4 from Share (13.2 s with a 2.5 s hold)
 
+## Animations (2.7, the new default)
+- [x] Plays in 3D: the body turns with weight (zero-phase smoothing of the 2D facing; 2D unchanged). Fastest turn 1787 to 688 degrees a second, 99th percentile 652 to 424
+- [x] Passes: the trunk winds and unwinds at a human pace, at most 70 degrees from the hips (fastest 2451 to 1027 degrees a second). A catch near the end of a slide settles into the next one and fades into the next pass, so the ball no longer swings across the body (hand speed peak 23 to 16 m/s); the ball is the same in 2D and 3D
+- [x] Hips ease down as a leg straightens instead of jolting (99.9th percentile hip jolt 140 to 105 m/s2). Planted feet still never slide. Seen before and after in still frames; test/acting_test.dart guards it
+- [ ] Footwork and Ball Handling close-ups
+
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
 
