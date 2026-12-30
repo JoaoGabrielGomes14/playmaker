@@ -682,6 +682,7 @@ class _Looks extends State<Looks> {
       const SizedBox(height: 6),
       toggle('Players in uniform', look.uniforms, (v) => look.uniforms = v),
       toggle('Stands and fans', look.fans, (v) => look.fans = v),
+      toggle('Energy wall on screens', look.wall, (v) => look.wall = v),
     ];
     Widget column(List<Widget> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,

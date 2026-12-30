@@ -373,7 +373,7 @@ class Actor {
   final _prints = [<_Print>[], <_Print>[]];
   // Each run is a list of moments: the step at k passes under the body then.
   final _runs = <(List<double>, int)>[];
-  late final Float32List _running, _speed, _guard, _screen;
+  late final Float32List _running, _speed, _guard, _screen, _setting;
   // A stable phase per player keeps a replay identical after sharing.
   late final double phase =
       id.codeUnits.fold<int>(0, (n, c) => (n * 31 + c) & 255) * 2.39996;
@@ -434,6 +434,11 @@ class Actor {
     return acting.movie.plans[i].bearing(id, u);
   }
 
+  /// How firmly a screen stands: rising as the screener slows into place,
+  /// full while it is held and falling as they run off.
+  double screening(double t) =>
+      _read(_setting, t) * (1 - smooth(_read(_speed, t) / 2.4));
+
   double _read(Float32List list, double t) {
     final k = (t * _rate).clamp(0, list.length - 1).toDouble(), i = k.floor();
     return _mix(list[i], list[min(i + 1, list.length - 1)], k - i);
@@ -446,7 +451,12 @@ class Actor {
     final running = Float32List(n),
         speed = Float32List(n),
         guard = Float32List(n),
-        screen = Float32List(n);
+        screen = Float32List(n),
+        // From the start of a slide with a screen until the screener moves on:
+        // with the running weight it says when the screen stands.
+        setting = Float32List(
+          n,
+        );
     void paint(Float32List to, double a, double b, double v) {
       final end = min(n - 1, (b * _rate).round());
       for (int i = max(0, (a * _rate).round()); i <= end; i++) {
@@ -471,15 +481,22 @@ class Actor {
           paint(speed, start, end, v);
         }
       }
-      if (screening) paint(screen, a, b, 1);
+      if (screening) {
+        paint(screen, a, b, 1);
+        paint(setting, a, b, 1);
+      }
       if (slides[i].lines.any((l) => l.kind == 'Screen' && l.from == id)) {
+        paint(setting, a, b, 1);
         final stop = moves ? b : a + .2;
         paint(screen, max(a, stop - .16), b, 1);
         paint(running, max(a, stop - .1), b, 0);
         screening = true;
       }
     }
-    if (screening) paint(screen, movie.total / 1000, acting.total, 1);
+    if (screening) {
+      paint(screen, movie.total / 1000, acting.total, 1);
+      paint(setting, movie.total / 1000, acting.total, 1);
+    }
     if (piece.kind == 'Defense') guard.fillRange(0, n, 1);
     for (final s in acting._spells) {
       if (s.held && s.to == id) {
@@ -548,6 +565,7 @@ class Actor {
     _speed = _soften(speed, 14);
     _guard = _soften(guard, 12);
     _screen = _soften(screen, 8);
+    _setting = _soften(setting, 8);
   }
 
   static Float32List _soften(Float32List from, int reach) {

@@ -251,6 +251,12 @@ const _strings = <String, List<String>>{
     "Tribünen und Fans",
     "Трибуны и болельщики",
   ],
+  "Energy wall on screens": [
+    "Parede de energia nos bloqueios",
+    "掩护时显示能量墙",
+    "Energiewand bei Blöcken",
+    "Энергетическая стена при заслонах",
+  ],
   "Footwork": ["Trabalho de pés", "脚步训练", "Fußarbeit", "Работа ног"],
   "New move": ["Novo movimento", "新建动作", "Neue Bewegung", "Новое движение"],
   "My moves": [

@@ -56,6 +56,10 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Plays: Classic 60 fps, with fans 60. Cinema 58, with fans 51 at first, then 60 after it lowered its detail by itself
 - [x] Close views: Classic 60 fps. Cinema 57 to 58 for the body and 52 to 53 for the feet, measured while it lowers its detail
 
+## Energy wall (2.7)
+- [x] Option per play (new play, play details, Appearance menu in 3D) and default for new plays, off by default, saved and shared only when on
+- [x] Glass pane in front of the screener, turning with the body: rises as they slow into the screen, stays while it is held, fades as they run off. Several at once. Seen in Classic and Cinema from four seats, with fans, on plain, FIBA and wood floors (tool/still.dart). test/acting_test.dart checks timing and saving
+
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
 

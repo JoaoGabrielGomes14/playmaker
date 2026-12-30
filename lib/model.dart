@@ -170,6 +170,9 @@ class Stage {
 // How a play is drawn. New plays copy the app's own defaults.
 class Look {
   bool attackArms, defenseArms, uniforms, fans;
+
+  /// A pane of light in 3D wherever a screen is set. Off unless chosen.
+  bool wall;
   int tone;
   // Empty for the plain court color, 'wood', 'fiba', or a stored picture's name.
   String floor;
@@ -184,6 +187,7 @@ class Look {
     this.style = '',
     this.fans = false,
     this.uniforms = false,
+    this.wall = false,
     this.attackArms = true,
     this.defenseArms = true,
     this.tone = 0,
@@ -196,6 +200,7 @@ class Look {
     return Look(
       fans: j['fans'] == true,
       uniforms: j['uniforms'] == true,
+      wall: j['wall'] == true,
       attackArms: j['attackArms'] != false,
       defenseArms: j['defenseArms'] != false,
       tone: tone,
@@ -214,6 +219,7 @@ class Look {
     'attackArms': attackArms,
     'defenseArms': defenseArms,
     if (style.isNotEmpty) 'style': style,
+    if (wall) 'wall': true,
   };
 }
 

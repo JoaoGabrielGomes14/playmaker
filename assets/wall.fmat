@@ -1,0 +1,21 @@
+material { name: "Wall", shading_model: unlit, blending: alpha, culling: none }
+fragment {
+  // A pane of light where a screen stands. The vertex color carries the place
+  // on the pane (red across, green up); the instance alpha fades it in and out.
+  void Surface(inout MaterialInputs material) {
+    vec4 c = GetVertexColor();
+    float u = c.r, v = c.g, fade = c.a;
+    float side = abs(u * 2.0 - 1.0);
+    // Thin bright edges, strongest on top, a soft seam on the floor.
+    float rim = max(smoothstep(.955, .995, side), smoothstep(.975, .997, v));
+    float seam = (1.0 - smoothstep(0.0, .05, v)) * .55;
+    // Clear low down, a little brighter towards the top, as glass against a hall.
+    float body = .09 + .13 * smoothstep(.25, .95, v);
+    // Two faint slanted glints.
+    float d = u * 1.15 + v * .55;
+    float glint = exp(-pow((d - .62) * 13.0, 2.0)) * .16 + exp(-pow((d - .8) * 30.0, 2.0)) * .10;
+    float a = clamp(body + glint + rim * .7 + seam, 0.0, .8) * fade;
+    vec3 tint = mix(vec3(.80, .90, 1.0), vec3(1.0), rim);
+    material.base_color = vec4(tint * a, a);
+  }
+}

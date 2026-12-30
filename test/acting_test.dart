@@ -250,4 +250,34 @@ void main() {
       expect(a.ball(a.total)!.x, a.ball(end)!.x);
     }
   });
+
+  test('the energy wall stands while a screen is set and fades as it goes', () {
+    final p = Play.parse(
+      jsonDecode(File('assets/plays.json').readAsStringSync())[1],
+    );
+    final a = Acting(p), five = a.actors.firstWhere((x) => x.id == 'p5');
+    // p5 walks into a ball screen on the first slide, holds it, then rolls.
+    expect(five.screening(2.2), greaterThan(.6));
+    expect(five.screening(3.6), lessThan(.05));
+    // Everyone who never screens has none.
+    final one = a.actors.firstWhere((x) => x.id == 'p1');
+    for (double t = 0; t < a.total; t += .1) {
+      expect(one.screening(t), 0);
+    }
+    // It never jumps from one frame to the next.
+    for (double t = 0; t < a.total; t += 1 / 60) {
+      expect(
+        (five.screening(t + 1 / 60) - five.screening(t)).abs(),
+        lessThan(.12),
+      );
+    }
+  });
+
+  test('the energy wall is off unless chosen and travels with the play', () {
+    final p = Play('Wall');
+    expect(p.look.wall, false);
+    expect(p.toJson().containsKey('wall'), false);
+    p.look.wall = true;
+    expect(Play.parse(jsonDecode(jsonEncode(p.toJson()))).look.wall, true);
+  });
 }

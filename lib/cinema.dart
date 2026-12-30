@@ -227,6 +227,7 @@ class Cinema extends Arena {
       _pool(),
       await loadFmatMaterial('assets/contact.fmat'),
     );
+    await _addWall();
     await _floor(_boards, solid);
     _hoops(solid);
     if (play.look.fans) {
@@ -483,6 +484,7 @@ class Cinema extends Arena {
     for (final p in [_contact, _ball, _cone, _disc]) {
       p.end();
     }
+    _screens(t, study);
   }
 
   @override

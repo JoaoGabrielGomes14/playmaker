@@ -525,6 +525,7 @@ class Arena {
       _pool(),
       await loadFmatMaterial('assets/contact.fmat'),
     );
+    await _addWall();
     await _floor(shade, solid);
     _hoops(solid);
     if (play.look.fans) {
@@ -1284,6 +1285,56 @@ class Arena {
     for (final p in parts) {
       p.end();
     }
+    _screens(t, study);
+  }
+
+  _Part? _panes;
+
+  /// The panes of light for screens, only when the play asks for them.
+  Future<void> _addWall() async {
+    if (!play.look.wall || _study) return;
+    // Red runs across the pane and green up it, for the material to read.
+    const across = .7, tall = 2.45;
+    final g = MeshGeometry.fromArrays(
+      positions: Float32List.fromList([
+        -across, 0, 0, across, 0, 0, across, tall, 0, -across, tall, 0, //
+      ]),
+      normals: Float32List.fromList([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      colors: Float32List.fromList([
+        0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, //
+      ]),
+      indices: [0, 1, 2, 0, 2, 3],
+    );
+    _panes = _Part._(
+      _scene,
+      g,
+      await loadFmatMaterial('assets/wall.fmat'),
+      null,
+    );
+  }
+
+  /// Stands a pane across the way of each screen while it is set: it follows
+  /// the screener's body, grows in as the screen is set and fades as they go.
+  void _screens(double t, StudyFrame? study) {
+    final wall = _panes;
+    if (wall == null) return;
+    wall.begin();
+    if (study == null) {
+      for (final a in acting.actors) {
+        if (!a.person || !a.here(t)) continue;
+        final k = smooth(a.screening(t));
+        if (k < .02) continue;
+        final at = a.place(t), yaw = a.bearing(t);
+        // Just in front of the chest, where the defender runs into it.
+        final front = _V(math.sin(yaw), 0, -math.cos(yaw)) * .36;
+        wall.put(
+          _place(_V(at.dx, 0, at.dy) + front, yaw)
+            ..scaleByDouble(1, .88 + .12 * k, 1, 1),
+          vm.Vector4(1, 1, 1, k),
+        );
+      }
+    }
+    wall.end();
   }
 
   // Everything that must stay in the picture: all players at all times, the

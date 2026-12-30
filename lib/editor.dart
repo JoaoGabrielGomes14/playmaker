@@ -1419,6 +1419,8 @@ class _Playback extends State<Playback>
     final look = widget.play.look;
     if (name == 'Stands and fans') {
       look.fans = !look.fans;
+    } else if (name == 'Energy wall on screens') {
+      look.wall = !look.wall;
     } else {
       look.uniforms = !look.uniforms;
     }
@@ -1637,11 +1639,13 @@ class _Playback extends State<Playback>
                                 const {
                                   'Players in uniform': I.shirt,
                                   'Stands and fans': I.users,
+                                  'Energy wall on screens': I.rectangleVertical,
                                 },
                                 dress,
                                 on: {
                                   if (p.look.uniforms) 'Players in uniform',
                                   if (p.look.fans) 'Stands and fans',
+                                  if (p.look.wall) 'Energy wall on screens',
                                 },
                               ),
                             Text('${i + 1}/${p.slides.length}'),
