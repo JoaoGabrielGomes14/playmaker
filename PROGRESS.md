@@ -65,6 +65,7 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - Wall (reel B 5.0 to 6.4 s, 22 to 24 s): tall clear glass panel on the screener's side across the screened defender's path, thin bright edges, lighter band near the top, faint diagonal glints. Reel A tints it gold
 - Captions: heavy condensed capitals centred at the top, white line then an optional glowing gold line, in and out over about 0.13 s with a fade and a small rise. Bricolage has wdth 75 and wght 800, so no new font
 - No ChatGPT branches with new work exist on GitHub
+- Speed baseline before 2.7 (Windows release, Intel graphics, 1600 x 900, Spain Pick & Roll with 10 players, FIBA floor, uniforms; tool/performance.dart): Classic 141 fps, 9.7/14.2 ms per frame (median/95 %), 499 MB; Classic with fans 109 fps, 15.8/18.7 ms, 521 MB; Cinema with fans at full detail 42 fps, 45/78 ms, 886 MB; Cinema without fans 60 fps, 27/59 ms, 1211 MB; peak 1424 MB. Build and raster CPU about 1 ms: the GPU and memory are the cost. Install folder 72.8 MB (22.2 MB flutter_scene shader bundles, 20.4 MB flutter_windows.dll, 11.0 MB app.so), installer 20.6 MB
 - User rule: the energy wall and captions are options, off by default, and nothing else about default behaviour changes. The better animations ARE the new default. Speed work must not change the picture
 
 ## Open

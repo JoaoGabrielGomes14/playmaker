@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' show FrameTiming, FramePhase;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -92,14 +93,23 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
         ].join('/');
       }
 
-      debugPrint(
+      report(
         'PlaymakerBench $section style=${style.isEmpty ? 'classic' : style} $mode level=$level to ${switch (studio?.arena(studio!.view) ?? arena) {
           final Cinema c => c.simplified,
           _ => 0,
-        }} frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)}',
+        }} frames=${times.length} fps=${(times.length - 1) * 1000000 / duration} build=${stats((f) => f.buildDuration)} raster=${stats((f) => f.rasterDuration)} total=${stats((f) => f.totalSpan)} rssMB=${ProcessInfo.currentRss >> 20} maxRssMB=${ProcessInfo.maxRss >> 20}',
       );
     }
     clock.stop();
+    report('PlaymakerBench done');
+  }
+
+  // A release app on Windows has no console, so the numbers also go to a file.
+  void report(String line) {
+    debugPrint(line);
+    File(
+      '${Directory.systemTemp.path}/playmaker_bench.txt',
+    ).writeAsStringSync('$line\n', mode: FileMode.append);
   }
 
   @override
