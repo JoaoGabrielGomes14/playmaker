@@ -59,6 +59,13 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
 
+## Working on: version 2.7 (brief "Finish Playmaker completely", 30 Dec 2026)
+Order: measure speed first, energy wall, captions, animations, speed work, final check, Windows installer, Android APK, clean-up and tag.
+Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, fetched with yt-dlp into the session scratchpad.
+- Wall (reel B 5.0 to 6.4 s, 22 to 24 s): tall clear glass panel on the screener's side across the screened defender's path, thin bright edges, lighter band near the top, faint diagonal glints. Reel A tints it gold
+- Captions: heavy condensed capitals centred at the top, white line then an optional glowing gold line, in and out over about 0.13 s with a fade and a small rise. Bricolage has wdth 75 and wght 800, so no new font
+- No ChatGPT branches with new work exist on GitHub
+
 ## Open
 - [ ] Rebuild the Fedora package (native/fedora.sh) and the signed APK (flutter build apk --release) from 2.6.1 on Fedora. Not done on Windows
 - [ ] The installer is unsigned: SmartScreen warns, and Smart App Control blocks it where it is on. Only paid code signing fixes that
