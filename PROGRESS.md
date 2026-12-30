@@ -65,7 +65,7 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - Wall (reel B 5.0 to 6.4 s, 22 to 24 s): tall clear glass panel on the screener's side across the screened defender's path, thin bright edges, lighter band near the top, faint diagonal glints. Reel A tints it gold
 - Captions: heavy condensed capitals centred at the top, white line then an optional glowing gold line, in and out over about 0.13 s with a fade and a small rise. Bricolage has wdth 75 and wght 800, so no new font
 - No ChatGPT branches with new work exist on GitHub
-- User rule: every new thing is an option, off by default. Defaults look and behave exactly as before (also the animation work). Only speed work changes everyone, and it must not change the picture
+- User rule: the energy wall and captions are options, off by default, and nothing else about default behaviour changes. The better animations ARE the new default. Speed work must not change the picture
 
 ## Open
 - [ ] Rebuild the Fedora package (native/fedora.sh) and the signed APK (flutter build apk --release) from 2.6.1 on Fedora. Not done on Windows
