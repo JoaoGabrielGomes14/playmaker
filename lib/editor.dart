@@ -1554,7 +1554,15 @@ class _Playback extends State<Playback>
             child: ArenaView(ready, shown, view),
           ),
         ),
-        Positioned.fill(child: CaptionLayer(captions, clock, top3D)),
+        Positioned.fill(
+          // Clear of the style switch above.
+          child: CaptionLayer(
+            captions,
+            clock,
+            top3D,
+            inset: const EdgeInsets.only(top: 52),
+          ),
+        ),
         Positioned(
           left: 8,
           top: 8,

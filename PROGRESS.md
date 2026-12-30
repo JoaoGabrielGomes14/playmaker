@@ -81,6 +81,11 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 ## Windows 2.7.0
 - [x] Playmaker-Setup.exe (19 MB, was 20.6) built with Build-Windows.cmd: tests pass, installs for the user without administrator, Start menu and Desktop shortcuts, .playmaker opens with a double-click, updating from 2.6.1 kept all plays, silent uninstall removes the app, shortcuts and association and keeps the plays. Visual C++ runtime bundled, no developer paths. Left installed; the installer is on the Desktop
 
+## Android 2.7.0
+- [x] Tools on Windows in C:\playmaker-buildndroid (Microsoft OpenJDK 21, Google command-line tools 24, checksums checked); the user accepted the SDK licence. Test APK built with PLAYMAKER_TEST_SIGNING=1 (debug key, the real key is not on this PC): 70 MB universal, 30.8 MB for arm64 phones
+- [x] Tested on an Android 16 emulator: touch, caption dialog with the keyboard, 3D with the caption (now clear of the style switch), background and back, Footwork, a 3D video with captions to the share sheet
+- [ ] On Fedora: sh native/android.sh builds the signed APKs into dist/android (stops if the key is missing)
+
 ## Branches
 - ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
 
@@ -94,7 +99,7 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - User rule: the energy wall and captions are options, off by default, and nothing else about default behaviour changes. The better animations ARE the new default. Speed work must not change the picture
 
 ## Open
-- [ ] Rebuild the Fedora package (native/fedora.sh) and the signed APK (flutter build apk --release) from 2.6.1 on Fedora. Not done on Windows
+- [ ] On Fedora: the package (native/fedora.sh) and the signed APK (sh native/android.sh) for 2.7.0
 - [ ] The installer is unsigned: SmartScreen warns, and Smart App Control blocks it where it is on. Only paid code signing fixes that
 - [ ] A real mid-range Android phone (Redmi Note 12 Pro+ 5G)
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues

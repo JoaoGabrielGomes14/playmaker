@@ -38,7 +38,14 @@ android {
     }
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("coach")
+            // A test build on a computer without the key says so out loud:
+            // PLAYMAKER_TEST_SIGNING=1 signs with the debug key instead.
+            signingConfig =
+                if (System.getenv("PLAYMAKER_TEST_SIGNING") == "1") {
+                    signingConfigs.getByName("debug")
+                } else {
+                    signingConfigs.getByName("coach")
+                }
         }
     }
 }
