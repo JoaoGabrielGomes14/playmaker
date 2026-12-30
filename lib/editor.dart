@@ -1386,7 +1386,12 @@ class _Playback extends State<Playback>
       dark: context.dark,
       style: wanted,
     );
-    await ready.rehearse();
+    try {
+      await ready.rehearse();
+    } catch (_) {
+      ready.dispose();
+      rethrow;
+    }
     if (closed || mine != wave) return ready.dispose();
     setState(() => arenas[wanted] = ready);
   }

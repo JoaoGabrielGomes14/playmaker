@@ -50,4 +50,5 @@ Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, who
 - [x] Three Android AOT samples on disposable 4-core 4 GiB Android 15 host-GPU AVD, production cold launches 215/160/157 ms. Full MP4 and reference captures in dist/perf/base/phone.
 - [ ] Hour-long playback, optimize and compare against both baselines, rebuild packages. Targets 100× speed, 90% less memory and storage with identical features and quality.
 - [x] Shader builds, 261 tests, three Fedora runs and frame comparisons. Assets 35.56 → 18.26 MB, Cinema export 12.78 → 9.33 s. One transient first frame in DECISIONS.
-Next: share identical high-resolution courts across active scenes.
+- [x] Shared live courts. 261 tests, three Fedora samples and frame comparisons. Cinema open after Classic 465 → 181 ms (plays), 366 → 46 ms (feet), 391 → 23 ms (ball). First opens unchanged.
+Next: avoid allocating unused player meshes.

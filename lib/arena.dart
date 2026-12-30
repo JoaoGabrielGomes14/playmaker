@@ -2,7 +2,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart'
-    show Listenable, TargetPlatform, ValueNotifier, defaultTargetPlatform;
+    show
+        Listenable,
+        TargetPlatform,
+        ValueNotifier,
+        VoidCallback,
+        defaultTargetPlatform;
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_scene/scene.dart';
@@ -478,7 +483,12 @@ class Arena {
     await Scene.initializeStaticResources();
     // A film needs every frame, a screen may skip one when the GPU is behind.
     arena._scene.maxGpuFramesInFlight = film ? 0 : 2;
-    await arena._build();
+    try {
+      await arena._build();
+    } catch (_) {
+      arena.dispose();
+      rethrow;
+    }
     if (!film)
       arena._scene.repaintRequested.listenable.addListener(arena._wake);
     return arena;
@@ -505,6 +515,8 @@ class Arena {
 
   void dispose() {
     _scene.repaintRequested.listenable.removeListener(_wake);
+    _releaseCourt?.call();
+    _releaseCourt = null;
     _redraw.dispose();
     _scene.dispose();
   }
@@ -861,24 +873,19 @@ class Arena {
   Future<void> _floor(FmatMaterial shade, Material solid) async {
     final ground = await Floors.all.load(play.look.floor);
     final area = _area;
-    final k = math.min(162.0, 4096 / area.longestSide);
-    final w = (area.width * k).round(), h = (area.height * k).round();
-    final r = ui.PictureRecorder(), c = ui.Canvas(r);
-    c.scale(w / area.width, h / area.height);
-    c.translate(-area.left, -area.top);
     final base = ground?.average ?? Color(surfaces[play.look.tone][1]);
     final rim = play.look.floor == Floors.fiba
         ? surround
         : Color.lerp(base, navy, ground == null ? .1 : .3)!;
-    c.drawPaint(fill(rim));
-    c.save();
-    c.clipRect(Rect.fromLTRB(-.7, -.7, 15.7, _deep + .7));
-    floor(c, play.look, play.full, false, hoops: false);
-    c.restore();
-    final picture = r.endRecording(), image = await picture.toImage(w, h);
-    picture.dispose();
-    final texture = await Texture2D.fromImage(image);
-    image.dispose();
+    // Only the printed court is identical. Lighting, material parameters,
+    // shadows and the slab still belong to each individual scene.
+    final key = (play.full, play.look.tone, play.look.floor, ground);
+    final sheet = _sheets[key] ??= _Sheet(_printCourt(area, rim));
+    sheet.users++;
+    _releaseCourt = () {
+      if (--sheet.users == 0) _sheets.remove(key);
+    };
+    final texture = await sheet.texture;
     shade.parameters.setTextureSource('ground', texture);
     shade.parameters.setVec4(
       'area',
@@ -902,6 +909,35 @@ class Arena {
       _V(area.right + .003, -.045, area.bottom + .003),
     );
     _scene.add(Node(mesh: Mesh(slab.build(), solid)));
+  }
+
+  // A pair of styles, previews and exports may all be live at once.
+  // Never retain an inactive floor or a failed upload.
+  static final _sheets = <(bool, int, String, Ground?), _Sheet>{};
+  VoidCallback? _releaseCourt;
+
+  Future<Texture2D> _printCourt(Rect area, Color rim) async {
+    final k = math.min(162.0, 4096 / area.longestSide);
+    final w = (area.width * k).round(), h = (area.height * k).round();
+    final r = ui.PictureRecorder(), c = ui.Canvas(r);
+    c.scale(w / area.width, h / area.height);
+    c.translate(-area.left, -area.top);
+    c.drawPaint(fill(rim));
+    c.save();
+    c.clipRect(Rect.fromLTRB(-.7, -.7, 15.7, _deep + .7));
+    floor(c, play.look, play.full, false, hoops: false);
+    c.restore();
+    final picture = r.endRecording();
+    try {
+      final image = await picture.toImage(w, h);
+      try {
+        return await Texture2D.fromImage(image);
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
   }
 
   void _hoops(Material solid) {
@@ -1445,6 +1481,12 @@ class Arena {
       ui.Paint(),
     );
   }
+}
+
+class _Sheet {
+  final Future<Texture2D> texture;
+  int users = 0;
+  _Sheet(this.texture);
 }
 
 /// The 3D animation as a video, from one place.
