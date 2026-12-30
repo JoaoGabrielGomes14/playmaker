@@ -16,7 +16,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build windows --release
+      - run: flutter build windows --release --split-debug-info=build/symbols
       - name: Package native runner
         shell: pwsh
         run: |
@@ -28,7 +28,8 @@ jobs:
           Copy-Item "$($crt.FullName)\*.dll" $release
           $forbidden = Get-ChildItem $release -Recurse -File | Where-Object Name -Match '(?i)\.(html?|js|py)$|webview|electron|tauri|python'
           if ($forbidden) {throw $forbidden}
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" native/windows.iss
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" native/windows.iss
           if ($LASTEXITCODE -ne 0) {throw 'Inno Setup failed'}
           $setup = Start-Process dist/Playmaker-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($setup.ExitCode -ne 0) {throw 'Install failed'}

@@ -1,4 +1,4 @@
-# Playmaker 2.7.1: Plays, Footwork and Ball Handling in one app
+# Playmaker 2.7.2: Plays, Footwork and Ball Handling in one app
 Ticked means exercised in the native app, by test or by hand. The history of each part is in git.
 
 ## Shared by all three sections
@@ -114,11 +114,11 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - User rule: the energy wall and captions are options, off by default, and nothing else about default behaviour changes. The better animations ARE the new default. Speed work must not change the picture
 
 ## Open
-- [ ] On Fedora: the package (native/fedora.sh) and the signed APK (sh native/android.sh) for 2.7.1
+- [ ] On Fedora: the package (native/fedora.sh) and the signed APK (sh native/android.sh) for 2.7.2
 - [ ] The installer is unsigned: SmartScreen warns, and Smart App Control blocks it where it is on. Only paid code signing fixes that
 - [ ] A real mid-range Android phone (Redmi Note 12 Pro+ 5G)
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
 - [ ] Coach and native-speaker review of the technique and translations
 
-Next step: on Fedora, build the RPM and the signed APK (sh native/android.sh) for 2.7.1; then the open points above, when the user asks.
+Next step: on Fedora, build the RPM and the signed APK (sh native/android.sh) for 2.7.2; then the open points above, when the user asks.

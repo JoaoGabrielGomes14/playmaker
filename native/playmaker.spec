@@ -1,5 +1,5 @@
 Name: playmaker
-Version: 2.7.1
+Version: 2.7.2
 Release: 1%{?dist}
 Summary: Offline basketball play designer
 License: LicenseRef-Proprietary
@@ -28,6 +28,9 @@ install -Dm644 "%{project}/native/org.playmaker.xml" %{buildroot}%{_datadir}/mim
 %{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
 %{_datadir}/mime/packages/org.playmaker.xml
 %changelog
+* Wed Dec 30 2026 Playmaker <playmaker@localhost> - 2.7.2-1
+- Transition speed and Caption beside the slide count
+
 * Wed Dec 30 2026 Playmaker <playmaker@localhost> - 2.7.1-1
 - 3D close views fast again; draws with the powerful GPU
 

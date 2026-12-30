@@ -1,5 +1,7 @@
 # 🏀 Playmaker
 
+### ⬇️ [Download the latest version for Windows, Android and Fedora](https://github.com/JoaoGabrielGomes14/playmaker/releases/latest)
+
 **A basketball app for coaches.** Draw plays on a FIBA court, then watch them in 3D. Study footwork step by step, build dribble moves, and export everything as MP4 videos. It works offline and runs natively on **Windows, Fedora Linux and Android**. It is built with **Flutter** and a real-time 3D engine.
 
 > 🎯 Three sections, one library: **Plays**, **Footwork** and **Ball Handling** share the same cards, slides, 3D views, sharing and video export.
@@ -75,11 +77,13 @@ Shared by all three:
 
 ## 🚀 Install
 
+The files are on the [latest release](https://github.com/JoaoGabrielGomes14/playmaker/releases/latest) page.
+
 | Platform | How |
 |---|---|
-| 🪟 **Windows** | Double-click `Playmaker-Setup.exe`. If Windows shows *"Windows protected your PC"*, click **More info**, then **Run anyway**, then **Install**. No administrator password is needed. Saved plays are kept when you update. |
-| 🐧 **Fedora** | `sudo dnf install ./playmaker-<version>.rpm`. It pulls in `openh264` for video. |
-| 🤖 **Android** | Install the signed `Playmaker-<version>.apk` (any phone) or `Playmaker-<version>-phone.apk` (smaller, for 64-bit ARM phones). |
+| 🪟 **Windows** | Double-click `Playmaker-Windows.exe`. If Windows shows *"Windows protected your PC"*, click **More info**, then **Run anyway**, then **Install**. No administrator password is needed. Saved plays are kept when you update. |
+| 🐧 **Fedora** | `sudo dnf install ./Playmaker-Fedora.rpm`. It pulls in `openh264` for video. |
+| 🤖 **Android** | Open `Playmaker-Android.apk` on the phone and allow the installation when Android asks. It works on any phone and keeps saved plays when you update. |
 
 ---
 
