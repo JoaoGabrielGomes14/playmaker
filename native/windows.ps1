@@ -1,8 +1,9 @@
-# Builds the Windows installer on an ordinary PC. Start it with Build-Windows.cmd.
+# Builds Playmaker-Setup.exe on an ordinary Windows PC. Start it with Build-Windows.cmd.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $version = '3.50.4'
 $sum = 'e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2'
+$innoUrl = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
 $project = Split-Path $PSScriptRoot -Parent
 # A short folder without spaces, away from OneDrive.
 $base = "$env:SystemDrive\playmaker-build"
@@ -15,13 +16,16 @@ function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (code $LA
 function Update-Path {
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
-function Get-Tool($id, $extra) {
-  if (!(Get-Command winget -ErrorAction SilentlyContinue)) {
-    throw "Windows needs 'App Installer' from the Microsoft Store. Install or update it, then start this again."
-  }
-  Write-Host "Installing $id. Say yes if Windows or the installer asks."
-  & winget install --id $id --exact --source winget @extra
-  Update-Path
+# Downloads an official installer, checks who signed it and opens it in front of you.
+function Open-Installer($url, $file, $signer, $arguments) {
+  $folder = "$base\download"
+  New-Item -ItemType Directory -Force $folder | Out-Null
+  $path = "$folder\$file"
+  & curl.exe -L --fail --retry 3 -s -S -o $path $url
+  Check "Downloading $file"
+  $sign = Get-AuthenticodeSignature $path
+  if ($sign.Status -ne 'Valid' -or $sign.SignerCertificate.Subject -notmatch $signer) { throw "$file is not signed by $signer." }
+  if ($arguments) { Start-Process $path -ArgumentList $arguments -Wait } else { Start-Process $path -Wait }
 }
 function Find-Studio {
   $where = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -47,16 +51,29 @@ try {
   if ($free -lt 6 -or ($free -lt 15 -and !(Find-Studio))) { throw "Too little free space on $env:SystemDrive. Free up about 15 GB." }
 
   Step '1 of 6  Tools'
-  if (!(Get-Command git -ErrorAction SilentlyContinue)) { Get-Tool 'Git.Git' @() }
+  if (!(Get-Command git -ErrorAction SilentlyContinue)) {
+    if (!(Get-Command winget -ErrorAction SilentlyContinue)) {
+      throw "Windows needs 'App Installer' from the Microsoft Store. Install or update it, then start this again."
+    }
+    Write-Host 'Installing Git, which Flutter needs. Answer the questions below and say yes if Windows asks.'
+    & winget install --id Git.Git --exact --source winget
+    Update-Path
+  }
   if (!(Get-Command git -ErrorAction SilentlyContinue)) { throw 'Git is not installed yet. Start this again.' }
   if (!(Find-Studio)) {
-    Write-Host 'The Microsoft C++ build tools are free and large. This takes 10 to 30 minutes.'
-    $add = '--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.VC.CMake.Project --includeRecommended'
-    Get-Tool 'Microsoft.VisualStudio.2022.BuildTools' @('--override', $add)
+    Write-Host 'The Microsoft C++ build tools are free and large (about 8 GB, 10 to 30 minutes).' -ForegroundColor Yellow
+    Write-Host 'Windows asks whether Visual Studio Installer may make changes: click Yes. Installing accepts Microsoft''s Build Tools license.' -ForegroundColor Yellow
+    Write-Host 'A progress window follows. Nothing else needs clicking. --norestart only works with --passive or --quiet.' -ForegroundColor Yellow
+    Open-Installer 'https://aka.ms/vs/17/release/vs_BuildTools.exe' 'vs_BuildTools.exe' 'O=Microsoft Corporation' @(
+      '--add', 'Microsoft.VisualStudio.Workload.VCTools', '--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+      '--add', 'Microsoft.VisualStudio.Component.VC.CMake.Project', '--includeRecommended', '--passive', '--wait', '--norestart')
   }
   $studio = Find-Studio
   if (!$studio) { throw "The C++ tools are missing. Open 'Visual Studio Installer', choose Modify, tick 'Desktop development with C++', install, restart the PC and start this again." }
-  if (!(Find-Inno)) { Get-Tool 'JRSoftware.InnoSetup' @() }
+  if (!(Find-Inno)) {
+    Write-Host 'Installing Inno Setup, which makes the installer. Accept its license and click Next until Finish.' -ForegroundColor Yellow
+    Open-Installer $innoUrl 'innosetup.exe' 'O=Pyrsys B.V.' $null
+  }
   $inno = Find-Inno
   if (!$inno) { throw 'Inno Setup 6 is missing. Start this again.' }
   while (!(Test-Link)) {
@@ -79,7 +96,7 @@ try {
   }
 
   Step '3 of 6  Tests'
-  & robocopy $project $source /MIR /XD "$project\.git" "$project\build" "$project\dist" "$project\.dart_tool" "$source\build" "$source\dist" "$source\.dart_tool" /NFL /NDL /NJH /NJS /NP | Out-Null
+  & robocopy $project $source /MIR /XD "$project\.git" "$project\build" "$project\dist" "$project\.dart_tool" "$source\build" "$source\dist" "$source\.dart_tool" /XF "$project\Playmaker-Setup.exe" /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw 'Copying the project failed.' }
   Set-Location $source
   $env:FLUTTER_SUPPRESS_ANALYTICS = 'true'
@@ -92,27 +109,34 @@ try {
   & $flutter build windows --release
   Check 'The build'
   $release = "$source\build\windows\x64\runner\Release"
-  if (!(Test-Path "$release\playmaker.exe") -or !(Test-Path "$release\data\app.so")) { throw 'The build is incomplete.' }
-  $crt = Get-ChildItem "$studio\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+  if (!(Test-Path "$release\playmaker.exe") -or !(Test-Path "$release\data\app.so") -or !(Test-Path "$release\playmaker_video.dll")) { throw 'The build is incomplete.' }
+  # The Visual C++ runtime goes next to the app, so the PC it is installed on needs nothing else.
+  $redist = Get-ChildItem "$studio\VC\Redist\MSVC" -Directory | Where-Object Name -Match '^\d+(\.\d+)+$' |
+    Sort-Object { [version]$_.Name } | Select-Object -Last 1
+  $crt = if ($redist) { Get-ChildItem "$($redist.FullName)\x64" -Directory -Filter 'Microsoft.VC*.CRT' | Select-Object -First 1 }
   if (!$crt) { throw 'The Visual C++ runtime is missing.' }
   Copy-Item "$($crt.FullName)\*.dll" $release
   $web = Get-ChildItem $release -Recurse -File | Where-Object Name -Match '(?i)\.(html?|js|py)$|webview|electron|tauri|python'
   if ($web) { throw "Unexpected files: $web" }
 
   Step '5 of 6  Installer'
-  & $inno /Q native\windows.iss
+  $app = (Select-String -Path "$source\pubspec.yaml" -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+  & $inno /Q "/DAppVersion=$app" native\windows.iss
   Check 'Making the installer'
   $setup = "$project\Playmaker-Setup.exe"
   Copy-Item "$source\dist\Playmaker-Setup.exe" $setup -Force
+  $desktop = [Environment]::GetFolderPath('Desktop')
+  Copy-Item $setup "$desktop\Playmaker-Setup.exe" -Force
 
   Step '6 of 6  Install and open'
-  $run = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+  $run = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS' -PassThru -Wait
   if ($run.ExitCode -ne 0) { throw 'Installing Playmaker failed.' }
-  $app = Start-Process "$env:LOCALAPPDATA\Programs\Playmaker\playmaker.exe" -PassThru
+  $open = Start-Process "$env:LOCALAPPDATA\Programs\Playmaker\playmaker.exe" -PassThru
   Start-Sleep 6
-  if ($app.HasExited) { throw 'Playmaker closed right after it started.' }
+  if ($open.HasExited) { throw 'Playmaker closed right after it started.' }
   $warnings | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
-  Write-Host "`nDone. Playmaker is installed and open. The installer is:`n$setup" -ForegroundColor Green
+  $size = '{0:N0} MB' -f ((Get-Item $setup).Length / 1MB)
+  Write-Host "`nDone. Playmaker $app is installed and open. The installer ($size) is on your Desktop:`n$desktop\Playmaker-Setup.exe" -ForegroundColor Green
   Write-Host "The folder $base can be deleted when you need no more builds."
 } catch {
   Write-Host "`nStopped: $_" -ForegroundColor Red

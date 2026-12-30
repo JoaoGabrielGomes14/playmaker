@@ -13,6 +13,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
+  // Playmaker: tells the uninstaller that Playmaker is open (native/windows.iss).
+  // Several windows may share it; Windows frees it when the last one closes.
+  ::CreateMutexW(nullptr, FALSE, L"org.playmaker.app");
+
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);

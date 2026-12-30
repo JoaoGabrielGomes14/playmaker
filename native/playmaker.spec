@@ -1,5 +1,5 @@
 Name: playmaker
-Version: 2.6.0
+Version: 2.6.1
 Release: 1%{?dist}
 Summary: Offline basketball play designer
 License: LicenseRef-Proprietary
@@ -28,6 +28,9 @@ install -Dm644 "%{project}/native/org.playmaker.xml" %{buildroot}%{_datadir}/mim
 %{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
 %{_datadir}/mime/packages/org.playmaker.xml
 %changelog
+* Wed Dec 30 2026 Playmaker <playmaker@localhost> - 2.6.1-1
+- Windows installer; slide notes keep a margin in narrow windows
+
 * Tue Dec 29 2026 Playmaker <playmaker@localhost> - 2.6.0-1
 - Build ball handling by pressing the court, with one row of slides
 

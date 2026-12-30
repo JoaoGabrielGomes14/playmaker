@@ -1,4 +1,4 @@
-# Playmaker 2.6.0: Plays, Footwork and Ball Handling in one app
+# Playmaker 2.6.1: Plays, Footwork and Ball Handling in one app
 Ticked means exercised in the native app, by test or by hand. The history of each part is in git.
 
 ## Shared by all three sections
@@ -33,13 +33,35 @@ Ten plays with 44 slides in plays/, to import with Import. Not part of the six b
 - [x] Shoes, body and ball by hand at each key moment, own moves
 - [x] Hesitation without the unreal burst, slide numbers apart, camera never inside the net
 
+## Windows (release build on a Windows 11 laptop, RTX 5060, 125% scale)
+- [x] All 261 tests pass and analyze is clean with Flutter 3.50.4 and Visual Studio Build Tools 2022
+- [x] Plays, Footwork and Ball Handling open; 2D and 3D in Classic and Cinema, cameras, fans, uniforms, wood floor, defender
+- [x] MP4 through Media Foundation from all three sections, checked frame by frame: plays 2D and Cinema, footwork Cinema, ball handling Classic
+- [x] Save, close, reopen; share a play into a folder named "pasta ção" and import it back (Update or Keep both); import a coaching play
+- [x] Drag players and draw a Ball Handling path with the real mouse
+- [x] Window opens centered inside the free screen area, cannot shrink below 480 × 520; checked at 100, 125 and 150 % scale
+- [x] Build-Windows.cmd: one double-click tests, builds and makes Playmaker-Setup.exe (21 MB), installs it and copies it to the Desktop
+
+## Windows installer (Playmaker-Setup.exe, tested on this PC)
+- [x] Downloaded copy: SmartScreen "Windows protected your PC", More info, Run anyway. Then one page with Install, no administrator prompt, and Finish with Launch Playmaker
+- [x] Desktop and Start menu shortcuts with the icon; made a play on the FIBA floor, watched it in Cinema, exported a 3D MP4 (100 frames decoded, encoder DLL loaded from the install folder), closed and reopened from the Start menu
+- [x] Double-click a .footwork and a .playmaker file (folder "pasta ção") opens them in Playmaker
+- [x] Install over a running Playmaker closes it and keeps the saved work
+- [x] Uninstall, also while the app is open: removes the app, shortcuts, file types and uninstall entry. Asks whether to delete saved work; No keeps it and a reinstall finds it, Yes deletes it
+- [x] Wizard follows the Windows language; Portuguese and Chinese shown correctly
+- [x] Installed app loads only its own folder and C:\Windows. No Windows Sandbox on Windows 11 Home, so not tried on a clean PC
+
 ## Performance
 Read-only Pixel 4 emulator with the PC's graphics card, release, 1080×2400, whole screen. Not a real phone.
 - [x] Plays: Classic 60 fps, with fans 60. Cinema 58, with fans 51 at first, then 60 after it lowered its detail by itself
 - [x] Close views: Classic 60 fps. Cinema 57 to 58 for the body and 52 to 53 for the feet, measured while it lowers its detail
 
+## Branches
+- ChatGPT-plays was already in main. ChatGPT-performance, ChatGPT-polish and screen-wall were not on GitHub when 2.6.1 was made; if they exist on Fedora, push them and merge them later
+
 ## Open
-- [ ] Windows: nothing has run there. Build-Windows.cmd is checked for syntax only
+- [ ] Rebuild the Fedora package (native/fedora.sh) and the signed APK (flutter build apk --release) from 2.6.1 on Fedora. Not done on Windows
+- [ ] The installer is unsigned: SmartScreen warns, and Smart App Control blocks it where it is on. Only paid code signing fixes that
 - [ ] A real mid-range Android phone (Redmi Note 12 Pro+ 5G)
 - [ ] Hook and turnaround releases in Footwork still look deliberate. The defender follows authored cues
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
