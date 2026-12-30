@@ -6,7 +6,8 @@ The user's briefs follow below, word for word, in the order they came. Where two
 - Plays and movements travel as .playmaker files, footwork moves as .footwork files. Every version of either still opens.
 - In Ball Handling the floor of the main view is the editor: tap it or draw a curve. There is no separate map.
 - The separation rules of the parallel branches (work only on this branch, keep Footwork apart, leave plays as they are) ended with the last brief, which unified them. "Never force push", private signing material and never touching Alcove still hold.
-- The Windows installer is built by the user with Build-Windows.cmd. No GitHub run is spent on it.
+- The Windows installer is one file, Playmaker-Setup.exe, made by double-clicking Build-Windows.cmd on a Windows PC. It needs no administrator password, terminal, internet or other installation, adds Desktop and Start menu icons, opens .playmaker and .footwork files, keeps saved work on update and asks before deleting it on uninstall. It is never put in git. No GitHub run is spent on it.
+- Merging into main and pushing is allowed. Never discard work, force push or delete branches.
 
 THE FIRST BRIEF
 
@@ -612,3 +613,50 @@ Check for anything I forgot.
 - Never force push. Check for secrets, confirm that the GitHub repository is private, then push. Keep all branches and folders until I say they can be deleted.
 
 Think thoroughly, make no mistakes, commit often, and only stop if you are truly blocked. At the end, tell me briefly what is in the app now, how to install it, what I should try first, and what is still weak.
+
+THE WINDOWS RELEASE BRIEF
+
+This replaces my previous instructions. Keep any useful work you have already done. Do everything below in one go, in this order: bring in ChatGPT's work, adapt and merge it, make the complete app work on this Windows PC, build the installer, and install it here.
+
+You are on my real Windows PC, in a copy of Playmaker, a native Flutter basketball app developed on Fedora. You have my permission to merge into main and push. Don't stop to ask me between steps.
+
+RULES
+- Think thoroughly, make no mistakes, commit often and keep PROGRESS.md up to date.
+- Never discard work, force push or delete branches. Never put keys, passwords, tokens or installers in git.
+- Only stop for something I must do myself, such as an administrator prompt, a license or a restart. Then tell me exactly what to click, and continue afterwards.
+
+1. FIND EVERYTHING
+- Commit or safely keep any current changes, then run git fetch --all and list every branch on GitHub.
+- Find all work that is not in main. I expect ChatGPT-performance (speed, memory and size), and possibly ChatGPT-polish (bug fixes), ChatGPT-plays (real plays), screen-wall (a visual effect for screens) and others.
+- Read AGENTS.md, SPEC.md, and each branch's PROGRESS.md, DECISIONS.md, commits and differences. Tell me in a few lines what each contains and whether it is finished. Then continue.
+- If an expected branch is not on GitHub or already in main, its work may still be on my Fedora system. Tell me which one and continue with the rest.
+
+2. PREPARE THIS PC
+Install what is missing to build the app, from official and free sources only: the Flutter version the project expects, the Visual Studio C++ build tools and an installer creator. If the Desktop is inside OneDrive, or its path causes problems, work in a simple folder such as C:\playmaker and tell me.
+
+3. REVIEW, ADAPT AND MERGE CHATGPT'S WORK
+- Merge the branches one at a time into a branch called release, starting from main. Build, run the app and run all the tests after each one.
+- Do not trust the reports. Confirm that fixes work, watch the plays, repeat the performance measurements, and compare the images and animations before and after.
+- Adapt the work so that everything fits together. When two branches changed the same thing, keep every feature and fix as well as the speed improvements. Never simply choose one side.
+- If a branch is unfinished, finish it when that is reasonable. Reject only the parts that remove a feature, lower the visual quality or cannot work, and tell me why.
+
+4. MAKE THE COMPLETE APP WORK ON WINDOWS
+- Test everything in the release version: Plays, Footwork, Ball Handling, 2D and 3D, every animation style and effect, camera angles, floors, fans, saving, sharing, importing and MP4 export.
+- Fix every problem properly without breaking Fedora or Android. Look at screenshots yourself, with different window sizes and display scaling.
+
+5. BUILD THE INSTALLER
+- Create one file, Playmaker-Setup.exe, that I can send to a friend who knows nothing about computers. It contains everything, including Windows runtime files and the video encoder. No terminal, internet connection or other installation is needed and, if possible, no administrator password.
+- It adds Playmaker to the desktop and Start menu with its icon, opens Playmaker files with a double-click, keeps saved plays when updating, and uninstalls cleanly.
+- Make building it again a single double-click.
+
+6. INSTALL IT ON THIS PC
+- Run the real installer and open Playmaker from its shortcut. Make and save a play, watch it in 3D, export an MP4, close the app and open it again. Test updating and uninstalling too, then leave the final version installed and ready for me to use.
+- Check that the installed app does not depend on the developer tools on this PC. Use Windows Sandbox if it is available.
+- Copy Playmaker-Setup.exe to my Desktop.
+
+7. FINISH
+- Run all the tests, merge release into main and push both. Confirm that the GitHub repository is private.
+- Combine the documents into one accurate SPEC.md, PROGRESS.md and DECISIONS.md, and update the README.
+- Note in PROGRESS.md that the Fedora package and the signed APK must be rebuilt from this version on my Fedora system.
+
+Do not say something works unless you saw it work here. At the end, tell me briefly: which ChatGPT work was merged, what you adapted or left out, the real speed improvements, where Playmaker-Setup.exe is, what my friend will see when installing it, and anything I still need to do.

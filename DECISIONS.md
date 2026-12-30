@@ -30,6 +30,15 @@
 - [Xiaomi Redmi Note 12 Pro+ 5G](https://www.mi.com/uk/product/redmi-note-12-pro-plus-5g/specs/) is the phone target. Test 1080 × 2400 on Android with an assumed 440 dpi and an additional narrow logical width. Emulation cannot validate the physical 120 Hz display or GPU.
 - Build-Windows.cmd runs native/windows.ps1, which installs the free tools, copies the project to C:\playmaker-build (short path, no OneDrive), builds, installs and opens the app. The GitHub workflow now starts only by hand, so merging cannot spend the allowance.
 
+## Windows
+- Build-Windows.cmd runs native/windows.ps1. It fetches signed official tools when missing (VS Build Tools 2022 C++ workload with --passive --wait --norestart, Inno Setup 6.7.4 pinned and signer-checked, Flutter 3.50.4 zip checked by SHA-256), tests, builds, makes the installer, installs it quietly and copies it to the Desktop. The first run needs Developer Mode for plugin symlinks and one administrator prompt for Visual Studio.
+- Inno Setup over MSIX or WiX: one .exe that a beginner double-clicks, per-user install without administrator rights, file associations and a localized wizard. MSIX needs signing to install at all. Inno Setup is free for non-commercial use; commercial users are asked to buy a license.
+- Install per user in %LOCALAPPDATA%\Programs\Playmaker (PrivilegesRequired=lowest). Saved work stays in %APPDATA%\Playmaker, outside the install folder, so updates never touch it. Uninstall asks before deleting it, default No; a silent uninstall keeps it.
+- The Visual C++ runtime DLLs are copied next to playmaker.exe from the newest numeric MSVC redist folder, sorted as versions; the v143 folder sorts wrongly as text. No separate runtime installer runs.
+- playmaker_video.dll delay-loads mfplat and mfreadwrite and checks them first, so Windows N editions without the Media Feature Pack get a clear message on export instead of a failed start.
+- The runner keeps the window inside the monitor's free area, centred, and no smaller than 480 × 520 logical pixels. It holds the mutex org.playmaker.app so the uninstaller can find and close an open Playmaker; a locked exe was otherwise left behind.
+- The installer is unsigned. SmartScreen shows "Windows protected your PC" (More info, Run anyway), and Smart App Control, where it is on, blocks unsigned programs outright and also blocked Flutter's own font-subset.exe during the build. Only paid code signing removes both. Windows 11 Home has no Windows Sandbox, so the dev-tool check listed the loaded DLLs instead: all come from the install folder or C:\Windows.
+
 ## Design and interface
 - Alcove at ../Discord Project uses 14 px Figtree body text and Bricolage Grotesque headings. Its pine #1b6a4d, paper #f3f6f3, dark #0e1412 and mint #79d0a8 pair with fine dividers, Lucide icons, arch motifs, 8–24 px spacing, 9 px buttons, 12 px fields, 18 px raised dialogs and 120 ms hover transitions. Use native menus and these tokens around the court.
 - Footwork sits inside the library instead of on a page of its own, so there is one search, one Import and one New button. A drag in its editor is one undo step and is written once it settles.
