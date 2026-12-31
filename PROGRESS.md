@@ -1,5 +1,74 @@
-# Playmaker 2.7.2: Plays, Footwork and Ball Handling in one app
-Ticked means exercised in the native app, by test or by hand. The history of each part is in git.
+# Playmaker 3.0 to 4.0: the club brief
+SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
+
+## Now
+- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-beta
+- Next step: Playmaker Beta as a separate app, tests with files of older versions, automatic backup before the first change of storage. Then item 1
+- Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
+- Waiting for approval: nothing yet
+- Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
+
+## Before the first feature
+- [x] Fetch, worktrees checked: all clean, nothing loose. main equals GitHub and works
+- [x] Safe point tagged, branched and pushed
+- [ ] Playmaker Beta: own name, icon mark, application ID and data folder on Fedora, Android and Windows, with a way to import a copy of the plays
+- [ ] Real files of older versions as tests, and an automatic backup before the first change of storage
+
+## Version 3.0
+- [ ] 1. New play
+- [ ] 2. Coaching plays
+- [ ] 3. Visible options
+- [ ] 4. Safe deleting
+- [ ] 5. Full backup
+- [ ] 6. First-time guide
+- [ ] 7. Folders and tags
+- [ ] 8. Update notice
+- [ ] 9. Error reports
+- [ ] Whole app used again as a new coach, tests, benchmarks, beta published
+
+## Version 3.1
+- [ ] 10. Practice plans
+- [ ] 11. Presentation mode
+- [ ] 12. Courtside mode
+- [ ] 13. Print and PDF
+- [ ] 14. Pictures and videos
+- [ ] Whole app used again as a new coach, tests, benchmarks, beta published
+
+## Version 3.2
+- [ ] 15. Options in a play
+- [ ] 16. Editing several things
+- [ ] 17. Zones, arrows and text on the court, with color, size and transparency, per slide, in 2D, 3D and exports
+- [ ] 18. Automatic defense
+- [ ] 19. Missed shots
+- [ ] 20. Gentle hints
+- [ ] 21. Footwork
+- [ ] 22. Footwork with real video
+- [ ] 23. Ball Handling
+- [ ] 24. Ball Handling drills
+- [ ] 25. Known visual flaws
+- [ ] Whole app used again as a new coach, tests, benchmarks, beta published
+
+## Version 4.0
+- [ ] 26. Teams and roster
+- [ ] 27. Club packs
+- [ ] 28. Player mode
+- [ ] 29. Shared club library
+- [ ] 30. iPhone and iPad
+- [ ] Whole app used again as a new coach, tests, benchmarks, beta published
+
+## Every version
+- [ ] Empty, loading and error states, shortcuts, touch targets, contrast, large text, screen readers
+- [ ] Very small, very large, damaged and older content, low storage, interruptions, screen sizes
+- [ ] Licences checked for use by a club, including the installer tool
+
+## For people to check (never ticked by an agent)
+- [ ] A coach: the plays and moves. Native speakers: the translations. Redmi Note 12 Pro+ 5G: the beta
+
+## Seen in other branches
+- origin/ChatGPT-performance has 7 commits that are not in main (lighter shaders and buffers, faster drag, unfinished storage changes). local-screenshots has 1. Not touched; the user decides
+
+# Done up to 2.7.2
+The history of each part is in git.
 
 ## Shared by all three sections
 - [x] One library with search, import, pictures, copy, rename and delete. English and four other languages
@@ -124,4 +193,3 @@ Reference reels (not in git): instagram.com/reels/DfvqXNUkrrc and DgPu3tdueZ1, f
 - [ ] Extreme poses made by hand can still push limbs into the body. Cinema's shorts stretch at very high knees
 - [ ] Coach and native-speaker review of the technique and translations
 
-Next step: the Windows installer for 2.7.2; then the open points above, when the user asks.
