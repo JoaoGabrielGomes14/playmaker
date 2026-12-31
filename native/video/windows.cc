@@ -13,7 +13,7 @@
 #include <cstdio>
 #include <string>
 
-#include "video.h"
+#include "read.h"
 
 namespace {
 std::string error;
@@ -67,6 +67,8 @@ void dispose(Film* f) {
 }  // namespace
 
 const char* playmaker_video_error() { return error.c_str(); }
+
+void playmaker_video_fail(const char* why) { error = why; }
 
 void* playmaker_video_open(const char* path, int width, int height, int fps) {
   join();

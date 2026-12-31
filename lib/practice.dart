@@ -1033,6 +1033,11 @@ class _Practice extends State<Practice>
             padding: const EdgeInsets.only(right: 4),
             child: chip(c, name, glyph, active, () => changeView(tap)),
           ),
+        if (!editing && filmKey != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: chip(c, 'Real video', I.video, false, beside),
+          ),
       ],
     ),
   );
@@ -1055,6 +1060,28 @@ class _Practice extends State<Practice>
           wrong: wrong,
           host: ready ? studio : null,
         ),
+      ),
+    );
+  }
+
+  /// The name under which a video of this move is kept.
+  String? get filmKey => widget.library.moves.has(move)
+      ? move.id
+      : move.example == null
+      ? null
+      : 'lesson-${move.example}';
+
+  /// The move next to a video from this device.
+  Future<void> beside() async {
+    pause();
+    flush();
+    final key = filmKey;
+    if (key == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            Beside(widget.library, move, key, host: ready ? studio : null),
       ),
     );
   }

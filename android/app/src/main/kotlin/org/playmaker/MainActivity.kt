@@ -30,6 +30,7 @@ class MainActivity : FlutterActivity() {
     private val studio = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var film: Film? = null
+    private var clip: Clip? = null
 
     /** Plays 16 bit mono sound at 44.1 kHz through the media volume. */
     private fun sound(data: ByteArray) {
@@ -101,7 +102,22 @@ class MainActivity : FlutterActivity() {
             if (call.method == "close") window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             studio.execute {
                 try {
+                    var answer: Any? = null
                     when (call.method) {
+                        "read" -> {
+                            clip?.close()
+                            clip = null
+                            clip = Clip(
+                                call.argument("path")!!, call.argument("side")!!,
+                                call.argument("from")!!, call.argument("seconds")!!,
+                            )
+                            answer = clip!!.length
+                        }
+                        "next" -> answer = clip!!.next()?.let { (picture, time) -> listOf(picture, time) }
+                        "done" -> {
+                            clip?.close()
+                            clip = null
+                        }
                         "open" -> film = Film(
                             call.argument("path")!!, call.argument("width")!!,
                             call.argument("height")!!, call.argument("fps")!!,
@@ -113,7 +129,7 @@ class MainActivity : FlutterActivity() {
                             done?.close(call.arguments as Boolean)
                         }
                     }
-                    main.post { result.success(null) }
+                    main.post { result.success(answer) }
                 } catch (e: Exception) {
                     main.post { result.error("video", e.message, null) }
                 }
@@ -122,7 +138,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        studio.execute { film?.close(false); film = null }
+        studio.execute { film?.close(false); film = null; clip?.close(); clip = null }
         studio.shutdown()
         super.onDestroy()
     }

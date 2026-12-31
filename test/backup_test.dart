@@ -246,19 +246,26 @@ void main() {
       await t.pumpWidget(Playmaker(lib));
       await t.pumpAndSettle();
       Finder text(String s) => find.text(language.tr(s));
-      // Writing a file takes a real clock.
-      Future<void> tap(Finder f) async {
+      // Reading and writing a file takes a real clock, and longer on a busy
+      // computer.
+      Future<void> tap(Finder f, {Finder? then, Finder? gone}) async {
         await t.ensureVisible(f.first);
         await t.pumpAndSettle();
-        await t.runAsync(() async {
-          await t.tap(f.first);
-          await Future<void>.delayed(const Duration(milliseconds: 60));
-        });
-        await t.pumpAndSettle();
+        await t.tap(f.first);
+        for (int i = 0; i < 100; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 60)),
+          );
+          await t.pumpAndSettle();
+          if ((then == null || then.evaluate().isNotEmpty) &&
+              (gone == null || gone.evaluate().isEmpty)) {
+            break;
+          }
+        }
       }
 
       expect(text('Your plays have no backup yet.'), findsOneWidget);
-      await tap(text('Back up'));
+      await tap(text('Back up'), gone: text('Your plays have no backup yet.'));
       expect(place.listSync().length, 1);
       expect(text('Your plays have no backup yet.'), findsNothing);
       expect(lib.backedUp, isNotNull);
@@ -266,22 +273,25 @@ void main() {
       p.name = 'Changed';
       lib.save(p);
       lib.discardWork(move);
-      Future<void> restore() async {
+      Future<void> restore(Finder then) async {
         await tap(find.byTooltip(language.tr('Options')));
         await tap(text('Backup'));
-        await tap(text('Restore a backup'));
+        await tap(text('Restore a backup'), then: then);
       }
 
-      await restore();
+      await restore(text('Restore this backup?'));
       expect(text('Restore this backup?'), findsOneWidget);
       await tap(text('Cancel'));
       expect(names(lib), {'Changed'});
-      await restore();
+      await restore(text('Restore this backup?'));
       await tap(text('Use the backup'));
-      await tap(find.widgetWithText(FilledButton, language.tr('Restore')));
+      await tap(
+        find.widgetWithText(FilledButton, language.tr('Restore')),
+        gone: text('Restore this backup?'),
+      );
       expect(names(lib), {'Horns'});
       expect(lib.moves.read().length, 1);
-      await restore();
+      await restore(text('Everything in it is already here.'));
       expect(text('Everything in it is already here.'), findsOneWidget);
     });
   }

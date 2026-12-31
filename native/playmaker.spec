@@ -17,6 +17,9 @@ Prefix: /usr
 Requires: gtk3, xdg-desktop-portal
 # Cisco's build, from the fedora-cisco-openh264 repository Fedora enables by default.
 Requires: openh264%{?_isa} >= 2.6
+# Reads the videos a coach puts next to a move. Part of every Fedora desktop.
+Requires: gstreamer1-plugins-base%{?_isa}, gstreamer1-plugins-good%{?_isa}
+Recommends: gstreamer1-plugin-openh264%{?_isa}
 %global debug_package %{nil}
 %global _binary_payload w6T2.zstdio
 %global __provides_exclude_from ^%{_libdir}/%{app}/.*$
