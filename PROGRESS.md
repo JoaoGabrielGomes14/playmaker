@@ -6,7 +6,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
 - Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
-- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 18, automatic defense (feature/3.2-defense)
+- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 19, missed shots (feature/3.2-misses)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -43,7 +43,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 15. Options in a play (Branch in lib/model.dart, lib/ways.dart): “Add an option” in the menu of a slide, named with one tap, drawn like any slides, watched alone or one after another in 2D, 3D, Present, Courtside, videos, pictures and prints. One level deep: an option does not branch again. A play without options is saved as before. An older app shows the main line only, and drops the options if it saves the play. Used on Linux at PC and phone sizes; 2D and 3D films looked at. test/branches_test.dart
 - [x] 16. Editing several things (lib/several.dart): a box drawn on the court, “Select several”, Ctrl or Shift click, Ctrl+A/C/V and arrow keys. Move, copy and paste across slides and plays, align, delete. Mirror a slide or the whole play: positions, turns, dribbling and layup hands are the exact reflection on all ten coaching plays. test/several_test.dart, mouse and touch at four sizes
 - [x] 17. Zones, arrows and text (lib/marks.dart, Highlight in model.dart): one “Highlight” tool, drawn with mouse or touch; color, transparency, size, words, oval; per slide, or carried on to the following ones; fades between slides. In 3D the floor shaders lay them into the wood, under shadows, and texts face the camera. Seen in 2D, Classic, Cinema, print and phone; test/highlight_test.dart. Older apps ignore them, and drop them when they save the play on the court, with color, size and transparency, per slide, in 2D, 3D and exports
-- [ ] 18. Automatic defense
+- [x] 18. Automatic defense (lib/defense.dart, dialog in guarding.dart): the shield above the court. Man-to-man (stay or switch on screens), 2-3, 3-2 and 1-3-1, with a moving preview; options too. Measured on the ten coaching plays: attackers untouched, nobody runs through anybody, human speeds. What the coach changes is theirs and stays when asking again. test/defense_test.dart
 - [ ] 19. Missed shots
 - [ ] 20. Gentle hints
 - [ ] 21. Footwork

@@ -239,9 +239,34 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  static bool suggested(Object x) =>
+      x is Piece && x.suggested || x is Line && x.suggested;
+  Future<void> guard() async {
+    final option = way == null ? -1 : p.options.indexOf(way!);
+    final pick = await chooseDefense(context, p, option);
+    if (pick == null || !mounted) return;
+    edit(() {
+      selected = null;
+      ungroup();
+      suggestDefense(p, pick.$1, switches: pick.$2);
+    });
+  }
+
   void edit(VoidCallback fn, {bool sync = false}) {
     final before = snapshot();
+    // What the defense suggested is the coach's own once it is changed.
+    String told(Object x) => switch (x) {
+      final Piece d => '${d.pos} ${d.angle}',
+      _ => jsonEncode(x),
+    };
+    final was = {
+      for (final x in chosen)
+        if (suggested(x)) x: told(x),
+    };
     fn();
+    was.forEach((x, text) {
+      if (told(x) != text) adopt(path, index, x);
+    });
     if (sync) p.propagate(index, way);
     record(before);
   }
@@ -830,6 +855,9 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         selected = hit;
       }
     }
+    for (final x in [...chosen]) {
+      adopt(path, index, x);
+    }
     p.propagate(index, way);
     record(before);
   }
@@ -1402,6 +1430,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             ),
           ),
         );
+      if (tool == 'Select' && defendable(p))
+        controls.add(icon(I.shield, 'Suggest a defense', guard));
       if (tool == 'Select' && s.items.isNotEmpty)
         controls.add(
           icon(

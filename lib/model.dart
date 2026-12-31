@@ -52,6 +52,9 @@ class Piece {
   int? fill, ink;
   double angle;
   bool manual, activeArms;
+
+  /// Placed by the suggested defense, and not changed by the coach since.
+  bool suggested;
   double get bearing => angle * pi / 180;
   Piece(
     this.kind,
@@ -65,6 +68,7 @@ class Piece {
     this.ink,
     this.manual = false,
     this.activeArms = false,
+    this.suggested = false,
   }) : id = key ?? uid();
   factory Piece.parse(Json j) => Piece(
     choice(j['kind'], pieces),
@@ -78,6 +82,7 @@ class Piece {
     ink: colorOf(j['text']),
     activeArms: j['kind'] == 'Defense' && j['activeArms'] == true,
     manual: j['manual'] == true,
+    suggested: j['suggested'] == true,
   );
   Json toJson() => {
     'id': id,
@@ -91,6 +96,7 @@ class Piece {
     'text': colorHex(ink),
     'manual': manual,
     if (activeArms) 'activeArms': true,
+    if (suggested) 'suggested': true,
   };
 }
 
@@ -99,6 +105,9 @@ class Line {
   String? from, to;
   List<Offset> points;
   bool straight, layup, bounce;
+
+  /// Drawn by the suggested defense, and not changed by the coach since.
+  bool suggested;
   Line(
     this.kind,
     this.points, {
@@ -107,6 +116,7 @@ class Line {
     this.layup = false,
     this.bounce = false,
     this.straight = false,
+    this.suggested = false,
   });
   factory Line.parse(Json j, {int min = 2}) {
     final points = (j['points'] as List).map((p) => position(p)).toList();
@@ -119,6 +129,7 @@ class Line {
       bounce: j['kind'] == 'Pass' && j['bounce'] == true,
       layup: j['kind'] == 'Shot' && j['layup'] == true,
       straight: j['straight'] == true,
+      suggested: j['suggested'] == true,
     );
   }
   Json toJson() => {
@@ -129,6 +140,7 @@ class Line {
     'straight': straight,
     if (layup) 'layup': true,
     if (bounce) 'bounce': true,
+    if (suggested) 'suggested': true,
   };
 }
 
