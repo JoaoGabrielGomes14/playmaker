@@ -985,7 +985,7 @@ const _strings = <String, List<String>>{
   ],
   "The lines you wrote, on the video": [
     "As frases que escreveu, no vídeo",
-    "你写的文字会显示在视频上",
+    "您写的文字会显示在视频上",
     "Ihre Zeilen im Video",
     "Ваши строки на видео",
   ],
