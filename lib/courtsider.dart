@@ -167,6 +167,17 @@ class _Courtsider extends State<Courtsider>
                     ),
                   ),
                 heading(from.name(a), 28 * scale, 3),
+                if (a.dose case final d?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      d.told((k, [a]) => c.tr(k, a)),
+                      style: TextStyle(
+                        fontSize: 18 * scale,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 if (a.note.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -190,7 +201,7 @@ class _Courtsider extends State<Courtsider>
             const SizedBox(width: 14),
             Semantics(
               button: true,
-              label: c.tr('Look at it'),
+              label: c.tr(a.dose == null ? 'Look at it' : 'Start the drill'),
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () => show(a),

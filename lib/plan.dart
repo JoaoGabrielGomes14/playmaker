@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dose.dart';
 import 'footwork.dart';
 import 'handling.dart';
 import 'model.dart';
@@ -30,6 +31,9 @@ class Activity {
 
   /// Runs at the same time as the one before, for groups at other baskets.
   bool along;
+
+  /// How much of a ball handling movement, when it is run as a drill.
+  Dose? dose;
   Activity(
     this.name, {
     this.topic = Topic.other,
@@ -40,6 +44,7 @@ class Activity {
     this.gear = '',
     this.group = '',
     this.along = false,
+    this.dose,
   });
 
   Json toJson() => {
@@ -52,6 +57,7 @@ class Activity {
     if (gear.isNotEmpty) 'gear': gear,
     if (group.isNotEmpty) 'group': group,
     if (along) 'along': true,
+    if (dose != null) 'drill': dose!.toJson(),
   };
 
   factory Activity.parse(Json j) {
@@ -70,6 +76,7 @@ class Activity {
       gear: j['gear'] as String? ?? '',
       group: j['group'] as String? ?? '',
       along: j['along'] == true,
+      dose: topic == Topic.handling ? Dose.parse(j['drill']) : null,
     );
   }
   Activity copy() => Activity.parse(toJson());

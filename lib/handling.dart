@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart';
 import 'arena.dart' show BasketHit, StudyFrame;
+import 'dose.dart' show Dose;
 import 'footwork.dart' show Work, Exercise, Orbit, degree, number;
 import 'model.dart';
 import 'shadow.dart';
@@ -319,6 +320,13 @@ class Routine extends Work {
 
   /// How much room a defender leaves. They are there when the view says so.
   double room = rooms['Normal']!;
+
+  /// The ball starts in the left hand when the first move does not say. Only
+  /// for [mirrored], never saved.
+  bool _lefty = false;
+
+  /// How much of it the coach last asked for in a drill.
+  Dose? dose;
   @override
   Orbit view = Orbit(guides: false, footprints: false);
   Routine(
@@ -337,6 +345,7 @@ class Routine extends Work {
     if (start != null) 'start': [start!.dx, start!.dy],
     'facing': facing,
     if (room != rooms['Normal']) 'room': room,
+    if (dose != null) 'drill': dose,
     'view': view.toJson(),
     ...art,
     ...filing,
@@ -370,6 +379,7 @@ class Routine extends Work {
           final num r => r.toDouble().clamp(.9, 3.0),
           _ => rooms['Normal']!,
         }
+        ..dose = Dose.parse(j['drill'])
         ..view = Orbit.parse(j['view'])
         ..readFiling(j)
         ..readArt(j);
@@ -380,6 +390,30 @@ class Routine extends Work {
     }
   }
   Routine copy() => Routine.decode(jsonEncode(this))..id = uid();
+
+  bool get leftHanded => switch (parts.firstOrNull?.get('hand') ?? 0) {
+    0 => _lefty,
+    final hand => hand < 0,
+  };
+
+  /// The same movement with the other hand, on the other side of the court.
+  /// What is set for a move is kept for the ball's side and turns with it.
+  Routine mirrored() {
+    Offset flip(Offset p) => Offset(2 * rimSpot.dx - p.dx, p.dy);
+    final r = copy()
+      ..facing = -facing
+      .._lefty = !_lefty;
+    if (r.start case final p?) r.start = flip(p);
+    for (final p in r.parts) {
+      for (final key in const ['hand', 'finish']) {
+        if (p.set[key] case final v?) p.set[key] = -v;
+      }
+      p
+        ..way = [for (final q in p.way) flip(q)]
+        ..read = p.read?.mirrored;
+    }
+    return r;
+  }
 
   /// Changes a simple setting. Dribbles and distance depend on each other.
   static void tune(Part p, String key, double value) {
@@ -416,6 +450,7 @@ class Routine extends Work {
     start = o.start;
     facing = o.facing;
     room = o.room;
+    dose = o.dose;
     setCover(o.cover, custom: o.customCover);
   }
 }
@@ -711,7 +746,7 @@ class Motion {
     // Before the first move is chosen the player waits with the ball.
     final parts = routine.parts.isEmpty ? [Part('dribble')] : routine.parts;
     final first = parts.first;
-    if (first.get('hand') != 0) sign = first.get('hand');
+    if (routine.leftHanded) sign = -1;
     held = first.kind.needsHold;
     if (_from case final from?) {
       final to = first.way.isEmpty

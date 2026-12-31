@@ -388,6 +388,10 @@ const _help = <(String, List<(String, String)>)>[
         'A defender to read',
         'Turn on “[Defender]” above the view. Choose what they do before a slide and the right answer. “[Practise the reads]” stops at each of them and asks what to do.',
       ),
+      (
+        'Drills with sets and rest',
+        '“[Drill]” runs a movement again and again: sets, repetitions or time, rest and either hand. The left hand is shown as its exact mirror. In a practice, tap a movement and choose “[Run it as a drill]”.',
+      ),
     ],
   ),
   (

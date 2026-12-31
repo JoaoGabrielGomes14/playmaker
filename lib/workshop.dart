@@ -845,6 +845,26 @@ class _Workshop extends State<Workshop>
     ];
   }
 
+  /// Sets, repetitions and rest, with this movement to follow.
+  Future<void> drill() async {
+    if (routine.parts.isEmpty) return say('Add a slide first.');
+    if (playing) pause();
+    if (quiz) quit();
+    finish();
+    final dose = await askDose(
+      context,
+      routine.dose ?? Dose(),
+      motion.total / orbit.speed,
+    );
+    if (dose == null || !mounted) return;
+    routine.dose = dose;
+    if (own) save();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => Drilling(routine, dose)),
+    );
+  }
+
   /// Shows what a slide does as soon as it changed.
   void preview() {
     final c = motion.clip(index);
@@ -1971,9 +1991,16 @@ class _Workshop extends State<Workshop>
               'Redo',
               future.isEmpty ? null : () => restore(future, history),
             ),
-            if (narrow)
-              icon(I.share2, 'Share', send)
-            else ...[
+            if (narrow) ...[
+              icon(I.timer, 'Practise as a drill', drill),
+              icon(I.share2, 'Share', send),
+            ] else ...[
+              gap,
+              OutlinedButton.icon(
+                onPressed: drill,
+                icon: const Icon(I.timer, size: 16),
+                label: Text(c.tr('Drill')),
+              ),
               gap,
               OutlinedButton.icon(
                 onPressed: send,

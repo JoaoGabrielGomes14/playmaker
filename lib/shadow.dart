@@ -64,6 +64,20 @@ class Read {
   }
 
   Json toJson() => {'cue': cue.name, if (answer.isNotEmpty) 'answer': answer};
+
+  /// The same for the other hand.
+  Read get mirrored => Read(
+    switch (cue) {
+      Cue.left => Cue.right,
+      Cue.right => Cue.left,
+      _ => cue,
+    },
+    switch (answer) {
+      'Go left' => 'Go right',
+      'Go right' => 'Go left',
+      _ => answer,
+    },
+  );
   static Read? parse(Object? j) {
     if (j is! Map) return null;
     // A cue of a later version is left out, not guessed.

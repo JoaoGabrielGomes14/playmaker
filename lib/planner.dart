@@ -41,6 +41,12 @@ class Sources {
       ? library.plays.where((p) => p.id == a.link).firstOrNull
       : _work(a);
 
+  /// Seconds a ball handling movement takes once, as it is watched.
+  double? once(Activity a) => switch (of(a)) {
+    final Routine r => Motion(r).total / r.view.speed,
+    _ => null,
+  };
+
   /// Its name now, which may have changed since it was added.
   String name(Activity a) => of(a)?.name ?? a.name;
   bool lost(Activity a) => a.topic != Topic.other && of(a) == null;
@@ -59,7 +65,14 @@ class Sources {
         Activity(e.value.name, topic: topic, link: e.key, ready: true),
     ],
     Topic.handling => [
-      for (final m in routines) Activity(m.name, topic: topic, link: m.id),
+      for (final m in routines)
+        Activity(
+          m.name,
+          topic: topic,
+          link: m.id,
+          dose: m.dose?.copy(),
+          minutes: m.dose?.minutes(Motion(m).total / m.view.speed) ?? 10,
+        ),
       for (final e in readyRoutines.entries)
         Activity(e.value.name, topic: topic, link: e.key, ready: true),
     ],
@@ -86,6 +99,8 @@ class Sources {
         page = Playback(p, library);
       case final Exercise m:
         page = Practice(library, m, editable: !a.ready);
+      case final Routine r when a.dose != null:
+        page = Drilling(r, a.dose!);
       case final Routine r:
         page = Workshop(library, r, own: !a.ready);
       default:
@@ -552,6 +567,7 @@ Future<bool> editActivity(
   Activity a, {
   required String name,
   required bool first,
+  double? once,
   bool fresh = false,
 }) async {
   final title = TextEditingController(text: name),
@@ -559,6 +575,7 @@ Future<bool> editActivity(
       gear = TextEditingController(text: a.gear),
       group = TextEditingController(text: a.group);
   var minutes = a.minutes, along = a.along;
+  var dose = a.dose?.copy();
   final custom = a.topic == Topic.other;
   final ok = await showDialog<bool>(
     context: c,
@@ -603,6 +620,23 @@ Future<bool> editActivity(
                       Minutes(minutes, (v) => update(() => minutes = v)),
                     ],
                   ),
+                  if (once != null) ...[
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: dose != null,
+                      onChanged: (v) => update(() {
+                        dose = v ? a.dose?.copy() ?? Dose() : null;
+                        minutes = dose?.minutes(once) ?? a.minutes;
+                      }),
+                      title: Text(d.tr('Run it as a drill')),
+                    ),
+                    if (dose case final dose?)
+                      DoseForm(
+                        dose,
+                        once,
+                        () => update(() => minutes = dose.minutes(once)),
+                      ),
+                  ],
                   const SizedBox(height: 14),
                   field('Notes', note, 2),
                   field('Equipment', gear),
@@ -637,6 +671,7 @@ Future<bool> editActivity(
   a
     ..minutes = minutes
     ..along = along && !first
+    ..dose = dose
     ..note = note.text.trim()
     ..gear = gear.text.trim()
     ..group = group.text.trim();
@@ -784,7 +819,13 @@ class _Planner extends State<Planner> {
 
   Future<void> edit(int i) async {
     final a = plan.activities[i], copy = a.copy();
-    if (await editActivity(context, copy, name: from.name(a), first: i == 0) &&
+    if (await editActivity(
+          context,
+          copy,
+          name: from.name(a),
+          first: i == 0,
+          once: from.once(a),
+        ) &&
         mounted)
       change(() => plan.activities[i] = copy);
   }
@@ -835,6 +876,7 @@ class _Planner extends State<Planner> {
   Widget row(BuildContext c, int i, int start, bool wide) {
     final a = plan.activities[i], lost = from.lost(a);
     final info = [
+      if (a.dose case final d?) d.told((k, [a]) => c.tr(k, a)),
       if (a.group.isNotEmpty) a.group,
       if (a.gear.isNotEmpty) a.gear,
       if (a.note.isNotEmpty) a.note,
