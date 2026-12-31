@@ -635,7 +635,7 @@ class _Practice extends State<Practice>
         context.message('The 3D view is not ready.');
         return;
       }
-      final settings = await showDialog<(Orbit, double)>(
+      final settings = await showDialog<(Orbit, double, Shape)>(
         context: context,
         builder: (_) => FilmDialog(
           (canvas, size, at, ratio, view) => studio.paint(
@@ -659,23 +659,29 @@ class _Practice extends State<Practice>
       );
       if (!mounted || captioned == null) return;
       final rate = settings.$2, film = move;
-      await shareFilm(context, widget.library, move.name, () {
-        final studio = Studio(
-          film,
-          settings.$1,
-          speed: rate,
-          language: language,
-        );
-        if (!captioned) return studio;
-        return Captioned(
-          studio,
-          () => Captions([
-            for (final (i, m) in film.steps.indexed)
-              (film.at(i) / rate, film.at(i + 1) / rate, m.caption),
-          ], film.duration / rate),
-          (_, _) => true,
-        );
-      });
+      await shareFilm(
+        context,
+        widget.library,
+        move.name,
+        shape: settings.$3,
+        () {
+          final studio = Studio(
+            film,
+            settings.$1,
+            speed: rate,
+            language: language,
+          );
+          if (!captioned) return studio;
+          return Captioned(
+            studio,
+            () => Captions([
+              for (final (i, m) in film.steps.indexed)
+                (film.at(i) / rate, film.at(i + 1) / rate, m.caption),
+            ], film.duration / rate),
+            (_, _) => true,
+          );
+        },
+      );
     } else {
       try {
         if (move.cover == null) {

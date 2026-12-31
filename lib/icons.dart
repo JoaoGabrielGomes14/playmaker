@@ -65,6 +65,7 @@ abstract final class I {
   static const play = IconData(0xe13c, fontFamily: 'Icons');
   static const plus = IconData(0xe13d, fontFamily: 'Icons');
   static const printer = IconData(0xe141, fontFamily: 'Icons');
+  static const rectangleHorizontal = IconData(0xe376, fontFamily: 'Icons');
   static const rectangleVertical = IconData(0xe377, fontFamily: 'Icons');
   static const redo2 = IconData(0xe2a0, fontFamily: 'Icons');
   static const repeat = IconData(0xe146, fontFamily: 'Icons');
@@ -83,6 +84,7 @@ abstract final class I {
   static const skipForward = IconData(0xe160, fontFamily: 'Icons');
   static const slidersHorizontal = IconData(0xe29a, fontFamily: 'Icons');
   static const sparkles = IconData(0xe412, fontFamily: 'Icons');
+  static const square = IconData(0xe167, fontFamily: 'Icons');
   static const star = IconData(0xe176, fontFamily: 'Icons');
   static const stickyNote = IconData(0xe303, fontFamily: 'Icons');
   static const sun = IconData(0xe178, fontFamily: 'Icons');

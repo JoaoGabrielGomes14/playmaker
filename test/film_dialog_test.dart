@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/main.dart';
 import 'package:playmaker/footwork.dart';
 import 'package:playmaker/studio.dart';
+import 'package:playmaker/video.dart';
 
 class _Check extends Studio {
   _Check()
@@ -12,6 +13,7 @@ class _Check extends Studio {
       );
   late Orbit view;
   late double time;
+  var wanted = Shape.wide;
   @override
   void paint(
     Canvas canvas,
@@ -20,7 +22,7 @@ class _Check extends Studio {
     double ratio, {
     Orbit? preview,
   }) {
-    expect(area.aspectRatio, closeTo(16 / 9, .001));
+    expect(area.aspectRatio, closeTo(wanted.size.aspectRatio, .001));
     view = preview!.copy();
     time = t;
   }
@@ -34,14 +36,14 @@ void main() {
       t.view.physicalSize = const Size(340, 698);
       addTearDown(t.view.reset);
       final scene = _Check();
-      (Orbit, double)? sent;
+      (Orbit, double, Shape)? sent;
       await t.pumpWidget(
         MaterialApp(
           theme: skin(false),
           home: Builder(
             builder: (c) => TextButton(
               onPressed: () async {
-                sent = await showDialog<(Orbit, double)>(
+                sent = await showDialog<(Orbit, double, Shape)>(
                   context: c,
                   builder: (_) => FilmDialog(
                     (canvas, size, at, ratio, view) => scene.paint(
@@ -85,10 +87,13 @@ void main() {
       await tap(find.text('Current view'));
       await tap(find.byTooltip('Playback speed'));
       await tap(find.text('0.25×'));
+      scene.wanted = Shape.square;
+      await tap(find.text('Square'));
       await tap(find.text('Defender'));
       await tap(find.text('Footprints'));
       await tap(find.text('Export MP4'));
-      final (view, speed) = sent!;
+      final (view, speed, shape) = sent!;
+      expect(shape, Shape.square);
       expect(speed, .25);
       expect([view.angle, view.tilt, view.zoom], [1.26, .82, 2.41]);
       expect(view.defender, true);

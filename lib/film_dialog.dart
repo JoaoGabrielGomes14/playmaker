@@ -33,6 +33,7 @@ class _FilmDialog extends State<FilmDialog>
   late final current = widget.view;
   late final view = current.copy();
   late double speed = widget.speed;
+  Shape shape = Shape.wide;
   String angle = 'Current view';
   late final clock = AnimationController(vsync: this, value: widget.position)
     ..addStatusListener((s) {
@@ -72,16 +73,22 @@ class _FilmDialog extends State<FilmDialog>
             children: [
               heading(c.tr('Video preview'), 21),
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: CustomPaint(
-                    painter: _Preview(
-                      widget.draw,
-                      clock,
-                      view,
-                      MediaQuery.devicePixelRatioOf(c),
+              // As high for every shape, so that nothing below jumps about.
+              AspectRatio(
+                aspectRatio: shape == Shape.wide ? 16 / 9 : 1,
+                child: Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: AspectRatio(
+                      aspectRatio: shape.size.aspectRatio,
+                      child: CustomPaint(
+                        painter: _Preview(
+                          widget.draw,
+                          clock,
+                          view,
+                          MediaQuery.devicePixelRatioOf(c),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -141,6 +148,8 @@ class _FilmDialog extends State<FilmDialog>
                 ],
               ),
               gap,
+              Center(child: shapes(c, shape, (v) => setState(() => shape = v))),
+              gap,
               Center(
                 child: Styles(
                   view.style,
@@ -184,7 +193,8 @@ class _FilmDialog extends State<FilmDialog>
                     child: Text(c.tr('Cancel')),
                   ),
                   FilledButton(
-                    onPressed: () => Navigator.pop(c, (view.copy(), speed)),
+                    onPressed: () =>
+                        Navigator.pop(c, (view.copy(), speed, shape)),
                     child: Text(c.tr('Export MP4')),
                   ),
                 ],

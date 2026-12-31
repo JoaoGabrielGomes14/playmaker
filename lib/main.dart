@@ -29,6 +29,7 @@ import 'floors.dart';
 import 'formations.dart';
 import 'paper.dart';
 import 'plan.dart';
+import 'poster.dart';
 import 'reports.dart';
 import 'storage.dart';
 import 'backup.dart';

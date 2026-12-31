@@ -1571,7 +1571,7 @@ class Stadium extends Scenes {
   }
 
   @override
-  ui.Size get size => const ui.Size(1920, 1080);
+  ui.Size get natural => const ui.Size(1920, 1080);
   @override
   double get seconds => _seconds;
   @override
