@@ -75,7 +75,12 @@ class Backup {
     folder('', _plays);
     folder('footwork/', r'\.move$');
     folder('handling/', r'\.routine$');
-    for (final name in ['handling/moves', 'formations', ..._settings]) {
+    for (final name in [
+      'handling/moves',
+      'formations',
+      'folders',
+      ..._settings,
+    ]) {
       if (lib.file(name).existsSync()) keep(lib.file(name), name);
     }
     final floors = {lib.look.floor, for (final p in lib.plays) p.look.floor};
@@ -123,6 +128,7 @@ class Restoring {
 
   /// How many could not be read.
   int damaged = 0;
+  var _folders = const <Object?>[];
   Look? _look;
   int? _theme;
   Language? _language;
@@ -192,6 +198,8 @@ class Restoring {
               library.formations.where((o) => o.id == f.id).firstOrNull,
             );
           }
+        } else if (name == 'folders') {
+          _folders = jsonDecode(text) as List;
         } else if (name == 'language') {
           final value = Language.fromCode(text.trim());
           if (value != library.language) _language = value;
@@ -259,6 +267,9 @@ class Restoring {
   /// Does it. What the backup replaces goes to the trash. Whatever is done
   /// when something fails stays done, and running it again does the rest.
   void apply(Clash clash, {bool settings = false}) {
+    for (final name in _folders) {
+      if (name is String) library.addFolder(name);
+    }
     for (final k in added) {
       _put(k);
     }

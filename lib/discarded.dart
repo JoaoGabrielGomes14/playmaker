@@ -1,12 +1,14 @@
 part of 'main.dart';
 
-/// Moves something to the trash and offers to take it back.
-void _discard(BuildContext c, Library lib, Scrapped Function() act) {
-  final Scrapped gone;
+/// Moves things to the trash and offers to take them back.
+void _discard(BuildContext c, Library lib, List<Scrapped Function()> acts) {
+  final gone = <Scrapped>[];
   try {
-    gone = act();
+    for (final act in acts) {
+      gone.add(act());
+    }
   } catch (_) {
-    return c.message('Could not delete. Try again.');
+    if (gone.isEmpty) return c.message('Could not delete. Try again.');
   }
   // The page may be gone by the time Undo is pressed, the messages are not.
   final messages = ScaffoldMessenger.of(c), language = c.language;
@@ -15,7 +17,9 @@ void _discard(BuildContext c, Library lib, Scrapped Function() act) {
     ..showSnackBar(
       SnackBar(
         content: Text(
-          language.tr('“{0}” is in the trash.', gone.name),
+          gone.length == 1
+              ? language.tr('“{0}” is in the trash.', gone.single.name)
+              : language.tr('{0} are in the trash.', gone.length),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
@@ -27,7 +31,8 @@ void _discard(BuildContext c, Library lib, Scrapped Function() act) {
           label: language.tr('Undo'),
           onPressed: () {
             try {
-              lib.restore(gone);
+              // The other way round, so everything ends up where it was.
+              lib.restoreAll(gone.reversed);
             } catch (_) {
               messages.showSnackBar(
                 SnackBar(

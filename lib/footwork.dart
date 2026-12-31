@@ -1,3 +1,4 @@
+import 'filing.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
@@ -242,8 +243,10 @@ class Orbit {
 
 /// What a coach keeps in a library and shares as a file: a move or a movement,
 /// with the view it opens in and the picture on its card.
-abstract class Work {
-  String id = uid(), name;
+abstract class Work with Filed {
+  String id = uid();
+  @override
+  String name;
   Work(this.name);
   Orbit get view;
   Json toJson();
@@ -291,6 +294,17 @@ class Exercise extends Work {
   @override
   Orbit view = Orbit();
   List<Moment> steps;
+  @override
+  Iterable<String> get notes => [
+    description,
+    keyPoint,
+    mistake,
+    for (final m in steps) ...[
+      m.name,
+      m.note,
+      if (m.caption case final c?) c.text,
+    ],
+  ].where((t) => t.isNotEmpty);
   Exercise(
     super.name,
     this.steps, {
@@ -306,6 +320,7 @@ class Exercise extends Work {
     'id': id,
     if (level > 0) 'level': level,
     if (drill) 'drill': true,
+    ...filing,
     ...art,
     'settings': view.toJson(),
     'rightHanded': rightHanded,
@@ -353,6 +368,7 @@ class Exercise extends Work {
     );
     if (!legacy) {
       move.readArt(j);
+      move.readFiling(j);
       move.level = j['level'] ?? 0;
       move.drill = j['drill'] ?? false;
       if (move.level < 0 || move.level > 3)

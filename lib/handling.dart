@@ -295,6 +295,15 @@ const bodyParts = {
 class Routine extends Work {
   String note;
   List<Part> parts;
+  @override
+  Iterable<String> get notes => [
+    note,
+    for (final p in parts) ...[
+      p.name,
+      p.kind.name,
+      if (p.caption case final c?) c.text,
+    ],
+  ].where((t) => t.isNotEmpty);
 
   /// Where the player starts and faces, or null to fit the finish.
   Offset? start;
@@ -318,6 +327,7 @@ class Routine extends Work {
     'facing': facing,
     'view': view.toJson(),
     ...art,
+    ...filing,
     'parts': [for (final p in parts) p.toJson()],
   };
   factory Routine.decode(String text) {
@@ -345,6 +355,7 @@ class Routine extends Work {
       return routine
         ..id = j['id']
         ..view = Orbit.parse(j['view'])
+        ..readFiling(j)
         ..readArt(j);
     } on FormatException {
       rethrow;

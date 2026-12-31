@@ -130,6 +130,91 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
 
   void returned() => setState(() => mine = files.read());
 
+  /// Only what is in this folder and has these tags.
+  String folder = '';
+  final tagged = <String>{};
+
+  /// The own ones being selected, or null when that is not going on.
+  Set<T>? picked;
+  void pick(T w) => setState(() {
+    final set = picked ??= {};
+    if (!set.remove(w)) set.add(w);
+  });
+
+  Future<void> file(List<T> list) async {
+    if (!await fileAway(
+      context,
+      lib,
+      list,
+      TagRow.used([...lib.plays, ...mine]),
+    ))
+      return;
+    if (!mounted) return;
+    // The edited order stays, and what was selected is done with.
+    setState(() {
+      picked = null;
+      mine = files.read();
+    });
+  }
+
+  /// The folders in front of the other filters, once there are any.
+  Widget filing(BuildContext c) {
+    final names = Filed.tidy([
+      ...lib.folders,
+      for (final w in mine) w.folder,
+    ], limit: false)..sort(byName);
+    if (folder.isNotEmpty && !names.contains(folder)) folder = '';
+    return Row(
+      children: [
+        if (names.isNotEmpty) ...[
+          PopupMenuButton<String>(
+            tooltip: c.tr('Folder'),
+            position: PopupMenuPosition.under,
+            initialValue: folder,
+            onSelected: (f) => setState(() => folder = f),
+            itemBuilder: (_) => [
+              for (final f in ['', ...names])
+                PopupMenuItem(
+                  value: f,
+                  child: Text(f.isEmpty ? c.tr('All folders') : f),
+                ),
+            ],
+            child: Container(
+              height: c.touch ? 42 : 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: folder.isEmpty ? null : c.colors.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.colors.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  const Icon(I.folder, size: 16),
+                  gap,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                      folder.isEmpty ? c.tr('All folders') : folder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  gap,
+                  const Icon(I.chevronDown, size: 15),
+                ],
+              ),
+            ),
+          ),
+          gap,
+        ],
+        filters(c),
+        gap,
+        TagRow(mine, tagged, () => setState(() {})),
+      ],
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -199,10 +284,12 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
         describe(w, data.$2);
       });
       files.save(w);
+    } else if (action == 'Folder and tags') {
+      await file([w]);
     } else if (action != 'Delete') {
       keep(copy(w)..name = '${w.name} ${context.tr('copy')}');
     } else {
-      _discard(context, lib, () => lib.discardWork(w));
+      _discard(context, lib, [() => lib.discardWork(w)]);
       setState(() => mine = files.read());
     }
   }
@@ -214,7 +301,13 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => open(w, own),
+        onTap: () => picked == null
+            ? open(w, own)
+            : own
+            ? pick(w)
+            : null,
+        // The way to select several that every phone knows.
+        onLongPress: own ? () => pick(w) : null,
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Column(
@@ -272,6 +365,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
                       choiceMenu(words.options, I.ellipsis, {
                         own ? 'Duplicate' : 'Copy & edit': I.copy,
                         if (own) words.rename: I.pencil,
+                        if (own) 'Folder and tags': I.folder,
                         if (own) 'Delete': I.trash2,
                       }, (action) => _act(action, w)),
                     ],
@@ -287,26 +381,58 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
 
   @override
   Widget build(BuildContext c) {
+    final terms = Filed.terms(query);
     final data = [
       for (final w in shown)
-        if (w.name.toLowerCase().contains(query)) w,
+        if ((folder.isEmpty || w.folder == folder) &&
+            TagRow.passes(w, tagged) &&
+            w.matches(terms))
+          w,
     ];
+    final own = data.where(mine.contains).toList();
+    // What went away meanwhile cannot stay selected.
+    picked?.retainAll(own.toSet());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (title case final title?) ...[
+        if (picked case final some?) ...[
+          SelectBar(
+            count: some.length,
+            all: own.length,
+            close: () => setState(() => picked = null),
+            every: () => setState(
+              () => some.length == own.length ? some.clear() : some.addAll(own),
+            ),
+            file: () => file(own.where(some.contains).toList()),
+            delete: () {
+              _discard(context, lib, [
+                for (final w in own.where(some.contains))
+                  () => lib.discardWork(w),
+              ]);
+              setState(() {
+                picked = null;
+                mine = files.read();
+              });
+            },
+          ),
+          const SizedBox(height: 10),
+        ] else if (title case final title?) ...[
           Row(
             children: [
               Flexible(child: title),
               gap,
               quiet(c, '${data.length}'),
+              if (own.length > 1) ...[
+                const Spacer(),
+                icon(I.listChecks, 'Select several', () => pick(own.first)),
+              ],
             ],
           ),
           const SizedBox(height: 10),
         ],
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: filters(c),
+          child: filing(c),
         ),
         const SizedBox(height: 12),
         Expanded(
@@ -347,8 +473,13 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
                         crossAxisSpacing: 16,
                       ),
                       itemCount: data.length,
-                      itemBuilder: (_, i) =>
-                          _card(data[i], mine.contains(data[i])),
+                      itemBuilder: (_, i) {
+                        final w = data[i], own = mine.contains(w);
+                        return _Picked(
+                          own ? picked?.contains(w) : null,
+                          _card(w, own),
+                        );
+                      },
                     );
                   },
                 ),

@@ -151,7 +151,18 @@ extension Trash on Library {
   }
 
   /// Puts it back. If its place is taken by now, both are kept.
-  void restore(Scrapped s) {
+  void restore(Scrapped s) => restoreAll([s]);
+
+  /// Puts several back, and tells the pages once.
+  void restoreAll(Iterable<Scrapped> list) {
+    try {
+      list.forEach(_return);
+    } finally {
+      changes.value++;
+    }
+  }
+
+  void _return(Scrapped s) {
     final content = s.content;
     if (content == null) throw const FormatException('Damaged file');
     switch (content) {
@@ -183,7 +194,6 @@ extension Trash on Library {
         ]);
         s.file.deleteSync();
     }
-    changes.value++;
   }
 
   /// Gone for good.

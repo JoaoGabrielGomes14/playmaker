@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'filing.dart';
 import 'floors.dart';
 import 'footwork.dart';
 import 'formations.dart';
@@ -215,6 +216,25 @@ class Library {
     formations = value;
   }
 
+  /// Every folder by name: the ones a coach made, also while empty, and the
+  /// ones that came with a play.
+  List<String> get folders {
+    var kept = const <Object?>[];
+    try {
+      kept = jsonDecode(file('folders').readAsStringSync()) as List;
+    } catch (_) {
+      // None yet.
+    }
+    return Filed.tidy([...kept, for (final p in plays) p.folder], limit: false)
+      ..sort(byName);
+  }
+
+  void addFolder(String name) {
+    final clean = Filed.clean(name);
+    if (clean.isEmpty) return;
+    write('folders', jsonEncode(Filed.tidy([...folders, clean], limit: false)));
+  }
+
   void prefer(Look value) {
     write('defaults', jsonEncode(value));
     look = value;
@@ -264,7 +284,12 @@ class Library {
       add(p);
       return;
     }
-    if (old != null) p.star = old.star;
+    if (old != null) {
+      p
+        ..star = old.star
+        ..folder = old.folder
+        ..tags = [...old.tags];
+    }
     save(p);
     plays.remove(old);
     plays.insert(0, p);
@@ -407,6 +432,14 @@ class Files<T extends Work> {
     library.write(_path(w), jsonEncode(w));
   }
 
+  /// Saves where it is kept without making it the last edited one.
+  void refile(T w) {
+    final target = library.file(_path(w));
+    final modified = target.lastModifiedSync();
+    save(w);
+    target.setLastModifiedSync(modified);
+  }
+
   /// Keeps an automatic picture, unless the work has changed meanwhile.
   bool cacheCover(T w, String before, Uint8List bytes) {
     if (!has(w) || jsonEncode(w) != before) return false;
@@ -423,6 +456,32 @@ class Files<T extends Work> {
 }
 
 extension Shelves on Library {
+  /// Saves the folder and tags of a play, a move or a movement.
+  void refile(Filed w) => switch (w) {
+    final Play p => save(p, touch: false),
+    final Exercise e => moves.refile(e),
+    final Routine r => movements.refile(r),
+    _ => throw ArgumentError('Not from the library'),
+  };
+
+  /// Gives a folder another name, or an empty one to let go of the folder
+  /// and keep what is in it.
+  void renameFolder(String from, String to) {
+    final name = Filed.clean(to), old = from.toLowerCase();
+    if (name.isNotEmpty) addFolder(name);
+    for (final w in <Filed>[...plays, ...moves.read(), ...movements.read()]) {
+      if (w.folder.toLowerCase() == old) refile(w..folder = name);
+    }
+    write(
+      'folders',
+      jsonEncode([
+        for (final f in folders)
+          if (f == name || f.toLowerCase() != old) f,
+      ]),
+    );
+    changes.value++;
+  }
+
   Files<Exercise> get moves => Files(this, 'footwork', 'move', Exercise.decode);
   Files<Routine> get movements =>
       Files(this, 'handling', 'routine', Routine.decode);

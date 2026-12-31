@@ -2179,14 +2179,12 @@ class _Workshop extends State<Workshop>
                   top: 0,
                   right: 0,
                   child: icon(I.x, 'Remove from My moves', () {
-                    _discard(
-                      context,
-                      widget.library,
+                    _discard(context, widget.library, [
                       () => widget.library.discardPart(p, [
                         for (final o in saved)
                           if (o != p) o,
                       ]),
-                    );
+                    ]);
                     reread();
                   }),
                 ),
