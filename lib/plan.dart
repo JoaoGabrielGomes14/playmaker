@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'footwork.dart';
+import 'handling.dart';
 import 'model.dart';
+import 'storage.dart';
 
 /// What an activity of a practice shows.
 enum Topic {
@@ -179,4 +181,127 @@ class Plan extends Item {
 
   /// A new practice with the same activities.
   Plan copy() => Plan.decode(jsonEncode(this))..id = uid();
+}
+
+/// Ready-made patterns, in English.
+List<Plan> patterns() {
+  Activity move(String name, int minutes, {bool ball = false}) => Activity(
+    name,
+    topic: ball ? Topic.handling : Topic.footwork,
+    ready: true,
+    link: name,
+    minutes: minutes,
+  );
+  Activity own(
+    String name,
+    int minutes, [
+    String note = '',
+    String gear = '',
+  ]) => Activity(name, minutes: minutes, note: note, gear: gear);
+  return [
+    Plan(
+      'Team practice',
+      activities: [
+        own('Warm-up', 10, 'Running, dynamic stretching and layups.'),
+        move('Ball control on the spot', 8, ball: true),
+        own('Form shooting', 10, 'Close to the basket first, then step back.'),
+        move('Slide shuttle', 8),
+        own('Shell drill', 12, 'Four against four. Move with every pass.'),
+        own('Our plays, five on zero', 10, 'Add your plays here.'),
+        own('Scrimmage', 22, 'Stop the game to teach, then play on.', 'Bibs'),
+        own('Free throws', 5, 'When everyone is tired.'),
+        own('Cool-down and talk', 5),
+      ],
+    ),
+    Plan(
+      'Individual skills',
+      activities: [
+        own('Warm-up', 8, 'Running, dynamic stretching and layups.'),
+        move('Ball control on the spot', 10, ball: true),
+        move('Pivot compass', 8),
+        move('Jab and rise', 10),
+        move('Crossover to a jump shot', 10, ball: true),
+        own('Free throws', 6, 'When everyone is tired.'),
+        own('Cool-down and talk', 8),
+      ],
+    ),
+    Plan(
+      'Day before a game',
+      activities: [
+        own('Warm-up', 8, 'Running, dynamic stretching and layups.'),
+        own('Shooting in pairs', 8, 'Game spots, game speed.'),
+        own('Walk through our plays', 12, 'Add your plays here.'),
+        own('Inbounds plays', 7, 'Baseline and sideline.'),
+        own('Free throws', 5),
+        own('Cool-down and talk', 5, 'Who guards whom tomorrow.'),
+      ],
+    ),
+  ];
+}
+
+/// What another device needs beside the plan itself.
+extension PlanFiles on Library {
+  String bundlePlan(Plan p) {
+    Set<String> links(Topic t) => {
+      for (final a in p.activities)
+        if (a.topic == t && !a.ready) a.link,
+    };
+    final chosen = links(Topic.play);
+    final some = [
+      for (final x in plays)
+        if (chosen.contains(x.id)) x,
+    ];
+    List<Json> works(Files<Work> from, Set<String> ids) => [
+      if (ids.isNotEmpty)
+        for (final w in from.read())
+          if (ids.contains(w.id)) w.toJson(),
+    ];
+    return jsonEncode({
+      ...p.toJson(),
+      'with': {
+        if (some.isNotEmpty) 'plays': jsonDecode(Library.bundle(some)),
+        'moves': works(moves, links(Topic.footwork)),
+        'movements': works(movements, links(Topic.handling)),
+      },
+    });
+  }
+
+  /// Opens a plan with what came along. Plays and moves that are already here
+  /// stay as they are.
+  Plan receivePlan(String text) {
+    final data = jsonDecode(text) as Json;
+    final p = Plan.decode(text);
+    final more = data['with'];
+    final List<Play> found;
+    final List<Work> works;
+    try {
+      final list = more is Map ? more : const {};
+      found = list['plays'] == null
+          ? const []
+          : Play.decodeAll(jsonEncode(list['plays']));
+      works = [
+        for (final j in list['moves'] as List? ?? const [])
+          Exercise.decode(jsonEncode(j)),
+        for (final j in list['movements'] as List? ?? const [])
+          Routine.decode(jsonEncode(j)),
+      ];
+    } catch (_) {
+      throw const FormatException('Incomplete practice');
+    }
+    // Everything is readable, so now it can be kept.
+    for (final x in found) {
+      if (twin(x) == null) receive(x);
+    }
+    for (final w in works) {
+      if (w is Exercise && !moves.has(w)) moves.save(w);
+      if (w is Routine && !movements.has(w)) movements.save(w);
+    }
+    if (plans.has(p)) {
+      final here = plans.read().where((o) => o.id == p.id).firstOrNull;
+      if (here != null && jsonEncode(here) == jsonEncode(p)) return here;
+      p.id = uid();
+    }
+    plans.save(p);
+    return p;
+  }
 }

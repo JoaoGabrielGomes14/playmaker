@@ -21,6 +21,7 @@ abstract final class I {
   static const circleDot = IconData(0xe345, fontFamily: 'Icons');
   static const circleQuestionMark = IconData(0xe082, fontFamily: 'Icons');
   static const clapperboard = IconData(0xe29b, fontFamily: 'Icons');
+  static const clipboardList = IconData(0xe086, fontFamily: 'Icons');
   static const clock = IconData(0xe087, fontFamily: 'Icons');
   static const columns2 = IconData(0xe098, fontFamily: 'Icons');
   static const compass = IconData(0xe09b, fontFamily: 'Icons');
@@ -33,6 +34,7 @@ abstract final class I {
   static const folderOpen = IconData(0xe247, fontFamily: 'Icons');
   static const folderPlus = IconData(0xe0d9, fontFamily: 'Icons');
   static const footprints = IconData(0xe3b9, fontFamily: 'Icons');
+  static const gripVertical = IconData(0xe0eb, fontFamily: 'Icons');
   static const hand = IconData(0xe1d7, fontFamily: 'Icons');
   static const hourglass = IconData(0xe296, fontFamily: 'Icons');
   static const image = IconData(0xe0f6, fontFamily: 'Icons');
@@ -86,6 +88,8 @@ abstract final class I {
   static const user = IconData(0xe19f, fontFamily: 'Icons');
   static const users = IconData(0xe1a4, fontFamily: 'Icons');
   static const video = IconData(0xe1a5, fontFamily: 'Icons');
+  static const volume2 = IconData(0xe1ab, fontFamily: 'Icons');
+  static const volumeX = IconData(0xe1ac, fontFamily: 'Icons');
   static const x = IconData(0xe1b2, fontFamily: 'Icons');
   static const zoomIn = IconData(0xe1b6, fontFamily: 'Icons');
   static const zoomOut = IconData(0xe1b7, fontFamily: 'Icons');

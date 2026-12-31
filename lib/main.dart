@@ -27,6 +27,7 @@ import 'court.dart';
 import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
+import 'plan.dart';
 import 'reports.dart';
 import 'storage.dart';
 import 'backup.dart';
@@ -34,16 +35,19 @@ import 'trash.dart';
 import 'updates.dart';
 import 'version.dart';
 import 'video.dart';
+import 'whistle.dart';
 part 'animate.dart';
 part 'editor.dart';
 part 'folders.dart';
 part 'share.dart';
+part 'planner.dart';
 part 'practice.dart';
 part 'film_dialog.dart';
 part 'shelf.dart';
 part 'strip.dart';
 part 'lineup.dart';
 part 'coaching.dart';
+part 'courtsider.dart';
 part 'discarded.dart';
 part 'guide.dart';
 part 'safety.dart';
@@ -1206,6 +1210,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   bool get ballwork => section == 'Ball Handling';
   bool get coaching => section == 'Coaching plays';
   bool get binned => section == 'Trash';
+  bool get planning => section == 'Practice';
+  final sessions = GlobalKey<_Plans>();
   void refresh() => setState(() {});
 
   /// A newer version, once one was found.
@@ -1250,6 +1256,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           enter('All plays');
           remind();
         }
+        return;
+      }
+      if (data is Map && data.containsKey('practice')) {
+        final plan = lib.receivePlan(text);
+        enter('Practice');
+        await WidgetsBinding.instance.endOfFrame;
+        await sessions.currentState?.open(plan);
         return;
       }
       if (data is Map && data.containsKey('handling')) {
@@ -1383,6 +1396,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> create() async {
     if (moves) return footwork.currentState?.create();
     if (ballwork) return handling.currentState?.create();
+    if (planning) return sessions.currentState?.create();
     return begin();
   }
 
@@ -1889,6 +1903,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     on: ballwork,
                     tap: () => enter('Ball Handling'),
                   ),
+                  entry(
+                    I.clipboardList,
+                    'Practice',
+                    on: planning,
+                    tap: () => enter('Practice'),
+                  ),
                   const Divider(height: 15, indent: 10, endIndent: 10),
                   entry(
                     I.trash2,
@@ -1991,7 +2011,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       icon: const Icon(I.plus, size: 18),
       label: Text(
         c.tr(
-          ballwork
+          planning
+              ? 'New practice'
+              : ballwork
               ? 'New movement'
               : moves
               ? 'New move'
@@ -2011,7 +2033,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         hintText: c.tr(
-          ballwork
+          planning
+              ? 'Search practices'
+              : ballwork
               ? 'Search movements'
               : moves
               ? 'Search moves'
@@ -2041,8 +2065,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       alignment: Alignment.centerLeft,
       child: steps(
         c,
-        const ['Plays', 'Footwork', 'Ball Handling'],
-        moves || ballwork || binned ? section : 'Plays',
+        const ['Plays', 'Footwork', 'Ball Handling', 'Practice'],
+        moves || ballwork || planning || binned ? section : 'Plays',
         (v) => enter(v == 'Plays' ? 'All plays' : v),
       ),
     );
@@ -2191,7 +2215,20 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                 child: part,
                               ),
                             ),
-                          if (ballwork)
+                          if (planning)
+                            Expanded(
+                              child: Plans(
+                                lib,
+                                query: query,
+                                title: rail
+                                    ? heading(c.tr(section), 26)
+                                    : phone
+                                    ? null
+                                    : part,
+                                key: sessions,
+                              ),
+                            )
+                          else if (ballwork)
                             Expanded(
                               child: Handling(
                                 lib,
