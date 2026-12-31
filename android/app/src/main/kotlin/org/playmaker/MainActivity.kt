@@ -36,6 +36,12 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("share", e.message, null)
                     }
+                    "browse" -> try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("browse", e.message, null)
+                    }
                     else -> result.notImplemented()
                 }
             }

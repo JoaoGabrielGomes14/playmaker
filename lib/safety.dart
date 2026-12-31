@@ -67,55 +67,41 @@ Future<void> backups(
   if (choice == 'restore') await restore();
 }
 
-/// A quiet line over the plays when there has been no backup for long.
-class BackupNote extends StatelessWidget {
-  final Library library;
-  final VoidCallback done;
-  const BackupNote(this.library, this.done, {super.key});
+/// A quiet line over the plays, with one thing to do and a way to dismiss it.
+class NoteLine extends StatelessWidget {
+  final IconData glyph;
+  final String text, action;
+  final VoidCallback act, later;
+  const NoteLine(
+    this.glyph,
+    this.text,
+    this.action,
+    this.act,
+    this.later, {
+    super.key,
+  });
   @override
-  Widget build(BuildContext c) {
-    final last = library.backedUp;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: c.colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.colors.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Icon(I.shield, size: 18, color: c.colors.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              last == null
-                  ? c.tr('Your plays have no backup yet.')
-                  : c.tr('Last backup: {0}', _day(c, last)),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          gap,
-          TextButton(
-            onPressed: () async {
-              await _backUp(c, library);
-              done();
-            },
-            child: Text(c.tr('Back up')),
-          ),
-          icon(I.x, 'Later', () {
-            try {
-              library.remindLater();
-            } catch (_) {
-              // It only comes back sooner.
-            }
-            done();
-          }),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext c) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+    decoration: BoxDecoration(
+      color: c.colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: c.colors.outlineVariant),
+    ),
+    child: Row(
+      children: [
+        Icon(glyph, size: 18, color: c.colors.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis),
+        ),
+        gap,
+        TextButton(onPressed: act, child: Text(c.tr(action))),
+        icon(I.x, 'Later', later),
+      ],
+    ),
+  );
 }
 
 /// Shows what a backup would change here, and does it when asked.

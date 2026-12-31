@@ -78,6 +78,7 @@ class Library {
       lib.write('unseen', jsonEncode(['welcome', '3D', ...newParts]));
     }
     lib.unseen = lib._unseen();
+    lib.live = true;
     return lib;
   }
 
@@ -108,6 +109,10 @@ class Library {
       // It is only shown once more.
     }
   }
+
+  /// Whether this is the app itself, and not a test: only then does it look
+  /// for a newer version.
+  bool live = false;
 
   /// The first start of a beta explains where its plays come from.
   bool greet = false;

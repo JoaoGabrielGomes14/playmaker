@@ -861,12 +861,6 @@ const texts = <String, List<String>>{
     "Kein Internet nötig",
     "Интернет не нужен",
   ],
-  "Everything stays on this device. There is no account, and nothing is sent anywhere unless you share it.": [
-    "Tudo fica neste dispositivo. Não há conta e nada é enviado, a não ser que partilhe.",
-    "所有内容都保存在本设备上。无需账户，除非您主动分享，否则不会发送任何内容。",
-    "Alles bleibt auf diesem Gerät. Es gibt kein Konto, und nichts wird gesendet, außer Sie teilen es.",
-    "Всё остаётся на этом устройстве. Учётной записи нет, и ничего не отправляется, пока вы сами не поделитесь.",
-  ],
   "Keys": ["Teclas", "按键", "Tasten", "Клавиши"],
   "Space plays. Ctrl Z undoes. Delete removes what is selected. Enter finishes a line. Ctrl N starts a play. Ctrl F searches.": [
     "Espaço reproduz. Ctrl Z anula. Delete remove o selecionado. Enter conclui uma linha. Ctrl N começa uma jogada. Ctrl F pesquisa.",
@@ -977,4 +971,31 @@ const texts = <String, List<String>>{
     "Mit „[Folder and tags]“ im Menü eines Spielzugs ordnen Sie Ihre Bibliothek. „[Select several]“ oder langes Drücken auf eine Karte erledigt es für viele zugleich. Die Suche liest auch Ihre Notizen.",
     "«[Folder and tags]» в меню комбинации помогает навести порядок. «[Select several]» или долгое нажатие на карточку: сразу для многих. Поиск читает и ваши заметки.",
   ],
+
+  // New versions.
+  "Everything stays on this device. There is no account, and nothing is sent anywhere unless you share it. The app only looks for a newer version now and then, which “[Options]” turns off.": [
+    "Tudo fica neste dispositivo. Não há conta e nada é enviado, a não ser que partilhe. A aplicação só verifica de vez em quando se há uma versão nova, o que pode desligar em “[Options]”.",
+    "所有内容都保存在本设备上。无需账户，除非您主动分享，否则不会发送任何内容。应用只会偶尔检查是否有新版本，可在“[Options]”中关闭。",
+    "Alles bleibt auf diesem Gerät. Es gibt kein Konto, und nichts wird gesendet, außer Sie teilen es. Die App sieht nur ab und zu nach einer neuen Version, was sich unter „[Options]“ abschalten lässt.",
+    "Всё остаётся на этом устройстве. Учётной записи нет, и ничего не отправляется, пока вы сами не поделитесь. Приложение лишь изредка проверяет, есть ли новая версия; это отключается в меню «[Options]».",
+  ],
+  "Tell me about new versions": [
+    "Avisar de novas versões",
+    "有新版本时通知我",
+    "Über neue Versionen informieren",
+    "Сообщать о новых версиях",
+  ],
+  "Playmaker {0} is here.": [
+    "Já há o Playmaker {0}.",
+    "Playmaker {0} 已发布。",
+    "Playmaker {0} ist da.",
+    "Вышел Playmaker {0}.",
+  ],
+  "See what is new": [
+    "Ver as novidades",
+    "查看新内容",
+    "Neuheiten ansehen",
+    "Что нового",
+  ],
+  "All versions": ["Todas as versões", "所有版本", "Alle Versionen", "Все версии"],
 };
