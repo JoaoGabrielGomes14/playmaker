@@ -7,6 +7,7 @@ import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
 import 'plan.dart';
+import 'roster.dart';
 import 'storage.dart';
 import 'trash.dart';
 import 'version.dart';
@@ -50,8 +51,9 @@ class Backup {
   static bool recognizes(Object? data) =>
       data is Map && data.containsKey('backup');
 
-  /// The whole library as the text of one file.
-  static String write(Library lib, {DateTime? now}) {
+  /// The whole library as the text of one file. Without [names] it leaves
+  /// out the teams and who plays what.
+  static String write(Library lib, {DateTime? now, bool names = true}) {
     final kept = <String, Object>{};
     void keep(File f, String name) {
       try {
@@ -77,10 +79,12 @@ class Backup {
     folder('footwork/', r'\.move$');
     folder('handling/', r'\.routine$');
     folder('practice/', r'\.plan$');
+    if (names) folder('teams/', r'\.team$');
     for (final name in [
       'handling/moves',
       'formations',
       'folders',
+      if (names) 'lineups',
       ..._settings,
     ]) {
       if (lib.file(name).existsSync()) keep(lib.file(name), name);
@@ -131,6 +135,7 @@ class Restoring {
   /// How many could not be read.
   int damaged = 0;
   var _folders = const <Object?>[];
+  final _casts = <String, Cast>{};
   Look? _look;
   int? _theme;
   Language? _language;
@@ -163,6 +168,8 @@ class Restoring {
     final moves = {for (final w in library.moves.read()) w.id: w};
     final movements = {for (final w in library.movements.read()) w.id: w};
     final plans = {for (final w in library.plans.read()) w.id: w};
+    final teams = {for (final w in library.teams.read()) w.id: w};
+    final casts = library.readCasts();
     final parts = {for (final p in library.readParts()) _content(p)};
     for (final MapEntry(key: name, value: (text, time))
         in backup._files.entries) {
@@ -186,6 +193,15 @@ class Restoring {
         } else if (name.startsWith('practice/')) {
           if (!Exercise.validId(id)) throw const FormatException('Bad name');
           compare(Scrap.plan, Plan.decode(text)..id = id, plans[id], time);
+        } else if (name.startsWith('teams/')) {
+          if (!Exercise.validId(id)) throw const FormatException('Bad name');
+          compare(Scrap.team, Team.decode(text)..id = id, teams[id], time);
+        } else if (name == 'lineups') {
+          // Who plays goes along with the plays, where nothing is chosen here.
+          for (final e in (jsonDecode(text) as Map).entries) {
+            if (!casts.containsKey(e.key))
+              _casts['${e.key}'] = Cast.parse(e.value);
+          }
         } else if (name == 'handling/moves') {
           for (final j in jsonDecode(text)) {
             final p = Part.parse(j);
@@ -260,6 +276,16 @@ class Restoring {
         if (fresh) w.id = uid();
         library.plans.save(w);
         _age('practice/${w.id}.plan', k);
+      case final Team w:
+        if (fresh) {
+          // Its players become others, or both teams would share them.
+          w.id = uid();
+          for (final m in w.mates) {
+            m.id = uid();
+          }
+        }
+        library.teams.save(w);
+        _age('teams/${w.id}.team', k);
       case final Part p:
         library.saveParts([...library.readParts(), p]);
       case final Formation f:
@@ -273,6 +299,8 @@ class Restoring {
   void _age(String name, Kept k) {
     if (k.edited case final time?) library.file(name).setLastModifiedSync(time);
   }
+
+  bool get casting => _casts.isNotEmpty;
 
   /// Does it. What the backup replaces goes to the trash. Whatever is done
   /// when something fails stays done, and running it again does the rest.
@@ -301,6 +329,11 @@ class Restoring {
         library.restore(gone);
         rethrow;
       }
+    }
+    if (_casts.isNotEmpty) {
+      library.saveCasts({...library.readCasts(), ..._casts});
+    } else {
+      library.nameAll();
     }
     if (settings) {
       if (_look case final look?) {
@@ -340,7 +373,12 @@ extension Reminder on Library {
   bool _worked(DateTime? time) {
     final at = time?.millisecondsSinceEpoch ?? 0;
     if (plays.any((p) => p.changed > at)) return true;
-    return [moves.directory, movements.directory, plans.directory].any(
+    return [
+      moves.directory,
+      movements.directory,
+      plans.directory,
+      teams.directory,
+    ].any(
       (d) =>
           d.existsSync() &&
           d.listSync().whereType<File>().any(

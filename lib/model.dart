@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 import 'caption.dart' show Caption, Captions;
+import 'names.dart';
 export 'caption.dart' show Caption;
 
 typedef Json = Map<String, dynamic>;
@@ -11,6 +12,12 @@ const actions = ['Move', 'Dribble', 'Pass', 'Screen', 'Handoff', 'Shot'];
 const pieces = ['Attack', 'Defense', 'Coach', 'Cone', 'Marker'];
 bool flight(String k) => const ['Pass', 'Handoff', 'Shot'].contains(k);
 bool player(String k) => pieces.take(3).contains(k);
+
+/// Someone of a side, who can face a way and have a name.
+bool turns(Piece p) => p.kind == 'Attack' || p.kind == 'Defense';
+
+/// How a player is called on the court: 4, or x4 for a defender.
+String numberOf(Piece p) => '${p.kind == 'Defense' ? 'x' : ''}${p.number}';
 final _rng = Random.secure();
 String uid() => List.generate(
   4,
@@ -411,8 +418,33 @@ class Play with Filed {
 
   /// Hints the coach does not want to see again, by their keys.
   Set<String> quiet = {};
+
+  /// Who plays each number, where it is not what this device knows. Only a
+  /// file that is shared with its names ever holds it.
+  Map<String, Called>? called;
+  Map<String, Called> get names => called ?? Names.all.of(id);
+
+  /// The same play without anyone's name. The slides are not copies.
+  Play get unnamed => names.isEmpty
+      ? this
+      : (Play(name, description: description, look: look)
+          ..id = id
+          ..view = view
+          ..full = full
+          ..star = star
+          ..folder = folder
+          ..tags = tags
+          ..rate = rate
+          ..slides = slides
+          ..options = options
+          ..quiet = quiet
+          ..called = const {});
+
   // The picture of a custom floor, only while a shared file is read.
   Uint8List? picture;
+
+  /// Who plays, as it came with a shared file.
+  Json? cast;
   Play(this.name, {this.description = '', Look? look}) : look = look ?? Look();
   factory Play.parse(Json j) {
     if (j['version'] != 1)
@@ -423,6 +455,7 @@ class Play with Filed {
       look: Look.parse(j),
     );
     if (j['picture'] is String) p.picture = base64Decode(j['picture']);
+    if (j['cast'] case final Json cast) p.cast = cast;
     p.id = j['id'] ?? uid();
     p.full = j['full'] == true;
     p.star = j['star'] == true;
@@ -495,6 +528,7 @@ class Play with Filed {
           ..folder = folder
           ..tags = tags
           ..rate = rate
+          ..called = called
           ..slides = path(way));
 
   /// Slide [index] of the path and everything that can come after it.

@@ -339,6 +339,10 @@ const _help = <(String, List<(String, String)>)>[
         '“[Highlight]” lays a zone, an arrow or a text on the court, under the players. It belongs to its slide and shows in 2D, 3D, prints and videos. Choose it to change its color, size and transparency, or to show it on the following slides too.',
       ),
       (
+        'Your own players',
+        'Write your players down once under “[Teams]”. The shirt above the court, or in the menu of a play, puts them on its numbers, so the court says Miguel under the 4. Names stay on this device: sharing asks each time, and the file of a play never holds them unless you say so.',
+      ),
+      (
         'Pictures and shapes',
         '“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.',
       ),

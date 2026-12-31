@@ -6,8 +6,8 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
 - Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
-- Version 3.2 on branch version/3.2, beta 1 published, waits for "approve 3.2" (after 3.0 and 3.1). Windows installer: GitHub run 53039925690, add it to the release
-- Next step: version/4.0 from version/3.2, item 26 on feature/4.0-roster
+- Version 3.2 on branch version/3.2, beta 1 published, waits for "approve 3.2" (after 3.0 and 3.1). Windows installer: GitHub run 53039925690, added, not tried on a real PC
+- Version 4.0 on branch version/4.0, from version/3.2. Next step: item 27, club packs (feature/4.0-packs)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -54,7 +54,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 3.2 used again on Linux (packaged app, fresh start) and by touch on an Android emulator: 3.1 beta updated to 3.2 with its 13 library files identical, drill, defender video, Compare, suggested defense, Cinema. 611 tests. Plays 60 fps in Classic and Cinema at 1280 x 800 (limit 60 Hz). v3.2.0-beta.1 published as a pre-release on 31 December 2026 from 833220a, Android and Fedora
 
 ## Version 4.0
-- [ ] 26. Teams and roster
+- [x] 26. Teams (lib/roster.dart, teams.dart, names.dart): names, numbers and positions, a whole list can be pasted. “Who plays?” puts players on the numbers of a play, by position in one tap; also names without a team, and their shirt numbers. Shown in 2D, Classic, Cinema, Present, prints, pictures and videos; no plate ever covers a number. The names are in files of their own, never in the file of a play. Sharing a file or a video asks each time, pictures and prints leave them out until asked, a backup asks too. test/roster_test.dart; seen at PC and phone size
 - [ ] 27. Club packs
 - [ ] 28. Player mode
 - [ ] 29. Shared club library

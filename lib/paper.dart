@@ -156,6 +156,7 @@ class Press {
       p,
       TransitionPlan(s),
       preview: tight,
+      names: true,
       mono: mono,
       air: _air(p),
     );
@@ -183,7 +184,8 @@ class Press {
     });
   }
 
-  /// Nothing happens near midcourt, so the pictures can be larger.
+  /// Nothing happens near midcourt, so the pictures can be larger. Names
+  /// hang below their players and need some of that room.
   static bool _tight(Play p) =>
       !p.full &&
       p.all.every(
@@ -194,7 +196,7 @@ class Press {
           for (final h in s.highlights)
             for (final o in [h.a, h.b]) o + Offset(0, h.size * .4),
           ?s.loose,
-        ].every((o) => o.dy < 9.6),
+        ].every((o) => o.dy < (p.names.isEmpty ? 9.6 : 9)),
       );
 
   /// Room for someone behind the line, only where there is one.

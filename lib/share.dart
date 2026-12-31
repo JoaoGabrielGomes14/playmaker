@@ -52,6 +52,9 @@ Future<void> share(
     final i = int.tryParse(asked) ?? -1;
     way = i < 0 ? null : play.options[i];
   }
+  final named = await withNames(c, [play]);
+  if (named == null || !c.mounted) return;
+  if (!named) play = play.unnamed;
   final kind = await _ask(c, c.tr('Which animation?'), const [
     ('2D', I.panelTop, '2D animation', 'The court from above, as you drew it'),
     ('3D', I.box, '3D animation', 'Players acting it out, seen from any side'),
@@ -173,6 +176,8 @@ Future<void> sharePicture(
   int slide, [
   Branch? way,
 ]) async {
+  final known = whole;
+  whole = whole.unnamed;
   var shape = Shape.square, index = slide, play = whole.along(way);
   final wanted = await showDialog<bool>(
     context: c,
@@ -238,6 +243,21 @@ Future<void> sharePicture(
                 ),
                 const SizedBox(height: 14),
                 Center(child: shapes(d, shape, (v) => set(() => shape = v))),
+                if (known.names.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Center(
+                    child: chip(
+                      d,
+                      'With names',
+                      I.shirt,
+                      whole == known,
+                      () => set(() {
+                        whole = whole == known ? known.unnamed : known;
+                        play = whole.along(way);
+                      }),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 OverflowBar(
                   spacing: 8,

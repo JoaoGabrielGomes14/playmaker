@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'floors.dart';
 import 'model.dart';
+import 'names.dart';
 
 const surfaces = [
   [0xffe1eee5, 0xffc7dfd1, 0xff7fa18f],
@@ -479,6 +480,7 @@ void token(
   bool mono = false,
   double? bearing,
   double armWave = 0,
+  String shirt = '',
 }) {
   c.save();
   c.translate(pos.dx, pos.dy);
@@ -544,7 +546,11 @@ void token(
       c.restore();
     }
     if (wide) c.rotate(math.pi / 2);
-    final label = p.kind == 'Coach' ? 'C' : '${defense ? 'x' : ''}${p.number}';
+    final label = p.kind == 'Coach'
+        ? 'C'
+        : shirt.isEmpty
+        ? numberOf(p)
+        : shirt;
     final text = TextPainter(
       text: TextSpan(
         text: label,
@@ -569,8 +575,63 @@ void token(
   c.restore();
 }
 
+/// What stands on the shirt of [p]: the number of the play, or the player's
+/// own where the coach wants that.
+String shirtOf(Play play, Piece p) {
+  final own = play.names[numberOf(p)]?.number ?? '';
+  return own.isEmpty ? numberOf(p) : own;
+}
+
+/// The name of a player on a small plate, hanging from [at] or standing on it,
+/// moved sideways where it would leave [within].
+void nameTag(
+  Canvas c,
+  String name,
+  Offset at,
+  double font, {
+  bool above = false,
+  Color edge = navy,
+  Rect? within,
+}) {
+  final text = TextPainter(
+    text: TextSpan(
+      text: name,
+      style: TextStyle(
+        fontFamily: 'Figtree',
+        // Laid out large, since tiny text is spaced badly.
+        fontSize: 40,
+        height: 1.15,
+        fontWeight: FontWeight.w700,
+        color: navy,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+    ellipsis: '…',
+  )..layout(maxWidth: 330);
+  c.save();
+  final half = (text.width + 32) * font / 80;
+  final x = within == null || within.width < 2 * half
+      ? at.dx
+      : at.dx.clamp(within.left + half, within.right - half);
+  c.translate(x, at.dy);
+  c.scale(font / 40);
+  final box = Rect.fromLTWH(
+    -text.width / 2 - 13,
+    above ? -text.height - 6 : 0,
+    text.width + 26,
+    text.height + 6,
+  );
+  final plate = RRect.fromRectAndRadius(box, const Radius.circular(14));
+  c.drawRRect(plate, fill(white.withValues(alpha: .95)));
+  c.drawRRect(plate, stroke(edge, 3));
+  text.paint(c, box.topLeft + const Offset(13, 3));
+  text.dispose();
+  c.restore();
+}
+
 // Where someone faces: the handle that turns them sits here.
-bool turns(Piece p) => p.kind == 'Attack' || p.kind == 'Defense';
+
 Offset facing(Piece p, [double reach = 1.2]) {
   return p.pos + ahead(p.bearing) * reach;
 }
@@ -639,6 +700,9 @@ class Board extends CustomPainter {
   final double air;
   final Object? selection;
 
+  /// Whether the names of the players show. Small cards have no room.
+  final bool names;
+
   /// Several things chosen together, and the area being drawn to choose them.
   final Set<Object> group;
   final Rect? Function()? band;
@@ -651,12 +715,14 @@ class Board extends CustomPainter {
     this.playing = false,
     this.mono = false,
     this.air = 0,
+    bool? names,
     this.selection,
     this.group = const {},
     this.band,
     this.live,
     Listenable? repaint,
-  }) : super(repaint: Listenable.merge([repaint, Floors.all]));
+  }) : names = names ?? !preview,
+       super(repaint: Listenable.merge([repaint, Floors.all, Names.all]));
   @override
   void paint(Canvas c, Size size) {
     final (plan, time) = live?.call() ?? (this.plan, this.time);
@@ -743,6 +809,7 @@ class Board extends CustomPainter {
         }
       }
     }
+    if (names && play.names.isNotEmpty) _names(c, v, plan, time);
     for (final p in s.items) {
       token(
         c,
@@ -759,6 +826,7 @@ class Board extends CustomPainter {
         bearing: playing && p.kind == 'Attack'
             ? plan.bearing(p.id, time)
             : null,
+        shirt: turns(p) && play.names.isNotEmpty ? shirtOf(play, p) : '',
       );
     }
     final b = plan.ball(time);
@@ -823,6 +891,87 @@ class Board extends CustomPainter {
       );
     }
     c.restore();
+  }
+
+  /// The names lie under every circle, so that no number is ever covered.
+  /// Each takes the freer side of its player, and glides to the other one
+  /// while the slide runs when that is better at its end.
+  void _names(Canvas c, CourtView v, TransitionPlan plan, double time) {
+    // Readable however far the court is away.
+    final font = (10.5 / v.scale).clamp(.36, .62);
+    final all = [
+      for (final p in plan.stage.items)
+        if (turns(p))
+          if (play.names[numberOf(p)]?.name case final name?)
+            if (name.isNotEmpty) (p, name),
+    ];
+    Offset seen(Offset o) => v.wide ? Offset(o.dy, -o.dx) : o;
+    final page = Rect.fromCenter(
+      center: seen(v.center),
+      width: v.size.width / v.scale,
+      height: v.size.height / v.scale,
+    );
+    List<double> sides(double at) {
+      final people = [
+        for (final p in plan.stage.items) seen(plan.tracks[p.id]!.at(at)),
+      ];
+      final taken = <Rect>[];
+      return [
+        for (final (p, name) in all)
+          () {
+            final own = seen(plan.tracks[p.id]!.at(at));
+            Rect plate(double side) => Rect.fromCenter(
+              center: own + Offset(0, side * (.6 + font * .6)),
+              width: math.min(name.length * .56 + .6, 9) * font,
+              height: font * 1.2,
+            );
+            double cost(Rect r) {
+              // Cut off is worse than anything.
+              var sum = math.max(
+                0.0,
+                math.max(r.bottom - page.bottom, page.top - r.top) * 9,
+              );
+              for (final o in people) {
+                if (o == own) continue;
+                final x = r.intersect(Rect.fromCircle(center: o, radius: .5));
+                if (x.width > 0 && x.height > 0) sum += x.width * x.height;
+              }
+              for (final o in taken) {
+                final x = r.intersect(o);
+                if (x.width > 0 && x.height > 0) sum += x.width * x.height;
+              }
+              return sum;
+            }
+
+            final low = plate(1), high = plate(-1);
+            final up = cost(high) < cost(low) - .02;
+            taken.add(up ? high : low);
+            return up ? -1.0 : 1.0;
+          }(),
+      ];
+    }
+
+    final from = sides(0), to = playing ? sides(1) : from;
+    for (final (i, (p, name)) in all.indexed) {
+      final at = plan.tracks[p.id]!.at(time);
+      final side = from[i] + (to[i] - from[i]) * time * time * (3 - 2 * time);
+      c.save();
+      c.translate(at.dx, at.dy);
+      if (v.wide) c.rotate(math.pi / 2);
+      nameTag(
+        c,
+        name,
+        Offset(0, side * (.6 + font * .6) - font * .6),
+        font,
+        within: page.shift(-seen(at)),
+        edge: mono
+            ? navy
+            : p.fill == null
+            ? (p.kind == 'Defense' ? red : blue)
+            : Color(p.fill!),
+      );
+      c.restore();
+    }
   }
 
   @override

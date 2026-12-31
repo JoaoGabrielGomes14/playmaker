@@ -1003,6 +1003,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> casting() async {
+    await castPlayers(context, widget.library, p);
+    if (mounted) setState(() {});
+  }
+
   void reorder(int from, int to) {
     if (way case final way? when !own(from)) {
       context.message(
@@ -1373,6 +1378,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           color: s.owner == obj.id ? orange : null,
         ),
       );
+      if (turns(obj)) controls.add(icon(I.shirt, 'Who plays?', casting));
       if (turns(obj))
         controls.add(
           icon(
@@ -1519,6 +1525,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         );
       if (tool == 'Select' && defendable(p))
         controls.add(icon(I.shield, 'Suggest a defense', guard));
+      if (tool == 'Select' && s.items.any(turns))
+        controls.add(icon(I.shirt, 'Who plays?', casting));
       if (tool == 'Select' && hints.isNotEmpty)
         controls.add(
           Tooltip(

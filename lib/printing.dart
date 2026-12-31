@@ -62,6 +62,13 @@ class _PrintPage extends State<PrintPage> {
   late var printer = _Printer.read(lib);
   late final from = widget.plan == null ? null : Sources(lib, context.tr);
   bool small = false, along = false;
+
+  /// The names of the players are only printed when asked for.
+  bool names = false;
+  Play shown(Play p) => names ? p : p.unnamed;
+  late final List<Play> plays = widget.plan == null
+      ? widget.plays
+      : [for (final a in widget.plan!.activities) ?picture(a)];
   late Press press;
   double? done;
   bool stop = false;
@@ -73,7 +80,7 @@ class _PrintPage extends State<PrintPage> {
   }
 
   Play? picture(Activity a) => switch (from?.of(a)) {
-    final Play p => p,
+    final Play p => shown(p),
     _ => null,
   };
 
@@ -82,10 +89,10 @@ class _PrintPage extends State<PrintPage> {
     if (widget.plan case final plan?) {
       press.practice(plan, from!.name, picture, plays: along);
     } else if (small) {
-      press.cards(widget.plays, widget.title);
+      press.cards([...widget.plays.map(shown)], widget.title);
     } else {
       press.book(
-        widget.plays,
+        [...widget.plays.map(shown)],
         widget.title,
         context.language.count(widget.plays.length),
       );
@@ -183,6 +190,17 @@ class _PrintPage extends State<PrintPage> {
           printer.mono ? 'Black and white' : 'In color',
           (v) => choose(mono: v == 'Black and white'),
         ),
+        if (plays.any((p) => Names.all.of(p.id).isNotEmpty))
+          chip(
+            c,
+            'With names',
+            I.shirt,
+            names,
+            () => setState(() {
+              names = !names;
+              lay();
+            }),
+          ),
         if (widget.plan case final plan?
             when plan.activities.any((a) => picture(a) != null))
           chip(
