@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -9,6 +10,7 @@ import 'formations.dart';
 import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
+import 'trash.dart';
 import 'version.dart';
 
 const extension = 'playmaker';
@@ -33,6 +35,9 @@ class BackupFailed implements Exception {
 class Library {
   final Directory directory;
   final List<Play> plays = [];
+
+  /// Counts what came back from the trash, for the pages that show it.
+  final changes = ValueNotifier(0);
   Language language = Language.english;
   void setLanguage(Language value) {
     write('language', value.locale.languageCode);
@@ -135,9 +140,18 @@ class Library {
     }
     readFormations();
     load();
-    // An unreadable play may still own a picture.
-    if (damaged == 0)
-      Floors.all.prune({look.floor, for (final p in plays) p.look.floor});
+    sweep();
+    final deleted = [
+      for (final s in trash())
+        if (s.kind == Scrap.play) s.content as Play?,
+    ];
+    // An unreadable play may still own a picture, also one in the trash.
+    if (damaged == 0 && !deleted.contains(null))
+      Floors.all.prune({
+        look.floor,
+        for (final p in plays) p.look.floor,
+        for (final p in deleted) p!.look.floor,
+      });
   }
 
   /// The formations a coach keeps, newest first.
@@ -216,6 +230,7 @@ class Library {
     plays.insert(0, p);
   }
 
+  /// For good, without the trash: only for a play without a mark on it.
   void delete(Play p) {
     file('${p.id}.json').deleteSync();
     plays.remove(p);
@@ -352,8 +367,6 @@ class Files<T extends Work> {
     library.write(_path(w), jsonEncode(w));
   }
 
-  void delete(T w) => library.file(_path(w)).deleteSync();
-
   /// Keeps an automatic picture, unless the work has changed meanwhile.
   bool cacheCover(T w, String before, Uint8List bytes) {
     if (!has(w) || jsonEncode(w) != before) return false;
@@ -376,12 +389,15 @@ extension Shelves on Library {
 
   /// The single moves a coach saved for reuse.
   List<Part> readParts() {
+    if (!file('handling/moves').existsSync()) return [];
     try {
       return [
         for (final j in jsonDecode(file('handling/moves').readAsStringSync()))
           Part.parse(j),
       ];
     } catch (_) {
+      // Kept under another name, so saving a new one never erases it.
+      file('handling/moves').renameSync(file('handling/moves.damaged').path);
       return [];
     }
   }

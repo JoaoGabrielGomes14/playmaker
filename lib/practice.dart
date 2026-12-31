@@ -71,7 +71,6 @@ class _Footwork extends _Shelf<Footwork, Exercise> {
   final words = (
     options: 'Move options',
     rename: 'Move details',
-    delete: 'Delete move?',
     none: 'No moves of your own yet',
     missing: 'No matching moves',
     start: 'New move starts one, or copy a lesson',

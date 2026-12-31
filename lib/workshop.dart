@@ -23,7 +23,6 @@ class _Handling extends _Shelf<Handling, Routine> {
   final words = (
     options: 'Movement options',
     rename: 'Rename movement',
-    delete: 'Delete movement?',
     none: 'No movements of your own yet',
     missing: 'No matching movements',
     start: 'New movement starts one, or copy a ready-made one',
@@ -450,9 +449,12 @@ class _Workshop extends State<Workshop>
         (list[beat].$1 - now).abs() < .012;
   }
 
+  void reread() => setState(() => saved = widget.library.readParts());
+
   @override
   void initState() {
     super.initState();
+    widget.library.changes.addListener(reread);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
@@ -477,6 +479,7 @@ class _Workshop extends State<Workshop>
 
   @override
   void dispose() {
+    widget.library.changes.removeListener(reread);
     WidgetsBinding.instance.removeObserver(this);
     flush();
     fading?.cancel();
@@ -2176,8 +2179,15 @@ class _Workshop extends State<Workshop>
                   top: 0,
                   right: 0,
                   child: icon(I.x, 'Remove from My moves', () {
-                    setState(() => saved.remove(p));
-                    widget.library.saveParts(saved);
+                    _discard(
+                      context,
+                      widget.library,
+                      () => widget.library.discardPart(p, [
+                        for (final o in saved)
+                          if (o != p) o,
+                      ]),
+                    );
+                    reread();
                   }),
                 ),
             ],

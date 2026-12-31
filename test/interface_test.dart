@@ -460,7 +460,11 @@ void main() {
       expect(lib.plays.first.star, isTrue);
       await button('Play options');
       await text('Delete');
-      await tap(find.widgetWithText(FilledButton, 'Delete'));
+      expect(lib.plays.length, 6);
+      await text('Undo');
+      expect(lib.plays.length, 7);
+      await button('Play options');
+      await text('Delete');
       expect(lib.plays.length, 6);
       await button('Options');
       await text('Dark');

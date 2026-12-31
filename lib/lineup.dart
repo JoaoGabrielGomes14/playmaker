@@ -151,105 +151,119 @@ Future<Formation?> chooseFormation(
   Play play,
   Stage stage,
   Library library,
-) => showDialog<Formation>(
-  context: context,
-  builder: (d) => StatefulBuilder(
-    builder: (c, update) {
-      final tidy = Play('Sample', look: play.look.copy());
-      void change(VoidCallback fn) {
-        try {
-          fn();
-        } catch (_) {
-          c.message(c.tr('Could not save. Check available storage.'));
+) {
+  // The one deleted last. This window covers the messages at the bottom, so
+  // Undo is offered inside it.
+  Scrapped? gone;
+  return showDialog<Formation>(
+    context: context,
+    builder: (d) => StatefulBuilder(
+      builder: (c, update) {
+        final tidy = Play('Sample', look: play.look.copy());
+        void change(VoidCallback fn) {
+          try {
+            fn();
+          } catch (_) {
+            c.message(c.tr('Could not save. Check available storage.'));
+          }
+          update(() {});
         }
-        update(() {});
-      }
 
-      Future<void> keep() async {
-        final name = await _askName(c, 'Save this formation', '');
-        if (name == null || !c.mounted) return;
-        change(
-          () => library.saveFormations([
-            Formation.of(stage, name, play.full),
-            ...library.formations,
-          ]),
+        Future<void> keep() async {
+          final name = await _askName(c, 'Save this formation', '');
+          if (name == null || !c.mounted) return;
+          change(
+            () => library.saveFormations([
+              Formation.of(stage, name, play.full),
+              ...library.formations,
+            ]),
+          );
+        }
+
+        Widget group(String title, List<Formation> list) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              label(title),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final f in list)
+                    _formationCard(
+                      c,
+                      f,
+                      tidy,
+                      () => Navigator.pop(c, f),
+                      remove: !f.own
+                          ? null
+                          : () => change(
+                              () => gone = library.discardFormation(f),
+                            ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         );
-      }
-
-      Widget group(String title, List<Formation> list) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            label(title),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final f in list)
-                  _formationCard(
-                    c,
-                    f,
-                    tidy,
-                    () => Navigator.pop(c, f),
-                    remove: !f.own
-                        ? null
-                        : () async {
-                            if (!await confirm(
-                                  c,
-                                  'Delete formation?',
-                                  c.tr(
-                                    'Plays that started from “{0}” stay as they are.',
-                                    f.name,
-                                  ),
-                                ) ||
-                                !c.mounted)
-                              return;
-                            change(
-                              () => library.saveFormations([
-                                for (final o in library.formations)
-                                  if (o.id != f.id) o,
-                              ]),
-                            );
-                          },
-                  ),
-              ],
+        final kept = stage.items.any((p) => turns(p));
+        return AlertDialog(
+          insetPadding: const EdgeInsets.all(14),
+          title: heading(c.tr('Formations'), 20, 3),
+          content: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (gone case final s?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              c.tr('“{0}” is in the trash.', s.name),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          gap,
+                          TextButton.icon(
+                            onPressed: () => change(() {
+                              library.restore(s);
+                              gone = null;
+                            }),
+                            icon: const Icon(I.undo2, size: 17),
+                            label: Text(c.tr('Undo')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (library.formations.isNotEmpty)
+                    group('Your formations', library.formations),
+                  group('Attack', attack),
+                  group('Defense', defense),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (kept)
+              TextButton.icon(
+                onPressed: keep,
+                icon: const Icon(I.bookmarkPlus, size: 17),
+                label: Text(c.tr('Save this formation')),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(c.tr('Cancel')),
             ),
           ],
-        ),
-      );
-      final kept = stage.items.any((p) => turns(p));
-      return AlertDialog(
-        insetPadding: const EdgeInsets.all(14),
-        title: heading(c.tr('Formations'), 20, 3),
-        content: SizedBox(
-          width: 620,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (library.formations.isNotEmpty)
-                  group('Your formations', library.formations),
-                group('Attack', attack),
-                group('Defense', defense),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          if (kept)
-            TextButton.icon(
-              onPressed: keep,
-              icon: const Icon(I.bookmarkPlus, size: 17),
-              label: Text(c.tr('Save this formation')),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(c.tr('Cancel')),
-          ),
-        ],
-      );
-    },
-  ),
-);
+        );
+      },
+    ),
+  );
+}

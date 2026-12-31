@@ -90,7 +90,6 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
   ({
     String options,
     String rename,
-    String delete,
     String none,
     String missing,
     String start,
@@ -116,6 +115,20 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
   T copy(T w);
   bool drawable(T w) => true;
   int _wave = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    lib.changes.addListener(returned);
+  }
+
+  @override
+  void dispose() {
+    lib.changes.removeListener(returned);
+    super.dispose();
+  }
+
+  void returned() => setState(() => mine = files.read());
 
   @override
   void didChangeDependencies() {
@@ -188,14 +201,9 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
       files.save(w);
     } else if (action != 'Delete') {
       keep(copy(w)..name = '${w.name} ${context.tr('copy')}');
-    } else if (await confirm(
-          context,
-          words.delete,
-          context.tr('Remove “{0}” from this device?', w.name),
-        ) &&
-        mounted) {
-      files.delete(w);
-      setState(() => mine.remove(w));
+    } else {
+      _discard(context, lib, () => lib.discardWork(w));
+      setState(() => mine = files.read());
     }
   }
 

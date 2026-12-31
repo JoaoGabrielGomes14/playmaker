@@ -26,6 +26,7 @@ import 'court.dart';
 import 'floors.dart';
 import 'formations.dart';
 import 'storage.dart';
+import 'trash.dart';
 import 'version.dart';
 import 'video.dart';
 part 'animate.dart';
@@ -37,6 +38,7 @@ part 'shelf.dart';
 part 'strip.dart';
 part 'lineup.dart';
 part 'coaching.dart';
+part 'discarded.dart';
 part 'workshop.dart';
 
 Future<void> main(List<String> args) async {
@@ -576,7 +578,7 @@ Future<bool> confirm(BuildContext c, String title, String info) async =>
       context: c,
       builder: (d) => AlertDialog(
         title: heading(c.tr(title), 20, 3),
-        content: Text(info),
+        content: Text(c.tr(info)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d),
@@ -1071,13 +1073,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    lib.changes.addListener(refresh);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (lib.damaged > 0)
         context.message(
           lib.damaged == 1
               ? 'One saved play could not be read. Its file is kept.'
-              : '${lib.damaged} saved plays could not be read. Their files are kept.',
+              : context.tr(
+                  '{0} saved plays could not be read. Their files are kept.',
+                  lib.damaged,
+                ),
         );
       if (lib.greet) await greet();
       if (!mounted) return;
@@ -1166,6 +1172,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   bool get moves => section == 'Footwork';
   bool get ballwork => section == 'Ball Handling';
   bool get coaching => section == 'Coaching plays';
+  bool get binned => section == 'Trash';
+  void refresh() => setState(() {});
   void enter(String name) {
     // Otherwise the keyboard would come back with every return from a play.
     focus.unfocus();
@@ -1281,6 +1289,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   String section = 'All plays', sort = 'Last edited';
   @override
   void dispose() {
+    lib.changes.removeListener(refresh);
     WidgetsBinding.instance.removeObserver(this);
     search.dispose();
     focus.dispose();
@@ -1356,14 +1365,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         lib.add(copy);
         setState(() {});
       case 'Delete':
-        if (await confirm(
-          context,
-          'Delete play?',
-          context.tr('Remove “{0}” from this device?', p.name),
-        )) {
-          lib.delete(p);
-          setState(() {});
-        }
+        _discard(context, lib, () => lib.discard(p));
+        setState(() {});
       case 'Share':
         await share(context, lib, p);
       case 'Play animation':
@@ -1454,10 +1457,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Dark': I.moon,
       'Defaults for new plays': I.slidersHorizontal,
       'Language': I.languages,
+      // The sidebar has a place of its own for it.
+      if (child == null) 'Trash': I.trash2,
       'How it works': I.circleQuestionMark,
       'About': I.info,
     },
-    (v) => v == 'Language'
+    (v) => v == 'Trash'
+        ? enter(v)
+        : v == 'Language'
         ? chooseLanguage()
         : v == 'About'
         ? about()
@@ -1652,75 +1659,94 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     return Container(
       width: 226,
       color: c.colors.surfaceContainer,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
-            child: brand(c),
-          ),
-          for (final e in {
-            'All plays': I.bookOpen,
-            'Starred': I.star,
-            'Half court': I.panelTop,
-            'Full court': I.columns2,
-          }.entries) ...[
-            if (e.key == 'Half court')
-              const Divider(height: 15, indent: 10, endIndent: 10),
-            entry(
-              e.value,
-              e.key,
-              on: section == e.key,
-              tap: () => enter(e.key),
+      // It scrolls where the window is too low for all of it.
+      child: LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - 28),
             ),
-          ],
-          entry(
-            I.sparkles,
-            'Coaching plays',
-            on: coaching,
-            tap: () => enter('Coaching plays'),
-          ),
-          const Divider(height: 15, indent: 10, endIndent: 10),
-          entry(
-            I.footprints,
-            'Footwork',
-            on: moves,
-            tap: () => enter('Footwork'),
-          ),
-          entry(
-            I.hand,
-            'Ball Handling',
-            on: ballwork,
-            tap: () => enter('Ball Handling'),
-          ),
-          const Spacer(),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            decoration: BoxDecoration(
-              color: Theme.of(c).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.colors.outlineVariant),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
+                    child: brand(c),
+                  ),
+                  for (final e in {
+                    'All plays': I.bookOpen,
+                    'Starred': I.star,
+                    'Half court': I.panelTop,
+                    'Full court': I.columns2,
+                  }.entries) ...[
+                    if (e.key == 'Half court')
+                      const Divider(height: 15, indent: 10, endIndent: 10),
+                    entry(
+                      e.value,
+                      e.key,
+                      on: section == e.key,
+                      tap: () => enter(e.key),
+                    ),
+                  ],
+                  entry(
+                    I.sparkles,
+                    'Coaching plays',
+                    on: coaching,
+                    tap: () => enter('Coaching plays'),
+                  ),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  entry(
+                    I.footprints,
+                    'Footwork',
+                    on: moves,
+                    tap: () => enter('Footwork'),
+                  ),
+                  entry(
+                    I.hand,
+                    'Ball Handling',
+                    on: ballwork,
+                    tap: () => enter('Ball Handling'),
+                  ),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  entry(
+                    I.trash2,
+                    'Trash',
+                    on: binned,
+                    tap: () => enter('Trash'),
+                  ),
+                  const Spacer(),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(c).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.colors.outlineVariant),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.tr('Saved on this device'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        quiet(
+                          c,
+                          '${c.language.count(lib.plays.length)}, ${c.language.count(slides, slides: true)}',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  settings(child: entry(I.settings, 'Options')),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  c.tr('Saved on this device'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                quiet(
-                  c,
-                  '${c.language.count(lib.plays.length)}, ${c.language.count(slides, slides: true)}',
-                ),
-              ],
-            ),
           ),
-          const SizedBox(height: 6),
-          settings(child: entry(I.settings, 'Options')),
-        ],
+        ),
       ),
     );
   }
@@ -1797,6 +1823,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ? 'Search movements'
               : moves
               ? 'Search moves'
+              : binned
+              ? 'Search the trash'
               : 'Search plays',
         ),
         hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
@@ -1822,7 +1850,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       child: steps(
         c,
         const ['Plays', 'Footwork', 'Ball Handling'],
-        moves || ballwork ? section : 'Plays',
+        moves || ballwork || binned ? section : 'Plays',
         (v) => enter(v == 'Plays' ? 'All plays' : v),
       ),
     );
@@ -1838,6 +1866,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 'Half court',
                 'Full court',
                 'Coaching plays',
+                'Trash',
               ])
                 PopupMenuItem(value: t, child: Text(c.tr(t))),
             ],
@@ -1958,6 +1987,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                 : part,
                             key: footwork,
                           ),
+                        )
+                      else if (binned)
+                        Expanded(
+                          child: TrashShelf(lib, query: query, title: place),
                         )
                       else if (coaching)
                         Expanded(
