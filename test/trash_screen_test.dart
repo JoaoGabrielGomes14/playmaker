@@ -12,6 +12,8 @@ import 'package:playmaker/storage.dart';
 import 'package:playmaker/trash.dart';
 import 'fonts.dart';
 
+const mine = '0123456789abcdef0123456789abcdef';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadFonts);
@@ -37,8 +39,8 @@ void main() {
         lib.add(p);
       }
       // One of each kind, deleted before.
-      final move = curriculum().first..id = 'mine';
-      final routine = Routine('Mine', [Part(catalogue.first.id)])..id = 'mine';
+      final move = curriculum().first..id = mine;
+      final routine = Routine('Mine', [Part(catalogue.first.id)])..id = mine;
       final part = Part(catalogue.first.id, name: 'One');
       lib.moves.save(move);
       lib.movements.save(routine);

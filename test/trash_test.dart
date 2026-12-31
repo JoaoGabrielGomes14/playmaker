@@ -10,6 +10,8 @@ import 'package:playmaker/skills.dart';
 import 'package:playmaker/storage.dart';
 import 'package:playmaker/trash.dart';
 
+const mine = '0123456789abcdef0123456789abcdef';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
@@ -44,6 +46,12 @@ void main() {
     expect(lib.trash(), isEmpty);
     expect(again().plays.single.name, 'A');
   });
+  test('a coaching play, whose name is no random one, too', () {
+    lib.receive(Play('Backdoor')..id = 'clinic-01-backdoor');
+    lib.discard(lib.plays.single);
+    lib.restore(lib.trash().single);
+    expect(again().plays.single.id, 'clinic-01-backdoor');
+  });
   test('restoring never replaces what is there now', () {
     final p = play('Old');
     lib.discard(p);
@@ -54,23 +62,23 @@ void main() {
     expect({for (final p in lib.plays) p.id}.length, 2);
   });
   test('footwork and ball handling come back too', () {
-    final move = curriculum().first..id = 'mine';
-    final routine = Routine('Mine', [Part(catalogue.first.id)])..id = 'mine';
+    final move = curriculum().first..id = mine;
+    final routine = Routine('Mine', [Part(catalogue.first.id)])..id = mine;
     lib.moves.save(move);
     lib.movements.save(routine);
-    final a = lib.file('footwork/mine.move').readAsStringSync();
-    final b = lib.file('handling/mine.routine').readAsStringSync();
+    final a = lib.file('footwork/$mine.move').readAsStringSync();
+    final b = lib.file('handling/$mine.routine').readAsStringSync();
     lib.discardWork(move);
     lib.discardWork(routine);
     expect(lib.moves.read(), isEmpty);
     expect(lib.movements.read(), isEmpty);
     // One of the places is taken by now.
-    lib.moves.save(curriculum()[1]..id = 'mine');
+    lib.moves.save(curriculum()[1]..id = mine);
     for (final s in lib.trash()) {
       lib.restore(s);
     }
     expect(lib.moves.read().length, 2);
-    expect(lib.file('handling/mine.routine').readAsStringSync(), b);
+    expect(lib.file('handling/$mine.routine').readAsStringSync(), b);
     expect([
       for (final f in lib.moves.directory.listSync().whereType<File>())
         f.readAsStringSync(),

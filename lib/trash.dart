@@ -90,7 +90,9 @@ extension Trash on Library {
   }
 
   File _place(Scrap kind, String id, DateTime? now) {
-    if (!Exercise.validId(id)) throw const FormatException('Bad identifier');
+    // Looser than for moves: the coaching plays have readable names.
+    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id))
+      throw const FormatException('Bad identifier');
     _bin.createSync(recursive: true);
     var at = (now ?? DateTime.now()).millisecondsSinceEpoch;
     while (file('trash/$at.${kind.name}.$id').existsSync()) {
