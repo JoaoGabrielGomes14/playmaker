@@ -21,6 +21,7 @@ abstract final class I {
   static const circleDot = IconData(0xe345, fontFamily: 'Icons');
   static const circleQuestionMark = IconData(0xe082, fontFamily: 'Icons');
   static const clapperboard = IconData(0xe29b, fontFamily: 'Icons');
+  static const clipboardEdit = IconData(0xe307, fontFamily: 'Icons');
   static const clipboardList = IconData(0xe086, fontFamily: 'Icons');
   static const clock = IconData(0xe087, fontFamily: 'Icons');
   static const columns2 = IconData(0xe098, fontFamily: 'Icons');
@@ -70,6 +71,7 @@ abstract final class I {
   static const rotateCcw = IconData(0xe148, fontFamily: 'Icons');
   static const rotateCw = IconData(0xe149, fontFamily: 'Icons');
   static const route = IconData(0xe53e, fontFamily: 'Icons');
+  static const save = IconData(0xe14d, fontFamily: 'Icons');
   static const scan = IconData(0xe257, fontFamily: 'Icons');
   static const search = IconData(0xe151, fontFamily: 'Icons');
   static const settings = IconData(0xe154, fontFamily: 'Icons');

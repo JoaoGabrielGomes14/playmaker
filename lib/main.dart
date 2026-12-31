@@ -44,6 +44,7 @@ part 'planner.dart';
 part 'practice.dart';
 part 'film_dialog.dart';
 part 'shelf.dart';
+part 'sideline.dart';
 part 'stage.dart';
 part 'strip.dart';
 part 'lineup.dart';
@@ -362,14 +363,19 @@ extension Design on BuildContext {
   bool get compact => MediaQuery.sizeOf(this).width < 650;
   bool get touch => defaultTargetPlatform == TargetPlatform.android;
 
-  /// Says [text] at the bottom, in the language of the app.
-  void message(String text) {
+  /// Says [text] at the bottom, in the language of the app. An [act] can be
+  /// taken back or added for a while.
+  void message(String text, {String? act, VoidCallback? tap}) {
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(tr(text)),
-          duration: const Duration(seconds: 3),
+          duration: Duration(seconds: act == null ? 3 : 8),
+          persist: false,
+          action: act == null
+              ? null
+              : SnackBarAction(label: tr(act), onPressed: tap!),
           behavior: SnackBarBehavior.floating,
           // Beside the sidebar rather than over it.
           width: MediaQuery.sizeOf(this).width >= 650 ? 460 : null,
@@ -1401,6 +1407,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     return begin();
   }
 
+  Future<void> courtside() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => Sideline(lib)),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// One tap: the court opens at once, and the name can wait.
   Future<void> begin({bool guided = false}) async {
     final names = {for (final p in lib.plays) p.name};
@@ -1913,6 +1927,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     on: planning,
                     tap: () => enter('Practice'),
                   ),
+                  entry(I.clipboardEdit, 'Courtside', tap: courtside),
                   const Divider(height: 15, indent: 10, endIndent: 10),
                   entry(
                     I.trash2,
@@ -2194,7 +2209,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                               else
                                 const SizedBox.shrink(),
 
-                              if (!rail) settings(),
+                              if (!rail) ...[
+                                if (!phone)
+                                  icon(I.clipboardEdit, 'Courtside', courtside),
+                                settings(),
+                              ],
                               if (!phone) ...[gap, load],
                               gap,
                               add,
@@ -2214,9 +2233,21 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                           if (phone)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: part,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: part,
+                                    ),
+                                  ),
+                                  gap,
+                                  IconButton.filledTonal(
+                                    tooltip: c.tr('Courtside'),
+                                    onPressed: courtside,
+                                    icon: const Icon(I.clipboardEdit, size: 20),
+                                  ),
+                                ],
                               ),
                             ),
                           if (planning)

@@ -132,8 +132,38 @@ class Line {
   };
 }
 
+/// A line drawn by hand on a slide, in the places of the court.
+class Scribble {
+  final int color;
+  final List<Offset> points;
+  Scribble(this.color, this.points);
+  factory Scribble.parse(Json j) {
+    final n = (j['points'] as List).cast<num>();
+    if (n.length < 2 || n.length.isOdd || n.length > 20000) {
+      throw const FormatException('Invalid drawing');
+    }
+    return Scribble(colorOf(j['color'] as String)!, [
+      for (var i = 0; i < n.length; i += 2)
+        position({'x': n[i], 'y': n[i + 1]}),
+    ]);
+  }
+  // A centimeter is finer than any finger.
+  Json toJson() => {
+    'color': colorHex(color),
+    'points': [
+      for (final p in points) ...[
+        (p.dx * 100).round() / 100,
+        (p.dy * 100).round() / 100,
+      ],
+    ],
+  };
+}
+
 class Stage {
   List<Piece> items = [];
+
+  /// What was drawn by hand on the courtside board.
+  List<Scribble> ink = [];
   List<Line> lines = [];
   Line? draft;
   String? owner;
@@ -157,9 +187,13 @@ class Stage {
     rate = speed(j);
     manualBall = j['manualBall'] == true;
     caption = Caption.read(j);
+    if (j['ink'] case final List all) {
+      ink = [for (final s in all) Scribble.parse(s)];
+    }
   }
   bool get blank =>
       items.isEmpty &&
+      ink.isEmpty &&
       lines.isEmpty &&
       draft == null &&
       loose == null &&
@@ -178,6 +212,7 @@ class Stage {
     'pending': draft?.toJson(),
     'manualBall': manualBall,
     ...Caption.write(caption),
+    if (ink.isNotEmpty) 'ink': ink.map((s) => s.toJson()).toList(),
   };
 }
 

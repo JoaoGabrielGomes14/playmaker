@@ -1387,4 +1387,51 @@ const texts = <String, List<String>>{
     "„[Present]“ im Menü eines Spielzugs füllt den Bildschirm eines Fernsehers oder Beamers. Es läuft Schritt für Schritt, und Sie können darauf zeichnen. Auch Presenter-Fernbedienungen funktionieren.",
     "«[Present]» в меню комбинации занимает весь экран телевизора или проектора. Показ идёт по шагам, а поверх можно рисовать. Пульты для презентаций тоже работают.",
   ],
+
+  // Courtside.
+  "Courtside": ["À beira do campo", "场边", "Am Spielfeldrand", "У площадки"],
+  "Blank board": ["Quadro vazio", "空白战术板", "Leere Tafel", "Пустая доска"],
+  "Star a play in the library to find it here.": [
+    "Marque uma jogada com estrela na biblioteca para a encontrar aqui.",
+    "在战术库中给战术加星标，即可在此找到。",
+    "Markieren Sie einen Spielzug in der Bibliothek mit einem Stern, um ihn hier zu finden.",
+    "Отметьте комбинацию звёздочкой в библиотеке, чтобы найти её здесь.",
+  ],
+  "Save as a play": [
+    "Guardar como jogada",
+    "保存为战术",
+    "Als Spielzug speichern",
+    "Сохранить как комбинацию",
+  ],
+  "Move players": [
+    "Mover jogadores",
+    "移动球员",
+    "Spieler verschieben",
+    "Двигать игроков",
+  ],
+  "Saved in your plays.": [
+    "Guardado nas suas jogadas.",
+    "已保存到您的战术。",
+    "In Ihren Spielzügen gespeichert.",
+    "Сохранено в ваших комбинациях.",
+  ],
+  "The board was not saved.": [
+    "O quadro não foi guardado.",
+    "战术板未保存。",
+    "Die Tafel wurde nicht gespeichert.",
+    "Доска не сохранена.",
+  ],
+  "Back": ["Voltar", "返回", "Zurück", "Назад"],
+  "A board at the court": [
+    "Um quadro à beira do campo",
+    "场边战术板",
+    "Eine Tafel am Spielfeldrand",
+    "Доска у площадки",
+  ],
+  "“[Courtside]” opens a blank board or a starred play in two taps. One finger draws at once. Your plays never change there, and a drawing is kept only if you save it.": [
+    "“[Courtside]” abre um quadro vazio ou uma jogada com estrela em dois toques. Desenha logo com um dedo. As suas jogadas nunca mudam ali e um desenho só fica se o guardar.",
+    "“[Courtside]”点按两次即可打开空白战术板或加星标的战术。单指即可直接绘制。您的战术不会因此改变，只有保存后绘制内容才会保留。",
+    "„[Courtside]“ öffnet mit zwei Berührungen eine leere Tafel oder einen Spielzug mit Stern. Ein Finger zeichnet sofort. Ihre Spielzüge ändern sich dort nie, und eine Zeichnung bleibt nur, wenn Sie sie speichern.",
+    "«[Courtside]» в два касания открывает пустую доску или комбинацию со звёздочкой. Один палец сразу рисует. Ваши комбинации там не меняются, а рисунок останется, только если его сохранить.",
+  ],
 };

@@ -59,6 +59,28 @@ Paint stroke(Color color, double w) => Paint()
   ..strokeJoin = StrokeJoin.round;
 Paint fill(Color color) => Paint()..color = color;
 
+/// A line drawn by hand. Its rim keeps every color readable on every floor.
+void scrawl(Canvas c, List<Offset> points, Color color, double width) {
+  final rim = color.computeLuminance() > .5
+      ? const Color(0x99000000)
+      : const Color(0xb3ffffff);
+  if (points.length == 1) {
+    c
+      ..drawCircle(points.single, width * .9, fill(rim))
+      ..drawCircle(points.single, width * .65, fill(color));
+    return;
+  }
+  final path = Path()..moveTo(points.first.dx, points.first.dy);
+  for (var i = 1; i < points.length - 1; i++) {
+    final mid = (points[i] + points[i + 1]) / 2;
+    path.quadraticBezierTo(points[i].dx, points[i].dy, mid.dx, mid.dy);
+  }
+  path.lineTo(points.last.dx, points.last.dy);
+  c
+    ..drawPath(path, stroke(rim, width * 1.5))
+    ..drawPath(path, stroke(color, width));
+}
+
 /// Lays a picture over the court without stretching it. The wood keeps its real
 /// size, so half a court shows half the boards. A picture covers the shown
 /// court, turned so its long side follows the long side of a full court.
@@ -98,11 +120,21 @@ void lay(Canvas c, Ground g, String name, bool full) {
   c.drawPaint(fill(g.average.withValues(alpha: ours ? .18 : .38)));
 }
 
-void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
+/// [bold] is black on white, to be read in bright sunlight.
+void floor(
+  Canvas c,
+  Look look,
+  bool full,
+  bool dark, {
+  bool hoops = true,
+  bool bold = false,
+}) {
   final colors = surfaces[look.tone], ground = Floors.all[look.floor];
   // Championship colors: maple, blue lanes and surround, white lines.
   final fiba = ground != null && look.floor == Floors.fiba;
-  Color shade(int n) => dark
+  Color shade(int n) => bold
+      ? const [white, Color(0xffe9eeeb), Color(0xff2c3833)][n]
+      : dark
       ? Color.alphaBlend(
           Color(colors[n]).withValues(alpha: [.19, .32, .88][n]),
           const Color(0xff0d1914),
@@ -132,7 +164,7 @@ void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
       : fiba
       ? const Color(0xff0a86cf)
       : (ground.deep ? white : navy).withValues(alpha: .16);
-  final pen = stroke(tape, .05)..strokeCap = StrokeCap.butt;
+  final pen = stroke(tape, bold ? .08 : .05)..strokeCap = StrokeCap.butt;
   void line(double x, double y, double x2, double y2) =>
       c.drawLine(Offset(x, y), Offset(x2, y2), pen);
   void arc(double y, double r, bool top) => c.drawArc(
@@ -403,19 +435,20 @@ Offset facing(Piece p, [double reach = 1.2]) {
 // The floor only changes with the play's look, so it keeps its own layer.
 class Floor extends CustomPainter {
   final Look look;
-  final bool full, preview, dark;
-  Floor(Look look, this.full, this.preview, this.dark)
+  final bool full, preview, dark, bold;
+  Floor(Look look, this.full, this.preview, this.dark, {this.bold = false})
     : look = look.copy(),
       super(repaint: Floors.all);
   @override
   void paint(Canvas c, Size size) {
     c.clipRect(zero & size);
     CourtView(size, full, preview: preview).apply(c);
-    floor(c, look, full, dark);
+    floor(c, look, full, dark, bold: bold);
   }
 
   @override
   bool shouldRepaint(Floor old) =>
+      old.bold != bold ||
       old.look.tone != look.tone ||
       old.look.floor != look.floor ||
       old.full != full ||
@@ -423,12 +456,12 @@ class Floor extends CustomPainter {
       old.dark != dark;
 }
 
-Widget diagram(Board b) => Stack(
+Widget diagram(Board b, {bool bold = false}) => Stack(
   fit: StackFit.expand,
   children: [
     RepaintBoundary(
       child: CustomPaint(
-        painter: Floor(b.play.look, b.play.full, b.preview, b.dark),
+        painter: Floor(b.play.look, b.play.full, b.preview, b.dark, bold: bold),
       ),
     ),
     RepaintBoundary(child: CustomPaint(painter: b)),
@@ -561,6 +594,9 @@ class Board extends CustomPainter {
           c.drawCircle(p, .19, stroke(blue, .07));
         }
       }
+    }
+    for (final line in s.ink) {
+      scrawl(c, line.points, Color(line.color), .11);
     }
     c.restore();
   }

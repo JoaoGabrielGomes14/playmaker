@@ -625,6 +625,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       if (op == 'Duplicate' || op == 'Add slide') {
         final next = op == 'Duplicate' ? s.copy() : TransitionPlan(s).advance();
         p.slides.insert(++index, next);
+      } else if (op == 'Clear the drawing') {
+        s.ink = [];
       } else if (op == 'Delete slide') {
         p.slides.removeAt(index);
         index = math.min(index, p.slides.length - 1);
@@ -1258,6 +1260,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         'Duplicate': I.copy,
         if (index > 0) 'Move earlier': I.arrowLeft,
         if (index < p.slides.length - 1) 'Move later': I.arrowRight,
+        if (s.ink.isNotEmpty) 'Clear the drawing': I.eraser,
         if (p.slides.length > 1) 'Delete slide': I.trash2,
       }, slideOp),
     ];
