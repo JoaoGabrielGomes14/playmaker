@@ -197,11 +197,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       break;
     }
     resume();
+    think();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    thinking?.cancel();
     strip.dispose();
     keys.dispose();
     moved.dispose();
@@ -213,7 +215,36 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed && beforeDrag != null) endDrag();
   }
 
+  List<Hint> hints = const [];
+  Timer? thinking;
+
+  /// Looks at the play again, once the coach pauses.
+  void think() {
+    if (!widget.library.givesHints) return;
+    thinking?.cancel();
+    thinking = Timer(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => hints = hintsFor(p));
+    });
+  }
+
+  Future<void> check() async {
+    final h = await showHints(context, () => p, (quiet) {
+      edit(() => p.quiet = {...quiet});
+    });
+    if (!mounted || h == null) return;
+    setState(() {
+      way = h.way;
+      index = h.slide;
+      resume();
+      if (h.who.length == 1) selected = s.find(h.who.single.id);
+      if (h.who.length > 1) {
+        group.addAll([for (final x in h.who) ?s.find(x.id)]);
+      }
+    });
+  }
+
   void save() {
+    think();
     try {
       widget.library.save(p);
     } catch (e) {
@@ -939,6 +970,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     if (op == 'Mirror this slide') {
       return edit(() => mirrorSlide(p, index, way));
     }
+    if (op == 'Check this play') return check();
     if (op == 'Mirror the whole play') return edit(() => mirrorPlay(p));
     if (op == 'Add an option') return branch();
     // An option goes with its last slide.
@@ -1487,6 +1519,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         );
       if (tool == 'Select' && defendable(p))
         controls.add(icon(I.shield, 'Suggest a defense', guard));
+      if (tool == 'Select' && hints.isNotEmpty)
+        controls.add(
+          Tooltip(
+            message: context.tr('Hints for this play'),
+            child: TextButton.icon(
+              onPressed: check,
+              icon: const Icon(I.lightbulb, size: 17),
+              label: Text('${hints.length}'),
+            ),
+          ),
+        );
       if (tool == 'Select' && s.items.isNotEmpty)
         controls.add(
           icon(
@@ -1824,6 +1867,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         if (s.items.isNotEmpty) 'Mirror this slide': I.flipHorizontal2,
         if (path.length > 1 || p.options.isNotEmpty)
           'Mirror the whole play': I.flipHorizontal2,
+        if (s.items.isNotEmpty) 'Check this play': I.lightbulb,
         if (s.ink.isNotEmpty) 'Clear the drawing': I.eraser,
         if (movable && (way != null || p.slides.length > 1))
           'Delete slide': I.trash2,

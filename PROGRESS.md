@@ -6,7 +6,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
 - Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
-- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 20, gentle hints (feature/3.2-hints)
+- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 21, footwork: travelling hint and comparison (feature/3.2-compare)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -45,7 +45,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 17. Zones, arrows and text (lib/marks.dart, Highlight in model.dart): one “Highlight” tool, drawn with mouse or touch; color, transparency, size, words, oval; per slide, or carried on to the following ones; fades between slides. In 3D the floor shaders lay them into the wood, under shadows, and texts face the camera. Seen in 2D, Classic, Cinema, print and phone; test/highlight_test.dart. Older apps ignore them, and drop them when they save the play on the court, with color, size and transparency, per slide, in 2D, 3D and exports
 - [x] 18. Automatic defense (lib/defense.dart, dialog in guarding.dart): the shield above the court. Man-to-man (stay or switch on screens), 2-3, 3-2 and 1-3-1, with a moving preview; options too. Measured on the ten coaching plays: attackers untouched, nobody runs through anybody, human speeds. What the coach changes is theirs and stays when asking again. test/defense_test.dart
 - [x] 19. Missed shots: a shot goes in or misses. A miss comes off the rim by where it was taken from, long shots further, to a chosen player who jumps for it, or to the floor; the next slide goes on from there. Box out sends free defenders between their players and the basket. Older versions show such a shot as made. test/miss_test.dart; seen in 2D at PC and phone size and in Classic and Cinema
-- [ ] 20. Gentle hints
+- [x] 20. Gentle hints: Check this play, under Slide options, names impossible speed, players in one spot or too close, a ball that jumps, is missing or left lying, out of bounds, over and back, a long stay in the lane and a sixth player. A tap shows the place, each can be hidden and brought back. A lamp while drawing is an option, off by default. Silent on the ten coaching plays with every suggested defense and on all formations. test/hints_test.dart, seen at PC and phone size, in German
 - [ ] 21. Footwork
 - [ ] 22. Footwork with real video
 - [ ] 23. Ball Handling
