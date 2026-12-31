@@ -2,8 +2,8 @@
 SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-coaching-plays
-- Next step: item 2, a place in the library to preview and add the ten coaching plays
+- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-visible-options
+- Next step: item 3, shot, pass and arm choices in sight when a line or player is selected
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -17,7 +17,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 
 ## Version 3.0
 - [x] 1. New play: one tap opens Untitled, named later; left empty it leaves nothing behind. 8 attacking and 5 defensive formations (lib/formations.dart) plus the coach's own, offered on the empty court and under Formation. test/formation_test.dart checks lane, arc, spacing and man-to-man geometry. Seen on Linux at PC and phone size
-- [ ] 2. Coaching plays
+- [x] 2. Coaching plays: a page of their own in the sidebar and section menu, a last card under All plays and a button in an empty library. Watch in 2D or 3D without saving, add one or the rest. Names, descriptions and all 44 slide notes in five languages (lib/clinic.dart); test/coaching_test.dart
 - [ ] 3. Visible options
 - [ ] 4. Safe deleting
 - [ ] 5. Full backup

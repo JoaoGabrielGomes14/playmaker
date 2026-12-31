@@ -127,4 +127,57 @@ const texts = <String, List<String>>{
     "Ganzfeldpresse",
     "Прессинг по всей площадке",
   ],
+
+  // Coaching plays.
+  "Coaching plays": [
+    "Jogadas de treino",
+    "教学战术",
+    "Lehrspielzüge",
+    "Учебные комбинации",
+  ],
+  "Ten coaching plays": [
+    "Dez jogadas de treino",
+    "十个教学战术",
+    "Zehn Lehrspielzüge",
+    "Десять учебных комбинаций",
+  ],
+  "See the coaching plays": [
+    "Ver as jogadas de treino",
+    "查看教学战术",
+    "Lehrspielzüge ansehen",
+    "Открыть учебные комбинации",
+  ],
+  "Man, zone, press and inbounds. Watch and add them.": [
+    "Homem a homem, zona, pressão e reposições. Veja-as e adicione-as.",
+    "人盯人、联防、紧逼和界外球。观看并添加。",
+    "Mann, Zone, Presse und Einwürfe. Ansehen und übernehmen.",
+    "Личная, зона, прессинг и вбрасывания. Смотрите и добавляйте.",
+  ],
+  "Watch one, then add it to your plays. Your copy is yours to change.": [
+    "Veja uma e adicione-a às suas jogadas. A sua cópia pode ser alterada à vontade.",
+    "观看后可添加到您的战术。您的副本可以随意修改。",
+    "Ansehen und zu Ihren Spielzügen hinzufügen. Ihre Kopie können Sie frei ändern.",
+    "Посмотрите и добавьте к своим комбинациям. Свою копию можно менять как угодно.",
+  ],
+  "Add": ["Adicionar", "添加", "Hinzufügen", "Добавить"],
+  "Added": ["Adicionada", "已添加", "Hinzugefügt", "Добавлено"],
+  "Add all": ["Adicionar todas", "全部添加", "Alle hinzufügen", "Добавить все"],
+  "Add the other {0}": [
+    "Adicionar as outras {0}",
+    "添加其余 {0} 个",
+    "Die übrigen {0} hinzufügen",
+    "Добавить остальные ({0})",
+  ],
+  "“{0}” is in your plays.": [
+    "“{0}” está nas suas jogadas.",
+    "“{0}”已加入您的战术。",
+    "„{0}“ ist jetzt bei Ihren Spielzügen.",
+    "«{0}» добавлена к вашим комбинациям.",
+  ],
+  "These plays could not be opened.": [
+    "Não foi possível abrir estas jogadas.",
+    "无法打开这些战术。",
+    "Diese Spielzüge konnten nicht geöffnet werden.",
+    "Не удалось открыть эти комбинации.",
+  ],
 };

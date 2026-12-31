@@ -78,6 +78,9 @@ void main() {
       ]) {
         t.view.physicalSize = size;
         await t.pumpAndSettle();
+        // The grid keeps its place from the size before.
+        await t.drag(find.byType(GridView), const Offset(0, 3000));
+        await t.pumpAndSettle();
         await tap(find.text('Horns Flare'));
         // In sight on wider screens, in the slide menu on the smallest.
         if (find.byTooltip(lang.tr('Transition speed')).evaluate().isEmpty) {

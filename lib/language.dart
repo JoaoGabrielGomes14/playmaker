@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'clinic.dart';
 import 'phrases.dart';
 import 'texts.dart';
 import 'words.dart';
@@ -23,6 +24,7 @@ enum Language {
         ? key
         : (_strings[key] ??
                   texts[key] ??
+                  clinic[key] ??
                   phrases[key] ??
                   moveWords[key])?[index - 1] ??
               key;
@@ -75,6 +77,7 @@ extension Translation on BuildContext {
 bool knows(String key) =>
     _strings.containsKey(key) ||
     texts.containsKey(key) ||
+    clinic.containsKey(key) ||
     phrases.containsKey(key) ||
     moveWords.containsKey(key);
 

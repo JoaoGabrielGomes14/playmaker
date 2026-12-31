@@ -36,6 +36,7 @@ part 'film_dialog.dart';
 part 'shelf.dart';
 part 'strip.dart';
 part 'lineup.dart';
+part 'coaching.dart';
 part 'workshop.dart';
 
 Future<void> main(List<String> args) async {
@@ -1162,6 +1163,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   final handling = GlobalKey<_Handling>();
   bool get moves => section == 'Footwork';
   bool get ballwork => section == 'Ball Handling';
+  bool get coaching => section == 'Coaching plays';
   void enter(String name) {
     // Otherwise the keyboard would come back with every return from a play.
     focus.unfocus();
@@ -1543,6 +1545,56 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     );
   }
 
+  /// The way to the coaching plays, where a coach looks for more plays.
+  Widget more() {
+    final c = context;
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => enter('Coaching plays'),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!list) ...[
+                    Icon(I.sparkles, size: 26, color: c.colors.primary),
+                    gap,
+                  ],
+                  Text(
+                    c.tr('Ten coaching plays'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    c.tr('Man, zone, press and inbounds. Watch and add them.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: c.colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget star(Play p) => icon(I.star, p.star ? 'Unstar' : 'Star', () {
     p.star = !p.star;
     store(p);
@@ -1561,11 +1613,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         children: [
           Icon(glyph, size: 17, color: color),
           const SizedBox(width: 11),
-          Text(
-            context.tr(label),
-            style: TextStyle(
-              color: color,
-              fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                context.tr(label),
+                style: TextStyle(
+                  color: color,
+                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ],
@@ -1615,6 +1673,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               tap: () => enter(e.key),
             ),
           ],
+          entry(
+            I.sparkles,
+            'Coaching plays',
+            on: coaching,
+            tap: () => enter('Coaching plays'),
+          ),
           const Divider(height: 15, indent: 10, endIndent: 10),
           entry(
             I.footprints,
@@ -1684,6 +1748,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ? a.tone.compareTo(b.tone)
                 : b.changed.compareTo(a.changed),
           );
+    // Until the coach has them all, the last card leads to the coaching plays.
+    final offer =
+        section == 'All plays' &&
+        query.isEmpty &&
+        lib.plays.where((p) => p.id.startsWith('clinic-')).length <
+            Coaching.files.length;
     final tall = ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
       shape: WidgetStatePropertyAll(
@@ -1754,6 +1824,35 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         (v) => enter(v == 'Plays' ? 'All plays' : v),
       ),
     );
+    // The name of what is shown. Without a sidebar it also opens the rest.
+    final Widget place = rail
+        ? heading(c.tr(section), 26)
+        : PopupMenuButton<String>(
+            onSelected: enter,
+            itemBuilder: (_) => [
+              for (final t in [
+                'All plays',
+                'Starred',
+                'Half court',
+                'Full court',
+                'Coaching plays',
+              ])
+                PopupMenuItem(value: t, child: Text(c.tr(t))),
+            ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!rail && !phone) ...[Flexible(child: part), gap, gap],
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: heading(c.tr(section), 20),
+                  ),
+                ),
+                const Icon(I.chevronDown, size: 17),
+              ],
+            ),
+          );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): create,
@@ -1858,55 +1957,25 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                             key: footwork,
                           ),
                         )
+                      else if (coaching)
+                        Expanded(
+                          child: CoachingShelf(
+                            lib,
+                            query: query,
+                            title: Align(
+                              alignment: Alignment.centerLeft,
+                              child: place,
+                            ),
+                            open: open,
+                          ),
+                        )
                       else ...[
                         Row(
                           children: [
                             Expanded(
                               child: Row(
                                 children: [
-                                  Flexible(
-                                    child: rail
-                                        ? heading(c.tr(section), 26)
-                                        : PopupMenuButton<String>(
-                                            onSelected: (v) =>
-                                                setState(() => section = v),
-                                            itemBuilder: (_) => [
-                                              for (final t in [
-                                                'All plays',
-                                                'Starred',
-                                                'Half court',
-                                                'Full court',
-                                              ])
-                                                PopupMenuItem(
-                                                  value: t,
-                                                  child: Text(c.tr(t)),
-                                                ),
-                                            ],
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                if (!rail && !phone) ...[
-                                                  Flexible(child: part),
-                                                  gap,
-                                                  gap,
-                                                ],
-                                                Flexible(
-                                                  child: FittedBox(
-                                                    fit: BoxFit.scaleDown,
-                                                    child: heading(
-                                                      c.tr(section),
-                                                      20,
-                                                    ),
-                                                  ),
-                                                ),
-                                                const Icon(
-                                                  I.chevronDown,
-                                                  size: 17,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                  ),
+                                  Flexible(child: place),
                                   gap,
                                   quiet(c, '${data.length}'),
                                 ],
@@ -1996,6 +2065,20 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                             ? c.tr('Try another name')
                                             : c.tr('New play starts one'),
                                       ),
+                                      if (query.isEmpty) ...[
+                                        const SizedBox(height: 14),
+                                        OutlinedButton.icon(
+                                          onPressed: () =>
+                                              enter('Coaching plays'),
+                                          icon: const Icon(
+                                            I.sparkles,
+                                            size: 16,
+                                          ),
+                                          label: Text(
+                                            c.tr('See the coaching plays'),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 )
@@ -2026,8 +2109,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                             mainAxisSpacing: 8,
                                             crossAxisSpacing: 16,
                                           ),
-                                      itemCount: data.length,
-                                      itemBuilder: (_, i) => tile(data[i]),
+                                      itemCount: data.length + (offer ? 1 : 0),
+                                      itemBuilder: (_, i) => i < data.length
+                                          ? tile(data[i])
+                                          : more(),
                                     );
                                   },
                                 ),
