@@ -27,6 +27,7 @@ import 'court.dart';
 import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
+import 'paper.dart';
 import 'plan.dart';
 import 'reports.dart';
 import 'storage.dart';
@@ -41,6 +42,7 @@ part 'editor.dart';
 part 'folders.dart';
 part 'share.dart';
 part 'planner.dart';
+part 'printing.dart';
 part 'practice.dart';
 part 'film_dialog.dart';
 part 'shelf.dart';
@@ -1511,6 +1513,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         await fileMany([p]);
       case 'Share':
         await share(context, lib, p);
+      case 'Print':
+        await printPlays(context, lib, [p], p.name);
       case 'Play animation':
         showMovie(context, p, lib);
       case 'Present':
@@ -1615,11 +1619,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       ],
     ),
   );
+
+  /// As a printed playbook is looked through.
+  List<Play> ordered(Iterable<Play> plays) =>
+      [...plays]..sort((a, b) => a.name.compareTo(b.name));
   Widget settings({Widget? child}) => choiceMenu(
     'Options',
     I.settings,
     {
-      if (lib.plays.isNotEmpty) 'Share all plays': I.share2,
+      if (lib.plays.isNotEmpty) ...{
+        'Share all plays': I.share2,
+        'Print all plays': I.printer,
+      },
       'System theme': I.monitor,
       'Light': I.sun,
       'Dark': I.moon,
@@ -1651,6 +1662,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ? about()
         : v == 'Share all plays'
         ? sharePlays(context, lib, lib.plays)
+        : v == 'Print all plays'
+        ? printPlays(context, lib, ordered(lib.plays), context.tr('Playbook'))
         : v == 'Defaults for new plays'
         ? prefer()
         : v == 'How it works'
@@ -1715,6 +1728,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           'Folder and tags': I.folder,
           'Duplicate': I.copy,
           'Share': I.share2,
+          'Print': I.printer,
           'Delete': I.trash2,
         }, (v) => option(p, v)),
       ],
@@ -2366,6 +2380,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                 ),
                                 file: () => fileMany(
                                   data.where(some.contains).toList(),
+                                ),
+                                print: () => printPlays(
+                                  context,
+                                  lib,
+                                  data.where(some.contains).toList(),
+                                  context.tr('Playbook'),
                                 ),
                                 share: () => sharePlays(
                                   context,

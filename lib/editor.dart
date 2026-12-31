@@ -1373,12 +1373,15 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                                 : I.columns2,
                             'Edit play': I.pencil,
                             'Share': I.share2,
+                            'Print': I.printer,
                           },
                           (v) {
                             if (v == 'Edit play') {
                               changeDetails(false);
                             } else if (v == 'Share') {
                               share(c, widget.library, p);
+                            } else if (v == 'Print') {
+                              printPlays(c, widget.library, [p], p.name);
                             } else {
                               court();
                             }
@@ -1393,6 +1396,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                           (_) => court(),
                         ),
                         gap,
+                        icon(
+                          I.printer,
+                          'Print',
+                          () => printPlays(c, widget.library, [p], p.name),
+                        ),
                         OutlinedButton.icon(
                           onPressed: () => share(c, widget.library, p),
                           icon: const Icon(I.share2, size: 16),

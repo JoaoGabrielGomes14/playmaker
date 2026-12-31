@@ -5,8 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
@@ -61,6 +68,12 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("share", e.message, null)
+                    }
+                    "print" -> try {
+                        print(call.argument("path")!!, call.argument("name")!!, call.argument<Boolean>("letter") == true)
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("print", e.message, null)
                     }
                     "sound" -> {
                         val data = call.arguments as ByteArray
@@ -150,6 +163,35 @@ class MainActivity : FlutterActivity() {
         pending = mapOf("name" to name, "text" to text)
     }
 
+    /** Hands a finished PDF to the print service of the device. */
+    private fun print(path: String, name: String, letter: Boolean) {
+        val adapter = object : PrintDocumentAdapter() {
+            override fun onLayout(
+                old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal,
+                done: LayoutResultCallback, extras: Bundle?,
+            ) = done.onLayoutFinished(
+                PrintDocumentInfo.Builder("$name.pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(),
+                old != new,
+            )
+
+            override fun onWrite(
+                pages: Array<PageRange>, to: ParcelFileDescriptor, cancel: CancellationSignal,
+                done: WriteResultCallback,
+            ) = try {
+                File(path).inputStream().use { source ->
+                    ParcelFileDescriptor.AutoCloseOutputStream(to).use { source.copyTo(it) }
+                }
+                done.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            } catch (e: Exception) {
+                done.onWriteFailed(e.message)
+            }
+        }
+        val size = if (letter) PrintAttributes.MediaSize.NA_LETTER else PrintAttributes.MediaSize.ISO_A4
+        getSystemService(PrintManager::class.java)
+            .print(name, adapter, PrintAttributes.Builder().setMediaSize(size).build())
+    }
+
     /** Shares text as a file, or a finished file from the cache. */
     private fun share(name: String, text: String?, path: String?) {
         val folder = File(cacheDir, "shared").apply { deleteRecursively(); mkdirs() }
@@ -158,6 +200,8 @@ class MainActivity : FlutterActivity() {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = when {
+                name.endsWith(".pdf") -> "application/pdf"
+                name.endsWith(".png") -> "image/png"
                 path != null -> "video/mp4"
                 name.endsWith(".footwork") -> "application/x-playmaker-footwork"
                 else -> "application/octet-stream"

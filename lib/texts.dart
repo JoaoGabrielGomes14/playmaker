@@ -1434,4 +1434,52 @@ const texts = <String, List<String>>{
     "„[Courtside]“ öffnet mit zwei Berührungen eine leere Tafel oder einen Spielzug mit Stern. Ein Finger zeichnet sofort. Ihre Spielzüge ändern sich dort nie, und eine Zeichnung bleibt nur, wenn Sie sie speichern.",
     "«[Courtside]» в два касания открывает пустую доску или комбинацию со звёздочкой. Один палец сразу рисует. Ваши комбинации там не меняются, а рисунок останется, только если его сохранить.",
   ],
+
+  // Printing.
+  "Print": ["Imprimir", "打印", "Drucken", "Печать"],
+  "Print folder": ["Imprimir pasta", "打印文件夹", "Ordner drucken", "Печать папки"],
+  "Print all plays": [
+    "Imprimir todas as jogadas",
+    "打印所有战术",
+    "Alle Spielzüge drucken",
+    "Печать всех комбинаций",
+  ],
+  "One play per page": [
+    "Uma jogada por página",
+    "每页一个战术",
+    "Ein Spielzug pro Seite",
+    "По одной на странице",
+  ],
+  "Small cards": ["Cartões pequenos", "小卡片", "Kleine Karten", "Карточки"],
+  "Letter": ["Letter", "Letter", "Letter", "Letter"],
+  "A4": ["A4", "A4", "A4", "A4"],
+  "In color": ["A cores", "彩色", "In Farbe", "Цветная"],
+  "Black and white": ["Preto e branco", "黑白", "Schwarzweiß", "Чёрно-белая"],
+  "Add its plays": [
+    "Juntar as jogadas",
+    "附上战术",
+    "Spielzüge anhängen",
+    "Добавить комбинации",
+  ],
+  "Share PDF": ["Partilhar PDF", "分享 PDF", "PDF teilen", "Отправить PDF"],
+  "Save PDF": ["Guardar PDF", "保存 PDF", "PDF speichern", "Сохранить PDF"],
+  "Saved.": ["Guardado.", "已保存。", "Gespeichert.", "Сохранено."],
+  "Could not open it. Save the PDF and print it from there.": [
+    "Não foi possível abrir. Guarde o PDF e imprima a partir dele.",
+    "无法打开。请保存 PDF 后再打印。",
+    "Konnte nicht geöffnet werden. Speichern Sie das PDF und drucken Sie es von dort.",
+    "Не удалось открыть. Сохраните PDF и напечатайте его оттуда.",
+  ],
+  "Printing and PDF": [
+    "Imprimir e PDF",
+    "打印和 PDF",
+    "Drucken und PDF",
+    "Печать и PDF",
+  ],
+  "“[Print]” in the menu of a play, a folder, a practice or several selected plays shows the pages first. Print them or keep them as a PDF, on A4 or Letter, in color or black and white.": [
+    "“[Print]” no menu de uma jogada, pasta, treino ou de várias jogadas selecionadas mostra primeiro as páginas. Imprima-as ou guarde-as em PDF, em A4 ou Letter, a cores ou a preto e branco.",
+    "在战术、文件夹、训练或多选战术的菜单中选择“[Print]”，会先显示页面预览。可打印或存为 PDF，支持 A4 或 Letter、彩色或黑白。",
+    "„[Print]“ im Menü eines Spielzugs, eines Ordners, eines Trainings oder mehrerer ausgewählter Spielzüge zeigt zuerst die Seiten. Drucken Sie sie oder behalten Sie sie als PDF, in A4 oder Letter, in Farbe oder Schwarzweiß.",
+    "«[Print]» в меню комбинации, папки, тренировки или нескольких выбранных комбинаций сначала показывает страницы. Напечатайте их или сохраните в PDF: A4 или Letter, цветные или чёрно-белые.",
+  ],
 };

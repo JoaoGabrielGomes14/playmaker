@@ -120,19 +120,27 @@ void lay(Canvas c, Ground g, String name, bool full) {
   c.drawPaint(fill(g.average.withValues(alpha: ours ? .18 : .38)));
 }
 
-/// [bold] is black on white, to be read in bright sunlight.
+/// What the court is shown on: a screen in the look of the play, a screen in
+/// bright sunlight, or paper.
+enum Finish { look, sunny, paper }
+
 void floor(
   Canvas c,
   Look look,
   bool full,
   bool dark, {
   bool hoops = true,
-  bool bold = false,
+  Finish finish = Finish.look,
 }) {
-  final colors = surfaces[look.tone], ground = Floors.all[look.floor];
+  final colors = surfaces[look.tone];
+  var ground = Floors.all[look.floor];
   // Championship colors: maple, blue lanes and surround, white lines.
   final fiba = ground != null && look.floor == Floors.fiba;
-  Color shade(int n) => bold
+  if (finish != Finish.look) ground = null;
+  Color shade(int n) => finish == Finish.paper
+      // Quiet lines, so that the arrows stand out on any printer.
+      ? const [white, Color(0xfff1f3f2), Color(0xff8b9791)][n]
+      : finish == Finish.sunny
       ? const [white, Color(0xffe9eeeb), Color(0xff2c3833)][n]
       : dark
       ? Color.alphaBlend(
@@ -164,7 +172,8 @@ void floor(
       : fiba
       ? const Color(0xff0a86cf)
       : (ground.deep ? white : navy).withValues(alpha: .16);
-  final pen = stroke(tape, bold ? .08 : .05)..strokeCap = StrokeCap.butt;
+  final pen = stroke(tape, finish == Finish.sunny ? .08 : .05)
+    ..strokeCap = StrokeCap.butt;
   void line(double x, double y, double x2, double y2) =>
       c.drawLine(Offset(x, y), Offset(x2, y2), pen);
   void arc(double y, double r, bool top) => c.drawArc(
@@ -324,11 +333,11 @@ void drawAction(
   c.restore();
 }
 
-void ball(Canvas c, Offset p) {
+void ball(Canvas c, Offset p, {bool mono = false}) {
   c.save();
   c.translate(p.dx, p.dy);
-  final pen = stroke(const Color(0xff5e300c), .03);
-  c.drawCircle(zero, .26, fill(orange));
+  final pen = stroke(mono ? navy : const Color(0xff5e300c), mono ? .045 : .03);
+  c.drawCircle(zero, .26, fill(mono ? white : orange));
   c.drawCircle(zero, .26, pen);
   for (int i = 0; i < 2; i++) {
     c.drawLine(const Offset(-.26, 0), const Offset(.26, 0), pen);
@@ -351,13 +360,18 @@ void token(
   bool wide = false,
   bool selected = false,
   bool arms = true,
+  bool mono = false,
   double? bearing,
   double armWave = 0,
 }) {
   c.save();
   c.translate(pos.dx, pos.dy);
   final defense = p.kind == 'Defense',
-      color = p.fill == null ? (defense ? red : blue) : Color(p.fill!);
+      color = mono
+          ? navy
+          : p.fill == null
+          ? (defense ? red : blue)
+          : Color(p.fill!);
   if (selected) c.drawCircle(zero, .78, stroke(const Color(0xff0b9a79), .09));
   if (p.kind == 'Cone') {
     final path = Path()
@@ -365,11 +379,19 @@ void token(
       ..lineTo(0, -.48)
       ..lineTo(.4, .4)
       ..close();
-    c.drawPath(path, fill(orange));
+    c.drawPath(path, fill(mono ? white : orange));
     c.drawPath(path, stroke(navy, .045));
-    c.drawLine(const Offset(-.16, 0), const Offset(.16, 0), stroke(white, .13));
+    c.drawLine(
+      const Offset(-.16, 0),
+      const Offset(.16, 0),
+      stroke(mono ? navy : white, .13),
+    );
   } else if (p.kind == 'Marker') {
-    c.drawCircle(zero, .35, fill(const Color(0xffffc34f)));
+    c.drawCircle(
+      zero,
+      .35,
+      fill(mono ? const Color(0xffd0d5d2) : const Color(0xffffc34f)),
+    );
     c.drawCircle(zero, .35, stroke(navy, .05));
   } else {
     final shape = Path();
@@ -389,8 +411,9 @@ void token(
     } else {
       shape.addOval(Rect.fromCircle(center: zero, radius: .49));
     }
-    c.drawPath(shape, fill(color));
-    c.drawPath(shape, stroke(white, .05));
+    final hollow = mono && !defense;
+    c.drawPath(shape, fill(hollow ? white : color));
+    c.drawPath(shape, stroke(hollow ? navy : white, hollow ? .075 : .05));
     if (arms && p.kind != 'Coach') {
       c.save();
       c.rotate(bearing ?? p.bearing);
@@ -414,7 +437,11 @@ void token(
           fontSize: 55,
           fontWeight: p.style == 'Regular' ? FontWeight.w400 : FontWeight.w800,
           fontStyle: p.style == 'Italic' ? FontStyle.italic : FontStyle.normal,
-          color: p.ink == null ? white : Color(p.ink!),
+          color: mono
+              ? (hollow ? navy : white)
+              : p.ink == null
+              ? white
+              : Color(p.ink!),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -435,20 +462,26 @@ Offset facing(Piece p, [double reach = 1.2]) {
 // The floor only changes with the play's look, so it keeps its own layer.
 class Floor extends CustomPainter {
   final Look look;
-  final bool full, preview, dark, bold;
-  Floor(Look look, this.full, this.preview, this.dark, {this.bold = false})
-    : look = look.copy(),
-      super(repaint: Floors.all);
+  final bool full, preview, dark;
+  final Finish finish;
+  Floor(
+    Look look,
+    this.full,
+    this.preview,
+    this.dark, {
+    this.finish = Finish.look,
+  }) : look = look.copy(),
+       super(repaint: Floors.all);
   @override
   void paint(Canvas c, Size size) {
     c.clipRect(zero & size);
     CourtView(size, full, preview: preview).apply(c);
-    floor(c, look, full, dark, bold: bold);
+    floor(c, look, full, dark, finish: finish);
   }
 
   @override
   bool shouldRepaint(Floor old) =>
-      old.bold != bold ||
+      old.finish != finish ||
       old.look.tone != look.tone ||
       old.look.floor != look.floor ||
       old.full != full ||
@@ -456,12 +489,18 @@ class Floor extends CustomPainter {
       old.dark != dark;
 }
 
-Widget diagram(Board b, {bool bold = false}) => Stack(
+Widget diagram(Board b, {Finish finish = Finish.look}) => Stack(
   fit: StackFit.expand,
   children: [
     RepaintBoundary(
       child: CustomPaint(
-        painter: Floor(b.play.look, b.play.full, b.preview, b.dark, bold: bold),
+        painter: Floor(
+          b.play.look,
+          b.play.full,
+          b.preview,
+          b.dark,
+          finish: finish,
+        ),
       ),
     ),
     RepaintBoundary(child: CustomPaint(painter: b)),
@@ -475,6 +514,9 @@ class Board extends CustomPainter {
   // Read at paint time, so dragging and playback repaint without a rebuild.
   final (TransitionPlan, double) Function()? live;
   final bool preview, dark, playing;
+
+  /// For a black and white printer: attackers white, defenders black.
+  final bool mono;
   final Object? selection;
   Board(
     this.play,
@@ -483,6 +525,7 @@ class Board extends CustomPainter {
     this.preview = false,
     this.dark = false,
     this.playing = false,
+    this.mono = false,
     this.selection,
     this.live,
     Listenable? repaint,
@@ -495,7 +538,7 @@ class Board extends CustomPainter {
     c.clipRect(zero & size);
     v.apply(c);
     // On a picture the ink follows the floor, elsewhere it follows the theme.
-    final ground = Floors.all[play.look.floor];
+    final ground = mono ? null : Floors.all[play.look.floor];
     final bright = ground == null ? dark : ground.deep;
     final rim = ground == null ? null : (bright ? navy : white);
     if (!playing) {
@@ -548,6 +591,7 @@ class Board extends CustomPainter {
         wide: v.wide,
         selected: selection == p,
         arms: play.look.arms(p.kind),
+        mono: mono,
         armWave: p.activeArms
             ? (playing ? plan.armWave(p.id, time, 1) : .8)
             : 0,
@@ -570,7 +614,7 @@ class Board extends CustomPainter {
           );
       }
       if (selection == 'ball') c.drawCircle(b, .42, stroke(blue, .07));
-      ball(c, b);
+      ball(c, b, mono: mono);
     }
     if (!playing && !preview) {
       if (selection case final Piece p when turns(p)) {
@@ -596,7 +640,12 @@ class Board extends CustomPainter {
       }
     }
     for (final line in s.ink) {
-      scrawl(c, line.points, Color(line.color), .11);
+      scrawl(
+        c,
+        line.points,
+        mono ? const Color(0xff000000) : Color(line.color),
+        .11,
+      );
     }
     c.restore();
   }

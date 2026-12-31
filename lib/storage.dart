@@ -378,19 +378,27 @@ class Library {
   }
 
   /// Asks a computer where a video should go.
-  Future<String?> filmPath(String title) async {
+  Future<String?> filmPath(String title) => savePath(title, 'mp4');
+
+  /// Asks a computer where a finished file should go.
+  Future<String?> savePath(String title, String suffix) async {
     final path = await FilePicker.platform.saveFile(
-      dialogTitle: language.tr('Save the video'),
-      fileName: '${fileName(title)}.mp4',
+      dialogTitle: language.tr(suffix == 'mp4' ? 'Save the video' : 'Save'),
+      fileName: '${fileName(title)}.$suffix',
     );
-    return path == null || path.endsWith('.mp4') ? path : '$path.mp4';
+    return path == null || path.endsWith('.$suffix') ? path : '$path.$suffix';
   }
 
-  /// Hands a finished video to Android's share sheet, or puts it at [path].
-  Future<void> deliver(File film, String title, String? path) async {
+  /// Hands a finished file to Android's share sheet, or puts it at [path].
+  Future<void> deliver(
+    File film,
+    String title,
+    String? path, [
+    String suffix = 'mp4',
+  ]) async {
     if (path == null) {
       await files.invokeMethod('share', {
-        'name': '${fileName(title)}.mp4',
+        'name': '${fileName(title)}.$suffix',
         'path': film.path,
       });
     } else {

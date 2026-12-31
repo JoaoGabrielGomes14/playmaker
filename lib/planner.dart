@@ -346,6 +346,8 @@ class _Plans extends State<Plans> {
             reread();
         case 'Share':
           await sharePlan(context, lib, p);
+        case 'Print':
+          await printPlan(context, lib, p);
         case 'Delete':
           _discard(context, lib, [() => lib.discardWork(p)]);
           reread();
@@ -389,6 +391,7 @@ class _Plans extends State<Plans> {
                     p.template ? 'Not a template' : 'Use as a template': I.star,
                     'Folder and tags': I.folder,
                     'Share': I.share2,
+                    'Print': I.printer,
                     'Delete': I.trash2,
                   }, (v) => act(v, p)),
                 ],
@@ -1113,6 +1116,13 @@ class _Planner extends State<Planner> {
                       I.share2,
                       'Share',
                       () => sharePlan(context, lib, plan),
+                    ),
+                    icon(
+                      I.printer,
+                      'Print',
+                      plan.activities.isEmpty
+                          ? null
+                          : () => printPlan(context, lib, plan),
                     ),
                     if (wide) ...[
                       gap,
