@@ -11,6 +11,7 @@ import 'formations.dart';
 import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
+import 'plan.dart';
 import 'trash.dart';
 import 'version.dart';
 
@@ -400,7 +401,7 @@ class Library {
 }
 
 /// One folder of moves or movements. A name in a file never decides its path.
-class Files<T extends Work> {
+class Files<T extends Item> {
   final Library library;
   final String folder, suffix;
   final T Function(String) decode;
@@ -444,7 +445,9 @@ class Files<T extends Work> {
     save(w);
     target.setLastModifiedSync(modified);
   }
+}
 
+extension Covers<T extends Work> on Files<T> {
   /// Keeps an automatic picture, unless the work has changed meanwhile.
   bool cacheCover(T w, String before, Uint8List bytes) {
     if (!has(w) || jsonEncode(w) != before) return false;
@@ -466,6 +469,7 @@ extension Shelves on Library {
     final Play p => save(p, touch: false),
     final Exercise e => moves.refile(e),
     final Routine r => movements.refile(r),
+    final Plan p => plans.refile(p),
     _ => throw ArgumentError('Not from the library'),
   };
 
@@ -474,7 +478,12 @@ extension Shelves on Library {
   void renameFolder(String from, String to) {
     final name = Filed.clean(to), old = from.toLowerCase();
     if (name.isNotEmpty) addFolder(name);
-    for (final w in <Filed>[...plays, ...moves.read(), ...movements.read()]) {
+    for (final w in <Filed>[
+      ...plays,
+      ...moves.read(),
+      ...movements.read(),
+      ...plans.read(),
+    ]) {
       if (w.folder.toLowerCase() == old) refile(w..folder = name);
     }
     write(
@@ -488,6 +497,7 @@ extension Shelves on Library {
   }
 
   Files<Exercise> get moves => Files(this, 'footwork', 'move', Exercise.decode);
+  Files<Plan> get plans => Files(this, 'practice', 'plan', Plan.decode);
   Files<Routine> get movements =>
       Files(this, 'handling', 'routine', Routine.decode);
 

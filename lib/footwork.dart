@@ -243,13 +243,18 @@ class Orbit {
 
 /// What a coach keeps in a library and shares as a file: a move or a movement,
 /// with the view it opens in and the picture on its card.
-abstract class Work with Filed {
+/// Something with a file of its own beside the plays.
+abstract class Item with Filed {
   String id = uid();
   @override
   String name;
-  Work(this.name);
-  Orbit get view;
+  Item(this.name);
   Json toJson();
+}
+
+abstract class Work extends Item {
+  Work(super.name);
+  Orbit get view;
 
   /// Which packaged picture belongs to it. Only ready-made ones have one.
   int? example;

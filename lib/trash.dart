@@ -4,6 +4,7 @@ import 'footwork.dart';
 import 'formations.dart';
 import 'handling.dart';
 import 'model.dart';
+import 'plan.dart';
 import 'storage.dart';
 
 /// What the trash can hold, in the words shown for it.
@@ -12,7 +13,8 @@ enum Scrap {
   move('Footwork'),
   routine('Ball Handling'),
   part('My moves'),
-  formation('Formation');
+  formation('Formation'),
+  plan('Practice');
 
   final String label;
   const Scrap(this.label);
@@ -56,6 +58,7 @@ class Scrapped {
         Scrap.routine => Routine.decode(text)..id = id,
         Scrap.part => Part.parse(jsonDecode(text)),
         Scrap.formation => Formation.parse(jsonDecode(text)),
+        Scrap.plan => Plan.decode(text)..id = id,
       };
     } catch (_) {
       return null;
@@ -64,7 +67,7 @@ class Scrapped {
 
   String get name => switch (content) {
     final Play p => p.name,
-    final Work w => w.name,
+    final Item w => w.name,
     final Part p => p.name.isEmpty ? p.kind.name : p.name,
     final Formation f => f.name,
     _ => '',
@@ -119,9 +122,11 @@ extension Trash on Library {
     return s;
   }
 
-  Scrapped discardWork(Work w) => w is Exercise
-      ? _move('footwork/${w.id}.move', Scrap.move, w.id, null)
-      : _move('handling/${w.id}.routine', Scrap.routine, w.id, null);
+  Scrapped discardWork(Item w) => switch (w) {
+    Exercise() => _move('footwork/${w.id}.move', Scrap.move, w.id, null),
+    Plan() => _move('practice/${w.id}.plan', Scrap.plan, w.id, null),
+    _ => _move('handling/${w.id}.routine', Scrap.routine, w.id, null),
+  };
 
   // These two live together in one file. Each is safe in the trash before
   // that file is written without it.
@@ -175,10 +180,12 @@ extension Trash on Library {
           s.file.deleteSync();
         }
         plays.add(p);
-      case Work():
-        final (folder, suffix) = s.kind == Scrap.move
-            ? ('footwork', 'move')
-            : ('handling', 'routine');
+      case Item():
+        final (folder, suffix) = switch (s.kind) {
+          Scrap.move => ('footwork', 'move'),
+          Scrap.plan => ('practice', 'plan'),
+          _ => ('handling', 'routine'),
+        };
         final taken = file('$folder/${s.id}.$suffix').existsSync();
         final id = taken ? uid() : s.id;
         Directory('${directory.path}/$folder').createSync(recursive: true);
