@@ -60,47 +60,65 @@ class InkPainter extends CustomPainter {
   void paint(Canvas c, Size size) {
     final width = (size.shortestSide * .009).clamp(3.5, 12.0);
     for (final (color, points) in ink.strokes) {
-      final at = [
-        for (final p in points) Offset(p.dx * size.width, p.dy * size.height),
-      ];
-      // A light rim keeps every color readable on every floor.
-      final rim = color.computeLuminance() > .5
-          ? const Color(0x99000000)
-          : const Color(0xb3ffffff);
-      if (at.length == 1) {
-        c
-          ..drawCircle(at.single, width * .9, Paint()..color = rim)
-          ..drawCircle(at.single, width * .65, Paint()..color = color);
-        continue;
-      }
-      final path = Path()..moveTo(at.first.dx, at.first.dy);
-      for (var i = 1; i < at.length - 1; i++) {
-        final mid = (at[i] + at[i + 1]) / 2;
-        path.quadraticBezierTo(at[i].dx, at[i].dy, mid.dx, mid.dy);
-      }
-      path.lineTo(at.last.dx, at.last.dy);
-      final pen = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-      c
-        ..drawPath(
-          path,
-          pen
-            ..color = rim
-            ..strokeWidth = width * 1.5,
-        )
-        ..drawPath(
-          path,
-          pen
-            ..color = color
-            ..strokeWidth = width,
-        );
+      scrawl(
+        c,
+        [for (final p in points) Offset(p.dx * size.width, p.dy * size.height)],
+        color,
+        width,
+      );
     }
   }
 
   @override
   bool shouldRepaint(InkPainter old) => old.ink != ink;
+}
+
+/// Follows one finger, or the mouse, from the first touch on. A second finger
+/// or a resting palm does not disturb the line.
+class Pen extends StatefulWidget {
+  final ValueChanged<Offset> begin, extend;
+
+  /// The system took the touch away.
+  final VoidCallback cancel;
+  final VoidCallback? end;
+  final Widget child;
+  const Pen({
+    required this.begin,
+    required this.extend,
+    required this.cancel,
+    this.end,
+    required this.child,
+    super.key,
+  });
+  @override
+  State<Pen> createState() => _Pen();
+}
+
+class _Pen extends State<Pen> {
+  int? finger;
+  @override
+  Widget build(BuildContext c) => Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (e) {
+      if (finger != null || e.buttons != kPrimaryButton) return;
+      finger = e.pointer;
+      widget.begin(e.localPosition);
+    },
+    onPointerMove: (e) {
+      if (e.pointer == finger) widget.extend(e.localPosition);
+    },
+    onPointerUp: (e) {
+      if (e.pointer != finger) return;
+      finger = null;
+      widget.end?.call();
+    },
+    onPointerCancel: (e) {
+      if (e.pointer != finger) return;
+      finger = null;
+      widget.cancel();
+    },
+    child: widget.child,
+  );
 }
 
 /// The ink over a picture. While [drawing], one finger or the mouse draws.
@@ -121,14 +139,10 @@ class InkLayer extends StatelessWidget {
       if (!drawing) return IgnorePointer(child: picture);
       return MouseRegion(
         cursor: SystemMouseCursors.precise,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // Every line starts where the finger went down, not where it was
-          // first seen to move.
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: (d) => ink.begin(part(d.localPosition)),
-          onPanUpdate: (d) => ink.extend(part(d.localPosition)),
-          onTapUp: (d) => ink.begin(part(d.localPosition)),
+        child: Pen(
+          begin: (p) => ink.begin(part(p)),
+          extend: (p) => ink.extend(part(p)),
+          cancel: ink.undo,
           child: picture,
         ),
       );
@@ -142,12 +156,14 @@ class BigButton extends StatelessWidget {
   final String tip;
   final VoidCallback? tap;
   final bool main, on;
+  final double size;
   const BigButton(
     this.glyph,
     this.tip,
     this.tap, {
     this.main = false,
     this.on = false,
+    this.size = 56,
     super.key,
   });
   @override
@@ -157,7 +173,7 @@ class BigButton extends StatelessWidget {
     onPressed: tap,
     iconSize: main ? 34 : 26,
     style: IconButton.styleFrom(
-      fixedSize: Size.square(main ? 72 : 56),
+      fixedSize: Size.square(main ? 72 : size),
       backgroundColor: main
           ? c.colors.primary
           : on
