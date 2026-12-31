@@ -4,7 +4,8 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 ## Now
 - Version 3.0 on branch version/3.0. Feature branch: none, on version/3.0
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
-- Next step: 3.0 as a whole on branch feature/3.0-walkthrough: rest of the new-coach walkthrough, Android emulator, builds, beta 1
+- 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
+- Next step: version/3.1 from version/3.0, item 10 on its own feature branch. The Windows run 52879252020 for beta 1: add its installer to the pre-release if it succeeded, else the user runs Build-Windows.cmd once
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -26,7 +27,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 7. Folders and tags in all three sections, kept inside each file (lib/filing.dart), so they travel with sharing and backups; older versions ignore them. Folders in the sidebar and section menu, tag chips to filter, long press or Select several to file, share or delete many with one Undo, search in all notes showing the note found. 500 plays open in about 70 ms in tests. test/filing_test.dart, folders_test.dart
 - [x] 8. Update notice: once a day the app reads the public list of GitHub releases (lib/updates.dart), sends nothing about the coach and stays silent on any trouble. One quiet line with a link, dismissed per version, turned off under Options. The normal app ignores betas, the beta hears of both. Android needed the internet permission for this, which the app never had before. test/updates_test.dart; seen against the real GitHub on Linux
 - [x] 9. Error reports: what fails is kept as a short text in the library's reports folder (lib/reports.dart), at most 20, without home folders, user name or the contents and names of files. Said once per start, read, shared by hand or deleted under Options (lib/trouble.dart), never sent. test/reports_test.dart
-- [ ] Whole app used again as a new coach, tests, benchmarks, beta published
+- [x] Whole app used again as a new coach on Linux and an Android emulator (beta beside an old 2.2.2, whose files stayed identical), 387 tests, speed as 2.7.2. v3.0.0-beta.1 published as a pre-release on 31 December 2026 from 76e2ac8, Android and Fedora
 
 ## Version 3.1
 - [ ] 10. Practice plans
@@ -61,10 +62,13 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 ## Every version
 - [ ] Empty, loading and error states, shortcuts, touch targets, contrast, large text, screen readers
 - [ ] Very small, very large, damaged and older content, low storage, interruptions, screen sizes
-- [ ] Licences checked for use by a club, including the installer tool
+- [x] 3.0: licences checked for use by a club, including the installer tool (DECISIONS.md), and shown under About
 
 ## For people to check (never ticked by an agent)
-- [ ] A coach: the plays and moves. Native speakers: the translations. Redmi Note 12 Pro+ 5G: the beta
+- [ ] A coach, 3.0: first play with the guide, the formations and their spacing, the texts of the ten coaching plays, folders and tags on a real library
+- [ ] A coach: the plays and moves themselves
+- [ ] Native speakers (Portuguese of Portugal, Simplified Chinese, German, Russian), 3.0: welcome, guide, How it works, Backup, Trash, folders and tags, error reports
+- [ ] Redmi Note 12 Pro+ 5G, 3.0 beta: installs beside the normal app, first play by touch, 3D and Cinema stay smooth, backup saved and restored, link to a new version opens
 
 ## Seen in other branches
 - origin/ChatGPT-performance has 7 commits that are not in main (lighter shaders and buffers, faster drag, unfinished storage changes). local-screenshots has 1. Not touched; the user decides
