@@ -27,6 +27,7 @@ import 'court.dart';
 import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
+import 'reports.dart';
 import 'storage.dart';
 import 'backup.dart';
 import 'trash.dart';
@@ -46,6 +47,7 @@ part 'coaching.dart';
 part 'discarded.dart';
 part 'guide.dart';
 part 'safety.dart';
+part 'trouble.dart';
 part 'workshop.dart';
 
 Future<void> main(List<String> args) async {
@@ -57,6 +59,8 @@ Future<void> main(List<String> args) async {
 Future<void> begin(List<String> args) async {
   try {
     final library = await Library.open();
+    if (Reports.all == null)
+      Reports.watch(Reports(Directory('${library.directory.path}/reports')));
     // A play opened from the file manager arrives as a path.
     final path = args.where((a) => File(a).existsSync()).firstOrNull;
     runApp(Playmaker(library, incoming: path == null ? null : contents(path)));
@@ -265,20 +269,57 @@ ThemeData skin(bool dark) {
 class _Playmaker extends State<Playmaker> {
   // A restored backup may bring another language or theme.
   void refresh() => setState(() {});
+  final pages = GlobalKey<NavigatorState>();
+  final messages = GlobalKey<ScaffoldMessengerState>();
+
+  /// Says it once until the next start, however much goes wrong.
+  bool said = false;
+  void trouble() {
+    if (said) return;
+    said = true;
+    // Never while a frame is being made, which is when most things fail.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final lang = widget.library.language;
+      messages.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(
+            lang.tr('Something went wrong. A report was kept on this device.'),
+          ),
+          duration: const Duration(seconds: 8),
+          persist: false,
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: lang.tr('Read'),
+            onPressed: () => pages.currentState?.push(
+              MaterialPageRoute(
+                builder: (_) => ReportsPage(widget.library, Reports.all!),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   @override
   void initState() {
     super.initState();
     widget.library.changes.addListener(refresh);
+    Reports.all?.fresh.addListener(trouble);
   }
 
   @override
   void dispose() {
     widget.library.changes.removeListener(refresh);
+    Reports.all?.fresh.removeListener(trouble);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: pages,
+    scaffoldMessengerKey: messages,
     locale: widget.library.language.locale,
     supportedLocales: Language.values.map((l) => l.locale),
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -1521,9 +1562,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (child == null) 'Trash': I.trash2,
       'Tell me about new versions': lib.checksUpdates ? I.check : null,
       'How it works': I.circleQuestionMark,
+      if (Reports.all?.read().isNotEmpty ?? false)
+        'Error reports': I.triangleAlert,
       'About': I.info,
     },
-    (v) => v == 'Tell me about new versions'
+    (v) => v == 'Error reports'
+        ? Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => ReportsPage(lib, Reports.all!)),
+          )
+        : v == 'Tell me about new versions'
         ? toggleUpdates()
         : v == 'Backup'
         ? backups(context, lib, import).then((_) => remind())
