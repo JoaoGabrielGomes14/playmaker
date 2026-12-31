@@ -5,7 +5,8 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Version 3.0 on branch version/3.0. Feature branch: none, on version/3.0
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
-- Version 3.1 on branch version/3.1, items 10 to 14 merged. Next step: the whole app as a new coach, benchmarks, then beta 3.1.0-beta.1 (feature/3.1-ready)
+- Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows run 52889352027 of it: when it succeeds, add its installer to the pre-release v3.1.0-beta.1
+- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 15, options in a play (feature/3.2-options)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -35,6 +36,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 12. Courtside mode (lib/sideline.dart): the Courtside button, then a blank board or a starred play. Black on white, one finger draws, players move like magnets, one tap clears. It works on a copy; “Save” makes a play of it, also for a while after leaving. Drawings are stored as an optional “ink” of a slide. Used on Linux and by touch on an Android emulator. Bright sun needs a real phone. test/sideline_test.dart
 - [x] 13. Print and PDF (lib/paper.dart pages and PDF, printing.dart page with preview): one play per page, small cards, folders and selections as a playbook with a list, practices with or without their plays, A4 and Letter, color and black and white. Checked with a separate PDF reader, on Linux and in Android's print service. Not on a real printer. test/paper_test.dart
 - [x] 14. Pictures and videos (lib/poster.dart, sharePicture in share.dart): PNG of a slide or the whole play, and wide, square and vertical MP4 of 2D, 3D, Footwork and Ball Handling. Vertical 2D shows the names in the free space. Whoever throws the ball in gets extra room. 12 videos looked at on Linux, picture and vertical video shared on an Android emulator. test/picture_test.dart
+- [x] Whole app used again on Linux (fresh start, German, dark, phone and PC sizes) and Android: 3.0 beta updated to 3.1 beta with its play files identical. 425 tests. Speed on Fedora as 3.0: 2D, Classic and Cinema 60 fps (limit 60 Hz), no stutters. v3.1.0-beta.1 published as a pre-release on 31 December 2026 from fe39dd6, Android and Fedora
 - [ ] Whole app used again as a new coach, tests, benchmarks, beta published
 
 ## Version 3.2
@@ -69,6 +71,9 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [ ] A coach: the plays and moves themselves
 - [ ] Native speakers (Portuguese of Portugal, Simplified Chinese, German, Russian), 3.0: welcome, guide, How it works, Backup, Trash, folders and tags, error reports
 - [ ] Redmi Note 12 Pro+ 5G, 3.0 beta: installs beside the normal app, first play by touch, 3D and Cinema stay smooth, backup saved and restored, link to a new version opens
+- [ ] A coach, 3.1: a real practice run with the timer, Present on a real TV with a clicker, Courtside in sunlight, a page from a real printer
+- [ ] Native speakers, 3.1: Practice, Present, Courtside, Print, pictures and shapes of videos
+- [ ] Redmi Note 12 Pro+ 5G, 3.1 beta: whistle and screen staying on, one-finger drawing, printing, a vertical video
 
 ## Seen in other branches
 - origin/ChatGPT-performance has 7 commits that are not in main (lighter shaders and buffers, faster drag, unfinished storage changes). local-screenshots has 1. Not touched; the user decides
