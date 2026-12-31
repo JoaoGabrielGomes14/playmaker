@@ -2116,377 +2116,391 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         onPopInvokedWithResult: (left, _) {
           if (!left && !unpick()) enter('All plays');
         },
-        child: Scaffold(
-          body: SafeArea(
-            child: Row(
-              children: [
-                if (rail) ...[sidebar(), const VerticalDivider(width: 1)],
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      phone ? 14 : 24,
-                      phone ? 10 : 14,
-                      phone ? 14 : 24,
-                      0,
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            if (!rail) ...[
-                              if (phone)
+        // Whatever is closed or goes away, the shortcuts still reach the page.
+        child: FocusScope(
+          autofocus: true,
+          child: Scaffold(
+            body: SafeArea(
+              child: Row(
+                children: [
+                  if (rail) ...[sidebar(), const VerticalDivider(width: 1)],
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        phone ? 14 : 24,
+                        phone ? 10 : 14,
+                        phone ? 14 : 24,
+                        0,
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              if (!rail) ...[
+                                if (phone)
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: brand(c),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  brand(c),
+                                if (!phone) gap,
+                              ],
+                              if (!phone)
                                 Expanded(
                                   child: Align(
                                     alignment: Alignment.centerLeft,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: brand(c),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 680,
+                                      ),
+                                      child: field,
                                     ),
                                   ),
                                 )
                               else
-                                brand(c),
-                              if (!phone) gap,
-                            ],
-                            if (!phone)
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 680,
-                                    ),
-                                    child: field,
-                                  ),
-                                ),
-                              )
-                            else
-                              const SizedBox.shrink(),
+                                const SizedBox.shrink(),
 
-                            if (!rail) settings(),
-                            if (!phone) ...[gap, load],
-                            gap,
-                            add,
-                          ],
-                        ),
-                        if (phone) ...[
-                          gap,
-                          Row(
-                            children: [
-                              Expanded(child: field),
+                              if (!rail) settings(),
+                              if (!phone) ...[gap, load],
                               gap,
-                              load,
+                              add,
                             ],
                           ),
-                        ],
-                        SizedBox(height: phone ? 8 : 20),
-                        if (phone)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: part,
-                            ),
-                          ),
-                        if (ballwork)
-                          Expanded(
-                            child: Handling(
-                              lib,
-                              query: query,
-                              title: rail
-                                  ? heading(c.tr(section), 26)
-                                  : phone
-                                  ? null
-                                  : part,
-                              key: handling,
-                            ),
-                          )
-                        else if (moves)
-                          Expanded(
-                            child: Footwork(
-                              lib,
-                              query: query,
-                              title: rail
-                                  ? heading(c.tr(section), 26)
-                                  : phone
-                                  ? null
-                                  : part,
-                              key: footwork,
-                            ),
-                          )
-                        else if (binned)
-                          Expanded(
-                            child: TrashShelf(lib, query: query, title: place),
-                          )
-                        else if (coaching)
-                          Expanded(
-                            child: CoachingShelf(
-                              lib,
-                              query: query,
-                              title: Align(
-                                alignment: Alignment.centerLeft,
-                                child: place,
-                              ),
-                              open: open,
-                            ),
-                          )
-                        else ...[
-                          if (reminding)
-                            NoteLine(
-                              I.shield,
-                              switch (lib.backedUp) {
-                                null => c.tr('Your plays have no backup yet.'),
-                                final last => c.tr(
-                                  'Last backup: {0}',
-                                  _day(c, last),
-                                ),
-                              },
-                              'Back up',
-                              () async {
-                                await _backUp(c, lib);
-                                remind();
-                              },
-                              () {
-                                try {
-                                  lib.remindLater();
-                                } catch (_) {
-                                  // It only comes back sooner.
-                                }
-                                remind();
-                              },
-                            )
-                          else if (release case final r?)
-                            NoteLine(
-                              I.sparkles,
-                              c.tr('Playmaker {0} is here.', r.version),
-                              'See what is new',
-                              () async {
-                                if (!await browse(r.page) && mounted)
-                                  context.message(r.page);
-                              },
-                              () {
-                                try {
-                                  lib.skipUpdate(r);
-                                } catch (_) {
-                                  // It only comes back.
-                                }
-                                setState(() => release = null);
-                              },
-                            ),
-                          if (picked case final some?)
-                            SelectBar(
-                              count: some.length,
-                              all: data.length,
-                              close: () => setState(() => picked = null),
-                              every: () => setState(
-                                () => some.length == data.length
-                                    ? some.clear()
-                                    : some.addAll(data),
-                              ),
-                              file: () =>
-                                  fileMany(data.where(some.contains).toList()),
-                              share: () => sharePlays(
-                                context,
-                                lib,
-                                data.where(some.contains).toList(),
-                              ),
-                              delete: () {
-                                _discard(context, lib, [
-                                  for (final p in data.where(some.contains))
-                                    () => lib.discard(p),
-                                ]);
-                                setState(() => picked = null);
-                              },
-                            )
-                          else
+                          if (phone) ...[
+                            gap,
                             Row(
                               children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Flexible(child: place),
-                                      gap,
-                                      quiet(c, '${data.length}'),
-                                      if (folder.isNotEmpty)
-                                        folderMenu(
-                                          c,
-                                          lib,
-                                          folder,
-                                          (name) => setState(
-                                            () => folder = name ?? '',
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                                Expanded(child: field),
+                                gap,
+                                load,
+                              ],
+                            ),
+                          ],
+                          SizedBox(height: phone ? 8 : 20),
+                          if (phone)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: part,
+                              ),
+                            ),
+                          if (ballwork)
+                            Expanded(
+                              child: Handling(
+                                lib,
+                                query: query,
+                                title: rail
+                                    ? heading(c.tr(section), 26)
+                                    : phone
+                                    ? null
+                                    : part,
+                                key: handling,
+                              ),
+                            )
+                          else if (moves)
+                            Expanded(
+                              child: Footwork(
+                                lib,
+                                query: query,
+                                title: rail
+                                    ? heading(c.tr(section), 26)
+                                    : phone
+                                    ? null
+                                    : part,
+                                key: footwork,
+                              ),
+                            )
+                          else if (binned)
+                            Expanded(
+                              child: TrashShelf(
+                                lib,
+                                query: query,
+                                title: place,
+                              ),
+                            )
+                          else if (coaching)
+                            Expanded(
+                              child: CoachingShelf(
+                                lib,
+                                query: query,
+                                title: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: place,
                                 ),
-                                if (data.length > 1)
-                                  icon(
-                                    I.listChecks,
-                                    'Select several',
-                                    () => setState(() => picked = {}),
+                                open: open,
+                              ),
+                            )
+                          else ...[
+                            if (reminding)
+                              NoteLine(
+                                I.shield,
+                                switch (lib.backedUp) {
+                                  null => c.tr(
+                                    'Your plays have no backup yet.',
                                   ),
-                                choiceMenu(
-                                  'Sort plays',
-                                  I.arrowDownWideNarrow,
-                                  {
-                                    'Last edited': I.clock,
-                                    'Name': I.letterText,
-                                    'Most slides': I.layers,
-                                  },
-                                  (v) => setState(() => sort = v),
-                                  current: sort,
-                                  child: SizedBox(
-                                    height: 40,
+                                  final last => c.tr(
+                                    'Last backup: {0}',
+                                    _day(c, last),
+                                  ),
+                                },
+                                'Back up',
+                                () async {
+                                  await _backUp(c, lib);
+                                  remind();
+                                },
+                                () {
+                                  try {
+                                    lib.remindLater();
+                                  } catch (_) {
+                                    // It only comes back sooner.
+                                  }
+                                  remind();
+                                },
+                              )
+                            else if (release case final r?)
+                              NoteLine(
+                                I.sparkles,
+                                c.tr('Playmaker {0} is here.', r.version),
+                                'See what is new',
+                                () async {
+                                  if (!await browse(r.page) && mounted)
+                                    context.message(r.page);
+                                },
+                                () {
+                                  try {
+                                    lib.skipUpdate(r);
+                                  } catch (_) {
+                                    // It only comes back.
+                                  }
+                                  setState(() => release = null);
+                                },
+                              ),
+                            if (picked case final some?)
+                              SelectBar(
+                                count: some.length,
+                                all: data.length,
+                                close: () => setState(() => picked = null),
+                                every: () => setState(
+                                  () => some.length == data.length
+                                      ? some.clear()
+                                      : some.addAll(data),
+                                ),
+                                file: () => fileMany(
+                                  data.where(some.contains).toList(),
+                                ),
+                                share: () => sharePlays(
+                                  context,
+                                  lib,
+                                  data.where(some.contains).toList(),
+                                ),
+                                delete: () {
+                                  _discard(context, lib, [
+                                    for (final p in data.where(some.contains))
+                                      () => lib.discard(p),
+                                  ]);
+                                  setState(() => picked = null);
+                                },
+                              )
+                            else
+                              Row(
+                                children: [
+                                  Expanded(
                                     child: Row(
                                       children: [
+                                        Flexible(child: place),
                                         gap,
-                                        Icon(
-                                          I.arrowDownWideNarrow,
-                                          size: 17,
-                                          color: c.colors.onSurfaceVariant,
-                                        ),
-                                        if (!phone) ...[
-                                          gap,
-                                          Text(
-                                            c.tr(sort),
-                                            style: TextStyle(
-                                              color: c.colors.onSurfaceVariant,
-                                              fontWeight: FontWeight.w500,
+                                        quiet(c, '${data.length}'),
+                                        if (folder.isNotEmpty)
+                                          folderMenu(
+                                            c,
+                                            lib,
+                                            folder,
+                                            (name) => setState(
+                                              () => folder = name ?? '',
                                             ),
                                           ),
-                                        ],
-                                        gap,
                                       ],
                                     ),
                                   ),
-                                ),
-                                for (final (glyph, label, on) in [
-                                  (I.layoutGrid, 'Grid view', !list),
-                                  (I.list, 'List view', list),
-                                ])
-                                  IconButton(
-                                    tooltip: c.tr(label),
-                                    isSelected: on,
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: on
-                                          ? c.colors.primaryContainer
-                                          : null,
-                                      foregroundColor: on
-                                          ? c.colors.primary
-                                          : c.colors.onSurfaceVariant,
+                                  if (data.length > 1)
+                                    icon(
+                                      I.listChecks,
+                                      'Select several',
+                                      () => setState(() => picked = {}),
                                     ),
-                                    onPressed: () => setState(
-                                      () => list = label == 'List view',
+                                  choiceMenu(
+                                    'Sort plays',
+                                    I.arrowDownWideNarrow,
+                                    {
+                                      'Last edited': I.clock,
+                                      'Name': I.letterText,
+                                      'Most slides': I.layers,
+                                    },
+                                    (v) => setState(() => sort = v),
+                                    current: sort,
+                                    child: SizedBox(
+                                      height: 40,
+                                      child: Row(
+                                        children: [
+                                          gap,
+                                          Icon(
+                                            I.arrowDownWideNarrow,
+                                            size: 17,
+                                            color: c.colors.onSurfaceVariant,
+                                          ),
+                                          if (!phone) ...[
+                                            gap,
+                                            Text(
+                                              c.tr(sort),
+                                              style: TextStyle(
+                                                color:
+                                                    c.colors.onSurfaceVariant,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                          gap,
+                                        ],
+                                      ),
                                     ),
-                                    icon: Icon(glyph, size: 18),
                                   ),
-                              ],
-                            ),
-                          if (labels)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: TagRow(
-                                    inside,
-                                    tagged,
-                                    () => setState(() {}),
+                                  for (final (glyph, label, on) in [
+                                    (I.layoutGrid, 'Grid view', !list),
+                                    (I.list, 'List view', list),
+                                  ])
+                                    IconButton(
+                                      tooltip: c.tr(label),
+                                      isSelected: on,
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: on
+                                            ? c.colors.primaryContainer
+                                            : null,
+                                        foregroundColor: on
+                                            ? c.colors.primary
+                                            : c.colors.onSurfaceVariant,
+                                      ),
+                                      onPressed: () => setState(
+                                        () => list = label == 'List view',
+                                      ),
+                                      icon: Icon(glyph, size: 18),
+                                    ),
+                                ],
+                              ),
+                            if (labels)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: TagRow(
+                                      inside,
+                                      tagged,
+                                      () => setState(() {}),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          gap,
-                          Expanded(
-                            child: data.isEmpty
-                                ? Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          query.isNotEmpty
-                                              ? I.search
-                                              : I.bookOpen,
-                                          size: 30,
-                                          color: c.colors.outline,
-                                        ),
-                                        gap,
-                                        heading(
-                                          query.isNotEmpty
-                                              ? c.tr('No matching plays')
-                                              : c.tr('No plays here yet'),
-                                          19,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        quiet(
-                                          c,
-                                          query.isNotEmpty
-                                              ? c.tr('Try another name')
-                                              : c.tr('New play starts one'),
-                                        ),
-                                        if (query.isEmpty) ...[
-                                          const SizedBox(height: 14),
-                                          OutlinedButton.icon(
-                                            onPressed: () =>
-                                                enter('Coaching plays'),
-                                            icon: const Icon(
-                                              I.sparkles,
-                                              size: 16,
-                                            ),
-                                            label: Text(
-                                              c.tr('See the coaching plays'),
-                                            ),
+                            gap,
+                            Expanded(
+                              child: data.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            query.isNotEmpty
+                                                ? I.search
+                                                : I.bookOpen,
+                                            size: 30,
+                                            color: c.colors.outline,
                                           ),
-                                        ],
-                                      ],
-                                    ),
-                                  )
-                                : LayoutBuilder(
-                                    builder: (_, box) {
-                                      final count = list
-                                          ? 1
-                                          : math.max(
-                                              1,
-                                              (box.maxWidth / 320).round(),
-                                            );
-                                      final height = list
-                                          ? 100.0
-                                          : ((box.maxWidth - (count - 1) * 16) /
-                                                        count *
-                                                        .63 +
-                                                    76)
-                                                .clamp(230, 355)
-                                                .toDouble();
-                                      return GridView.builder(
-                                        padding: const EdgeInsets.only(
-                                          bottom: 24,
-                                        ),
-                                        gridDelegate:
-                                            SliverGridDelegateWithFixedCrossAxisCount(
-                                              crossAxisCount: count,
-                                              mainAxisExtent: height,
-                                              mainAxisSpacing: 8,
-                                              crossAxisSpacing: 16,
+                                          gap,
+                                          heading(
+                                            query.isNotEmpty
+                                                ? c.tr('No matching plays')
+                                                : c.tr('No plays here yet'),
+                                            19,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          quiet(
+                                            c,
+                                            query.isNotEmpty
+                                                ? c.tr('Try another name')
+                                                : c.tr('New play starts one'),
+                                          ),
+                                          if (query.isEmpty) ...[
+                                            const SizedBox(height: 14),
+                                            OutlinedButton.icon(
+                                              onPressed: () =>
+                                                  enter('Coaching plays'),
+                                              icon: const Icon(
+                                                I.sparkles,
+                                                size: 16,
+                                              ),
+                                              label: Text(
+                                                c.tr('See the coaching plays'),
+                                              ),
                                             ),
-                                        itemCount:
-                                            data.length + (offer ? 1 : 0),
-                                        itemBuilder: (_, i) => i < data.length
-                                            ? _Picked(
-                                                picked?.contains(data[i]),
-                                                tile(data[i], terms),
-                                              )
-                                            : more(),
-                                      );
-                                    },
-                                  ),
-                          ),
+                                          ],
+                                        ],
+                                      ),
+                                    )
+                                  : LayoutBuilder(
+                                      builder: (_, box) {
+                                        final count = list
+                                            ? 1
+                                            : math.max(
+                                                1,
+                                                (box.maxWidth / 320).round(),
+                                              );
+                                        final height = list
+                                            ? 100.0
+                                            : ((box.maxWidth -
+                                                              (count - 1) *
+                                                                  16) /
+                                                          count *
+                                                          .63 +
+                                                      76)
+                                                  .clamp(230, 355)
+                                                  .toDouble();
+                                        return GridView.builder(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 24,
+                                          ),
+                                          gridDelegate:
+                                              SliverGridDelegateWithFixedCrossAxisCount(
+                                                crossAxisCount: count,
+                                                mainAxisExtent: height,
+                                                mainAxisSpacing: 8,
+                                                crossAxisSpacing: 16,
+                                              ),
+                                          itemCount:
+                                              data.length + (offer ? 1 : 0),
+                                          itemBuilder: (_, i) => i < data.length
+                                              ? _Picked(
+                                                  picked?.contains(data[i]),
+                                                  tile(data[i], terms),
+                                                )
+                                              : more(),
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

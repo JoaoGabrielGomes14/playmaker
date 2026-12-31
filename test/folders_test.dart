@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/icons.dart';
@@ -123,6 +124,13 @@ void main() {
       await tap(find.widgetWithText(FilledButton, language.tr('Remove')));
       expect(lib.folders, isEmpty);
       expect(lib.plays.length, 3);
+
+      // Escape ends a selection, wherever the focus was.
+      await tap(tip('Select several'));
+      expect(find.text(language.tr('{0} selected', 0)), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text(language.tr('{0} selected', 0)), findsNothing);
 
       // Everything goes and comes back at once.
       final order = [for (final p in lib.plays) p.id]..sort();
