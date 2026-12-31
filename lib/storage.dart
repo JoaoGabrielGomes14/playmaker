@@ -63,7 +63,8 @@ class Library {
   }
   static Future<Library> open() async {
     final folder = await getApplicationSupportDirectory();
-    if (!ownFolder(folder.path))
+    // An iPhone keeps the two apart by itself, in folders without a name.
+    if (!Platform.isIOS && !ownFolder(folder.path))
       throw StateError('This build must not open the data in ${folder.path}');
     final lib = Library(Directory('${folder.path}/plays'));
     final fresh = !lib.file('initialized').existsSync();
@@ -394,7 +395,7 @@ class Library {
     String suffix = extension,
   }) async {
     final name = '${fileName(title)}.$suffix';
-    if (Platform.isAndroid) {
+    if (handheld) {
       await files.invokeMethod('share', {'name': name, 'text': text});
       return null;
     }

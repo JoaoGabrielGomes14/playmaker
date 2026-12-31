@@ -13,6 +13,7 @@ import 'model.dart';
 import 'pack.dart';
 import 'roster.dart';
 import 'storage.dart';
+import 'version.dart';
 
 /// The folder, wherever it is.
 abstract class Depot {
@@ -35,7 +36,7 @@ abstract class Depot {
 
   /// Lets the coach choose one. Null when they do not.
   static Future<Depot?> choose(Future<String?> Function() ask) async {
-    if (Platform.isAndroid) {
+    if (handheld) {
       final found = await files.invokeMapMethod<String, String>('folder');
       return found == null ? null : TreeDepot(found['tree']!, found['name']!);
     }

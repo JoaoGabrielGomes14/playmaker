@@ -154,7 +154,7 @@ class _Beside extends State<Beside>
     } on FileSystemException {
       if (mounted) context.message('There is no room to keep this video.');
     } finally {
-      if (Platform.isAndroid) {
+      if (handheld) {
         // Only the copy the file window made.
         await FilePicker.platform.clearTemporaryFiles();
       }

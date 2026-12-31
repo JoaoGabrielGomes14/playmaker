@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart';
 import 'model.dart';
 import 'storage.dart';
+import 'version.dart';
 
 /// The longest part of a video that is kept, in seconds.
 const reach = 20.0;
@@ -243,7 +244,7 @@ Future<double> develop(
   double from = 0,
   bool Function(double done)? progress,
 }) async {
-  final reader = Platform.isAndroid ? _Phone() : _Desk();
+  final reader = handheld ? _Phone() : _Desk();
   double length;
   try {
     length = await reader.open(path, from, to == null ? 0 : reach);
@@ -289,7 +290,7 @@ Future<double> develop(
 
 /// One picture of the video at [path], to choose where to begin.
 Future<Uint8List?> glimpse(String path, double at) async {
-  final reader = Platform.isAndroid ? _Phone() : _Desk();
+  final reader = handheld ? _Phone() : _Desk();
   try {
     await reader.open(path, at, 1);
     final got = await reader.next();

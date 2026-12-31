@@ -141,7 +141,7 @@ class _PrintPage extends State<PrintPage> {
   Future<void> save() async {
     String? path;
     try {
-      if (!Platform.isAndroid) {
+      if (!handheld) {
         path = await lib.savePath(widget.title, 'pdf');
         if (path == null || !mounted) return;
       }
@@ -227,12 +227,10 @@ class _PrintPage extends State<PrintPage> {
               child: OutlinedButton.icon(
                 onPressed: save,
                 style: tight,
-                icon: Icon(Platform.isAndroid ? I.share2 : I.save, size: 17),
+                icon: Icon(handheld ? I.share2 : I.save, size: 17),
                 label: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    c.tr(Platform.isAndroid ? 'Share PDF' : 'Save PDF'),
-                  ),
+                  child: Text(c.tr(handheld ? 'Share PDF' : 'Save PDF')),
                 ),
               ),
             ),
@@ -395,7 +393,7 @@ class _SheetPainter extends CustomPainter {
 /// reader, which knows all the printers.
 Future<bool> openPrinter(File file, String title, Paper paper) async {
   try {
-    if (Platform.isAndroid) {
+    if (handheld) {
       await files.invokeMethod('print', {
         'path': file.path,
         'name': title,

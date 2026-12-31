@@ -293,7 +293,7 @@ class _PackPage extends State<PackPage> {
         jsonEncode(file),
       );
       // Closing the window that asks where to is not sharing.
-      if (path == null && !Platform.isAndroid || !mounted) return;
+      if (path == null && !handheld || !mounted) return;
       change(() {
         r
           ..version = file['version'] as int

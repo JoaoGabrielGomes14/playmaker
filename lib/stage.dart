@@ -5,7 +5,7 @@ abstract final class FullScreen {
   static const _window = MethodChannel('playmaker/window');
   static Future<void> set(bool on) async {
     try {
-      if (Platform.isAndroid) {
+      if (handheld) {
         await SystemChrome.setEnabledSystemUIMode(
           on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
         );

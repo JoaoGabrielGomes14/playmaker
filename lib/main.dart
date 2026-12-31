@@ -246,10 +246,7 @@ ThemeData skin(bool dark) {
   final style = TextButton.styleFrom(
     shape: round,
     padding: const EdgeInsets.symmetric(horizontal: 14),
-    minimumSize: Size(
-      0,
-      defaultTargetPlatform == TargetPlatform.android ? 42 : 36,
-    ),
+    minimumSize: Size(0, onTouch ? 42 : 36),
     textStyle: const TextStyle(
       fontFamily: 'Figtree',
       fontSize: 14,
@@ -289,9 +286,7 @@ ThemeData skin(bool dark) {
         shape: round,
         iconSize: 19,
         padding: EdgeInsets.zero,
-        minimumSize: Size.square(
-          defaultTargetPlatform == TargetPlatform.android ? 42 : 34,
-        ),
+        minimumSize: Size.square(onTouch ? 42 : 34),
         foregroundColor: scheme.onSurfaceVariant,
       ),
     ),
@@ -389,7 +384,7 @@ extension Design on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   bool get dark => colors.brightness == Brightness.dark;
   bool get compact => MediaQuery.sizeOf(this).width < 650;
-  bool get touch => defaultTargetPlatform == TargetPlatform.android;
+  bool get touch => onTouch;
 
   /// Says [text] at the bottom, in the language of the app. An [act] can be
   /// taken back or added for a while.
@@ -1169,7 +1164,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         lib.saw('welcome');
         if (start && mounted) await begin(guided: true);
       }
-      if (Platform.isAndroid) {
+      if (handheld) {
         files.setMethodCallHandler((_) => take());
         take();
       }
@@ -1229,7 +1224,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
-        !Platform.isAndroid &&
+        !handheld &&
         (ModalRoute.of(context)?.isCurrent ?? false))
       setState(lib.load);
   }

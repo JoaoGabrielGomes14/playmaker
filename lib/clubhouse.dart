@@ -212,7 +212,7 @@ class _ClubPage extends State<ClubPage> {
           label: Text(c.tr('Choose the folder')),
         ),
       ),
-      if (Platform.isAndroid) ...[
+      if (handheld) ...[
         const SizedBox(height: 14),
         Text(
           c.tr(

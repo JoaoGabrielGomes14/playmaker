@@ -1,0 +1,7 @@
+#include "Generated.xcconfig"
+// A beta is an app of its own. native/ios.sh writes the other one into
+// Kind.xcconfig when the version in pubspec.yaml is not a beta.
+APP_ID = org.playmaker.beta
+APP_NAME = Playmaker Beta
+APP_ICON = AppIconBeta
+#include? "Kind.xcconfig"

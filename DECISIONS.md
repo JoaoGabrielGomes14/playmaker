@@ -159,3 +159,9 @@ Plan for an online version. Nothing of it is built or published, and the app mus
 - Security: sign-in by a link in a mail or passkeys, no passwords; roles (owner, coach, read only); invitations that run out; limits on size and speed; TLS; updates of the system by itself; a log of who changed what. Encrypting on the devices would keep even the server from reading plays, but a lost key loses everything: decide with a real club.
 - Maintenance: a few hours a month for updates, backups, questions and lost access, a second person who can step in, and a promise of how it ends (notice, export). Without somebody who wants that job, the shared folder is the better answer.
 - Order: first one club for some months on the shared folder; then the server for that club; accounts for others only after that.
+
+## iPhone and iPad (item 30)
+- The same Dart code. Files.swift and Video.swift answer the calls that MainActivity.kt, Film.kt and Clip.kt answer on Android: share, print, whistle, screen, the club folder (a bookmark), MP4 with AVAssetWriter, reading with AVAssetReader. No new package. 3D needs FLTEnableFlutterGPU in Info.plist.
+- native/ios.sh builds without a signature. native/ios_simulator.sh runs tool/ios_check.dart on an iPhone and an iPad simulator and photographs the pages; .github/workflows/ios.yml does that on GitHub's Macs, free for a public repository.
+- Not known without a real device: speed and heat in 3D, the sound of the whistle, printing, the folders of sync apps, opening the file chooser.
+- What Apple asks for (December 2026): a Mac with Xcode. With a free Apple ID an app runs only on own devices and stops after 7 days. For others the Apple Developer Program, 99 USD a year: TestFlight (up to 10,000 testers, a build lasts 90 days, the first is reviewed) and the App Store after review. The fee is only waived for organisations, not for a person. Accounts, payment and the terms are the user's to decide.

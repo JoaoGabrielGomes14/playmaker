@@ -16,6 +16,7 @@ import 'floors.dart';
 import 'footwork_grip.dart';
 import 'model.dart';
 import 'video.dart';
+import 'version.dart';
 
 part 'cinema.dart';
 part 'stands.dart';

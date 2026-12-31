@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'storage.dart';
+import 'version.dart';
 
 /// Sounds for the sideline, made here, so they need no files and no plugin.
 abstract final class Whistle {
@@ -72,8 +73,11 @@ abstract final class Whistle {
     if (heard case final listen?) return listen(long);
     final sound = long ? blow : beep;
     try {
-      if (Platform.isAndroid) {
-        await files.invokeMethod('sound', sound.buffer.asUint8List());
+      if (handheld) {
+        await files.invokeMethod(
+          'sound',
+          Platform.isIOS ? wav(sound) : sound.buffer.asUint8List(),
+        );
       } else if (Platform.isWindows) {
         _windows(wav(sound));
       } else if (Platform.isLinux) {
@@ -186,7 +190,7 @@ abstract final class Awake {
     _wanted++;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
     try {
-      if (Platform.isAndroid) {
+      if (handheld) {
         await files.invokeMethod('awake', true);
       } else if (Platform.isWindows) {
         _windows(0x80000003);
@@ -218,7 +222,7 @@ abstract final class Awake {
     if (_wanted > 0) _wanted--;
     if (_wanted > 0 || Platform.environment.containsKey('FLUTTER_TEST')) return;
     try {
-      if (Platform.isAndroid) {
+      if (handheld) {
         await files.invokeMethod('awake', false);
       } else if (Platform.isWindows) {
         _windows(0x80000000);
