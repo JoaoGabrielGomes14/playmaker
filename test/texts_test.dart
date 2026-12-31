@@ -5,10 +5,10 @@ import 'package:playmaker/language.dart';
 import 'package:playmaker/texts.dart';
 
 void main() {
-  test('every text shown through tr is translated', () {
-    // Literals in tr(...), also across lines, with either quote.
+  test('every text shown through tr, message or say is translated', () {
+    // Literals in tr(...), message(...) and say(...), also across lines, with either quote.
     final call = RegExp(
-      r'''\btr\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")''',
+      r'''\b(?:tr|message|say)\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")''',
     );
     final missing = <String>{};
     for (final f in Directory('lib').listSync().whereType<File>()) {

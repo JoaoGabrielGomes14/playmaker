@@ -316,17 +316,45 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     return result;
   }
 
+  /// The two ways to do what is selected: a shot, a pass or a defender's
+  /// arms. Null where there is no choice, such as a shot from far away.
+  (List<String>, bool)? variants(Object? x, TransitionPlan plan) => switch (x) {
+    Piece(kind: 'Defense', :final activeArms) => (
+      const ['Steady arms', 'Active arms'],
+      activeArms,
+    ),
+    Line(kind: 'Pass', :final bounce) => (
+      const ['Normal pass', 'Bounce pass'],
+      bounce,
+    ),
+    final Line l when plan.inside.contains(l) => (
+      const ['Jump shot', 'Layup'],
+      l.layup,
+    ),
+    _ => null,
+  };
+
+  void vary(Object x, bool second) => edit(() {
+    if (x is Piece) {
+      for (final slide in p.slides) {
+        slide.find(x.id)?.activeArms = second;
+      }
+    } else if (x is Line && x.kind == 'Pass') {
+      x.bounce = second;
+    } else if (x is Line) {
+      x.layup = second;
+    }
+  }, sync: x is Line);
+
+  /// The same choice where the pointer is, for those who know it is there.
   Future<void> actionMenu(Offset local, Offset global, CourtView v) async {
     if (tool != 'Select' || (finger != null && (dragging || turning))) return;
     final q = v.local(local), plan = TransitionPlan(s);
     final hit = near(q);
-    final defender = hit?.kind == 'Defense' ? hit : null;
-    final l = lineAt(q, v, plan);
-    if (defender == null &&
-        (l == null || (!plan.inside.contains(l) && l.kind != 'Pass')))
-      return;
-    final pass = l?.kind == 'Pass';
-    final current = defender?.activeArms ?? (pass ? l!.bounce : l!.layup);
+    final target = hit?.kind == 'Defense' ? hit : lineAt(q, v, plan);
+    final choice = variants(target, plan);
+    if (target == null || choice == null) return;
+    final (names, current) = choice;
     if (finger != null) lift(finger!);
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final chosen = await showMenu<bool>(
@@ -336,42 +364,16 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         Offset.zero & overlay.size,
       ),
       items: [
-        CheckedPopupMenuItem(
-          value: false,
-          checked: !current,
-          child: Text(
-            defender != null
-                ? context.tr('Steady arms')
-                : pass
-                ? context.tr('Normal pass')
-                : context.tr('Jump shot'),
+        for (final (i, name) in names.indexed)
+          CheckedPopupMenuItem(
+            value: i == 1,
+            checked: current == (i == 1),
+            child: Text(context.tr(name)),
           ),
-        ),
-        CheckedPopupMenuItem(
-          value: true,
-          checked: current,
-          child: Text(
-            defender != null
-                ? context.tr('Active arms')
-                : pass
-                ? context.tr('Bounce pass')
-                : context.tr('Layup'),
-          ),
-        ),
       ],
     );
     if (!mounted || chosen == null || chosen == current) return;
-    edit(() {
-      if (defender != null) {
-        for (final slide in p.slides) {
-          slide.find(defender.id)?.activeArms = chosen;
-        }
-      } else if (pass) {
-        l!.bounce = chosen;
-      } else {
-        l!.layup = chosen;
-      }
-    }, sync: defender == null);
+    vary(target, chosen);
   }
 
   void down(Offset q, CourtView v) {
@@ -776,6 +778,18 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   Widget options() {
     final obj = selected;
     final controls = <Widget>[];
+    if (obj != null) {
+      if (variants(obj, TransitionPlan(s)) case (final names, final second)) {
+        final now = names[second ? 1 : 0];
+        void pick(String name) => vary(obj, name == names[1]);
+        controls.addAll([
+          context.compact
+              ? picker(context, 'Choose how', names, now, pick)
+              : steps(context, names, now, pick),
+          gap,
+        ]);
+      }
+    }
     if (obj is Piece && player(obj.kind)) {
       if (obj.kind != 'Coach') {
         controls.add(
