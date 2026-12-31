@@ -89,7 +89,9 @@ void main() {
         await tap(find.text('1.5×'));
         await tap(find.byTooltip(lang.tr('Playbook')));
         await tap(find.text(lang.tr('New play')));
+        await tap(find.text(lang.tr('Show all')));
         await tap(find.text(lang.tr('Cancel')));
+        await tap(find.byTooltip(lang.tr('Playbook')));
       }
     });
   }
@@ -132,9 +134,10 @@ void main() {
       await tap(find.byTooltip('Close'));
       await tap(find.byTooltip('Playbook'));
       await tap(find.text('New play'));
+      await tap(find.text('Untitled'));
       await t.enterText(find.byType(TextFormField).first, 'Flex');
       await t.pumpAndSettle();
-      await tap(find.text('Create play'));
+      await tap(find.text('Save'));
       expect(lib.plays.first.name, 'Flex');
     });
   }
@@ -304,8 +307,10 @@ void main() {
       }
 
       await text('New play');
+      await text('Untitled');
       await field('Test motion');
-      await text('Create play');
+      await text('Save');
+      await button('Close');
       final b = find.byWidgetPredicate(
         (w) =>
             w is CustomPaint &&
@@ -514,13 +519,15 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('New play'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Untitled'));
+    await t.pumpAndSettle();
     final field = t.getRect(find.byType(TextFormField).first);
     final scroll = t.getRect(find.byType(SingleChildScrollView).last);
     expect(scroll.contains(field.topLeft), isTrue);
     expect(field.bottom, lessThanOrEqualTo(scroll.bottom));
     await t.enterText(find.byType(TextFormField).first, 'Sideways');
     await t.pump();
-    await t.tap(find.text('Create play'));
+    await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(lib.plays.first.name, 'Sideways');
   });
@@ -584,9 +591,10 @@ void main() {
     expect(lib.plays.every((p) => p.look.attackArms), isTrue);
     expect(lib.plays.every((p) => p.look.floor.isEmpty), isTrue);
     await tap(find.text('New play'));
+    await tap(find.text('Untitled'));
     await t.enterText(find.byType(TextFormField).first, 'Armless');
     await t.pump();
-    await tap(find.text('Create play'));
+    await tap(find.text('Save'));
     final p = lib.plays.first;
     expect(p.look.attackArms, isFalse);
     expect(p.look.floor, 'wood');
