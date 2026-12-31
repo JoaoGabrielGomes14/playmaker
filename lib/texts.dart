@@ -495,11 +495,11 @@ const texts = <String, List<String>>{
     "Hiesiges behalten",
     "Оставить как есть",
   ],
-  "These are left out of the backup": [
-    "Estas não são restauradas",
-    "这些内容不会恢复",
-    "Diese werden nicht wiederhergestellt",
-    "Они не будут восстановлены",
+  "The versions from the backup are not used": [
+    "As versões da cópia não são usadas",
+    "不使用备份中的版本",
+    "Die Versionen aus der Sicherung werden nicht verwendet",
+    "Версии из копии не используются",
   ],
   "Also use its settings": [
     "Usar também as definições",

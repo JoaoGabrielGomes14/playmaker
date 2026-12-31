@@ -92,7 +92,7 @@ class BackupNote extends StatelessWidget {
               last == null
                   ? c.tr('Your plays have no backup yet.')
                   : c.tr('Last backup: {0}', _day(c, last)),
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -224,7 +224,7 @@ Future<bool> restoreBackup(BuildContext c, Library lib, Object? data) async {
                             (
                               Clash.mine,
                               'Keep what is here',
-                              'These are left out of the backup',
+                              'The versions from the backup are not used',
                             ),
                           ])
                             RadioListTile(
