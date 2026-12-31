@@ -543,6 +543,7 @@ class Press {
           width: w,
         );
         final words = [
+          ?a.dose?.told(tr),
           a.note.trim(),
           a.gear.trim(),
         ].where((t) => t.isNotEmpty).join('\n');
