@@ -36,6 +36,7 @@ abstract final class I {
   static const folderOpen = IconData(0xe247, fontFamily: 'Icons');
   static const folderPlus = IconData(0xe0d9, fontFamily: 'Icons');
   static const footprints = IconData(0xe3b9, fontFamily: 'Icons');
+  static const gitBranch = IconData(0xe0e2, fontFamily: 'Icons');
   static const gripVertical = IconData(0xe0eb, fontFamily: 'Icons');
   static const hand = IconData(0xe1d7, fontFamily: 'Icons');
   static const hourglass = IconData(0xe296, fontFamily: 'Icons');
@@ -48,6 +49,7 @@ abstract final class I {
   static const letterText = IconData(0xe605, fontFamily: 'Icons');
   static const list = IconData(0xe106, fontFamily: 'Icons');
   static const listChecks = IconData(0xe1d0, fontFamily: 'Icons');
+  static const listVideo = IconData(0xe2e2, fontFamily: 'Icons');
   static const maximize = IconData(0xe112, fontFamily: 'Icons');
   static const minimize = IconData(0xe11a, fontFamily: 'Icons');
   static const minus = IconData(0xe11c, fontFamily: 'Icons');

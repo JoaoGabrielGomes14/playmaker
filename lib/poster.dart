@@ -57,7 +57,15 @@ void paintNames(Canvas c, Size size, Play play, Stage slide) {
   final deep = ground?.deep ?? false;
   final ink = deep ? white : _dark, soft = deep ? white : _soft;
   final width = size.width * .86, unit = size.width;
-  final name = _words(play.name, unit * .062, width, color: ink);
+  // An option stands on a line of its own.
+  final whole = play.name, cut = whole.length - play.view.length - 3;
+  final name = _words(
+    play.view.isEmpty ? whole : '${whole.substring(0, cut)}\n${play.view}',
+    unit * .062,
+    width,
+    color: ink,
+    lines: play.view.isEmpty ? 2 : 3,
+  );
   name.paint(
     c,
     Offset((size.width - name.width) / 2, room - unit * .035 - name.height),
@@ -94,11 +102,33 @@ void paintSlide(Canvas c, Size size, Play play, int index) {
   paintNames(c, size, play, slide);
 }
 
+/// The name of what comes next, in the middle of a darkened picture.
+void paintTitle(Canvas c, Size size, String text, double show) {
+  c.drawRect(
+    Offset.zero & size,
+    Paint()..color = _dark.withValues(alpha: .62 * show),
+  );
+  final t = _words(
+    text,
+    size.shortestSide * .085,
+    size.width * .84,
+    color: white.withValues(alpha: show),
+    lines: 3,
+  );
+  t.paint(c, Offset((size.width - t.width) / 2, (size.height - t.height) / 2));
+  t.dispose();
+}
+
 /// The whole play in one picture: every slide with its number and name.
 void paintPlay(Canvas c, Size size, Play play) {
   c.drawRect(Offset.zero & size, Paint()..color = white);
   final unit = size.shortestSide, edge = unit * .04, n = play.slides.length;
-  final name = _words(play.name, unit * .055, size.width - 2 * edge, lines: 1);
+  var name = _words(play.name, unit * .055, size.width - 2 * edge, lines: 1);
+  // A long name gets smaller before it is cut: an option stands at its end.
+  for (var k = .9; name.didExceedMaxLines && k > .55; k -= .1) {
+    name.dispose();
+    name = _words(play.name, unit * .055 * k, size.width - 2 * edge, lines: 1);
+  }
   name.paint(c, Offset((size.width - name.width) / 2, edge * .8));
   final top = edge * .8 + name.height + edge * .6;
   name.dispose();

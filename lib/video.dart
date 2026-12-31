@@ -27,6 +27,9 @@ abstract class Scenes {
   ui.Size get size => shape?.size ?? natural;
   double get seconds;
 
+  /// Whether it could be prepared on this device.
+  bool get prepared => true;
+
   /// The picture at [t], from 0 at the start to 1 at the end.
   Future<ui.Image> draw(double t, int width, int height);
   void dispose() {}
@@ -101,6 +104,8 @@ class Captioned extends Scenes {
   @override
   set shape(Shape? value) => inner.shape = value;
   @override
+  bool get prepared => inner.prepared;
+  @override
   ui.Size get natural => inner.natural;
   @override
   double get seconds => _track.total;
@@ -134,6 +139,98 @@ class Captioned extends Scenes {
 
   @override
   void dispose() => inner.dispose();
+}
+
+/// Several animations in one film. Each begins with its name over its first
+/// picture, and starts at a moment of its own: an option of a play goes on
+/// from the slide where it leaves the main line.
+class Medley extends Scenes {
+  final List<({String name, Scenes scene, double Function() from})> parts;
+  Medley(this.parts);
+  static const title = 1.4;
+  final _starts = <double>[], _ends = <double>[];
+  int _open = -1;
+  bool _ready = false;
+  @override
+  bool get prepared => _ready;
+  @override
+  set shape(Shape? value) {
+    super.shape = value;
+    for (final p in parts) {
+      p.scene.shape = value;
+    }
+  }
+
+  @override
+  ui.Size get natural => parts.first.scene.natural;
+  @override
+  double get seconds => _ends.last;
+
+  double _held(int i) => parts[i].name.isEmpty ? 0 : title;
+
+  /// Only one is open at a time, since a 3D scene takes much memory.
+  Future<void> _enter(int i) async {
+    if (_open == i) return;
+    if (_open >= 0) parts[_open].scene.dispose();
+    _open = -1;
+    await parts[i].scene.prepare();
+    _open = i;
+  }
+
+  @override
+  Future<void> prepare() async {
+    _starts.clear();
+    _ends.clear();
+    for (var i = parts.length - 1; i >= 0; i--) {
+      await _enter(i);
+      _ready = true;
+      final from = parts[i].from();
+      _starts.insert(0, from);
+      _ends.insert(0, parts[i].scene.seconds - from + _held(i));
+    }
+    for (var i = 1; i < _ends.length; i++) {
+      _ends[i] += _ends[i - 1];
+    }
+  }
+
+  @override
+  Future<ui.Image> draw(double t, int width, int height) async {
+    final now = t * seconds;
+    var i = 0;
+    while (i < parts.length - 1 && now >= _ends[i]) {
+      i++;
+    }
+    await _enter(i);
+    final scene = parts[i].scene, held = _held(i);
+    final here = now - (i == 0 ? 0 : _ends[i - 1]);
+    final at = _starts[i] + math.max(0, here - held);
+    final image = await scene.draw(
+      scene.seconds <= 0 ? 0 : (at / scene.seconds).clamp(0.0, 1.0),
+      width,
+      height,
+    );
+    if (here >= held) return image;
+    final area = ui.Size(width.toDouble(), height.toDouble());
+    final r = ui.PictureRecorder();
+    final canvas = ui.Canvas(r)..drawImage(image, ui.Offset.zero, ui.Paint());
+    // It clears away just before the play moves on.
+    paintTitle(
+      canvas,
+      area,
+      parts[i].name,
+      ((held - here) / .25).clamp(0.0, 1.0),
+    );
+    image.dispose();
+    final p = r.endRecording(), out = await p.toImage(width, height);
+    p.dispose();
+    return out;
+  }
+
+  @override
+  void dispose() {
+    if (_open >= 0) parts[_open].scene.dispose();
+    _open = -1;
+  }
 }
 
 class Cancelled implements Exception {}

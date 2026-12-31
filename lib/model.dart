@@ -272,6 +272,28 @@ class Look {
   };
 }
 
+/// Another way a play can go: it follows the main slides up to the one at
+/// [after] and then has slides of its own.
+class Branch {
+  String name;
+  int after;
+  List<Stage> slides;
+  Branch(this.name, this.after, this.slides);
+  factory Branch.parse(Json j, int count) {
+    final slides = [for (final s in j['slides'] as List) Stage.parse(s)];
+    final name = (j['name'] as String).trim();
+    if (slides.isEmpty || name.isEmpty) {
+      throw const FormatException('Invalid option');
+    }
+    return Branch(name, (j['after'] as int).clamp(0, count - 1), slides);
+  }
+  Json toJson() => {
+    'name': name,
+    'after': after,
+    'slides': slides.map((s) => s.toJson()).toList(),
+  };
+}
+
 class Play with Filed {
   @override
   String name;
@@ -282,6 +304,12 @@ class Play with Filed {
   bool full = false, star = false;
   double rate = 1;
   List<Stage> slides = [Stage()];
+
+  /// The option this is a view of, at the end of its name. Never saved.
+  String view = '';
+
+  /// Most plays have none, and are saved as they always were.
+  List<Branch> options = [];
   // The picture of a custom floor, only while a shared file is read.
   Uint8List? picture;
   Play(this.name, {this.description = '', Look? look}) : look = look ?? Look();
@@ -301,6 +329,9 @@ class Play with Filed {
     p.rate = speed(j);
     p.changed = j['changed'] ?? 0;
     p.slides = (j['slides'] as List).map((s) => Stage.parse(s)).toList();
+    if (j['options'] case final List all) {
+      p.options = [for (final o in all) Branch.parse(o, p.slides.length)];
+    }
     // Version 2.0 never showed which way an attacker faced, so any angle it
     // saved means nothing. They start out facing the basket.
     if (j['attackArms'] == null) {
@@ -324,7 +355,8 @@ class Play with Filed {
   @override
   Iterable<String> get notes => [
     description,
-    for (final s in slides) ...[
+    for (final o in options) o.name,
+    for (final s in all) ...[
       s.name,
       s.description,
       if (s.caption case final c?) c.text,
@@ -333,7 +365,91 @@ class Play with Filed {
 
   /// Nothing was drawn, placed or written yet.
   bool get blank =>
-      description.isEmpty && slides.length == 1 && slides.single.blank;
+      description.isEmpty &&
+      options.isEmpty &&
+      slides.length == 1 &&
+      slides.single.blank;
+
+  /// Every slide there is, of the main line and of the options.
+  Iterable<Stage> get all => [...slides, for (final o in options) ...o.slides];
+
+  /// The slides from the start to the end of [way], or of the main line.
+  List<Stage> path([Branch? way]) =>
+      way == null ? slides : [...slides.take(way.after + 1), ...way.slides];
+
+  /// Whether slide [index] of the path belongs to [way] alone.
+  static bool own(int index, Branch? way) => way != null && index > way.after;
+
+  /// [way] as a play that can be watched, printed or filmed like any other.
+  /// The slides are the same ones, not copies.
+  Play along(Branch? way) => way == null
+      ? this
+      : (Play('$name · ${way.name}', description: description, look: look)
+          ..id = id
+          ..view = way.name
+          ..full = full
+          ..star = star
+          ..folder = folder
+          ..tags = tags
+          ..rate = rate
+          ..slides = path(way));
+
+  /// Slide [index] of the path and everything that can come after it.
+  Iterable<Stage> _from(int index, Branch? way) => own(index, way)
+      ? way!.slides.skip(index - way.after - 1)
+      : [
+          ...slides.skip(index),
+          for (final o in options)
+            if (o.after >= index) ...o.slides,
+        ];
+
+  /// The numbers in use from slide [index] on.
+  Set<String> numbers(int index, String kind, [Branch? way]) => {
+    for (final s in _from(index, way))
+      for (final p in s.items)
+        if (p.kind == kind) p.number,
+  };
+
+  /// Puts [s] in the path at [at], which is after another slide.
+  void insert(int at, Stage s, [Branch? way]) {
+    if (own(at, way)) {
+      way!.slides.insert(at - way.after - 1, s);
+      return;
+    }
+    slides.insert(at, s);
+    for (final o in options) {
+      if (o.after >= at) o.after++;
+    }
+  }
+
+  /// Takes a slide out. An option goes with its last slide; one that came
+  /// after a main slide follows the slide before it instead.
+  void drop(int index, [Branch? way]) {
+    if (own(index, way)) {
+      way!.slides.removeAt(index - way.after - 1);
+      if (way.slides.isEmpty) options.remove(way);
+      return;
+    }
+    slides.removeAt(index);
+    for (final o in options) {
+      if (o.after >= index) o.after = max(0, o.after - 1);
+    }
+  }
+
+  /// Moves a slide within the main line, or within its option.
+  void shift(int from, int to, [Branch? way]) {
+    if (own(from, way)) {
+      final base = way!.after + 1;
+      way.slides.insert(max(0, to - base), way.slides.removeAt(from - base));
+      return;
+    }
+    final stems = [for (final o in options) slides[o.after]];
+    to = min(to, slides.length - 1);
+    slides.insert(to, slides.removeAt(from));
+    for (final (i, o) in options.indexed) {
+      o.after = slides.indexOf(stems[i]);
+    }
+  }
 
   Json toJson() => {
     'version': 1,
@@ -347,16 +463,17 @@ class Play with Filed {
     'speed': rate,
     'changed': changed,
     'slides': slides.map((s) => s.toJson()).toList(),
+    if (options.isNotEmpty) 'options': [for (final o in options) o.toJson()],
   };
   // Someone added late still belongs on the slides that follow.
-  void place(int index, Piece p) {
-    for (final s in slides.skip(index)) {
+  void place(int index, Piece p, [Branch? way]) {
+    for (final s in _from(index, way)) {
       s.items.add(Piece.parse(p.toJson()));
     }
   }
 
-  void remove(int index, String id) {
-    for (final s in slides.skip(index)) {
+  void remove(int index, String id, [Branch? way]) {
+    for (final s in _from(index, way)) {
       final p = s.find(id);
       if (p == null) continue;
       s.items.remove(p);
@@ -369,9 +486,17 @@ class Play with Filed {
   }
 
   // Carry the consequences of earlier edits through inherited positions.
-  void propagate(int index) {
-    for (int i = index; i < slides.length - 1; i++) {
-      final s = slides[i], n = slides[i + 1], plan = TransitionPlan(s);
+  void propagate(int index, [Branch? way]) {
+    if (own(index, way)) return _carryOn(path(way), index);
+    _carryOn(slides, index);
+    for (final o in options) {
+      if (o.after >= index) _carryOn(path(o), o.after);
+    }
+  }
+
+  static void _carryOn(List<Stage> path, int index) {
+    for (int i = index; i < path.length - 1; i++) {
+      final s = path[i], n = path[i + 1], plan = TransitionPlan(s);
       final end = plan.advance();
       for (final p in n.items) {
         final source = end.find(p.id);
@@ -397,7 +522,7 @@ class Play with Filed {
 /// Whether someone stands or goes behind a line of the court.
 bool outside(Play p) {
   final court = Rect.fromLTRB(.1, .1, 14.9, (p.full ? 28 : 14) - .1);
-  return p.slides.any(
+  return p.all.any(
     (s) =>
         s.items.any((i) => !court.contains(i.pos)) ||
         s.lines.any((l) => l.points.any((o) => !court.contains(o))),

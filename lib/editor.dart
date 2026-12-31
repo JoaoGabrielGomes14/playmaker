@@ -75,7 +75,7 @@ class Editor extends StatefulWidget {
   State<Editor> createState() => _Editor();
 }
 
-typedef Snapshot = (String, int);
+typedef Snapshot = (String, int, int);
 
 class _Editor extends State<Editor> with WidgetsBindingObserver {
   late Play p = widget.play;
@@ -99,18 +99,30 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   String get target =>
       guided ? Guide.now(Guide.step(p, watched), tool, s.draft).$2 : '';
   Future<void> watch() async {
-    await showMovie(context, p, widget.library);
+    await showMovie(context, p, widget.library, way: way);
     if (mounted) setState(() => watched = true);
   }
 
   Offset? origin, grab;
-  Stage get s => p.slides[index];
-  Snapshot snapshot() => (jsonEncode(p), index);
+
+  /// The option on screen, or null for the main line.
+  Branch? way;
+  List<Stage> get path => p.path(way);
+  Stage get s => path[index];
+  bool own(int i) => Play.own(i, way);
+  Snapshot snapshot() =>
+      (jsonEncode(p), index, way == null ? -1 : p.options.indexOf(way!));
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    index = math.max(p.slides.indexWhere((s) => s.draft != null), 0);
+    for (final w in [null, ...p.options]) {
+      final at = p.path(w).indexWhere((s) => s.draft != null);
+      if (at < 0) continue;
+      way = w;
+      index = at;
+      break;
+    }
     resume();
   }
 
@@ -156,25 +168,26 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   void edit(VoidCallback fn, {bool sync = false}) {
     final before = snapshot();
     fn();
-    if (sync) p.propagate(index);
+    if (sync) p.propagate(index, way);
     record(before);
   }
 
   void restore(List<Snapshot> from, List<Snapshot> to) {
     if (from.isEmpty) return;
     to.add(snapshot());
-    final (data, idx) = from.removeLast();
+    final (data, idx, option) = from.removeLast();
     final slot = widget.library.plays.indexOf(p);
     p = Play.decode(data);
     widget.library.plays[slot] = p;
     index = idx;
+    way = option < 0 ? null : p.options[option];
     resume();
     save();
     setState(() {});
   }
 
   void line(Formation f) => edit(() {
-    f.apply(p, index);
+    f.apply(p, index, way);
     selected = null;
   }, sync: true);
 
@@ -200,7 +213,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     if (obj == null) return;
     edit(() {
       if (obj is Piece) {
-        p.remove(index, obj.id);
+        p.remove(index, obj.id, way);
       } else if (obj is Line) {
         s.lines.remove(obj);
       } else {
@@ -351,7 +364,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
 
   void vary(Object x, bool second) => edit(() {
     if (x is Piece) {
-      for (final slide in p.slides) {
+      for (final slide in p.all) {
         slide.find(x.id)?.activeArms = second;
       }
     } else if (x is Line && x.kind == 'Pass') {
@@ -415,12 +428,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           s.loose = s.owner == null ? q : null;
           s.manualBall = true;
         } else {
-          final used = p.slides
-              .skip(index)
-              .expand((s) => s.items)
-              .where((p) => p.kind == tool)
-              .map((p) => p.number)
-              .toSet();
+          final used = p.numbers(index, tool, way);
           int n = 1;
           while (used.contains('$n')) {
             n++;
@@ -434,6 +442,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
               number: '$n',
               angle: tool == 'Defense' && q.dy <= 14 ? 180 : 0,
             ),
+            way,
           );
         }
       }, sync: true);
@@ -537,7 +546,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         selected = hit;
       }
     }
-    p.propagate(index);
+    p.propagate(index, way);
     record(before);
   }
 
@@ -591,7 +600,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       return;
     }
     if (op == 'Caption') {
-      final last = index == p.slides.length - 1;
+      final last = index == path.length - 1;
       // As long as Movie plays it: a last slide without actions only shows
       // where everyone ended.
       final plays = last && s.lines.isEmpty && index > 0;
@@ -607,6 +616,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       }
       return;
     }
+    if (op == 'Add an option') return branch();
+    // An option goes with its last slide.
+    if (op == 'Delete slide' && own(index) && way!.slides.length == 1) {
+      return dropWay();
+    }
     if (op == 'Delete slide' &&
         !await confirm(
           context,
@@ -614,44 +628,102 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           context.tr('Remove slide {0} from this play?', index + 1),
         ))
       return;
-    if (op == 'Add slide' && s.draft != null) {
-      finish();
-      if (s.draft != null) {
-        context.message(context.tr('Finish the line first.'));
-        return;
-      }
-    }
+    if (op == 'Add slide' && !settled()) return;
     edit(() {
       if (op == 'Duplicate' || op == 'Add slide') {
         final next = op == 'Duplicate' ? s.copy() : TransitionPlan(s).advance();
-        p.slides.insert(++index, next);
+        p.insert(++index, next, way);
       } else if (op == 'Clear the drawing') {
         s.ink = [];
       } else if (op == 'Delete slide') {
-        p.slides.removeAt(index);
-        index = math.min(index, p.slides.length - 1);
+        p.drop(index, way);
+        index = math.min(index, path.length - 1);
       } else {
-        final old = p.slides.removeAt(index);
-        index += op == 'Move earlier' ? -1 : 1;
-        p.slides.insert(index, old);
+        final to = index + (op == 'Move earlier' ? -1 : 1);
+        p.shift(index, to, way);
+        index = to;
       }
       resume();
     });
   }
 
   void reorder(int from, int to) {
+    if (way case final way? when !own(from)) {
+      context.message(
+        context.tr(
+          '“{0}” shares this slide. Open the main line to move it.',
+          way.name,
+        ),
+      );
+      return setState(() {});
+    }
+    if (way case final way?) to = math.max(to, way.after + 1);
     if (from == to) return;
     edit(() {
       final open = s;
-      p.slides.insert(to, p.slides.removeAt(from));
-      index = p.slides.indexOf(open);
+      p.shift(from, to, way);
+      index = path.indexOf(open);
       resume();
     });
   }
 
+  /// Finishes the open line first, since the next slide starts where it ends.
+  bool settled() {
+    if (s.draft != null) finish();
+    if (s.draft == null) return true;
+    context.message(context.tr('Finish the line first.'));
+    return false;
+  }
+
+  /// Another way to go on after this slide. In an option, one beside it.
+  Future<void> branch() async {
+    final after = own(index) ? way!.after : index;
+    final name = await askOption(context, after);
+    if (name == null || !mounted || !settled()) return;
+    edit(() {
+      final o = Branch(name, after, [
+        TransitionPlan(p.slides[after]).advance(),
+      ]);
+      p.options.add(o);
+      way = o;
+      index = after + 1;
+      resume();
+    });
+  }
+
+  void follow(Branch? to) => setState(() {
+    // The slide where they part is where it gets interesting.
+    index = to == null ? math.min(index, way?.after ?? index) : to.after + 1;
+    way = to;
+    resume();
+  });
+
+  Future<void> dropWay() async {
+    final old = way!;
+    if (!await confirm(
+          context,
+          'Delete this option?',
+          context.tr('“{0}” and its slides will be removed.', old.name),
+        ) ||
+        !mounted) {
+      return;
+    }
+    edit(() {
+      p.options.remove(old);
+      way = null;
+      index = old.after;
+      resume();
+    });
+  }
+
+  Future<void> renameWay() async {
+    final name = await _askName(context, 'Rename the option', way!.name);
+    if (name != null && mounted) edit(() => way!.name = name);
+  }
+
   void court() {
     if (p.full &&
-        p.slides.any(
+        p.all.any(
           (s) => [
             ...s.items.map((p) => p.pos),
             ...s.lines.expand((l) => l.points),
@@ -782,7 +854,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     );
     if (ok == true)
       edit(() {
-        for (final stage in p.slides) {
+        for (final stage in p.all) {
           stage.find(obj.id)
             ?..fill = copy.fill
             ..ink = copy.ink
@@ -826,7 +898,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
               onChanged: (v) {
                 if (v.isNotEmpty)
                   edit(() {
-                    for (final st in p.slides) {
+                    for (final st in p.all) {
                       st.find(obj.id)?.number = v;
                     }
                   });
@@ -1208,6 +1280,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             ),
           )
         : null;
+    // What an option shares with the main line is only moved or deleted there.
+    final movable = way == null || own(index);
     final controls = [
       _Glow(
         target == 'Play',
@@ -1222,7 +1296,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       _Glow(
         target == 'Animate',
         OutlinedButton.icon(
-          onPressed: () => showMovie(context, p, widget.library, solid: true),
+          onPressed: () =>
+              showMovie(context, p, widget.library, solid: true, way: way),
           icon: small ? null : const Icon(I.box, size: 16),
           label: Text(context.tr('Animate')),
           style: tight,
@@ -1249,29 +1324,31 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         ),
       ],
       if (!narrow)
-        quiet(
-          context,
-          context.tr('Slide {0} of {1}', index + 1, p.slides.length),
-        ),
+        quiet(context, context.tr('Slide {0} of {1}', index + 1, path.length)),
       icon(I.stickyNote, 'Slide notes', () => changeDetails(true)),
       choiceMenu('Slide options', I.ellipsis, {
         if (small) 'Transition speed': I.timer,
         if (small) 'Caption': I.captions,
         'Duplicate': I.copy,
-        if (index > 0) 'Move earlier': I.arrowLeft,
-        if (index < p.slides.length - 1) 'Move later': I.arrowRight,
+        'Add an option': I.gitBranch,
+        if (movable && index > (way == null ? 0 : way!.after + 1))
+          'Move earlier': I.arrowLeft,
+        if (movable && index < path.length - 1) 'Move later': I.arrowRight,
         if (s.ink.isNotEmpty) 'Clear the drawing': I.eraser,
-        if (p.slides.length > 1) 'Delete slide': I.trash2,
+        if (movable && (way != null || p.slides.length > 1))
+          'Delete slide': I.trash2,
       }, slideOp),
     ];
     final slides = SlideStrip(
       scroll: strip,
-      count: p.slides.length,
+      count: path.length,
       index: index,
-      id: (i) => p.slides[i],
+      id: (i) => path[i],
+      apart: own,
+      ways: (i) => p.options.where((o) => o.after == i && !own(i)).length,
       picture: (i) => Builder(
         builder: (c) => diagram(
-          Board(p, TransitionPlan(p.slides[i]), preview: true, dark: c.dark),
+          Board(p, TransitionPlan(path[i]), preview: true, dark: c.dark),
         ),
       ),
       pick: (i) => setState(() {
@@ -1292,6 +1369,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         children: [
           side ? Wrap(children: controls) : Row(children: controls),
+          if (p.options.isNotEmpty)
+            Ways(
+              p,
+              way,
+              follow,
+              add: branch,
+              menu: choiceMenu('Change this option', I.ellipsis, const {
+                'Rename the option': I.pencil,
+                'Delete the option': I.trash2,
+              }, (v) => v == 'Rename the option' ? renameWay() : dropWay()),
+            ),
           side ? Expanded(child: slides) : slides,
         ],
       ),
@@ -1379,7 +1467,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                             if (v == 'Edit play') {
                               changeDetails(false);
                             } else if (v == 'Share') {
-                              share(c, widget.library, p, slide: index);
+                              share(
+                                c,
+                                widget.library,
+                                p,
+                                slide: index,
+                                way: way,
+                              );
                             } else if (v == 'Print') {
                               printPlays(c, widget.library, [p], p.name);
                             } else {
@@ -1402,8 +1496,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                           () => printPlays(c, widget.library, [p], p.name),
                         ),
                         OutlinedButton.icon(
-                          onPressed: () =>
-                              share(c, widget.library, p, slide: index),
+                          onPressed: () => share(
+                            c,
+                            widget.library,
+                            p,
+                            slide: index,
+                            way: way,
+                          ),
                           icon: const Icon(I.share2, size: 16),
                           label: Text(context.tr('Share')),
                         ),
@@ -1451,10 +1550,11 @@ Future<void> showMovie(
   Library lib, {
   bool solid = false,
   bool staged = false,
+  Branch? way,
 }) => Navigator.push(
   c,
   MaterialPageRoute(
-    builder: (_) => Playback(p, lib, solid: solid, staged: staged),
+    builder: (_) => Playback(p, lib, solid: solid, staged: staged, way: way),
   ),
 );
 
@@ -1470,6 +1570,9 @@ class Playback extends StatefulWidget {
   /// Starts on the whole screen, one step at a time, for a team to watch.
   final bool staged;
 
+  /// The option it opens with, or null for the main line.
+  final Branch? way;
+
   /// Adds the sample to the coach's plays. Gone once it is there.
   final VoidCallback? add;
   const Playback(
@@ -1478,6 +1581,7 @@ class Playback extends StatefulWidget {
     this.solid = false,
     this.sample = false,
     this.staged = false,
+    this.way,
     this.add,
     super.key,
   });
@@ -1487,7 +1591,101 @@ class Playback extends StatefulWidget {
 
 class _Playback extends State<Playback>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final Movie movie = Movie(widget.play);
+  /// The way on screen, as a play of its own, and its animation.
+  late Branch? way = widget.way;
+  late Play line = widget.play.along(way);
+  late Movie movie = Movie(line);
+
+  /// Shows every way in turn, each from the slide where it begins.
+  bool everything = false, changing = false;
+  Branch? get upcoming => everything
+      ? widget.play.options
+            .skip(way == null ? 0 : widget.play.options.indexOf(way!) + 1)
+            .firstOrNull
+      : null;
+
+  /// From where the two ways part. Asking for the main line again shows it
+  /// from the start.
+  void pick(Branch? to) {
+    everything = false;
+    unawaited(turn(to, to?.after ?? (way == null ? 0 : way!.after)));
+  }
+
+  void playAll() {
+    everything = true;
+    unawaited(turn(null, 0));
+  }
+
+  int turns = 0;
+  Future<void> turn(Branch? to, int slide) async {
+    final mine = ++turns;
+    clock.stop();
+    ink.clear();
+    if (to != way) {
+      final next = widget.play.along(to);
+      Map<String, Arena>? fresh;
+      if (widget.solid) {
+        setState(() => changing = true);
+        final wanted = ++wave, look = style;
+        try {
+          final ready = await Arena.open(next, dark: context.dark, style: look);
+          await ready.rehearse();
+          if (closed || mine != turns || wanted != wave) {
+            ready.dispose();
+            if (mounted && mine == turns) setState(() => changing = false);
+            return;
+          }
+          fresh = {look: ready};
+        } catch (e) {
+          debugPrint('3D could not start: $e');
+          if (mounted) setState(() => failed = true);
+          return;
+        }
+      }
+      final old = [...arenas.values];
+      setState(() {
+        changing = false;
+        way = to;
+        line = next;
+        movie = Movie(next);
+        if (fresh != null) {
+          arenas
+            ..clear()
+            ..addAll(fresh);
+        }
+      });
+      if (fresh != null) {
+        for (final a in old) {
+          a.dispose();
+        }
+        unawaited(warm(wave));
+      }
+    }
+    final c = captions;
+    if (slide == 0 || c.total <= 0) {
+      clock.value = 0;
+    } else {
+      final at = c.slides.isEmpty
+          ? movie.ends[slide - 1] / 1000 / line.rate
+          : c.after(slide - 1);
+      // Just inside the slide, or its number would come a frame late.
+      clock.value = ((at + 5e-5) / c.total).clamp(0.0, 1.0);
+    }
+    staged ? forward() : start();
+    setState(() {});
+  }
+
+  /// A breath between one way and the next.
+  void _finished(AnimationStatus now) {
+    if (now != AnimationStatus.completed || staged || upcoming == null) return;
+    final mine = turns;
+    Future.delayed(const Duration(milliseconds: 900), () {
+      final next = upcoming;
+      if (!mounted || mine != turns || !clock.isCompleted || staged) return;
+      if (next != null) turn(next, next.after);
+    });
+  }
+
   late final AnimationController clock = AnimationController(vsync: this);
   final keys = FocusNode(debugLabel: 'playback');
   // The styles that are ready. Both follow the same clock.
@@ -1503,7 +1701,7 @@ class _Playback extends State<Playback>
   /// Captions show unless the coach hides them, and then their holds go too.
   bool captioned = true;
   Captions get captions => captioned
-      ? movie.captions(widget.play, length)
+      ? movie.captions(line, length)
       : Captions.none(length / 1000 / widget.play.rate);
 
   /// The animation's own clock, which stands still while a slide is held.
@@ -1532,6 +1730,7 @@ class _Playback extends State<Playback>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    clock.addStatusListener(_finished);
     if (staged) {
       FullScreen.set(true);
       Awake.hold();
@@ -1594,11 +1793,7 @@ class _Playback extends State<Playback>
   }
 
   Future<void> prepare(String wanted, int mine) async {
-    final ready = await Arena.open(
-      widget.play,
-      dark: context.dark,
-      style: wanted,
-    );
+    final ready = await Arena.open(line, dark: context.dark, style: wanted);
     await ready.rehearse();
     if (closed || mine != wave) return ready.dispose();
     setState(() => arenas[wanted] = ready);
@@ -1698,7 +1893,10 @@ class _Playback extends State<Playback>
   void forward() {
     if (widget.solid && arena == null) return;
     final to = ends.where((e) => e > clock.value + 1e-6).firstOrNull;
-    if (to == null) return;
+    if (to == null) {
+      if (upcoming case final next?) turn(next, next.after);
+      return;
+    }
     clock.duration = Duration(microseconds: (captions.total * 1000000).round());
     clock.stop();
     clock.animateTo(to, duration: clock.duration! * (to - clock.value));
@@ -1719,7 +1917,7 @@ class _Playback extends State<Playback>
   Widget desk(BuildContext c) => AnimatedBuilder(
     animation: Listenable.merge([clock, ink]),
     builder: (c, _) {
-      final last = clock.value >= 1 - 1e-6;
+      final last = clock.value >= 1 - 1e-6 && upcoming == null;
       final steps = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2074,7 +2272,7 @@ class _Playback extends State<Playback>
                                       Positioned.fill(
                                         child: diagram(
                                           Board(
-                                            p,
+                                            line,
                                             movie.plans.first,
                                             playing: true,
                                             dark: c.dark,
@@ -2106,7 +2304,7 @@ class _Playback extends State<Playback>
                   AnimatedBuilder(
                     animation: clock,
                     builder: (c, _) {
-                      final i = now().$1, s = p.slides[i];
+                      final i = now().$1, s = line.slides[i];
                       final note = [
                         s.name,
                         s.description,
@@ -2128,12 +2326,40 @@ class _Playback extends State<Playback>
                                     : null,
                               ),
                             ),
+                          if (p.options.isNotEmpty)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Ways(
+                                    p,
+                                    way,
+                                    pick,
+                                    all: playAll,
+                                    everything: everything,
+                                    large: staged,
+                                  ),
+                                ),
+                                if (changing)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           if (staged)
                             desk(c)
                           else
                             Row(
                               children: [
                                 icon(I.skipBack, 'Restart', () {
+                                  if (everything) return playAll();
                                   clock.reset();
                                   start();
                                 }),
@@ -2150,7 +2376,7 @@ class _Playback extends State<Playback>
                                     () => setState(() => seats = !seats),
                                     color: seats ? c.colors.primary : null,
                                   ),
-                                if (p.slides.any((s) => s.caption != null))
+                                if (line.slides.any((s) => s.caption != null))
                                   icon(
                                     I.captions,
                                     captioned
@@ -2188,7 +2414,7 @@ class _Playback extends State<Playback>
                                       if (p.look.wall) 'Energy wall on screens',
                                     },
                                   ),
-                                Text('${i + 1}/${p.slides.length}'),
+                                Text('${i + 1}/${line.slides.length}'),
                                 Expanded(
                                   child: Slider(
                                     value: clock.value,
@@ -2197,7 +2423,7 @@ class _Playback extends State<Playback>
                                 ),
                                 rates(p.rate, (v) {
                                   final running = clock.isAnimating;
-                                  p.rate = v;
+                                  p.rate = line.rate = v;
                                   if (!widget.sample) widget.library.save(p);
                                   setState(() {
                                     if (running) start();
