@@ -1958,7 +1958,7 @@ class _Workshop extends State<Workshop>
   // --- What is on the screen ------------------------------------------------
 
   Widget header(BuildContext c) {
-    final narrow = MediaQuery.sizeOf(c).width < 780;
+    final narrow = c.room < 780;
     return Material(
       color: c.colors.surfaceContainer,
       child: Padding(
@@ -1969,15 +1969,18 @@ class _Workshop extends State<Workshop>
             Expanded(
               child: InkWell(
                 onTap: rename,
-                child: Row(
-                  children: [
-                    Flexible(child: heading(routine.name, narrow ? 16 : 20)),
-                    gap,
-                    if (!own && !narrow)
-                      quiet(c, c.tr('Ready-made'))
-                    else if (!narrow)
-                      const Icon(I.pencil, size: 16),
-                  ],
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      Flexible(child: heading(routine.name, narrow ? 16 : 20)),
+                      gap,
+                      if (!own && !narrow)
+                        quiet(c, c.tr('Ready-made'))
+                      else if (!narrow)
+                        const Icon(I.pencil, size: 16),
+                    ],
+                  ),
                 ),
               ),
             ),

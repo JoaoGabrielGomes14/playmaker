@@ -1281,7 +1281,7 @@ class _Practice extends State<Practice>
 
   // The same bar as in the play designer.
   Widget header(BuildContext c) {
-    final own = widget.editable, narrow = MediaQuery.sizeOf(c).width < 780;
+    final own = widget.editable, narrow = c.room < 780;
     final title = heading(move.name, narrow ? 16 : 20);
     void turn(String mode) => changeView(() {
       pathMode = false;
@@ -1302,12 +1302,15 @@ class _Practice extends State<Practice>
               child: own
                   ? InkWell(
                       onTap: () => rename(false),
-                      child: Row(
-                        children: [
-                          Flexible(child: title),
-                          gap,
-                          if (!narrow) const Icon(I.pencil, size: 16),
-                        ],
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Row(
+                          children: [
+                            Flexible(child: title),
+                            gap,
+                            if (!narrow) const Icon(I.pencil, size: 16),
+                          ],
+                        ),
                       ),
                     )
                   : title,
@@ -1325,9 +1328,15 @@ class _Practice extends State<Practice>
               ),
             ],
             if (own && narrow)
-              TextButton(
-                onPressed: () => turn(editing ? 'Watch' : 'Edit'),
-                child: Text(c.tr(editing ? 'Watch' : 'Edit')),
+              Flexible(
+                flex: c.letters > 1.2 ? 1 : 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton(
+                    onPressed: () => turn(editing ? 'Watch' : 'Edit'),
+                    child: Text(c.tr(editing ? 'Watch' : 'Edit')),
+                  ),
+                ),
               )
             else if (own) ...[
               gap,
@@ -1339,10 +1348,16 @@ class _Practice extends State<Practice>
               ),
               gap,
             ] else
-              TextButton.icon(
-                onPressed: duplicate,
-                icon: const Icon(I.copy, size: 16),
-                label: Text(c.tr('Copy & edit')),
+              Flexible(
+                flex: c.letters > 1.2 ? 1 : 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton.icon(
+                    onPressed: duplicate,
+                    icon: const Icon(I.copy, size: 16),
+                    label: Text(c.tr('Copy & edit')),
+                  ),
+                ),
               ),
             if (!narrow) ...[
               if (!own) gap,

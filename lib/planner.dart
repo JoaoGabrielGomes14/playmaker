@@ -1139,7 +1139,10 @@ class _Planner extends State<Planner> {
                           borderRadius: BorderRadius.circular(8),
                           onTap: rename,
                           child: Padding(
-                            padding: const EdgeInsets.all(6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 9,
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
