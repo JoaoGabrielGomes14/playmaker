@@ -77,6 +77,7 @@ class Courtside extends Closeup {
     )..full = true;
     play.slides.first.items = [
       Piece('Attack', const Offset(7.5, 7), key: 'lead', fill: 0xff185b61),
+      Piece('Defense', const Offset(7.5, 5), key: 'mark', fill: 0xff794251),
     ];
     return play;
   }
@@ -195,7 +196,7 @@ class Courtside extends Closeup {
       (v.angle + motion.aim, v.tilt),
       pixelRatio: ratio,
       lens: lens(t, area, preview),
-      study: motion.sample(t),
+      study: motion.sample(t, defender: v.defender),
     );
   }
 }

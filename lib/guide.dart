@@ -384,6 +384,10 @@ const _help = <(String, List<(String, String)>)>[
         'My moves',
         'Save a move with your changes to use it again in other movements.',
       ),
+      (
+        'A defender to read',
+        'Turn on “[Defender]” above the view. Choose what they do before a slide and the right answer. “[Practise the reads]” stops at each of them and asks what to do.',
+      ),
     ],
   ),
   (

@@ -6,7 +6,9 @@ import 'acting.dart';
 import 'arena.dart' show BasketHit, StudyFrame;
 import 'footwork.dart' show Work, Exercise, Orbit, degree, number;
 import 'model.dart';
+import 'shadow.dart';
 import 'skills.dart';
+export 'shadow.dart' show Cue, Read, rooms;
 
 const gravity = 9.81, _palm = .139, _grid = 240;
 final Offset rimSpot = hoops(false).first;
@@ -172,6 +174,9 @@ class Part {
 
   /// Landing of a foot → sideways, forward (m) and turned (°) by the coach.
   final Map<int, List<double>> steps;
+
+  /// What the defender does just before, and what is right then.
+  Read? read;
   Part(
     this.skill, {
     this.name = '',
@@ -181,6 +186,7 @@ class Part {
     List<Offset>? way,
     Map<int, List<double>>? steps,
     this.caption,
+    this.read,
   }) : way = way ?? [],
        steps = steps ?? {},
        set = set ?? {},
@@ -213,6 +219,7 @@ class Part {
       ],
     if (steps.isNotEmpty)
       'steps': {for (final e in steps.entries) '${e.key}': e.value},
+    if (read != null) 'read': read,
     ...Caption.write(caption),
   };
   factory Part.parse(Json j) {
@@ -223,6 +230,7 @@ class Part {
       j['skill'],
       name: j['name'] ?? '',
       caption: Caption.read(j),
+      read: Read.parse(j['read']),
       set: {
         for (final o in kind.options)
           if (given[o.key] is num)
@@ -308,6 +316,9 @@ class Routine extends Work {
   /// Where the player starts and faces, or null to fit the finish.
   Offset? start;
   double facing;
+
+  /// How much room a defender leaves. They are there when the view says so.
+  double room = rooms['Normal']!;
   @override
   Orbit view = Orbit(guides: false, footprints: false);
   Routine(
@@ -325,6 +336,7 @@ class Routine extends Work {
     'note': note,
     if (start != null) 'start': [start!.dx, start!.dy],
     'facing': facing,
+    if (room != rooms['Normal']) 'room': room,
     'view': view.toJson(),
     ...art,
     ...filing,
@@ -354,6 +366,10 @@ class Routine extends Work {
         throw const FormatException('Invalid identifier');
       return routine
         ..id = j['id']
+        ..room = switch (j['room']) {
+          final num r => r.toDouble().clamp(.9, 3.0),
+          _ => rooms['Normal']!,
+        }
         ..view = Orbit.parse(j['view'])
         ..readFiling(j)
         ..readArt(j);
@@ -399,6 +415,7 @@ class Routine extends Work {
     parts = o.parts;
     start = o.start;
     facing = o.facing;
+    room = o.room;
     setCover(o.cover, custom: o.customCover);
   }
 }
@@ -2407,10 +2424,29 @@ class Motion {
         (1 - smooth((t - h.time - .35) / .8));
   }
 
-  StudyFrame sample(double t) {
+  /// When the ball leaves the hands for the basket.
+  double? get release {
+    final i = _nodes.indexWhere((n) => n.kind == 'rim' || n.kind == 'board');
+    return i < 1 ? null : _nodes[i - 1].t;
+  }
+
+  /// When a pass leaves the hands.
+  double? get passed {
+    final i = _nodes.lastIndexWhere((n) => n.held);
+    return routine.parts.lastOrNull?.skill == 'pass' &&
+            i >= 0 &&
+            i < _nodes.length - 1
+        ? _nodes[i].t
+        : null;
+  }
+
+  /// The defender, worked out only when there is one.
+  late final shadow = Shadow(this);
+
+  StudyFrame sample(double t, {bool defender = false}) {
     final time = t.clamp(0.0, total);
     return (
-      players: [pose(time)],
+      players: [pose(time), if (defender) shadow.pose(time)],
       ball: ball(time),
       spin: spin(time),
       hit: hit,

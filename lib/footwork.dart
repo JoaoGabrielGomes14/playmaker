@@ -734,13 +734,18 @@ class Study {
     return Foot(_point(anchor - ahead(yaw) * .15, h), yaw, pitch, h < 1e-7);
   }
 
-  Pose _lower(
+  /// A body with its hips over its feet, without the arms. In a quick run they
+  /// go [over] a place on the floor instead, as long as the legs reach, and no
+  /// higher than [top].
+  static Pose lower(
     List<Foot> feet,
     double yaw,
     double weight,
     double bend,
-    double twist,
-  ) {
+    double twist, {
+    Offset? over,
+    double top = 9,
+  }) {
     final p = Pose()
       ..yaw = yaw
       ..headYaw = yaw + twist * 1.35
@@ -753,13 +758,26 @@ class Study {
     final spread = feet[1].ankle - feet[0].ankle - right * .2
       ..y = 0;
     final limit = (.68 / max(.01, spread.length) - .5).clamp(0.0, .37);
-    final middle =
+    var middle =
         _lerp(
           feet[0].ankle,
           feet[1].ankle,
           .5 + (.74 * (weight - .5)).clamp(-limit, limit),
         ) -
         front * (.09 * bend);
+    if (over != null) {
+      middle = Vector3(over.dx, middle.y, over.dy) - front * (.09 * bend);
+      for (int pass = 0; pass < 3; pass++) {
+        for (int i = 0; i < 2; i++) {
+          final hip = middle + right * (i == 0 ? -.1 : .1);
+          final away = hip - feet[i].ankle
+            ..y = 0;
+          if (away.length > .7) {
+            middle -= away * (1 - .7 / away.length);
+          }
+        }
+      }
+    }
     double height =
         .956 - .235 * bend + min(feet.first.sole.y, feet.last.sole.y);
     for (int i = 0; i < 2; i++) {
@@ -770,7 +788,7 @@ class Study {
         feet[i].ankle.y + sqrt(max(.045, .797 - away.length2)),
       );
     }
-    p.hips = middle..y = height;
+    p.hips = middle..y = min(height, top);
     for (int i = 0; i < 2; i++) {
       final hip = p.hips + right * (i == 0 ? -.1 : .1);
       p.hip.add(hip);
@@ -800,7 +818,9 @@ class Study {
     Hold.release => Vector3(-.21 * sign, .629, .27),
     _ => Vector3(0, -.15, .36),
   };
-  void _arm(
+
+  /// Adds an arm that ends at [aim].
+  static void arm(
     Pose p,
     int i,
     Vector3 aim,
@@ -932,7 +952,7 @@ class Study {
         sink +
         .012 * breath +
         (launches ? .08 * sin(2 * pi * v) : 0);
-    final p = _lower(
+    final p = lower(
       feet,
       yaw,
       weight + .21 * load,
@@ -1044,7 +1064,7 @@ class Study {
       final reach = target - socket;
       if (reach.length > .606)
         target.setFrom(socket + reach.normalized() * .606);
-      _arm(
+      Study.arm(
         p,
         side,
         target,
@@ -1206,7 +1226,7 @@ class Study {
       sin((then.yaw + then.twist) * degree),
       smooth(u),
     );
-    final p = _lower(
+    final p = lower(
       [step(0), step(1)],
       yaw,
       .5 + .2 * sway * (1 - reach),
@@ -1220,7 +1240,7 @@ class Study {
       final s = i == 0 ? -1.0 : 1.0;
       // Contest with the hand nearest the ball and keep the other one wide.
       final raise = reach * (s == sign ? 1 : .42);
-      _arm(
+      arm(
         p,
         i,
         p.neck +

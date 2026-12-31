@@ -381,23 +381,41 @@ class ViewBar extends StatelessWidget {
                   ),
                 ),
                 if (wide) ...[const SizedBox(width: 6), look],
-                const Spacer(),
-                if (!c.touch || actions.isNotEmpty)
-                  plate(
-                    c,
-                    SizedBox(
-                      height: high,
-                      child: Row(
-                        children: [
-                          if (!c.touch) ...[
-                            icon(I.zoomOut, 'Zoom out', () => zoom(1 / 1.2)),
-                            icon(I.zoomIn, 'Zoom in', () => zoom(1.2)),
-                          ],
-                          ...actions,
-                        ],
-                      ),
-                    ),
-                  ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: !c.touch || actions.isNotEmpty
+                      ? Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: plate(
+                              c,
+                              SizedBox(
+                                height: high,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (!c.touch) ...[
+                                      icon(
+                                        I.zoomOut,
+                                        'Zoom out',
+                                        () => zoom(1 / 1.2),
+                                      ),
+                                      icon(
+                                        I.zoomIn,
+                                        'Zoom in',
+                                        () => zoom(1.2),
+                                      ),
+                                    ],
+                                    ...actions,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox(),
+                ),
               ],
             ),
             if (!wide) ...[
