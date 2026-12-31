@@ -259,7 +259,10 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
     FocusManager.instance.primaryFocus?.unfocus();
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => editor(w, edit)),
+      MaterialPageRoute(
+        // A player watches and changes nothing.
+        builder: (_) => lib.player ? Watching(w) : editor(w, edit),
+      ),
     );
     if (mounted) {
       setState(() => mine = files.read());
@@ -363,12 +366,13 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
                           ],
                         ),
                       ),
-                      choiceMenu(words.options, I.ellipsis, {
-                        own ? 'Duplicate' : 'Copy & edit': I.copy,
-                        if (own) words.rename: I.pencil,
-                        if (own) 'Folder and tags': I.folder,
-                        if (own) 'Delete': I.trash2,
-                      }, (action) => _act(action, w)),
+                      if (!lib.player)
+                        choiceMenu(words.options, I.ellipsis, {
+                          own ? 'Duplicate' : 'Copy & edit': I.copy,
+                          if (own) words.rename: I.pencil,
+                          if (own) 'Folder and tags': I.folder,
+                          if (own) 'Delete': I.trash2,
+                        }, (action) => _act(action, w)),
                     ],
                   ),
                 ),
@@ -424,7 +428,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
               Flexible(child: title),
               gap,
               quiet(c, '${data.length}'),
-              if (own.length > 1) ...[
+              if (own.length > 1 && !lib.player) ...[
                 const Spacer(),
                 icon(
                   I.listChecks,

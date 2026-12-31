@@ -36,6 +36,7 @@ import 'formations.dart';
 import 'merge.dart';
 import 'pack.dart';
 import 'paper.dart';
+import 'quiz.dart';
 import 'names.dart';
 import 'plan.dart';
 import 'poster.dart';
@@ -57,6 +58,7 @@ part 'editor.dart';
 part 'folders.dart';
 part 'share.dart';
 part 'teams.dart';
+part 'locker.dart';
 part 'packs.dart';
 part 'planner.dart';
 part 'printing.dart';
@@ -1286,7 +1288,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       picked = null;
       search.clear();
     });
-    if (_intros.containsKey(name)) introduce(context, lib, name);
+    if (_intros.containsKey(name) && !lib.player) introduce(context, lib, name);
   }
 
   Future<void> receive(String text) async {
@@ -1427,7 +1429,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     focus.unfocus();
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Editor(p, lib, guided: guided)),
+      MaterialPageRoute(
+        builder: (_) => lib.player
+            ? Playback(p, lib, sample: true)
+            : Editor(p, lib, guided: guided),
+      ),
     );
     if (mounted) setState(() {});
   }
@@ -1675,6 +1681,67 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   /// As a printed playbook is looked through.
   List<Play> ordered(Iterable<Play> plays) =>
       [...plays]..sort((a, b) => a.name.compareTo(b.name));
+
+  /// Turns this device into one for a player, or back into a coach's.
+  Future<void> playerMode(bool on) async {
+    if (!await confirm(
+          context,
+          on ? 'Turn on player mode?' : 'Leave player mode?',
+          on
+              ? context.told(
+                  'For a player’s phone: plays and moves to watch, and quizzes about your plays. Nothing can be changed. To leave it, choose “[Leave player mode]” under “[Options]”.',
+                )
+              : 'You can change plays and moves again.',
+          act: on ? 'Turn on' : 'Leave',
+          grave: false,
+        ) ||
+        !mounted)
+      return;
+    unpick();
+    try {
+      lib.player = on;
+    } catch (_) {
+      return context.message('Could not save. Check available storage.');
+    }
+    enter('All plays');
+  }
+
+  Future<void> forgetQuiz() async {
+    if (!await confirm(
+          context,
+          'Start the quizzes over?',
+          'What you know so far is forgotten. The plays stay.',
+          act: 'Start over',
+        ) ||
+        !mounted)
+      return;
+    lib.forgetScores();
+    lib.changes.value++;
+  }
+
+  /// What a player needs of the options.
+  Widget few() => choiceMenu(
+    'Options',
+    I.settings,
+    {
+      'System theme': I.monitor,
+      'Light': I.sun,
+      'Dark': I.moon,
+      'Language': I.languages,
+      'Start the quizzes over': I.rotateCcw,
+      'About': I.info,
+      'Leave player mode': I.user,
+    },
+    (v) => switch (v) {
+      'Language' => chooseLanguage(),
+      'About' => about(),
+      'Start the quizzes over' => forgetQuiz(),
+      'Leave player mode' => playerMode(false),
+      _ => widget.theme(['System theme', 'Light', 'Dark'].indexOf(v)),
+    },
+    current: ['System theme', 'Light', 'Dark'][lib.theme],
+  );
+
   Widget settings({Widget? child}) => choiceMenu(
     'Options',
     I.settings,
@@ -1689,6 +1756,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Defaults for new plays': I.slidersHorizontal,
       'Language': I.languages,
       'Club packs': I.box,
+      'Player mode': I.user,
       'Backup': I.shield,
       // The sidebar has a place of its own for it.
       if (child == null) ...{'Teams': I.shirt, 'Trash': I.trash2},
@@ -1710,6 +1778,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ? toggleUpdates()
         : v == 'Backup'
         ? backups(context, lib, import).then((_) => remind())
+        : v == 'Player mode'
+        ? playerMode(true)
         : v == 'Club packs'
         ? Navigator.push(
             context,
@@ -2138,7 +2208,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         hintText: c.tr(
-          planning
+          lib.player
+              ? 'Search'
+              : planning
               ? 'Search practices'
               : ballwork
               ? 'Search movements'
@@ -2166,6 +2238,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             : icon(I.x, 'Clear', () => setState(search.clear)),
       ),
     );
+    if (lib.player) {
+      return Locker(
+        lib,
+        query: query,
+        field: field,
+        menu: few(),
+        open: import,
+        key: ValueKey(lib.changes.value),
+      );
+    }
     // Without a sidebar, this is the way between the sections.
     final part = FittedBox(
       fit: BoxFit.scaleDown,
