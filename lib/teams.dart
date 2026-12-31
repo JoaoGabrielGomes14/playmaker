@@ -30,6 +30,7 @@ Future<String?> _line(
   String hint, {
   String value = '',
   String act = 'Save',
+  bool empty = false,
 }) {
   final field = TextEditingController(text: value);
   return showDialog<String>(
@@ -37,7 +38,8 @@ Future<String?> _line(
     builder: (d) => StatefulBuilder(
       builder: (d, set) {
         final text = Filed.clean(field.text);
-        void done() => text.isEmpty ? null : Navigator.pop(d, text);
+        final fine = empty || text.isNotEmpty;
+        void done() => fine ? Navigator.pop(d, text) : null;
         return AlertDialog(
           title: heading(d.tr(title), 20),
           content: SizedBox(
@@ -60,10 +62,7 @@ Future<String?> _line(
               onPressed: () => Navigator.pop(d),
               child: Text(d.tr('Cancel')),
             ),
-            FilledButton(
-              onPressed: text.isEmpty ? null : done,
-              child: Text(d.tr(act)),
-            ),
+            FilledButton(onPressed: fine ? done : null, child: Text(d.tr(act))),
           ],
         );
       },

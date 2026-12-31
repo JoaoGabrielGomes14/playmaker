@@ -546,106 +546,10 @@ class _PackArrival extends State<PackArrival> {
     Navigator.pop(context, true);
   }
 
-  Widget watch(Object? thing, String tip) => thing is Play
-      ? icon(I.play, tip, () => showMovie(context, thing, lib))
-      : const SizedBox();
-
-  Widget row(Arrival a, {Widget? below}) {
-    final c = context, there = a.there;
-    final said = a.here == null || there == null || a.meet == Meet.gone
-        ? ''
-        : differences(a.here!, there)
-              .map((d) => c.tr(d.$1, d.$2.firstOrNull, d.$2.elementAtOrNull(1)))
-              .join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                _glyphOf(kindOf(a.key)),
-                size: 18,
-                color: c.colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      a.name,
-                      style: const TextStyle(fontWeight: FontWeight.w500),
-                    ),
-                    if (a.meet == Meet.newer || a.meet == Meet.clash)
-                      quiet(c, said.isEmpty ? c.tr('Small changes') : said),
-                  ],
-                ),
-              ),
-              if (there != null && a.meet != Meet.clash)
-                watch(there, 'Watch')
-              else
-                const SizedBox(height: 40),
-            ],
-          ),
-          ?below,
-        ],
-      ),
-    );
-  }
-
-  Iterable<Widget> group(
-    Meet meet,
-    IconData glyph,
-    String title,
-    String info, {
-    Widget Function(Arrival a)? below,
-  }) sync* {
-    final list = plan.of(meet).toList(), c = context;
-    if (list.isEmpty) return;
-    yield Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(glyph, size: 20, color: c.colors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                heading(c.tr(title, list.length), 16, 2),
-                Text(
-                  c.tr(info),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: c.colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    for (final a in list) {
-      yield Padding(
-        padding: const EdgeInsets.only(left: 30),
-        child: row(a, below: below?.call(a)),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext c) {
     final pack = plan.pack;
     final known = plan.of(Meet.same).length + plan.of(Meet.mine).length;
-    const picks = {
-      Pick.both: 'Keep both',
-      Pick.theirs: 'Use the new one',
-      Pick.mine: 'Keep mine',
-    };
     final any = plan.all.any(
       (a) => switch (a.meet) {
         Meet.fresh || Meet.newer || Meet.clash => true,
@@ -716,78 +620,44 @@ class _PackArrival extends State<PackArrival> {
                             c.tr('Could not be read: {0}', pack.damaged),
                           ),
                         ),
-                      ...group(
-                        Meet.clash,
+                      ..._arrivals(
+                        c,
+                        lib,
+                        plan.of(Meet.clash),
                         I.gitBranch,
                         'Changed by both: {0}',
                         'You changed these, and so did the pack. Choose for each.',
-                        below: (a) => Padding(
-                          padding: const EdgeInsets.fromLTRB(30, 6, 0, 10),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final (thing, name) in [
-                                (a.here, 'Watch yours'),
-                                (a.there, 'Watch the new one'),
-                              ])
-                                if (thing case final Play p)
-                                  OutlinedButton.icon(
-                                    onPressed: () => showMovie(c, p, lib),
-                                    icon: const Icon(I.play, size: 14),
-                                    label: Text(c.tr(name)),
-                                  ),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: steps(
-                                  c,
-                                  [...picks.values],
-                                  picks[a.pick]!,
-                                  (v) => setState(
-                                    () => a.pick = picks.entries
-                                        .firstWhere((e) => e.value == v)
-                                        .key,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        below: (a) => _choice(c, lib, a, setState),
                       ),
-                      ...group(
-                        Meet.fresh,
+                      ..._arrivals(
+                        c,
+                        lib,
+                        plan.of(Meet.fresh),
                         I.plus,
                         'New: {0}',
                         'They are added to your library.',
                       ),
-                      ...group(
-                        Meet.newer,
+                      ..._arrivals(
+                        c,
+                        lib,
+                        plan.of(Meet.newer),
                         I.sparkles,
                         'Updated: {0}',
                         'You did not change these. The versions you have go to the trash for 30 days.',
                       ),
-                      ...group(
-                        Meet.dropped,
+                      ..._arrivals(
+                        c,
+                        lib,
+                        plan.of(Meet.dropped),
                         I.trash2,
                         'You deleted: {0}',
                         'They stay away unless you want them back.',
-                        below: (a) => Align(
-                          alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 20),
-                            child: chip(
-                              c,
-                              'Bring back',
-                              a.again ? I.check : I.undo2,
-                              a.again,
-                              () => setState(() => a.again = !a.again),
-                            ),
-                          ),
-                        ),
+                        below: (a) => _again(c, a, setState),
                       ),
-                      ...group(
-                        Meet.gone,
+                      ..._arrivals(
+                        c,
+                        lib,
+                        plan.of(Meet.gone),
                         I.eyeOff,
                         'No longer in the pack: {0}',
                         'Yours stay as they are.',
@@ -851,3 +721,170 @@ class _PackArrival extends State<PackArrival> {
     );
   }
 }
+
+Widget _watch(BuildContext c, Library lib, Object? thing) => thing is Play
+    ? icon(I.play, 'Watch', () => showMovie(c, thing, lib))
+    : const SizedBox();
+
+/// One thing that arrives, with what is different about it.
+Widget _arrival(BuildContext c, Library lib, Arrival a, {Widget? below}) {
+  final there = a.there;
+  final said = a.here == null || there == null || a.meet == Meet.gone
+      ? ''
+      : (a.meet == Meet.mine
+                ? differences(there, a.here!)
+                : differences(a.here!, there))
+            .map((d) => c.tr(d.$1, d.$2.firstOrNull, d.$2.elementAtOrNull(1)))
+            .join(' · ');
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              _glyphOf(kindOf(a.key)),
+              size: 18,
+              color: c.colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    a.name,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  if (a.meet == Meet.newer ||
+                      a.meet == Meet.clash ||
+                      a.meet == Meet.mine)
+                    quiet(c, said.isEmpty ? c.tr('Small changes') : said),
+                  // Who it is from, in a library that several share.
+                  if (a case Shared(:final from?) when a.meet != Meet.mine)
+                    quiet(
+                      c,
+                      [
+                        if (from.by.isNotEmpty) from.by,
+                        _day(c, from.at),
+                      ].join('  ·  '),
+                    ),
+                ],
+              ),
+            ),
+            if (there != null && a.meet != Meet.clash)
+              _watch(c, lib, a.shown)
+            else
+              const SizedBox(height: 40),
+          ],
+        ),
+        ?below,
+      ],
+    ),
+  );
+}
+
+/// Everything that stands in the same way to what is here.
+Iterable<Widget> _arrivals(
+  BuildContext c,
+  Library lib,
+  Iterable<Arrival> all,
+  IconData glyph,
+  String title,
+  String info, {
+  Widget Function(Arrival a)? below,
+}) sync* {
+  final list = all.toList();
+  if (list.isEmpty) return;
+  yield Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(glyph, size: 20, color: c.colors.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              heading(c.tr(title, list.length), 16, 2),
+              Text(
+                c.tr(info),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: c.colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  for (final a in list) {
+    yield Padding(
+      padding: const EdgeInsets.only(left: 30),
+      child: _arrival(c, lib, a, below: below?.call(a)),
+    );
+  }
+}
+
+const _picks = {
+  Pick.both: 'Keep both',
+  Pick.theirs: 'Use the new one',
+  Pick.mine: 'Keep mine',
+};
+
+/// Both can be watched before one is chosen.
+Widget _choice(
+  BuildContext c,
+  Library lib,
+  Arrival a,
+  void Function(VoidCallback) change,
+) => Padding(
+  padding: const EdgeInsets.fromLTRB(30, 6, 0, 10),
+  child: Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final (thing, name) in [
+        (a.here, 'Watch yours'),
+        (a.there, 'Watch the new one'),
+      ])
+        if (thing case final Play p)
+          OutlinedButton.icon(
+            onPressed: () => showMovie(c, p, lib),
+            icon: const Icon(I.play, size: 14),
+            label: Text(c.tr(name)),
+          ),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: steps(
+          c,
+          [..._picks.values],
+          _picks[a.pick]!,
+          (v) => change(
+            () => a.pick = _picks.entries.firstWhere((e) => e.value == v).key,
+          ),
+        ),
+      ),
+    ],
+  ),
+);
+
+Widget _again(BuildContext c, Arrival a, void Function(VoidCallback) change) =>
+    Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 20),
+        child: chip(
+          c,
+          'Bring back',
+          a.again ? I.check : I.undo2,
+          a.again,
+          () => change(() => a.again = !a.again),
+        ),
+      ),
+    );
