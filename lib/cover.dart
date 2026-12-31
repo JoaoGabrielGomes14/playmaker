@@ -47,6 +47,7 @@ const movementShots = <CoverShot>[
   (.70, .8, .14, 1.05, false),
   (.70, -.9, .14, 1.0, false),
   (.80, -.9, .16, 1.3, false),
+  (.27, 2.62, .2, 1.1, false),
 ];
 String lessonArt(int i) => 'assets/footwork/$i.jpg';
 String movementArt(int i) => 'assets/handling/$i.jpg';
@@ -66,6 +67,7 @@ String? packagedCover(Work w) => switch (w.example) {
         tilt: tilt,
         zoom: zoom,
         guides: false,
+        defender: r.view.defender,
         style: r.view.style,
       ),
     );
@@ -91,7 +93,14 @@ String? packagedCover(Work w) => switch (w.example) {
   }
   return (
     at,
-    Orbit(angle: -.5, tilt: .2, zoom: 1.15, guides: false, style: r.view.style),
+    Orbit(
+      angle: -.5,
+      tilt: .2,
+      zoom: 1.15,
+      guides: false,
+      defender: r.view.defender,
+      style: r.view.style,
+    ),
   );
 }
 

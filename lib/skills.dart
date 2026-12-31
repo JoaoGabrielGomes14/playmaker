@@ -1519,6 +1519,19 @@ List<Routine> starters() {
       p('pivot', {'way': -1, 'angle': 90}),
       p('pass'),
     ], note: 'Stay calm under pressure and find the open player.'),
+    Routine(
+      'Read the defender',
+      [
+        p('jog'),
+        p('cross')..read = Read(Cue.right),
+        p('jog', {'count': 1}),
+        p('stop'),
+        p('between'),
+        p('pullup')..read = Read(Cue.back),
+      ],
+      note:
+          'Watch what the defender does and choose the answer: go past, or stop and shoot.',
+    )..view.defender = true,
   ];
   for (final (i, r) in all.indexed) {
     r.example = i;
