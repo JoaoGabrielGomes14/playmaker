@@ -86,6 +86,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   bool straight = false, turning = false, dragging = false;
   Object? selected;
   Snapshot? beforeDrag;
+  // The formations offered on an empty court were waved away.
+  bool hushed = false;
   Offset? origin, grab;
   Stage get s => p.slides[index];
   Snapshot snapshot() => (jsonEncode(p), index);
@@ -153,6 +155,19 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     index = idx;
     resume();
     save();
+    setState(() {});
+  }
+
+  void line(Formation f) => edit(() {
+    f.apply(p, index);
+    selected = null;
+  }, sync: true);
+
+  Future<void> formations() async {
+    final f = await chooseFormation(context, p, s, widget.library);
+    if (!mounted) return;
+    if (f != null) return line(f);
+    // One may have been saved or deleted.
     setState(() {});
   }
 
@@ -892,6 +907,14 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         }
       }
     } else if (obj == null) {
+      if (tool == 'Select')
+        controls.add(
+          TextButton.icon(
+            onPressed: formations,
+            icon: const Icon(I.users, size: 17),
+            label: Text(context.tr('Formation')),
+          ),
+        );
       controls.add(
         quiet(
           context,
@@ -1038,76 +1061,27 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
               ),
             ),
           Expanded(
-            child: LayoutBuilder(
-              builder: (c, box) {
-                final ratio = box.maxWidth / box.maxHeight;
-                final aspect = p.full
-                    ? (ratio > 1 ? 29.4 / 16.4 : 16.4 / 29.4)
-                    : 16.4 / 15.4;
-                return Center(
-                  child: AspectRatio(
-                    aspectRatio: aspect,
-                    child: LayoutBuilder(
-                      builder: (c, b) {
-                        final v = CourtView(b.biggest, p.full);
-                        return MouseRegion(
-                          cursor: tool == 'Select'
-                              ? SystemMouseCursors.basic
-                              : SystemMouseCursors.precise,
-                          child: GestureDetector(
-                            onSecondaryTapUp: (e) => actionMenu(
-                              e.localPosition,
-                              e.globalPosition,
-                              v,
-                            ),
-                            onLongPressStart: (e) => actionMenu(
-                              e.localPosition,
-                              e.globalPosition,
-                              v,
-                            ),
-                            child: Listener(
-                              onPointerDown: (e) {
-                                // One finger or the main button draws.
-                                if (finger != null ||
-                                    e.kind == PointerDeviceKind.mouse &&
-                                        e.buttons != kPrimaryButton)
-                                  return;
-                                finger = e.pointer;
-                                down(v.local(e.localPosition), v);
-                              },
-                              onPointerMove: (e) {
-                                if (e.pointer == finger)
-                                  move(
-                                    v.local(e.localPosition),
-                                    (e.kind == PointerDeviceKind.touch
-                                            ? 7
-                                            : 3) /
-                                        v.scale,
-                                  );
-                              },
-                              onPointerUp: (e) => lift(e.pointer),
-                              onPointerCancel: (e) => lift(e.pointer),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: diagram(
-                                  Board(
-                                    p,
-                                    TransitionPlan(s),
-                                    selection: selected,
-                                    dark: c.dark,
-                                    live: () => (TransitionPlan(s), 0),
-                                    repaint: moved,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+            child: Stack(
+              children: [
+                Positioned.fill(child: court2D()),
+                if (p.blank && !hushed)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 660),
+                        child: FormationStrip(
+                          p,
+                          widget.library,
+                          pick: line,
+                          all: formations,
+                          close: () => setState(() => hushed = true),
+                        ),
+                      ),
                     ),
                   ),
-                );
-              },
+              ],
             ),
           ),
           gap,
@@ -1115,6 +1089,69 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       ),
     );
   }
+
+  Widget court2D() => LayoutBuilder(
+    builder: (c, box) {
+      final ratio = box.maxWidth / box.maxHeight;
+      final aspect = p.full
+          ? (ratio > 1 ? 29.4 / 16.4 : 16.4 / 29.4)
+          : 16.4 / 15.4;
+      return Center(
+        child: AspectRatio(
+          aspectRatio: aspect,
+          child: LayoutBuilder(
+            builder: (c, b) {
+              final v = CourtView(b.biggest, p.full);
+              return MouseRegion(
+                cursor: tool == 'Select'
+                    ? SystemMouseCursors.basic
+                    : SystemMouseCursors.precise,
+                child: GestureDetector(
+                  onSecondaryTapUp: (e) =>
+                      actionMenu(e.localPosition, e.globalPosition, v),
+                  onLongPressStart: (e) =>
+                      actionMenu(e.localPosition, e.globalPosition, v),
+                  child: Listener(
+                    onPointerDown: (e) {
+                      // One finger or the main button draws.
+                      if (finger != null ||
+                          e.kind == PointerDeviceKind.mouse &&
+                              e.buttons != kPrimaryButton)
+                        return;
+                      finger = e.pointer;
+                      down(v.local(e.localPosition), v);
+                    },
+                    onPointerMove: (e) {
+                      if (e.pointer == finger)
+                        move(
+                          v.local(e.localPosition),
+                          (e.kind == PointerDeviceKind.touch ? 7 : 3) / v.scale,
+                        );
+                    },
+                    onPointerUp: (e) => lift(e.pointer),
+                    onPointerCancel: (e) => lift(e.pointer),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: diagram(
+                        Board(
+                          p,
+                          TransitionPlan(s),
+                          selection: selected,
+                          dark: c.dark,
+                          live: () => (TransitionPlan(s), 0),
+                          repaint: moved,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    },
+  );
 
   Widget timeline(bool narrow, bool side) {
     final small = narrow && MediaQuery.sizeOf(context).width < 400;
@@ -1258,7 +1295,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                                 child: heading(p.name, narrow ? 16 : 20),
                               ),
                               gap,
-                              if (!narrow) const Icon(I.pencil, size: 16),
+                              Icon(I.pencil, size: narrow ? 14 : 16),
                             ],
                           ),
                         ),

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'floors.dart';
 import 'footwork.dart';
+import 'formations.dart';
 import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
@@ -132,10 +133,32 @@ class Library {
     } catch (_) {
       look = Look();
     }
+    readFormations();
     load();
     // An unreadable play may still own a picture.
     if (damaged == 0)
       Floors.all.prune({look.floor, for (final p in plays) p.look.floor});
+  }
+
+  /// The formations a coach keeps, newest first.
+  List<Formation> formations = [];
+  void readFormations() {
+    formations = [];
+    if (!file('formations').existsSync()) return;
+    try {
+      formations = [
+        for (final j in jsonDecode(file('formations').readAsStringSync()))
+          Formation.parse(j),
+      ];
+    } catch (_) {
+      // Kept under another name, so saving a new one never erases it.
+      file('formations').renameSync(file('formations.damaged').path);
+    }
+  }
+
+  void saveFormations(List<Formation> value) {
+    write('formations', jsonEncode(value));
+    formations = value;
   }
 
   void prefer(Look value) {

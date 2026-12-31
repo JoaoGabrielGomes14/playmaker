@@ -2,8 +2,8 @@
 SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-new-play
-- Next step: item 1, one tap to a new play and starting formations (lib/formations.dart)
+- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-coaching-plays
+- Next step: item 2, a place in the library to preview and add the ten coaching plays
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -16,7 +16,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] test/old holds libraries written by the code of nine versions, 2.0.0 to 2.7.2; test/older_test.dart opens and saves them all. The first start of 3.0 copies everything to plays/backups/before-3, checked against the original; if that fails nothing is changed and the app says why
 
 ## Version 3.0
-- [ ] 1. New play
+- [x] 1. New play: one tap opens Untitled, named later; left empty it leaves nothing behind. 8 attacking and 5 defensive formations (lib/formations.dart) plus the coach's own, offered on the empty court and under Formation. test/formation_test.dart checks lane, arc, spacing and man-to-man geometry. Seen on Linux at PC and phone size
 - [ ] 2. Coaching plays
 - [ ] 3. Visible options
 - [ ] 4. Safe deleting

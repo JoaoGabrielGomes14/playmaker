@@ -212,7 +212,6 @@ const _strings = <String, List<String>>{
   "Save": ["Guardar", "保存", "Speichern", "Сохранить"],
   "Done": ["Concluído", "完成", "Fertig", "Готово"],
   "Apply": ["Aplicar", "应用", "Anwenden", "Применить"],
-  "Create play": ["Criar jogada", "创建战术", "Spielzug erstellen", "Создать"],
   "Edit play": [
     "Editar jogada",
     "编辑战术",

@@ -157,6 +157,14 @@ class Stage {
     manualBall = j['manualBall'] == true;
     caption = Caption.read(j);
   }
+  bool get blank =>
+      items.isEmpty &&
+      lines.isEmpty &&
+      draft == null &&
+      loose == null &&
+      name.isEmpty &&
+      description.isEmpty &&
+      caption == null;
   Stage copy() => Stage.parse(toJson());
   Json toJson() => {
     'items': items.map((p) => p.toJson()).toList(),
@@ -273,6 +281,10 @@ class Play {
     if (data.isEmpty) throw const FormatException('Empty playbook');
     return [for (final j in data) Play.parse(j)];
   }
+
+  /// Nothing was drawn, placed or written yet.
+  bool get blank =>
+      description.isEmpty && slides.length == 1 && slides.single.blank;
 
   Json toJson() => {
     'version': 1,

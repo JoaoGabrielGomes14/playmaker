@@ -24,6 +24,7 @@ import 'cover.dart';
 import 'studio.dart';
 import 'court.dart';
 import 'floors.dart';
+import 'formations.dart';
 import 'storage.dart';
 import 'version.dart';
 import 'video.dart';
@@ -34,6 +35,7 @@ part 'practice.dart';
 part 'film_dialog.dart';
 part 'shelf.dart';
 part 'strip.dart';
+part 'lineup.dart';
 part 'workshop.dart';
 
 Future<void> main(List<String> args) async {
@@ -837,6 +839,10 @@ Future<Look?> defaults(BuildContext c, Library library) {
   );
 }
 
+/// Whether a play still has the name it was created with.
+bool untitled(BuildContext c, String name) =>
+    RegExp('^${RegExp.escape(c.tr('Untitled'))}( \\d+)?\$').hasMatch(name);
+
 Future<({String name, String notes, Look look})?> details(
   BuildContext c, {
   Play? play,
@@ -846,6 +852,10 @@ Future<({String name, String notes, Look look})?> details(
   String name = stage?.name ?? play?.name ?? '',
       notes = stage?.description ?? play?.description ?? '';
   final look = (play?.look ?? library?.look ?? Look()).copy();
+  // A name nobody chose is replaced by typing the first one.
+  final first = TextEditingController(text: name);
+  if (play != null && untitled(c, name))
+    first.selection = TextSelection(baseOffset: 0, extentOffset: name.length);
   return showDialog<({String name, String notes, Look look})>(
     context: c,
     builder: (d) => StatefulBuilder(
@@ -885,11 +895,7 @@ Future<({String name, String notes, Look look})?> details(
           title: tight
               ? null
               : heading(
-                  stage != null
-                      ? c.tr('Slide notes')
-                      : play == null
-                      ? c.tr('New play')
-                      : c.tr('Edit play'),
+                  stage != null ? c.tr('Slide notes') : c.tr('Edit play'),
                   21,
                 ),
           content: SizedBox(
@@ -907,7 +913,7 @@ Future<({String name, String notes, Look look})?> details(
                     stage != null ? 'Name (optional)' : 'Name',
                     TextFormField(
                       autofocus: true,
-                      initialValue: name,
+                      controller: first,
                       textCapitalization: TextCapitalization.sentences,
                       onChanged: (v) => update(() => name = v),
                       onFieldSubmitted: (_) => submit(),
@@ -939,11 +945,7 @@ Future<({String name, String notes, Look look})?> details(
             ),
             FilledButton(
               onPressed: stage == null && name.trim().isEmpty ? null : submit,
-              child: Text(
-                stage == null && play == null
-                    ? c.tr('Create play')
-                    : c.tr('Save'),
-              ),
+              child: Text(c.tr('Save')),
             ),
           ],
         );
@@ -1302,9 +1304,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> create() async {
     if (moves) return footwork.currentState?.create();
     if (ballwork) return handling.currentState?.create();
-    final data = await details(context, library: lib);
-    if (data == null || !mounted) return;
-    final p = Play(data.name, description: data.notes, look: data.look);
+    // One tap: the court opens at once, and the name can wait.
+    final names = {for (final p in lib.plays) p.name};
+    final plain = context.tr('Untitled');
+    var name = plain;
+    for (int n = 2; names.contains(name); n++) {
+      name = '$plain $n';
+    }
+    final p = Play(name, look: lib.look.copy());
     try {
       lib.add(p);
     } catch (_) {
@@ -1313,7 +1320,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
     section = 'All plays';
     search.clear();
-    open(p);
+    await open(p);
+    // Opened and left without a single mark: nothing worth keeping.
+    final left = lib.twin(p);
+    if (left == null || left.name != name || !left.blank || !mounted) return;
+    lib.delete(left);
+    setState(() {});
   }
 
   Future<void> import() async {
