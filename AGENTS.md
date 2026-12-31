@@ -9,7 +9,7 @@ Build the Fedora RPM with native/fedora.sh (output in dist/native) and the signe
 Shared: lib/model.dart plays and motion, storage.dart files, share.dart sharing, video.dart and native/video MP4, language.dart translations, main.dart theme and library, floors.dart floor pictures.
 Shared looks: caption.dart captions and holds, icons.dart icons, strip.dart slide row and caption dialog, shelf.dart library page of Footwork and Ball Handling, animate.dart playback, cameras and style switch, film_dialog.dart video dialog, cover.dart card pictures.
 3D: arena.dart is the scene and the Classic style, cinema.dart and performer.dart the Cinema style, acting.dart the poses of plays, stands.dart the fans, closeup.dart the close view of one player.
-Plays: court.dart painting, editor.dart the editor and playback. plays/ holds ten coaching plays to import.
+Plays: court.dart painting, editor.dart the editor and playback. ways.dart options of a play, several.dart selecting and mirroring, marks.dart highlights. plays/ holds ten coaching plays to import.
 Footwork: footwork.dart solver, lessons.dart and drills.dart moves, phrases.dart translations, footwork_style.dart and footwork_grip.dart shoes and fingers, studio.dart camera and guides, practice.dart library and editor.
 Ball Handling: handling.dart engine, skills.dart moves and ready-made movements, words.dart translations, court_side.dart camera and handles, workshop.dart library and editor.
 Add a move by writing one Take for the right hand in skills.dart and listing it in catalogue. test/handling_test.dart checks it.

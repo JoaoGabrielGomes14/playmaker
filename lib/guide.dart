@@ -323,6 +323,10 @@ const _help = <(String, List<(String, String)>)>[
         'Draw a box on the court, or use “[Select several]”, to move, copy, align or delete things together. The menu of a slide can mirror it, or the whole play, to run it on the other side.',
       ),
       (
+        'Point something out',
+        '“[Highlight]” lays a zone, an arrow or a text on the court, under the players. It belongs to its slide and shows in 2D, 3D, prints and videos. Choose it to change its color, size and transparency, or to show it on the following slides too.',
+      ),
+      (
         'Pictures and shapes',
         '“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.',
       ),

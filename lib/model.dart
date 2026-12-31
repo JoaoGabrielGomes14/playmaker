@@ -159,8 +159,78 @@ class Scribble {
   };
 }
 
+/// A zone, an arrow or a text that lies on the court under the players, for
+/// one slide. [a] and [b] are opposite corners of a zone, the two ends of an
+/// arrow, and the same point for a text.
+class Highlight {
+  static const kinds = ['Zone', 'Arrow', 'Text'];
+  String kind, text;
+  Offset a, b;
+  int color;
+
+  /// From hardly there to solid, and how large a text or how wide an arrow.
+  double strength, size;
+  bool oval;
+  Highlight(
+    this.kind,
+    this.a,
+    this.b, {
+    this.text = '',
+    this.color = 0xff0b9a79,
+    this.strength = .3,
+    this.size = 1,
+    this.oval = false,
+  });
+  factory Highlight.parse(Json j) => Highlight(
+    choice(j['kind'], kinds),
+    position(j['a']),
+    position(j['b']),
+    text: j['text'] ?? '',
+    color: colorOf(j['color'] as String)!,
+    strength: (j['strength'] as num).clamp(.05, 1).toDouble(),
+    size: (j['size'] as num).clamp(.3, 4).toDouble(),
+    oval: j['oval'] == true,
+  );
+  Json toJson() => {
+    'kind': kind,
+    'a': coords(a),
+    'b': coords(b),
+    if (text.isNotEmpty) 'text': text,
+    'color': colorHex(color),
+    'strength': strength,
+    'size': size,
+    if (oval) 'oval': true,
+  };
+  Highlight copy() => Highlight.parse(toJson());
+  Rect get area => Rect.fromPoints(a, b);
+
+  /// Four corners of a zone, two ends of an arrow, none of a text.
+  List<Offset> get handles => switch (kind) {
+    'Zone' => [a, Offset(b.dx, a.dy), b, Offset(a.dx, b.dy)],
+    'Arrow' => [a, b],
+    _ => const [],
+  };
+  void pull(int handle, Offset to) {
+    if (kind == 'Arrow') {
+      handle == 0 ? a = to : b = to;
+      return;
+    }
+    final left = handle == 0 || handle == 3, top = handle < 2;
+    a = Offset(left ? to.dx : a.dx, top ? to.dy : a.dy);
+    b = Offset(left ? b.dx : to.dx, top ? b.dy : to.dy);
+  }
+
+  void shift(Offset by) {
+    a += by;
+    b += by;
+  }
+}
+
 class Stage {
   List<Piece> items = [];
+
+  /// What lies on the court to point something out.
+  List<Highlight> highlights = [];
 
   /// What was drawn by hand on the courtside board.
   List<Scribble> ink = [];
@@ -187,12 +257,16 @@ class Stage {
     rate = speed(j);
     manualBall = j['manualBall'] == true;
     caption = Caption.read(j);
+    if (j['highlights'] case final List all) {
+      highlights = [for (final h in all) Highlight.parse(h)];
+    }
     if (j['ink'] case final List all) {
       ink = [for (final s in all) Scribble.parse(s)];
     }
   }
   bool get blank =>
       items.isEmpty &&
+      highlights.isEmpty &&
       ink.isEmpty &&
       lines.isEmpty &&
       draft == null &&
@@ -212,6 +286,8 @@ class Stage {
     'pending': draft?.toJson(),
     'manualBall': manualBall,
     ...Caption.write(caption),
+    if (highlights.isNotEmpty)
+      'highlights': highlights.map((h) => h.toJson()).toList(),
     if (ink.isNotEmpty) 'ink': ink.map((s) => s.toJson()).toList(),
   };
 }
@@ -360,6 +436,7 @@ class Play with Filed {
       s.name,
       s.description,
       if (s.caption case final c?) c.text,
+      for (final h in s.highlights) h.text,
     ],
   ].where((t) => t.isNotEmpty);
 
@@ -772,6 +849,19 @@ class TransitionPlan {
   }
 
   final Stage? next;
+
+  /// Highlights that were not on the slide before, and those that are gone on
+  /// the next one. The others stay as they are from slide to slide.
+  final appear = <Highlight>{}, vanish = <Highlight>{};
+
+  /// How much of [h] shows at [t], from 0 to 1.
+  double shows(Highlight h, double t) {
+    double ease(double x) => x <= 0 ? 0 : (x >= 1 ? 1 : x * x * (3 - 2 * x));
+    final ms = duration.clamp(1, 1e9);
+    return (appear.contains(h) ? ease(t * ms / 260) : 1.0) *
+        (vanish.contains(h) ? ease((1 - t) * ms / 200) : 1.0);
+  }
+
   // Whoever set a screen on the slide before keeps facing the same way.
   final Set<String> screeners;
   final _bearings = <String, List<double>>{};
@@ -1385,6 +1475,27 @@ class Movie {
       };
       if (!last || s.lines.isNotEmpty || i == 0) ms += 2400 / s.rate;
       ends.add(ms);
+    }
+    _highlights();
+  }
+
+  void _highlights() {
+    if (plans.every((p) => p.stage.highlights.isEmpty)) return;
+    final texts = [
+      for (final p in plans)
+        {for (final h in p.stage.highlights) h: jsonEncode(h)},
+    ];
+    for (final (i, p) in plans.indexed) {
+      // A last slide that takes no time shows everything at once.
+      final still = i > 0 && ends[i] == ends[i - 1];
+      for (final MapEntry(key: h, value: text) in texts[i].entries) {
+        if (i > 0 && !still && !texts[i - 1].containsValue(text)) {
+          p.appear.add(h);
+        }
+        if (i < plans.length - 1 && !texts[i + 1].containsValue(text)) {
+          p.vanish.add(h);
+        }
+      }
     }
   }
 
