@@ -400,7 +400,11 @@ class ViewBar extends StatelessWidget {
                   ),
               ],
             ),
-            if (!wide) ...[const SizedBox(height: 6), look],
+            if (!wide) ...[
+              const SizedBox(height: 6),
+              // Long names on the narrowest phones.
+              FittedBox(fit: BoxFit.scaleDown, child: look),
+            ],
           ],
         );
       },

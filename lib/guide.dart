@@ -367,6 +367,10 @@ const _help = <(String, List<(String, String)>)>[
         'Two moves side by side',
         '“[Compare]” in a footwork lesson shows it next to its most common mistake, step by step and from the same camera. A foot that travels gets a red ring. Your own moves can stand beside any other, and the pair can be shared as a video.',
       ),
+      (
+        'Next to a real video',
+        '“[Real video]” puts a video from this device beside a move. Bring both to the same moment, choose “[They match here]”, and play them together, slowly or picture by picture. The video stays on this device unless you share the pair.',
+      ),
     ],
   ),
   (

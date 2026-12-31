@@ -64,8 +64,10 @@ pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
-# Writes animations as MP4 through the system's OpenH264.
-add_library(playmaker_video SHARED "../native/video/linux.cc")
+# Writes animations as MP4 through the system's OpenH264, and reads videos
+# through its GStreamer.
+add_library(playmaker_video SHARED "../native/video/linux.cc"
+  "../native/video/read_linux.cc")
 apply_standard_settings(playmaker_video)
 target_link_libraries(playmaker_video PRIVATE ${CMAKE_DL_LIBS})
 set_target_properties(playmaker_video PROPERTIES CXX_VISIBILITY_PRESET hidden)

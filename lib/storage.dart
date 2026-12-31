@@ -12,6 +12,7 @@ import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
 import 'plan.dart';
+import 'footage.dart';
 import 'trash.dart';
 import 'version.dart';
 
@@ -140,7 +141,12 @@ class Library {
           followLinks: false,
         )) {
           final name = f.path.substring(directory.path.length + 1);
-          if (f is! File || name.startsWith('backups')) continue;
+          // Videos next to a move are large, and no version changes them.
+          if (f is! File ||
+              name.startsWith('backups') ||
+              name.startsWith('footage')) {
+            continue;
+          }
           final to = File('${part.path}/$name');
           to.parent.createSync(recursive: true);
           f.copySync(to.path);
@@ -188,6 +194,7 @@ class Library {
     readFormations();
     load();
     sweep();
+    sweepFootage();
     final deleted = [
       for (final s in trash())
         if (s.kind == Scrap.play) s.content as Play?,
