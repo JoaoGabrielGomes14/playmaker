@@ -177,6 +177,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Mine'), findsNWidgets(2));
     expect(find.text('Drills'), findsOneWidget);
+    // Back ends the selection, then leads to the plays, then out.
+    await t.longPress(find.textContaining('Mine').first);
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('1 selected'), findsNothing);
+    expect(find.textContaining('Mine'), findsNWidgets(2));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('All plays'), findsWidgets);
+    expect(find.textContaining('Mine'), findsNothing);
   });
   testWidgets('500 plays stay quick', (t) async {
     t.view

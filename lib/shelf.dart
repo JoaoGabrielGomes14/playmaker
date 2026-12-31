@@ -124,6 +124,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
 
   @override
   void dispose() {
+    _unpick = null;
     lib.changes.removeListener(returned);
     super.dispose();
   }
@@ -392,6 +393,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
     final own = data.where(mine.contains).toList();
     // What went away meanwhile cannot stay selected.
     picked?.retainAll(own.toSet());
+    _unpick = picked == null ? null : () => setState(() => picked = null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
