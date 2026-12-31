@@ -87,6 +87,116 @@ void scrawl(Canvas c, List<Offset> points, Color color, double width) {
     ..drawPath(path, stroke(color, width));
 }
 
+/// A zone, an arrow or a text on the court. [show] fades it in and out. A text
+/// stays upright where the court lies on its side.
+void highlight(
+  Canvas c,
+  Highlight h, {
+  double show = 1,
+  bool wide = false,
+  double? turn,
+  bool mono = false,
+}) {
+  if (show <= 0) return;
+  final base = mono ? const Color(0xff39453f) : Color(h.color);
+  final strength = mono ? math.min(h.strength, .16) : h.strength;
+  Color ink(double alpha) => base.withValues(alpha: alpha * show);
+  void words(Offset at, double size, Color color, double room) {
+    final rim = color.computeLuminance() > .5 ? const Color(0xff101714) : white;
+    TextPainter text(Paint? line) => TextPainter(
+      text: TextSpan(
+        text: h.text,
+        style: TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 60,
+          height: 1.1,
+          fontWeight: FontWeight.w800,
+          foreground: line ?? (Paint()..color = color),
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: math.max(120, room / size * 60));
+    final top = text(null);
+    final back = text(stroke(rim.withValues(alpha: color.a * .85), 9));
+    c.save();
+    c.translate(at.dx, at.dy);
+    c.rotate(turn ?? (wide ? math.pi / 2 : 0));
+    c.scale(size / 60);
+    final from = Offset(-top.width / 2, -top.height / 2);
+    back.paint(c, from);
+    top.paint(c, from);
+    c.restore();
+    top.dispose();
+    back.dispose();
+  }
+
+  switch (h.kind) {
+    case 'Zone':
+      final edge = stroke(ink(math.min(1, strength + .4)), .07);
+      final r = h.area;
+      if (h.oval) {
+        c
+          ..drawOval(r, fill(ink(strength)))
+          ..drawOval(r, edge);
+      } else {
+        final round = RRect.fromRectAndRadius(r, const Radius.circular(.22));
+        c
+          ..drawRRect(round, fill(ink(strength)))
+          ..drawRRect(round, edge);
+      }
+      if (h.text.isNotEmpty) {
+        words(r.center, .52 * h.size, ink(1), (wide ? r.height : r.width) - .2);
+      }
+    case 'Arrow':
+      final way = h.b - h.a, long = way.distance;
+      if (long < .05) return;
+      final w = .2 * h.size, head = math.min(long * .6, w * 3.1);
+      c.save();
+      c.translate(h.a.dx, h.a.dy);
+      c.rotate(way.direction);
+      // One shape, so that a see-through arrow has no darker seams.
+      c.drawPath(
+        Path()
+          ..moveTo(0, -w * .32)
+          ..lineTo(long - head, -w / 2)
+          ..lineTo(long - head, -w * 1.35)
+          ..lineTo(long, 0)
+          ..lineTo(long - head, w * 1.35)
+          ..lineTo(long - head, w / 2)
+          ..lineTo(0, w * .32)
+          ..close(),
+        fill(ink(math.max(strength, mono ? .5 : 0))),
+      );
+      c.restore();
+    default:
+      words(h.a, .62 * h.size, ink(math.max(.25, h.strength)), 9);
+  }
+}
+
+/// The floor that [h] needs, with its words turned to any side.
+Rect spread(Highlight h) {
+  final words = h.kind == 'Arrow' ? 0 : h.text.length;
+  return h.area.inflate(
+    .1 + math.max(math.min(4.6, .19 * h.size * words), .4 * h.size),
+  );
+}
+
+/// Whether [q] is on [h].
+bool touches(Highlight h, Offset q) => switch (h.kind) {
+  'Zone' => h.area.contains(q),
+  'Arrow' => () {
+    final d = h.b - h.a, l = d.distanceSquared;
+    if (l == 0) return false;
+    final to = q - h.a;
+    final t = ((to.dx * d.dx + to.dy * d.dy) / l).clamp(0.0, 1.0);
+    return (h.a + d * t - q).distance < math.max(.35, .25 * h.size);
+  }(),
+  _ =>
+    (q.dy - h.a.dy).abs() < .5 * h.size &&
+        (q.dx - h.a.dx).abs() < math.max(.5, .19 * h.size * h.text.length),
+};
+
 /// Lays a picture over the court without stretching it. The wood keeps its real
 /// size, so half a court shows half the boards. A picture covers the shown
 /// court, turned so its long side follows the long side of a full court.
@@ -559,6 +669,18 @@ class Board extends CustomPainter {
     final ground = mono ? null : Floors.all[play.look.floor];
     final bright = ground == null ? dark : ground.deep;
     final rim = ground == null ? null : (bright ? navy : white);
+    for (final h in s.highlights) {
+      highlight(
+        c,
+        h,
+        show: playing ? plan.shows(h, time) : 1,
+        wide: v.wide,
+        mono: mono,
+      );
+      if (group.contains(h)) {
+        c.drawRect(h.area.inflate(.2), stroke(const Color(0xff0b9a79), .06));
+      }
+    }
     if (!playing) {
       for (final l in s.lines) {
         drawAction(
@@ -641,6 +763,15 @@ class Board extends CustomPainter {
         c.drawLine(facing(p, .8), h, stroke(blue, .05));
         c.drawCircle(h, .2, fill(white));
         c.drawCircle(h, .2, stroke(blue, .07));
+      }
+      if (selection case final Highlight h) {
+        if (h.kind == 'Text') {
+          c.drawCircle(h.a, .12, fill(blue.withValues(alpha: .6)));
+        }
+        for (final at in h.handles) {
+          c.drawCircle(at, .19, fill(white));
+          c.drawCircle(at, .19, stroke(blue, .07));
+        }
       }
       final l = s.draft ?? (selection is Line ? selection as Line : null);
       if (l != null) {

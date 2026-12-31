@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -925,6 +926,72 @@ class Arena {
       _V(area.right + .003, -.045, area.bottom + .003),
     );
     _scene.add(Node(mesh: Mesh(slab.build(), solid)));
+    if (!_study) await _highlights(shade);
+  }
+
+  /// The highlights of every slide that has some, as pictures the floor
+  /// takes in, so that light and shadows fall on them as on the court. Texts
+  /// are painted for all four sides, to be read from wherever one looks.
+  final _marks = <int, (List<Texture2D>, Rect)>{};
+  FmatMaterial? _marked;
+  Future<void> _highlights(FmatMaterial ground) async {
+    final done = <String, (List<Texture2D>, Rect)>{};
+    for (final (i, s) in play.slides.indexed) {
+      if (s.highlights.isEmpty) continue;
+      final key = jsonEncode(s.highlights);
+      if (done[key] case final same?) {
+        _marks[i] = same;
+        continue;
+      }
+      // Only as much of the floor as they need.
+      final area = s.highlights
+          .map(spread)
+          .reduce((a, b) => a.expandToInclude(b))
+          .intersect(_area);
+      final k = math.min(110.0, 2048 / area.longestSide);
+      final w = (area.width * k).ceil(), h = (area.height * k).ceil();
+      final sides = s.highlights.any((h) => h.text.isNotEmpty) ? 4 : 1;
+      final pictures = <Texture2D>[];
+      for (var side = 0; side < sides; side++) {
+        final r = ui.PictureRecorder(), c = ui.Canvas(r);
+        c.scale(w / area.width, h / area.height);
+        c.translate(-area.left, -area.top);
+        for (final mark in s.highlights) {
+          highlight(c, mark, turn: side * math.pi / 2);
+        }
+        final picture = r.endRecording(), image = await picture.toImage(w, h);
+        picture.dispose();
+        pictures.add(await Texture2D.fromImage(image));
+        image.dispose();
+      }
+      _marks[i] = done[key] = (pictures, area);
+    }
+    if (_marks.isNotEmpty) _marked = ground;
+  }
+
+  /// Lays out what belongs to the slide at [t]. All of a slide comes and goes
+  /// together, unless the slide beside it shows the same.
+  void _mark(double t, PerspectiveCamera view) {
+    final ground = _marked;
+    if (ground == null) return;
+    final (i, u) = acting.movie.sample(math.max(0, t * 1000 - .01));
+    final plan = acting.movie.plans[i];
+    var show = 0.0;
+    if (_marks[i] case (final pictures, final area)) {
+      final back = view.position - view.target;
+      // Upwards in a text points away from whoever looks.
+      final side = (math.atan2(back.x, -back.z) / (math.pi / 2)).round() + 2;
+      ground.parameters
+        ..setTextureSource('marks', pictures[side % pictures.length])
+        ..setVec4(
+          'marksat',
+          vm.Vector4(area.left, area.top, area.width, area.height),
+        );
+      show = plan.stage.highlights
+          .map((h) => plan.shows(h, u))
+          .reduce(math.max);
+    }
+    ground.parameters.setVec4('marked', vm.Vector4(show, 0, 0, 0));
   }
 
   void _hoops(Material solid) {
@@ -1401,6 +1468,14 @@ class Arena {
       _seen.add(_V(h.dx + .9, 4, h.dy));
       floor(h.dx, h.dy);
     }
+    for (final s in play.slides) {
+      for (final h in s.highlights) {
+        final r = spread(h).intersect(_area);
+        for (final p in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+          _seen.add(_V(p.dx, 0, p.dy));
+        }
+      }
+    }
     // A single player still gets a good piece of court around them.
     final centre = Offset.lerp(low, high, .5)!,
         area = Rect.fromLTRB(0, 0, 15, _deep);
@@ -1514,6 +1589,7 @@ class Arena {
         node.visible = -math.cos(turn) * end < .78;
       }
       final view = lens ?? camera(angles, size.aspectRatio);
+      if (study == null) _mark(seconds, view);
       Bench.fans.start();
       _crowd?.update(view.position, seconds);
       Bench.fans.stop();

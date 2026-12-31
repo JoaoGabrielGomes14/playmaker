@@ -2,6 +2,9 @@ material {
   name: "Shade", shading_model: unlit, blending: opaque, culling: none,
   parameters: [
     { name: "ground", type: sampler2D, hint: default_white },
+    { name: "marks", type: sampler2D, hint: default_white },
+    { name: "marked", type: vec4, default: [0.0, 0.0, 0.0, 0.0] },
+    { name: "marksat", type: vec4, default: [0.0, 0.0, 1.0, 1.0] },
     { name: "area", type: vec4, default: [0.0, 0.0, 1.0, 1.0] }
   ]
 }
@@ -11,7 +14,15 @@ fragment {
     vec2 uv = (p.xz - material_params.area.xy) / material_params.area.zw;
     vec2 mid = uv*2.0-1.0;
     float falloff = min(1.0,dot(mid,mid)*0.65);
-    vec3 base = pow(texture(ground, uv).rgb, vec3(2.2));
+    vec3 seen = texture(ground, uv).rgb;
+    // What the coach laid on the court.
+    if (material_params.marked.x > 0.0) {
+      vec2 on = (p.xz - material_params.marksat.xy) / material_params.marksat.zw;
+      vec2 inner = step(vec2(0.0), on) * step(on, vec2(1.0));
+      vec4 mark = texture(marks, on);
+      seen = mix(seen, mark.rgb, mark.a * material_params.marked.x * inner.x * inner.y);
+    }
+    vec3 base = pow(seen, vec3(2.2));
     vec3 light = mix(vec3(1.04,1.02,0.99),vec3(0.68,0.76,0.85),falloff);
     // Broad banks of overhead lights reflected in the varnish.
     vec3 ray = normalize(GetViewDirection());

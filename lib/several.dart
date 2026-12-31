@@ -22,6 +22,11 @@ void mirror(Stage s) {
     l.points = l.points.map(_flip).toList();
   }
   if (s.loose case final at?) s.loose = _flip(at);
+  for (final h in s.highlights) {
+    h
+      ..a = _flip(h.a)
+      ..b = _flip(h.b);
+  }
   s.ink = [
     for (final i in s.ink) Scribble(i.color, i.points.map(_flip).toList()),
   ];
@@ -53,6 +58,7 @@ class Bunch {
           t: switch (t) {
             final Piece p => [p.pos],
             final Line l => [...l.points],
+            final Highlight h => [h.a, h.b],
             _ => [stage.loose!],
           },
       } {
@@ -83,6 +89,10 @@ class Bunch {
             ..manual = true;
         case final Line l:
           l.points = [for (final o in at) o + d];
+        case final Highlight h:
+          h
+            ..a = at[0] + d
+            ..b = at[1] + d;
         default:
           stage
             ..loose = at.single + d
@@ -100,6 +110,8 @@ Set<Object> inside(Stage s, TransitionPlan plan, Rect area) => {
     if (plan.paths[l] case final path?
         when area.contains(path.at(0)) && area.contains(path.at(1)))
       l,
+  for (final h in s.highlights)
+    if (area.contains(h.a) && area.contains(h.b)) h,
   if (s.loose case final at? when area.contains(at)) ballThing,
 };
 
@@ -155,7 +167,7 @@ void align(Iterable<Piece> pieces, Alignments how) {
 
 /// What was copied. It can be pasted on any slide of any play.
 class Copied {
-  final List<Json> _pieces, _lines;
+  final List<Json> _pieces, _lines, _marks;
   final String? _holder;
   final Offset? _ball;
   Copied(Stage s, Iterable<Object> things)
@@ -165,12 +177,17 @@ class Copied {
         for (final l in s.lines)
           if (things.contains(l)) _json(l.toJson()),
       ],
+      _marks = [
+        for (final h in s.highlights)
+          if (things.contains(h)) _json(h.toJson()),
+      ],
       _holder = things.whereType<Piece>().any((p) => p.id == s.owner)
           ? s.owner
           : null,
       _ball = things.contains(ballThing) ? s.loose : null;
   static Json _json(Json j) => jsonDecode(jsonEncode(j)) as Json;
-  int get length => _pieces.length + _lines.length + (_ball == null ? 0 : 1);
+  int get length =>
+      _pieces.length + _lines.length + _marks.length + (_ball == null ? 0 : 1);
 
   /// Puts it all on slide [index] and gives back what is there now. On the
   /// slide it came from, players get doubles beside them. Elsewhere in the
@@ -184,6 +201,10 @@ class Copied {
         _lines.every((j) {
           final text = jsonEncode(j);
           return s.lines.any((l) => jsonEncode(l) == text);
+        }) &&
+        _marks.every((j) {
+          final text = jsonEncode(j);
+          return s.highlights.any((h) => jsonEncode(h) == text);
         });
     final names = <String, String>{};
     final known = {
@@ -203,7 +224,11 @@ class Copied {
         final at = keep(position(j) + shift, .45);
         return s.items.any((p) => (p.pos - at).distance < .4);
       });
-      if (!taken) break;
+      final covered = _marks.any((j) {
+        final at = position(j['a']) + shift;
+        return s.highlights.any((h) => (h.a - at).distance < .4);
+      });
+      if (!taken && !covered) break;
     }
     for (final j in _pieces) {
       final copy = Piece.parse(j), there = here ? null : s.find(copy.id);
@@ -257,6 +282,12 @@ class Copied {
         ..points = [for (final o in l.points) keep(o + by, .45)];
       s.lines.add(l);
       out.add(l);
+    }
+    for (final j in _marks) {
+      final h = Highlight.parse(j)..shift(shift);
+      s.highlights.add(h);
+      Bunch(s, [h]).move(Offset.zero, play.full);
+      out.add(h);
     }
     play.propagate(index, way);
     return out;

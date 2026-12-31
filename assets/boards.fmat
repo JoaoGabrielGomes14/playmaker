@@ -2,6 +2,9 @@ material {
   name: "Boards", shading_model: lit, blending: opaque,
   parameters: [
     { name: "ground", type: sampler2D, hint: default_white },
+    { name: "marks", type: sampler2D, hint: default_white },
+    { name: "marked", type: vec4, default: [0.0, 0.0, 0.0, 0.0] },
+    { name: "marksat", type: vec4, default: [0.0, 0.0, 1.0, 1.0] },
     { name: "area", type: vec4, default: [0.0, 0.0, 1.0, 1.0] },
     { name: "pool", type: vec4, default: [7.5, 7.0, 9.0, 1.0] }
   ]
@@ -11,6 +14,13 @@ fragment {
     vec3 p = GetWorldPosition();
     vec2 uv = (p.xz - material_params.area.xy) / material_params.area.zw;
     vec3 seen = texture(ground, uv).rgb;
+    // What the coach laid on the court.
+    if (material_params.marked.x > 0.0) {
+      vec2 on = (p.xz - material_params.marksat.xy) / material_params.marksat.zw;
+      vec2 inner = step(vec2(0.0), on) * step(on, vec2(1.0));
+      vec4 mark = texture(marks, on);
+      seen = mix(seen, mark.rgb, mark.a * material_params.marked.x * inner.x * inner.y);
+    }
     vec3 wood = pow(seen, vec3(2.2));
     // White paint stays white in the warm light.
     float paint = smoothstep(.93, .99, min(seen.r, min(seen.g, seen.b)));

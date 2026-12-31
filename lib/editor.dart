@@ -45,7 +45,12 @@ class Glyph extends CustomPainter {
       );
     } else {
       c.scale(16);
-      if (kind == 'Ball') {
+      if (kind == 'Highlight') {
+        highlight(
+          c,
+          Highlight('Zone', const Offset(-.95, -.55), const Offset(.95, .55)),
+        );
+      } else if (kind == 'Ball') {
         c.scale(1.85);
         ball(c, Offset.zero);
       } else {
@@ -99,6 +104,61 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   Rect? band;
   Bunch? bunch;
   Object? tapped;
+
+  /// The kind of highlight that is drawn next, and how the last one of each
+  /// kind looked: the next one starts with that.
+  String mark = 'Zone';
+  static final looks = <String, Highlight>{};
+  Highlight newMark(Offset a, Offset b) =>
+      (looks[mark]?.copy() ??
+            Highlight(
+              mark,
+              a,
+              b,
+              strength: mark == 'Zone' ? .3 : 1,
+              color: mark == 'Text' ? navy.toARGB32() : 0xff0b9a79,
+            ))
+        ..text = ''
+        ..a = a
+        ..b = b;
+
+  /// The highlight on top at [q]. Players and lines come before it.
+  Highlight? markAt(Offset q) =>
+      s.highlights.where((h) => touches(h, q)).lastOrNull;
+
+  Future<void> write(Offset q) async {
+    final h = await editHighlight(context, newMark(q, q), p.look, fresh: true);
+    if (h == null || !mounted) return;
+    edit(() {
+      s.highlights.add(h);
+      looks[h.kind] = h.copy();
+      tool = 'Select';
+      selected = h;
+    });
+  }
+
+  Future<void> restyle(Highlight h) async {
+    final v = await editHighlight(context, h, p.look);
+    if (v == null || !mounted) return;
+    final at = s.highlights.indexOf(h);
+    if (at < 0) return;
+    edit(() {
+      looks[v.kind] = v.copy();
+      selected = s.highlights[at] = v;
+    });
+  }
+
+  void carryOn(Highlight h) {
+    final text = jsonEncode(h);
+    edit(() {
+      for (final next in path.skip(index + 1)) {
+        if (next.highlights.every((x) => jsonEncode(x) != text)) {
+          next.highlights.add(h.copy());
+        }
+      }
+    });
+    context.message('It now shows on the following slides too.');
+  }
 
   /// Kept while the app is open, so that it can be pasted into another play.
   static Copied? copied;
@@ -257,7 +317,12 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     selected = null;
     group
       ..clear()
-      ..addAll([...s.items, ...s.lines, if (s.loose != null) ballThing]);
+      ..addAll([
+        ...s.items,
+        ...s.lines,
+        ...s.highlights,
+        if (s.loose != null) ballThing,
+      ]);
     several = group.isNotEmpty;
   });
 
@@ -287,6 +352,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         for (final x in [...group]) {
           if (x is Piece) p.remove(index, x.id, way);
           if (x is Line) s.lines.remove(x);
+          if (x is Highlight) s.highlights.remove(x);
           if (x == ballThing) {
             s.loose = null;
             s.manualBall = true;
@@ -302,6 +368,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         p.remove(index, obj.id, way);
       } else if (obj is Line) {
         s.lines.remove(obj);
+      } else if (obj is Highlight) {
+        s.highlights.remove(obj);
       } else {
         s.loose = null;
         s.manualBall = true;
@@ -507,6 +575,22 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       if (straight && s.draft!.points.length == 2) finish();
       return;
     }
+    if (tool == 'Highlight') {
+      if (mark == 'Text') {
+        finger = null;
+        write(q);
+        return;
+      }
+      beforeDrag = snapshot();
+      final h = newMark(q, q);
+      grab = origin = q;
+      dragging = turning = false;
+      handle = mark == 'Zone' ? 2 : 1;
+      return setState(() {
+        s.highlights.add(h);
+        selected = h;
+      });
+    }
     if (tool != 'Select') {
       edit(() {
         if (tool == 'Ball') {
@@ -545,7 +629,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     if (add || group.isNotEmpty) {
       final Object? target = s.loose != null && (s.loose! - q).distance < .5
           ? ballThing
-          : hit ?? lineAt(q, v, plan);
+          : hit ?? lineAt(q, v, plan) ?? markAt(q);
       if (target != null && (add || group.contains(target))) {
         if (group.isEmpty) {
           if (selected case final first?) group.add(first);
@@ -591,11 +675,32 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         }
       }
     }
+    if (selected case final Highlight h) {
+      var best = radius * .83;
+      for (final (i, at) in h.handles.indexed) {
+        if ((q - at).distance < best) {
+          best = (q - at).distance;
+          handle = i;
+          origin = at;
+        }
+      }
+    }
     if (handle < 0) {
+      final held = selected;
       selected = s.loose != null && (s.loose! - q).distance < .5 ? 'ball' : hit;
       origin = selected == 'ball' ? s.loose : hit?.pos;
       if (selected == null) {
         selected = lineAt(q, v, plan);
+      }
+      // A zone lies under everything and can be large: it moves once it is
+      // chosen, so that a box can still be drawn from inside it.
+      if (selected == null) {
+        final h = held is Highlight && touches(held, q) ? held : markAt(q);
+        if (h != null && (h.kind != 'Zone' || h == held)) {
+          selected = h;
+          origin = q;
+          bunch = Bunch(s, [h]);
+        }
       }
       if (selected == null) {
         bandFrom = grab = q;
@@ -638,6 +743,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       return;
     }
     final obj = selected;
+    if (obj is Highlight) {
+      obj.pull(handle, clamp(origin! + (q - grab!)));
+      moved.value++;
+      return;
+    }
     // A player may stand behind the line to throw the ball in.
     final out = obj is Piece && player(obj.kind) ? .45 : 0.0;
     final pos = clamp(origin! + (q - grab!), out);
@@ -663,7 +773,12 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       bandFrom = band = null;
       finger = null;
       return setState(() {
-        if (area == null) return ungroup();
+        if (area == null) {
+          final keep = several, h = markAt(grab!);
+          ungroup();
+          if (!keep) selected = h;
+          return;
+        }
         group.addAll(inside(s, TransitionPlan(s), area));
         if (group.length == 1 && !several) {
           selected = group.single;
@@ -679,6 +794,24 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     finger = null;
     final together = bunch != null, out = tapped;
     bunch = tapped = null;
+    if (tool == 'Highlight') {
+      final h = selected as Highlight;
+      // A tap makes one of a good size, a drag as large as it was drawn.
+      if (h.kind == 'Zone' && h.area.shortestSide < .4) {
+        h
+          ..a = grab! - const Offset(1.8, 1.4)
+          ..b = grab! + const Offset(1.8, 1.4);
+      }
+      if (h.kind == 'Arrow' && (h.b - h.a).distance < .5) {
+        h
+          ..a = grab! + const Offset(0, 1.2)
+          ..b = grab! - const Offset(0, 1.2);
+      }
+      Bunch(s, [h]).move(Offset.zero, p.full);
+      tool = 'Select';
+      record(before);
+      return;
+    }
     if (snapshot() == before) {
       if (together) {
         return setState(() {
@@ -1134,6 +1267,42 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           ),
         );
       controls.add(icon(I.palette, 'Player style', () => appearance(obj)));
+    } else if (obj is Highlight) {
+      if (obj.kind == 'Zone') {
+        controls.addAll([
+          steps(
+            context,
+            const ['Rectangle', 'Oval'],
+            obj.oval ? 'Oval' : 'Rectangle',
+            (v) => edit(() {
+              obj.oval = v == 'Oval';
+              looks['Zone'] = obj.copy();
+            }),
+          ),
+          gap,
+        ]);
+      }
+      controls.add(icon(I.palette, 'Color, size and text', () => restyle(obj)));
+      if (index < path.length - 1) {
+        controls.add(
+          icon(I.arrowRight, 'Show on the following slides too', () {
+            carryOn(obj);
+          }),
+        );
+      }
+    } else if (tool == 'Highlight') {
+      controls.addAll([
+        steps(context, Highlight.kinds, mark, (v) => setState(() => mark = v)),
+        gap,
+        quiet(
+          context,
+          context.tr(
+            mark == 'Text'
+                ? 'Tap where the text goes'
+                : 'Drag on the court to draw it',
+          ),
+        ),
+      ]);
     } else if (actions.contains(tool) || obj is Line) {
       final l = obj is Line ? obj : s.draft;
       void toggle(bool direct) => edit(() {
@@ -1336,12 +1505,21 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       mainAxisSize: MainAxisSize.min,
       children: [
         group(
-          ['Select', 'Attack', 'Defense', 'Ball', 'Cone', 'Coach', 'Marker'],
+          [
+            'Select',
+            'Attack',
+            'Defense',
+            'Ball',
+            'Cone',
+            'Coach',
+            'Marker',
+            'Highlight',
+          ],
           tight
               ? 3
               : dock
               ? 2
-              : 7,
+              : 8,
         ),
         Divider(height: dock && !tight ? 20 : 5),
         group(

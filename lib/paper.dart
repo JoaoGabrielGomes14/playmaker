@@ -191,6 +191,8 @@ class Press {
           for (final i in s.items) i.pos,
           for (final l in s.lines) ...l.points,
           for (final i in s.ink) ...i.points,
+          for (final h in s.highlights)
+            for (final o in [h.a, h.b]) o + Offset(0, h.size * .4),
           ?s.loose,
         ].every((o) => o.dy < 9.6),
       );

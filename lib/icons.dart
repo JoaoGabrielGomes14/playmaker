@@ -44,6 +44,7 @@ abstract final class I {
   static const gitBranch = IconData(0xe0e2, fontFamily: 'Icons');
   static const gripVertical = IconData(0xe0eb, fontFamily: 'Icons');
   static const hand = IconData(0xe1d7, fontFamily: 'Icons');
+  static const highlighter = IconData(0xe0f4, fontFamily: 'Icons');
   static const hourglass = IconData(0xe296, fontFamily: 'Icons');
   static const image = IconData(0xe0f6, fontFamily: 'Icons');
   static const imagePlus = IconData(0xe1f7, fontFamily: 'Icons');
