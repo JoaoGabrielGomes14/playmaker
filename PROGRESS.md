@@ -3,7 +3,8 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 
 ## Now
 - Version 3.0 on branch version/3.0. Feature branch: none, on version/3.0
-- Next step: 3.0 as a whole: new-coach walkthrough, benchmarks, Android emulator, builds, licences, checklists, beta 1
+- Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
+- Next step: 3.0 as a whole on branch feature/3.0-walkthrough: rest of the new-coach walkthrough, Android emulator, builds, beta 1
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/icons.dart';
@@ -124,6 +125,13 @@ void main() {
       expect(lib.folders, isEmpty);
       expect(lib.plays.length, 3);
 
+      // Escape ends a selection, wherever the focus was.
+      await tap(tip('Select several'));
+      expect(find.text(language.tr('{0} selected', 0)), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text(language.tr('{0} selected', 0)), findsNothing);
+
       // Everything goes and comes back at once.
       final order = [for (final p in lib.plays) p.id]..sort();
       await tap(tip('Select several'));
@@ -177,6 +185,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Mine'), findsNWidgets(2));
     expect(find.text('Drills'), findsOneWidget);
+    // Back ends the selection, then leads to the plays, then out.
+    await t.longPress(find.textContaining('Mine').first);
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('1 selected'), findsNothing);
+    expect(find.textContaining('Mine'), findsNWidgets(2));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('All plays'), findsWidgets);
+    expect(find.textContaining('Mine'), findsNothing);
   });
   testWidgets('500 plays stay quick', (t) async {
     t.view
