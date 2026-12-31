@@ -13,6 +13,12 @@ class SlideStrip extends StatelessWidget {
   /// What a slide is drawn attention to with, or null.
   final Color? Function(int)? alarm;
   final bool Function(int)? changed;
+
+  /// Whether a slide belongs to an option alone.
+  final bool Function(int)? apart;
+
+  /// How many options leave a slide.
+  final int Function(int)? ways;
   final ValueChanged<int> pick;
   final void Function(int from, int to)? reorder;
   final VoidCallback? add;
@@ -34,6 +40,8 @@ class SlideStrip extends StatelessWidget {
     this.name,
     this.alarm,
     this.changed,
+    this.apart,
+    this.ways,
     this.height = 76,
     this.upright = false,
     this.empty = '',
@@ -92,7 +100,11 @@ class SlideStrip extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
-                    color: on ? c.colors.primary : navy.withValues(alpha: .77),
+                    color: on
+                        ? c.colors.primary
+                        : apart?.call(i) ?? false
+                        ? const Color(0xffa8480f)
+                        : navy.withValues(alpha: .77),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -105,6 +117,36 @@ class SlideStrip extends StatelessWidget {
                   ),
                 ),
               ),
+              if (ways?.call(i) case final n? when n > 0)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffa8480f),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(I.gitBranch, size: 12, color: white),
+                        Text(
+                          '$n',
+                          semanticsLabel: c.tr('Options: {0}', n),
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (changed?.call(i) ?? false)
                 Positioned(
                   top: 5,

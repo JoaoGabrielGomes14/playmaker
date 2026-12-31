@@ -245,7 +245,9 @@ class _Slate extends State<Slate> {
   Object? held;
   VoidCallback? back;
   late TransitionPlan plan = TransitionPlan(slide);
-  Stage get slide => play.slides[index];
+  Branch? way;
+  List<Stage> get path => play.path(way);
+  Stage get slide => path[index];
 
   @override
   void initState() {
@@ -267,7 +269,7 @@ class _Slate extends State<Slate> {
 
   void go(int by) {
     final to = index + by;
-    if (to < 0 || to >= play.slides.length) return;
+    if (to < 0 || to >= path.length) return;
     setState(() {
       index = to;
       plan = TransitionPlan(slide);
@@ -276,10 +278,11 @@ class _Slate extends State<Slate> {
 
   /// Shows the slide where something happened, and takes it back.
   void remember(void Function(Stage s) undo) {
-    final at = index;
+    final at = index, then = way == null ? -1 : play.options.indexOf(way!);
     past.add(() {
+      way = then < 0 ? null : play.options[then];
       index = at;
-      undo(play.slides[at]);
+      undo(slide);
       plan = TransitionPlan(slide);
     });
     changed = true;
@@ -343,13 +346,16 @@ class _Slate extends State<Slate> {
     }
     if (held == null) return;
     // Later slides follow whoever is moved, so all of them are remembered.
-    final before = jsonEncode([for (final s in play.slides) s.toJson()]);
+    final before = jsonEncode(play);
     setState(
-      () => remember(
-        (_) => play.slides = [
-          for (final s in jsonDecode(before) as List) Stage.parse(s),
-        ],
-      ),
+      () => remember((_) {
+        final old = Play.decode(before);
+        final at = way == null ? -1 : play.options.indexOf(way!);
+        play
+          ..slides = old.slides
+          ..options = old.options;
+        way = at < 0 ? null : play.options[at];
+      }),
     );
   }
 
@@ -370,7 +376,7 @@ class _Slate extends State<Slate> {
       default:
         return;
     }
-    play.propagate(index);
+    play.propagate(index, way);
     plan = TransitionPlan(slide);
     redraw();
   }
@@ -423,7 +429,9 @@ class _Slate extends State<Slate> {
         ..star = false;
       final old = kept == null ? null : lib.twin(kept!);
       if (old != null) {
-        old.slides = copy.slides;
+        old
+          ..slides = copy.slides
+          ..options = copy.options;
         lib.save(old);
       } else {
         copy.name = '${widget.play?.name ?? context.tr('Courtside')} · $when';
@@ -492,7 +500,7 @@ class _Slate extends State<Slate> {
                       VoidCallback? tap, {
                       bool on = false,
                     }) => BigButton(i, tip, tap, on: on, size: size);
-                    final many = play.slides.length > 1;
+                    final many = path.length > 1;
                     final first = [
                       big(I.x, 'Close', leave),
                       big(
@@ -509,7 +517,7 @@ class _Slate extends State<Slate> {
                         big(
                           I.chevronRight,
                           'Next slide',
-                          index == play.slides.length - 1 ? null : () => go(1),
+                          index == path.length - 1 ? null : () => go(1),
                         ),
                       ],
                       big(I.users, 'Move players', players, on: moving),
@@ -591,7 +599,7 @@ class _Slate extends State<Slate> {
                               top: 2,
                               child: IgnorePointer(
                                 child: Text(
-                                  '${index + 1}/${play.slides.length}',
+                                  '${index + 1}/${path.length}',
                                   style: const TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
@@ -603,19 +611,38 @@ class _Slate extends State<Slate> {
                       ),
                     );
                     const space = SizedBox.square(dimension: 8);
+                    final court = play.options.isEmpty
+                        ? board
+                        : Expanded(
+                            child: Column(
+                              children: [
+                                Ways(
+                                  play,
+                                  way,
+                                  (to) => setState(() {
+                                    index = to?.after ?? way?.after ?? 0;
+                                    way = to;
+                                    plan = TransitionPlan(slide);
+                                  }),
+                                  large: true,
+                                ),
+                                board,
+                              ],
+                            ),
+                          );
                     return side
                         ? Row(
                             children: [
                               tools(c, first, true),
                               space,
-                              board,
+                              court,
                               space,
                               tools(c, second, true),
                             ],
                           )
                         : Column(
                             children: [
-                              board,
+                              court,
                               space,
                               tools(c, second, false),
                               space,

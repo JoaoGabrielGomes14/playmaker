@@ -1561,7 +1561,8 @@ class Stadium extends Scenes {
   final String? style;
   Arena? _arena;
   double _seconds = 0;
-  bool get ready => _arena != null;
+  @override
+  bool get prepared => _arena != null;
   Arena? get arena => _arena;
   Stadium(this.play, this.view, [this.style]);
   @override
@@ -1590,7 +1591,10 @@ class Stadium extends Scenes {
   }
 
   @override
-  void dispose() => _arena?.dispose();
+  void dispose() {
+    _arena?.dispose();
+    _arena = null;
+  }
 }
 
 /// Asks a view for another paint. A request in the middle of a frame waits

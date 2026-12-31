@@ -7,6 +7,7 @@ Future<void> share(
   Play play, {
   // The slide on screen, if it is open.
   int? slide,
+  Branch? way,
 }) async {
   final what = await _ask(c, c.tr('Share “{0}”', play.name), const [
     (
@@ -29,8 +30,28 @@ Future<void> share(
     ),
   ]);
   if (what == null || !c.mounted) return;
-  if (what == 'picture') return sharePicture(c, library, play, slide ?? -1);
+  if (what == 'picture') {
+    return sharePicture(c, library, play, slide ?? -1, way);
+  }
   if (what == 'play') return sharePlays(c, library, [play]);
+  var everything = false;
+  if (play.options.isNotEmpty) {
+    final asked = await _ask(c, c.tr('Which way does it go?'), [
+      (
+        'all',
+        I.listVideo,
+        'One after another',
+        'The main line, then every option from where it begins',
+      ),
+      ('-1', I.play, 'Main line', 'Without the options'),
+      for (final (i, o) in play.options.indexed)
+        ('$i', I.gitBranch, o.name, c.tr('After slide {0}', o.after + 1)),
+    ]);
+    if (asked == null || !c.mounted) return;
+    everything = asked == 'all';
+    final i = int.tryParse(asked) ?? -1;
+    way = i < 0 ? null : play.options[i];
+  }
   final kind = await _ask(c, c.tr('Which animation?'), const [
     ('2D', I.panelTop, '2D animation', 'The court from above, as you drew it'),
     ('3D', I.box, '3D animation', 'Players acting it out, seen from any side'),
@@ -64,45 +85,73 @@ Future<void> share(
     if (asked == null || !c.mounted) return;
     shape = asked.isEmpty ? null : Shape.values.byName(asked);
   }
-  final captioned = await withCaptions(c, play.slides.map((s) => s.caption));
+  final ways = everything ? [null, ...play.options] : [way];
+  final captioned = await withCaptions(c, [
+    for (final w in ways)
+      for (final s in play.path(w)) s.caption,
+  ]);
   if (captioned == null || !c.mounted) return;
+  Scenes scene(Branch? w) => _scene(play.along(w), captioned, view, style);
+  await shareFilm(
+    c,
+    library,
+    play.along(everything ? null : way).name,
+    shape: shape,
+    () => everything
+        ? Medley([
+            for (final w in ways)
+              () {
+                final s = scene(w);
+                return (
+                  name: w?.name ?? '',
+                  scene: s,
+                  from: () =>
+                      w == null ? 0.0 : _startOf(play.along(w), w.after, s),
+                );
+              }(),
+          ])
+        : scene(way),
+  );
+}
+
+/// When slide [index] begins on the clock of [scene].
+double _startOf(Play play, int index, Scenes scene) {
+  if (index == 0) return 0;
   final movie = Movie(play);
-  if (view == null) {
-    return shareFilm(
-      c,
-      library,
-      play.name,
-      shape: shape,
-      () => captioned
-          ? Captioned(Diagram(play), () => movie.captions(play), (i, size) {
-              final court = CourtView(size, play.full, air: airOf(play));
-              return topFree(
-                movie.spots(i).map((s) {
-                  final q = court.screen(s);
-                  return Offset(q.dx / size.width, q.dy / size.height);
-                }),
-              );
-            })
-          : Diagram(play),
-    );
+  return scene is Captioned
+      ? movie.captions(play).after(index - 1)
+      : movie.ends[index - 1] / play.rate / 1000;
+}
+
+/// One play as a film: from above, or in 3D from [seat].
+Scenes _scene(Play play, bool captioned, Seat? seat, String? style) {
+  final movie = Movie(play);
+  if (seat == null) {
+    if (!captioned) return Diagram(play);
+    return Captioned(Diagram(play), () => movie.captions(play), (i, size) {
+      final court = CourtView(size, play.full, air: airOf(play));
+      return topFree(
+        movie.spots(i).map((s) {
+          final q = court.screen(s);
+          return Offset(q.dx / size.width, q.dy / size.height);
+        }),
+      );
+    });
   }
-  final seat = view;
-  await shareFilm(c, library, play.name, shape: shape, () {
-    final stadium = Stadium(play, seat, style);
-    if (!captioned) return stadium;
-    return Captioned(
-      stadium,
-      () => movie.captions(play, stadium.arena!.acting.total * 1000),
-      (i, size) => topFree(
-        stadium.arena!.spots(
-          i == 0 ? 0 : movie.ends[i - 1] / 1000,
-          movie.ends[i] / 1000,
-          seat.angles(play.full),
-          size,
-        ),
+  final stadium = Stadium(play, seat, style);
+  if (!captioned) return stadium;
+  return Captioned(
+    stadium,
+    () => movie.captions(play, stadium.arena!.acting.total * 1000),
+    (i, size) => topFree(
+      stadium.arena!.spots(
+        i == 0 ? 0 : movie.ends[i - 1] / 1000,
+        movie.ends[i] / 1000,
+        seat.angles(play.full),
+        size,
       ),
-    );
-  });
+    ),
+  );
 }
 
 Widget shapes(BuildContext c, Shape now, ValueChanged<Shape> pick) => FittedBox(
@@ -120,10 +169,11 @@ Widget shapes(BuildContext c, Shape now, ValueChanged<Shape> pick) => FittedBox(
 Future<void> sharePicture(
   BuildContext c,
   Library library,
-  Play play,
-  int slide,
-) async {
-  var shape = Shape.square, index = slide;
+  Play whole,
+  int slide, [
+  Branch? way,
+]) async {
+  var shape = Shape.square, index = slide, play = whole.along(way);
   final wanted = await showDialog<bool>(
     context: c,
     builder: (d) => StatefulBuilder(
@@ -161,6 +211,18 @@ Future<void> sharePicture(
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (whole.options.isNotEmpty) ...[
+                  Ways(
+                    whole,
+                    way,
+                    (to) => set(() {
+                      if (index > (to?.after ?? way?.after ?? 0)) index = -1;
+                      way = to;
+                      play = whole.along(to);
+                    }),
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -247,7 +309,7 @@ class _PicturePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PicturePainter old) =>
-      old.index != index || old.shape != shape;
+      old.play != play || old.index != index || old.shape != shape;
 }
 
 /// Asks whether a video shows the captions of its slides, only when there
@@ -399,7 +461,7 @@ Future<void> shareFilm(
     path = null;
   } catch (e) {
     path = null;
-    problem = scenes is Stadium && !scenes.ready
+    problem = !scenes.prepared
         ? 'This device cannot show 3D. The 2D animation can still be shared.'
         : e is FileSystemException && e.osError == null
         ? 'The video could not be made. ${e.message}'

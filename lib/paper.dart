@@ -186,7 +186,7 @@ class Press {
   /// Nothing happens near midcourt, so the pictures can be larger.
   static bool _tight(Play p) =>
       !p.full &&
-      p.slides.every(
+      p.all.every(
         (s) => [
           for (final i in s.items) i.pos,
           for (final l in s.lines) ...l.points,
@@ -240,7 +240,15 @@ class Press {
       ].join('  ·  '),
       p.description,
     );
-    final tight = _tight(p), ratio = _ratio(p, tight), n = p.slides.length;
+    final tight = _tight(p), ratio = _ratio(p, tight);
+    // The main line, then every option with the numbers that follow it.
+    final runs = [
+      (null, 0, p.slides),
+      for (final o in p.options) (o, o.after + 1, o.slides),
+    ];
+    final n = runs.map((r) => r.$3.length).reduce(max);
+    TextPainter fork(Branch o) =>
+        _text(o.name, 13, title: true, width: width - 110);
     const between = 14.0, below = 12.0;
     var part = 1.0;
     (double, double, double) shape(int columns) {
@@ -250,8 +258,8 @@ class Press {
       return (w * part, h * part, (width - between * (columns - 1)) / columns);
     }
 
-    TextPainter title(int i, double font, double w) {
-      final name = p.slides[i].name.trim();
+    TextPainter title(int i, Stage s, double font, double w) {
+      final name = s.name.trim();
       return _text(
         name.isEmpty ? '${i + 1}' : '${i + 1}  $name',
         font + 1,
@@ -260,11 +268,11 @@ class Press {
       );
     }
 
-    double row(int from, int columns, double font) {
+    double row(List<Stage> slides, int from, int columns, double font) {
       final (_, h, w) = shape(columns);
       var words = 0.0;
-      for (var i = from; i < min(n, from + columns); i++) {
-        final t = title(i, font, w), d = _words(p.slides[i]);
+      for (var i = from; i < min(slides.length, from + columns); i++) {
+        final t = title(i, slides[i], font, w), d = _words(slides[i]);
         var height = t.height;
         t.dispose();
         if (d.isNotEmpty) {
@@ -290,8 +298,15 @@ class Press {
       ]) {
         part = k;
         var total = 0.0;
-        for (var i = 0; i < n; i += c) {
-          total += row(i, c, f);
+        for (final (o, _, slides) in runs) {
+          if (o != null) {
+            final t = fork(o);
+            total += t.height + 12;
+            t.dispose();
+          }
+          for (var i = 0; i < slides.length; i += c) {
+            total += row(slides, i, c, f);
+          }
         }
         if (y + total - below > bottom) continue;
         (columns, font, fits) = (c, f, true);
@@ -301,29 +316,58 @@ class Press {
     // It takes more than a page anyway, so it may as well be easy to read.
     if (!fits) (columns, font, part) = (min(n, 2), 10, 1);
 
-    for (var i = 0; i < n; i += columns) {
-      final (w, h, cell) = shape(columns);
-      final need = row(i, columns, font) - below;
-      // Below its picture, a text needs a few lines at least.
-      final least = min(need, h + 60);
-      if (y + (need > bottom - _margin ? least : need) > bottom + .5) _page();
-      final texts = <(TextPainter, double)>[], names = <TextPainter>[];
-      for (var k = 0; k < columns && i + k < n; k++) {
-        final x = _margin + k * (cell + between);
-        // One alone stands in the middle.
-        final left = columns == 1 ? x + (cell - w) / 2 : x;
-        _slide(p, p.slides[i + k], Rect.fromLTWH(left, y, w, h), tight: tight);
-        names.add(title(i + k, font, cell));
-        texts.add((names.last, x));
+    for (final (o, first, slides) in runs) {
+      if (o != null) {
+        final t = fork(o);
+        final (_, h, _) = shape(columns);
+        // Its name stays with its first pictures.
+        if (y + t.height + 12 + min(row(slides, 0, columns, font), h + 60) >
+            bottom) {
+          _page();
+        }
+        final at = y,
+            after = _text(
+              tr('After slide {0}', o.after + 1),
+              9.5,
+              color: _soft,
+            );
+        _draw(
+          (c) => c.drawLine(
+            Offset(_margin, at),
+            Offset(size.width - _margin, at),
+            Paint()
+              ..strokeWidth = .8
+              ..color = _soft,
+          ),
+        );
+        _put(t, Offset(_margin, y + 5));
+        _put(after, Offset(size.width - _margin - after.width, y + 9));
+        y += t.height + 12;
       }
-      y += h + 4;
-      _columns(texts);
-      _columns([
-        for (var k = 0; k < names.length; k++)
-          if (_words(p.slides[i + k]) case final d when d.isNotEmpty)
-            (_text(d, font, width: cell), texts[k].$2),
-      ]);
-      y += below;
+      for (var i = 0; i < slides.length; i += columns) {
+        final (w, h, cell) = shape(columns);
+        final need = row(slides, i, columns, font) - below;
+        // Below its picture, a text needs a few lines at least.
+        final least = min(need, h + 60);
+        if (y + (need > bottom - _margin ? least : need) > bottom + .5) _page();
+        final texts = <(TextPainter, double)>[], names = <TextPainter>[];
+        for (var k = 0; k < columns && i + k < slides.length; k++) {
+          final x = _margin + k * (cell + between);
+          // One alone stands in the middle.
+          final left = columns == 1 ? x + (cell - w) / 2 : x;
+          _slide(p, slides[i + k], Rect.fromLTWH(left, y, w, h), tight: tight);
+          names.add(title(first + i + k, slides[i + k], font, cell));
+          texts.add((names.last, x));
+        }
+        y += h + 4;
+        _columns(texts);
+        _columns([
+          for (var k = 0; k < names.length; k++)
+            if (_words(slides[i + k]) case final d when d.isNotEmpty)
+              (_text(d, font, width: cell), texts[k].$2),
+        ]);
+        y += below;
+      }
     }
   }
 
@@ -333,7 +377,15 @@ class Press {
     const between = 12.0, columns = 2, rows = 4;
     final w = (width - between) / columns;
     final h = (bottom - _margin - between * (rows - 1)) / rows;
-    for (final (i, p) in plays.indexed) {
+    final all = [
+      for (final p in plays) ...[
+        p,
+        // An option gets a card of its own, from the slide where it begins.
+        for (final o in p.options)
+          p.along(o)..slides = [p.slides[o.after], ...o.slides],
+      ],
+    ];
+    for (final (i, p) in all.indexed) {
       final at = i % (columns * rows);
       if (at == 0) _page();
       final r = Rect.fromLTWH(
@@ -354,13 +406,18 @@ class Press {
       final inside = r.deflate(8), n = p.slides.length;
       final shown = min(n, 4);
       final more = n > shown ? _text('+${n - shown}', 9, color: _soft) : null;
-      final name = _text(
+      TextPainter label(double font) => _text(
         p.name,
-        12,
+        font,
         bold: true,
         width: inside.width - (more == null ? 0 : more.width + 6),
         lines: 1,
       );
+      var name = label(12);
+      for (var f = 11.0; name.didExceedMaxLines && f >= 8; f--) {
+        name.dispose();
+        name = label(f);
+      }
       _put(name, inside.topLeft);
       if (more != null) {
         _put(more, Offset(inside.right - more.width, inside.top + 2));

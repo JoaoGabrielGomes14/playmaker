@@ -44,6 +44,7 @@ part 'folders.dart';
 part 'share.dart';
 part 'planner.dart';
 part 'printing.dart';
+part 'ways.dart';
 part 'practice.dart';
 part 'film_dialog.dart';
 part 'shelf.dart';
@@ -1710,6 +1711,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 note ??
                     [
                       c.language.count(p.slides.length, slides: true),
+                      if (p.options.isNotEmpty)
+                        c.tr('Options: {0}', p.options.length),
                       if (p.folder.isNotEmpty && folder.isEmpty)
                         p.folder
                       else

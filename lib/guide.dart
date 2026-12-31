@@ -315,6 +315,10 @@ const _help = <(String, List<(String, String)>)>[
         '“[Print]” in the menu of a play, a folder, a practice or several selected plays shows the pages first. Print them or keep them as a PDF, on A4 or Letter, in color or black and white.',
       ),
       (
+        'Options in a play',
+        'A play can answer the defense. Choose “[Add an option]” in the menu of a slide, such as “[If they switch]”, and draw how it goes on from there.',
+      ),
+      (
         'Pictures and shapes',
         '“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.',
       ),

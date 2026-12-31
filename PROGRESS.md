@@ -5,7 +5,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Version 3.0 on branch version/3.0. Feature branch: none, on version/3.0
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
-- Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows run 52889352027 of it: when it succeeds, add its installer to the pre-release v3.1.0-beta.1
+- Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
 - Version 3.2 on branch version/3.2, from version/3.1. Next step: item 15, options in a play (feature/3.2-options)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
@@ -40,7 +40,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [ ] Whole app used again as a new coach, tests, benchmarks, beta published
 
 ## Version 3.2
-- [ ] 15. Options in a play
+- [x] 15. Options in a play (Branch in lib/model.dart, lib/ways.dart): “Add an option” in the menu of a slide, named with one tap, drawn like any slides, watched alone or one after another in 2D, 3D, Present, Courtside, videos, pictures and prints. One level deep: an option does not branch again. A play without options is saved as before. An older app shows the main line only, and drops the options if it saves the play. Used on Linux at PC and phone sizes; 2D and 3D films looked at. test/branches_test.dart
 - [ ] 16. Editing several things
 - [ ] 17. Zones, arrows and text on the court, with color, size and transparency, per slide, in 2D, 3D and exports
 - [ ] 18. Automatic defense

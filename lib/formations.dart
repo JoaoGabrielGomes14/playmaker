@@ -81,15 +81,19 @@ class Formation {
 
   /// Puts everyone in place on slide [index]. Players who are already there
   /// keep their identity, lines and look and only move; the rest join.
-  void apply(Play p, int index) {
+  void apply(Play p, int index, [Branch? way]) {
     if (full) p.full = true;
-    final stage = p.slides[index];
+    final stage = p.path(way)[index];
     for (final s in man ? _guards(stage) : spots) {
       final there = stage.items
           .where((x) => x.kind == s.kind && x.number == s.number)
           .firstOrNull;
       if (there == null) {
-        p.place(index, Piece(s.kind, s.pos, number: s.number, angle: s.angle));
+        p.place(
+          index,
+          Piece(s.kind, s.pos, number: s.number, angle: s.angle),
+          way,
+        );
       } else {
         there
           ..pos = s.pos
