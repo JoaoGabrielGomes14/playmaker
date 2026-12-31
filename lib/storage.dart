@@ -166,8 +166,14 @@ class Library {
   File file(String name) => File('${directory.path}/$name');
   void write(String name, String text) {
     final temp = file('$name.tmp');
-    temp.writeAsStringSync(text, flush: true);
-    temp.renameSync(file(name).path);
+    try {
+      temp.writeAsStringSync(text, flush: true);
+      temp.renameSync(file(name).path);
+    } on FileSystemException {
+      // Half a file would only take the room that is missing.
+      if (temp.existsSync()) temp.deleteSync();
+      rethrow;
+    }
   }
 
   void read(String seeds) {
