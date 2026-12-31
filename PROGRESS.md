@@ -2,8 +2,8 @@
 SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-beta
-- Next step: Playmaker Beta as a separate app, tests with files of older versions, automatic backup before the first change of storage. Then item 1
+- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-new-play
+- Next step: item 1, one tap to a new play and starting formations (lib/formations.dart)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -11,8 +11,9 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 ## Before the first feature
 - [x] Fetch, worktrees checked: all clean, nothing loose. main equals GitHub and works
 - [x] Safe point tagged, branched and pushed
-- [ ] Playmaker Beta: own name, icon mark, application ID and data folder on Fedora, Android and Windows, with a way to import a copy of the plays
-- [ ] Real files of older versions as tests, and an automatic backup before the first change of storage
+- [x] Playmaker Beta: a version with -beta in pubspec.yaml builds a separate app (name, icon mark, ID, data folder). Fedora: runs beside a copy of the normal data and leaves it byte for byte the same; its RPM shares no file with the normal one. Android: org.playmaker.beta, same certificate. It says on first start how to bring a copy of the plays
+- [ ] The Windows side of the beta (own folder, ID, installer, mutex) is written but not built yet: needs the GitHub workflow or Build-Windows.cmd
+- [x] test/old holds libraries written by the code of nine versions, 2.0.0 to 2.7.2; test/older_test.dart opens and saves them all. The first start of 3.0 copies everything to plays/backups/before-3, checked against the original; if that fails nothing is changed and the app says why
 
 ## Version 3.0
 - [ ] 1. New play

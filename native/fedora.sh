@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-flutter build linux --release
+# PLAYMAKER_BUILT=1 packs the last build again instead of building.
+[ -n "${PLAYMAKER_BUILT:-}" ] || flutter build linux --release
 # A version such as 3.0.0-beta.1 becomes the separate package playmaker-beta.
 version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
 beta=0
