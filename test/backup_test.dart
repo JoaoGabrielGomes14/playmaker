@@ -241,7 +241,7 @@ void main() {
         }),
       );
       final place = Directory.systemTemp.createTempSync();
-      addTearDown(() => place.deleteSync(recursive: true));
+      addTearDown(() => _clear(place));
       FilePicker.platform = _Picker(place);
       await t.pumpWidget(Playmaker(lib));
       await t.pumpAndSettle();
@@ -289,6 +289,19 @@ void main() {
 
 List<File>? _list(Directory d) =>
     d.existsSync() ? d.listSync().whereType<File>().toList() : null;
+
+/// Windows keeps a file that was just read for a moment, for example while it
+/// is scanned.
+void _clear(Directory d) {
+  for (int tries = 0; ; tries++) {
+    try {
+      return d.deleteSync(recursive: true);
+    } on FileSystemException {
+      if (tries == 20) rethrow;
+      sleep(const Duration(milliseconds: 100));
+    }
+  }
+}
 
 /// The one file of a folder, without a system dialog.
 class _Picker extends FilePicker {
