@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Playmaker Beta
+GenericName=Basketball Play Designer
+Comment=Design and animate basketball plays offline
+Exec=playmaker-beta %f
+Icon=org.playmaker.beta
+Terminal=false
+Categories=Education;Sports;
+Keywords=basketball;coaching;court;plays;
+StartupWMClass=org.playmaker.beta

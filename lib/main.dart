@@ -25,6 +25,7 @@ import 'studio.dart';
 import 'court.dart';
 import 'floors.dart';
 import 'storage.dart';
+import 'version.dart';
 import 'video.dart';
 part 'animate.dart';
 part 'editor.dart';
@@ -38,24 +39,86 @@ part 'workshop.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   Bench.start();
+  await begin(args);
+}
+
+Future<void> begin(List<String> args) async {
   try {
     final library = await Library.open();
     // A play opened from the file manager arrives as a path.
     final path = args.where((a) => File(a).existsSync()).firstOrNull;
     runApp(Playmaker(library, incoming: path == null ? null : contents(path)));
   } catch (e) {
-    runApp(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SelectableText(
-              'Could not open your playbook. Saved files have been preserved.\n$e',
+    runApp(Unopened(e, () => begin(args)));
+  }
+}
+
+/// Shown instead of the app when the saved work cannot be opened.
+class Unopened extends StatelessWidget {
+  final Object error;
+  final VoidCallback again;
+  const Unopened(this.error, this.again, {super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: appName,
+    debugShowCheckedModeBanner: false,
+    // The chosen language is among the files that did not open.
+    supportedLocales: Language.values.map((l) => l.locale),
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: skin(false),
+    darkTheme: skin(true),
+    home: Builder(
+      builder: (c) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    brand(c),
+                    const SizedBox(height: 24),
+                    heading(c.tr('Your playbook could not be opened'), 22, 3),
+                    gap,
+                    if (error is BackupFailed) ...[
+                      Text(
+                        c.tr(
+                          'This version first makes a safe copy of your work, and there was not enough space for it. Free some storage and try again.',
+                        ),
+                      ),
+                      gap,
+                    ],
+                    Text(
+                      c.tr(
+                        'Nothing was changed or lost. Your saved files are still on this device.',
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: again,
+                      child: Text(c.tr('Try again')),
+                    ),
+                    const SizedBox(height: 24),
+                    label('Details'),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      '$error',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: c.colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 // Unreadable files become empty text, which is reported like any wrong file.
@@ -193,7 +256,7 @@ class _Playmaker extends State<Playmaker> {
     locale: widget.library.language.locale,
     supportedLocales: Language.values.map((l) => l.locale),
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    title: 'Playmaker',
+    title: appName,
     debugShowCheckedModeBanner: false,
     theme: skin(false),
     darkTheme: skin(true),
@@ -483,6 +546,24 @@ Widget brand(BuildContext c) => Row(
     ),
     gap,
     heading('Playmaker', 21),
+    if (beta) ...[
+      gap,
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          color: const Color(0xffffb562),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: const Text(
+          'BETA',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: Color(0xff0e3f2d),
+          ),
+        ),
+      ),
+    ],
   ],
 );
 Future<bool> confirm(BuildContext c, String title, String info) async =>
@@ -993,12 +1074,63 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ? 'One saved play could not be read. Its file is kept.'
               : '${lib.damaged} saved plays could not be read. Their files are kept.',
         );
+      if (lib.greet) await greet();
+      if (!mounted) return;
       if (widget.incoming != null) receive(widget.incoming!);
       if (Platform.isAndroid) {
         files.setMethodCallHandler((_) => take());
         take();
       }
     });
+  }
+
+  /// Says once that a beta is an app of its own, and how plays get here.
+  Future<void> greet() async {
+    lib.greet = false;
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: heading(d.tr('Welcome to the beta'), 20, 3),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  d.tr(
+                    'Playmaker Beta has its own library. Nothing you do here changes your normal Playmaker.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  d.tr(
+                    'To try it with your own plays, open your normal Playmaker, choose Options and Share all plays, then import that file here.',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(d.tr('Import a copy')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d),
+            child: Text(d.tr('Start')),
+          ),
+        ],
+      ),
+    );
+    try {
+      lib.write('greeted', '');
+    } catch (_) {
+      // It is only shown once more.
+    }
+    if (copy == true && mounted) await import();
   }
 
   // Another window may have changed the playbook meanwhile.
@@ -1274,7 +1406,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          heading('Playmaker'),
+          heading(appName),
+          quiet(c, version),
           gap,
           Text(c.tr('Made by')),
           const SelectableText('João Gabriel Bexiga Gomes'),

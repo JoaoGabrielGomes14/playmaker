@@ -52,7 +52,11 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
+#ifdef PLAYMAKER_BETA
+IDI_APP_ICON            ICON                    "resources\\app_icon_beta.ico"
+#else
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
+#endif
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -72,6 +76,13 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 #define VERSION_AS_STRING "1.0.0"
 #endif
 
+// The company and product name also name the folder of the saved work.
+#ifdef PLAYMAKER_BETA
+#define APP_NAME "Playmaker Beta"
+#else
+#define APP_NAME "Playmaker"
+#endif
+
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION VERSION_AS_NUMBER
  PRODUCTVERSION VERSION_AS_NUMBER
@@ -89,13 +100,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Playmaker" "\0"
-            VALUE "FileDescription", "Playmaker" "\0"
+            VALUE "CompanyName", APP_NAME "\0"
+            VALUE "FileDescription", APP_NAME "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "playmaker" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Playmaker. All rights reserved." "\0"
             VALUE "OriginalFilename", "playmaker.exe" "\0"
-            VALUE "ProductName", "Playmaker" "\0"
+            VALUE "ProductName", APP_NAME "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
