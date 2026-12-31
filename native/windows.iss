@@ -3,29 +3,44 @@
   #define AppVersion "0.0.0"
 #endif
 
+; The beta is a separate app: nothing of it may touch the normal one.
+#ifdef Beta
+  #define Name "Playmaker Beta"
+  #define Id "org.playmaker.beta"
+  #define Exe "playmaker-beta.exe"
+  #define Setup "Playmaker-Beta-Setup"
+  #define IconFile "app_icon_beta.ico"
+#else
+  #define Name "Playmaker"
+  #define Id "org.playmaker"
+  #define Exe "playmaker.exe"
+  #define Setup "Playmaker-Setup"
+  #define IconFile "app_icon.ico"
+#endif
+
 [Setup]
-AppId=org.playmaker
-AppName=Playmaker
+AppId={#Id}
+AppName={#Name}
 AppVersion={#AppVersion}
-AppVerName=Playmaker {#AppVersion}
+AppVerName={#Name} {#AppVersion}
 AppPublisher=Playmaker
-VersionInfoVersion={#AppVersion}
-VersionInfoDescription=Playmaker Setup
+VersionInfoVersion={#Copy(AppVersion, 1, Pos("-", AppVersion + "-") - 1)}
+VersionInfoDescription={#Name} Setup
 ; Installs for the current user only, so no administrator password is needed.
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\Playmaker
+DefaultDirName={autopf}\{#Name}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-DefaultGroupName=Playmaker
+DefaultGroupName={#Name}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Windows 10 version 1809 or later, like Flutter itself.
 MinVersion=10.0.17763
 OutputDir=..\dist
-OutputBaseFilename=Playmaker-Setup
-SetupIconFile=..\windows\runner\resources\app_icon.ico
-UninstallDisplayIcon={app}\playmaker.exe
-UninstallDisplayName=Playmaker
+OutputBaseFilename={#Setup}
+SetupIconFile=..\windows\runner\resources\{#IconFile}
+UninstallDisplayIcon={app}\{#Exe}
+UninstallDisplayName={#Name}
 Compression=lzma2/max
 SolidCompression=yes
 ChangesAssociations=yes
@@ -60,12 +75,15 @@ chinesesimplified.CloseFirst=Playmaker 仍在运行。请关闭它后重试。
 Type: filesandordirs; Name: "{app}\data"
 
 [Files]
-Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "*.pdb,*.lib,*.exp,*.ilk"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "\playmaker.exe,*.pdb,*.lib,*.exp,*.ilk"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\windows\x64\runner\Release\playmaker.exe"; DestDir: "{app}"; DestName: "{#Exe}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Playmaker"; Filename: "{app}\playmaker.exe"
-Name: "{autodesktop}\Playmaker"; Filename: "{app}\playmaker.exe"
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Exe}"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}"
 
+; Files stay with the normal app. The beta opens them with Import.
+#ifndef Beta
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.playmaker"; ValueType: string; ValueData: "org.playmaker.play"; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.playmaker\OpenWithProgids"; ValueType: string; ValueName: "org.playmaker.play"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
@@ -80,9 +98,10 @@ Root: HKA; Subkey: "Software\Classes\org.playmaker.footwork\shell\open\command";
 Root: HKA; Subkey: "Software\Classes\Applications\playmaker.exe"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\playmaker.exe\SupportedTypes"; ValueType: string; ValueName: ".playmaker"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\playmaker.exe\SupportedTypes"; ValueType: string; ValueName: ".footwork"; ValueData: ""
+#endif
 
 [Run]
-Filename: "{app}\playmaker.exe"; Description: "{cm:LaunchProgram,Playmaker}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 // An open Playmaker locks its files. Its work is saved on every edit, so it is
@@ -91,19 +110,19 @@ procedure CloseApp();
 var
   Code, Tries: Integer;
 begin
-  if not CheckForMutexes('org.playmaker.app') then Exit;
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM playmaker.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not CheckForMutexes('{#Id}.app') then Exit;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#Exe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Tries := 0;
-  while CheckForMutexes('org.playmaker.app') and (Tries < 50) do
+  while CheckForMutexes('{#Id}.app') and (Tries < 50) do
   begin
     Sleep(200);
     Tries := Tries + 1;
   end;
-  while CheckForMutexes('org.playmaker.app') do
+  while CheckForMutexes('{#Id}.app') do
     if SuppressibleMsgBox(CustomMessage('CloseFirst'), mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then Exit;
 end;
 
-// The saved work is in %APPDATA%\Playmaker. Removing the app asks before it goes;
+// The saved work is in %APPDATA%, under the name of the app. Removing the app asks before it goes;
 // a silent uninstall keeps it.
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
@@ -111,7 +130,7 @@ var
 begin
   if Step = usUninstall then CloseApp();
   if Step <> usPostUninstall then Exit;
-  Work := ExpandConstant('{userappdata}\Playmaker');
+  Work := ExpandConstant('{userappdata}\{#Name}');
   if not DirExists(Work) then Exit;
   if SuppressibleMsgBox(CustomMessage('KeepWork'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
     DelTree(Work, True, True, True);

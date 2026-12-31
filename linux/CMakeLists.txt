@@ -8,6 +8,13 @@ set(BINARY_NAME "playmaker")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
 set(APPLICATION_ID "org.playmaker")
+set(APP_NAME "Playmaker")
+# A version such as 3.0.0-beta.1 is a separate app with its own data.
+file(STRINGS "${CMAKE_SOURCE_DIR}/../pubspec.yaml" BETA REGEX "^version:.*-beta")
+if(BETA)
+  set(APPLICATION_ID "org.playmaker.beta")
+  set(APP_NAME "Playmaker Beta")
+endif()
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.

@@ -8,6 +8,7 @@ import 'footwork.dart';
 import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
+import 'version.dart';
 
 const extension = 'playmaker';
 const files = MethodChannel('playmaker/files');
@@ -18,6 +19,14 @@ String inputFile(String name, String text) {
     Exercise.decode(text);
   }
   return text;
+}
+
+/// The saved work could not be copied, so nothing was changed.
+class BackupFailed implements Exception {
+  final FileSystemException cause;
+  const BackupFailed(this.cause);
+  @override
+  String toString() => 'The backup could not be made. $cause';
 }
 
 class Library {
@@ -39,9 +48,58 @@ class Library {
   }
   static Future<Library> open() async {
     final folder = await getApplicationSupportDirectory();
+    if (!ownFolder(folder.path))
+      throw StateError('This build must not open the data in ${folder.path}');
     final lib = Library(Directory('${folder.path}/plays'));
     lib.read(await rootBundle.loadString('assets/plays.json'));
+    lib.greet = beta && !lib.file('greeted').existsSync();
     return lib;
+  }
+
+  /// A beta never opens the data of the normal app, nor the other way round.
+  /// The platform names the folder after the application.
+  static bool ownFolder(String path, {bool? isBeta}) =>
+      (isBeta ?? beta) ==
+      RegExp(r'org\.playmaker\.beta|Playmaker Beta').hasMatch(path);
+
+  /// The first start of a beta explains where its plays come from.
+  bool greet = false;
+
+  /// Raised whenever a version stores something in a new way.
+  static const format = 3;
+
+  /// Keeps a copy of everything as the older version left it, before this
+  /// version writes anything. The copy only counts once it is complete.
+  void protect() {
+    if (!file('initialized').existsSync()) return;
+    final seen = file('format').existsSync()
+        ? int.tryParse(file('format').readAsStringSync().trim()) ?? 0
+        : 2;
+    if (seen >= format) return;
+    final copy = Directory('${directory.path}/backups/before-$format');
+    if (!copy.existsSync()) {
+      final part = Directory('${copy.path}.part');
+      try {
+        if (part.existsSync()) part.deleteSync(recursive: true);
+        part.createSync(recursive: true);
+        for (final f in directory.listSync(
+          recursive: true,
+          followLinks: false,
+        )) {
+          final name = f.path.substring(directory.path.length + 1);
+          if (f is! File || name.startsWith('backups')) continue;
+          final to = File('${part.path}/$name');
+          to.parent.createSync(recursive: true);
+          f.copySync(to.path);
+          if (to.lengthSync() != f.lengthSync())
+            throw FileSystemException('Incomplete copy', to.path);
+        }
+        part.renameSync(copy.path);
+      } on FileSystemException catch (e) {
+        throw BackupFailed(e);
+      }
+    }
+    write('format', '$format');
   }
 
   File file(String name) => File('${directory.path}/$name');
@@ -53,11 +111,13 @@ class Library {
 
   void read(String seeds) {
     directory.createSync(recursive: true);
+    protect();
     if (!file('initialized').existsSync()) {
       for (final j in jsonDecode(seeds)) {
         save(Play.parse(j), touch: false);
       }
       write('initialized', '2');
+      write('format', '$format');
     }
     try {
       language = Language.fromCode(file('language').readAsStringSync().trim());

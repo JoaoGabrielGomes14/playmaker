@@ -10,7 +10,8 @@ if [ ! -f .signing/playmaker.p12 ] || [ ! -f .signing/store.password ]; then
   exit 1
 fi
 unset PLAYMAKER_TEST_SIGNING
-version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+# A version such as 3.0.0-beta.1 builds the separate app Playmaker Beta.
+version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
 flutter pub get
 flutter build apk --release --split-debug-info=build/symbols
 mkdir -p dist/android

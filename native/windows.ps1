@@ -96,7 +96,7 @@ try {
   }
 
   Step '3 of 6  Tests'
-  & robocopy $project $source /MIR /XD "$project\.git" "$project\build" "$project\dist" "$project\.dart_tool" "$source\build" "$source\dist" "$source\.dart_tool" /XF "$project\Playmaker-Setup.exe" /NFL /NDL /NJH /NJS /NP | Out-Null
+  & robocopy $project $source /MIR /XD "$project\.git" "$project\build" "$project\dist" "$project\.dart_tool" "$source\build" "$source\dist" "$source\.dart_tool" /XF "$project\Playmaker-Setup.exe" "$project\Playmaker-Beta-Setup.exe" /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw 'Copying the project failed.' }
   Set-Location $source
   $env:FLUTTER_SUPPRESS_ANALYTICS = 'true'
@@ -120,23 +120,29 @@ try {
   if ($web) { throw "Unexpected files: $web" }
 
   Step '5 of 6  Installer'
-  $app = (Select-String -Path "$source\pubspec.yaml" -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
-  & $inno /Q "/DAppVersion=$app" native\windows.iss
+  $app = (Select-String -Path "$source\pubspec.yaml" -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value
+  # A beta is a separate app that installs next to the normal one.
+  $beta = $app -like '*-beta*'
+  $name = if ($beta) { 'Playmaker Beta' } else { 'Playmaker' }
+  $file = if ($beta) { 'Playmaker-Beta-Setup.exe' } else { 'Playmaker-Setup.exe' }
+  $exe = if ($beta) { 'playmaker-beta.exe' } else { 'playmaker.exe' }
+  $define = @("/DAppVersion=$app") + $(if ($beta) { '/DBeta' })
+  & $inno /Q @define native\windows.iss
   Check 'Making the installer'
-  $setup = "$project\Playmaker-Setup.exe"
-  Copy-Item "$source\dist\Playmaker-Setup.exe" $setup -Force
+  $setup = "$project\$file"
+  Copy-Item "$source\dist\$file" $setup -Force
   $desktop = [Environment]::GetFolderPath('Desktop')
-  Copy-Item $setup "$desktop\Playmaker-Setup.exe" -Force
+  Copy-Item $setup "$desktop\$file" -Force
 
   Step '6 of 6  Install and open'
   $run = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS' -PassThru -Wait
-  if ($run.ExitCode -ne 0) { throw 'Installing Playmaker failed.' }
-  $open = Start-Process "$env:LOCALAPPDATA\Programs\Playmaker\playmaker.exe" -PassThru
+  if ($run.ExitCode -ne 0) { throw "Installing $name failed." }
+  $open = Start-Process "$env:LOCALAPPDATA\Programs\$name\$exe" -PassThru
   Start-Sleep 6
-  if ($open.HasExited) { throw 'Playmaker closed right after it started.' }
+  if ($open.HasExited) { throw "$name closed right after it started." }
   $warnings | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
   $size = '{0:N0} MB' -f ((Get-Item $setup).Length / 1MB)
-  Write-Host "`nDone. Playmaker $app is installed and open. The installer ($size) is on your Desktop:`n$desktop\Playmaker-Setup.exe" -ForegroundColor Green
+  Write-Host "`nDone. $name $app is installed and open. The installer ($size) is on your Desktop:`n$desktop\$file" -ForegroundColor Green
   Write-Host "The folder $base can be deleted when you need no more builds."
 } catch {
   Write-Host "`nStopped: $_" -ForegroundColor Red

@@ -1,5 +1,14 @@
-Name: playmaker
-Version: 2.7.2
+# native/fedora.sh passes the version. A beta is a separate package that
+# installs next to the normal one and shares no file with it.
+%if 0%{?beta}
+%global app playmaker-beta
+%global id org.playmaker.beta
+%else
+%global app playmaker
+%global id org.playmaker
+%endif
+Name: %{app}
+Version: %{appversion}
 Release: 1%{?dist}
 Summary: Offline basketball play designer
 License: LicenseRef-Proprietary
@@ -10,23 +19,27 @@ Requires: gtk3, xdg-desktop-portal
 Requires: openh264%{?_isa} >= 2.6
 %global debug_package %{nil}
 %global _binary_payload w6T2.zstdio
-%global __provides_exclude_from ^%{_libdir}/playmaker/.*$
+%global __provides_exclude_from ^%{_libdir}/%{app}/.*$
 %global __requires_exclude ^lib(flutter_linux_gtk|app)\\.so.*$
 %description
 Design, animate and exchange coaching diagrams using a native Flutter application.
 %install
-install -d %{buildroot}%{_libdir}/playmaker %{buildroot}%{_bindir}
-cp -a "%{project}/build/linux/x64/release/bundle/." %{buildroot}%{_libdir}/playmaker/
-ln -s ../lib64/playmaker/playmaker %{buildroot}%{_bindir}/playmaker
-install -Dm644 "%{project}/native/org.playmaker.desktop" %{buildroot}%{_datadir}/applications/org.playmaker.desktop
-install -Dm644 "%{project}/native/playmaker.svg" %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
+install -d %{buildroot}%{_libdir}/%{app} %{buildroot}%{_bindir}
+cp -a "%{project}/build/linux/x64/release/bundle/." %{buildroot}%{_libdir}/%{app}/
+ln -s ../lib64/%{app}/playmaker %{buildroot}%{_bindir}/%{app}
+install -Dm644 "%{project}/native/%{id}.desktop" %{buildroot}%{_datadir}/applications/%{id}.desktop
+install -Dm644 "%{project}/native/%{app}.svg" %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/%{id}.svg
+%if ! 0%{?beta}
 install -Dm644 "%{project}/native/org.playmaker.xml" %{buildroot}%{_datadir}/mime/packages/org.playmaker.xml
+%endif
 %files
-%{_libdir}/playmaker
-%{_bindir}/playmaker
-%{_datadir}/applications/org.playmaker.desktop
-%{_datadir}/icons/hicolor/scalable/apps/org.playmaker.svg
+%{_libdir}/%{app}
+%{_bindir}/%{app}
+%{_datadir}/applications/%{id}.desktop
+%{_datadir}/icons/hicolor/scalable/apps/%{id}.svg
+%if ! 0%{?beta}
 %{_datadir}/mime/packages/org.playmaker.xml
+%endif
 %changelog
 * Wed Dec 30 2026 Playmaker <playmaker@localhost> - 2.7.2-1
 - Transition speed and Caption beside the slide count

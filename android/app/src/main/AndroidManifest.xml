@@ -1,8 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="Playmaker"
+        android:label="${label}"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="${icon}">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -24,7 +24,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- Chat, mail and file apps describe a .playmaker file with one of these types. -->
-            <intent-filter android:label="Playmaker">
+            <intent-filter android:label="${label}">
                 <action android:name="android.intent.action.VIEW"/>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
