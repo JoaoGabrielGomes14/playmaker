@@ -33,6 +33,8 @@ import 'court.dart';
 import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
+import 'merge.dart';
+import 'pack.dart';
 import 'paper.dart';
 import 'names.dart';
 import 'plan.dart';
@@ -55,6 +57,7 @@ part 'editor.dart';
 part 'folders.dart';
 part 'share.dart';
 part 'teams.dart';
+part 'packs.dart';
 part 'planner.dart';
 part 'printing.dart';
 part 'ways.dart';
@@ -685,6 +688,7 @@ Future<bool> confirm(
   String title,
   String info, {
   String act = 'Delete',
+  bool grave = true,
 }) async =>
     await showDialog<bool>(
       context: c,
@@ -697,10 +701,12 @@ Future<bool> confirm(
             child: Text(c.tr('Cancel')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: d.colors.error,
-              foregroundColor: d.colors.onError,
-            ),
+            style: grave
+                ? FilledButton.styleFrom(
+                    backgroundColor: d.colors.error,
+                    foregroundColor: d.colors.onError,
+                  )
+                : null,
             onPressed: () => Navigator.pop(d, true),
             child: Text(c.tr(act)),
           ),
@@ -1293,6 +1299,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         }
         return;
       }
+      if (Pack.recognizes(data)) {
+        if (await openPack(context, lib, data) && mounted) {
+          enter('All plays');
+          remind();
+        }
+        return;
+      }
       if (data is Map && data.containsKey('practice')) {
         final plan = lib.receivePlan(text);
         enter('Practice');
@@ -1675,6 +1688,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Dark': I.moon,
       'Defaults for new plays': I.slidersHorizontal,
       'Language': I.languages,
+      'Club packs': I.box,
       'Backup': I.shield,
       // The sidebar has a place of its own for it.
       if (child == null) ...{'Teams': I.shirt, 'Trash': I.trash2},
@@ -1696,6 +1710,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ? toggleUpdates()
         : v == 'Backup'
         ? backups(context, lib, import).then((_) => remind())
+        : v == 'Club packs'
+        ? Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => PacksPage(lib, import)),
+          )
         : v == 'Trash' || v == 'Teams'
         ? enter(v)
         : v == 'Language'

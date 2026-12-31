@@ -343,6 +343,10 @@ const _help = <(String, List<(String, String)>)>[
         'Write your players down once under “[Teams]”. The shirt above the court, or in the menu of a play, puts them on its numbers, so the court says Miguel under the 4. Names stay on this device: sharing asks each time, and the file of a play never holds them unless you say so.',
       ),
       (
+        'One file for the whole club',
+        '“[Club packs]”, under “[Options]”, puts folders, plays, moves and practices into one file for the other coaches. Share it again later: they see what is new and what changed, and nothing they changed themselves is replaced without asking.',
+      ),
+      (
         'Pictures and shapes',
         '“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.',
       ),
