@@ -14,12 +14,12 @@ void main() {
   });
   test('a beta and the normal app never open each other’s data', () {
     const normal = [
-      '/home/joao/.local/share/org.playmaker',
+      '/home/coach/.local/share/org.playmaker',
       '/data/user/0/org.playmaker/files',
       r'C:\Users\beta\AppData\Roaming\Playmaker\Playmaker',
     ];
     const other = [
-      '/home/joao/.local/share/org.playmaker.beta',
+      '/home/coach/.local/share/org.playmaker.beta',
       '/data/user/0/org.playmaker.beta/files',
       r'C:\Users\joao\AppData\Roaming\Playmaker Beta\Playmaker Beta',
     ];

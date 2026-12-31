@@ -1021,4 +1021,5 @@ const texts = <String, List<String>>{
     "Wenn etwas fehlschlägt, bleibt hier ein kurzer Text darüber. Er geht nirgendwohin, außer Sie teilen ihn, und Sie können ihn vorher ganz lesen.",
     "Если что-то не сработает, здесь останется короткий текст об этом. Он никуда не уходит, пока вы сами им не поделитесь, и его можно сначала прочитать целиком.",
   ],
+  "Licences": ["Licenças", "许可", "Lizenzen", "Лицензии"],
 };
