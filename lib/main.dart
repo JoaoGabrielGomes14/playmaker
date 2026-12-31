@@ -21,6 +21,7 @@ import 'acting.dart' show Foot;
 import 'court_side.dart';
 import 'footwork.dart';
 import 'handling.dart';
+import 'hints.dart';
 import 'skills.dart';
 import 'drills.dart';
 import 'cover.dart';
@@ -40,6 +41,7 @@ import 'updates.dart';
 import 'version.dart';
 import 'video.dart';
 import 'whistle.dart';
+part 'advice.dart';
 part 'animate.dart';
 part 'editor.dart';
 part 'folders.dart';
@@ -1570,6 +1572,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  void toggleHints() {
+    try {
+      lib.givesHints = !lib.givesHints;
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+    }
+    setState(() {});
+  }
+
   void toggleUpdates() {
     try {
       lib.checksUpdates = !lib.checksUpdates;
@@ -1646,6 +1657,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       // The sidebar has a place of its own for it.
       if (child == null) 'Trash': I.trash2,
       'Tell me about new versions': lib.checksUpdates ? I.check : null,
+      'Hints while drawing': lib.givesHints ? I.check : null,
       'How it works': I.circleQuestionMark,
       if (Reports.all?.read().isNotEmpty ?? false)
         'Error reports': I.triangleAlert,
@@ -1656,6 +1668,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             context,
             MaterialPageRoute(builder: (_) => ReportsPage(lib, Reports.all!)),
           )
+        : v == 'Hints while drawing'
+        ? toggleHints()
         : v == 'Tell me about new versions'
         ? toggleUpdates()
         : v == 'Backup'

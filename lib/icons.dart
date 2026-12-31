@@ -34,6 +34,7 @@ abstract final class I {
   static const copy = IconData(0xe09e, fontFamily: 'Icons');
   static const ellipsis = IconData(0xe0b6, fontFamily: 'Icons');
   static const eraser = IconData(0xe28f, fontFamily: 'Icons');
+  static const eyeOff = IconData(0xe0bb, fontFamily: 'Icons');
   static const fileInput = IconData(0xe0c5, fontFamily: 'Icons');
   static const film = IconData(0xe0d0, fontFamily: 'Icons');
   static const flipHorizontal2 = IconData(0xe35e, fontFamily: 'Icons');
@@ -53,6 +54,7 @@ abstract final class I {
   static const layers = IconData(0xe529, fontFamily: 'Icons');
   static const layoutGrid = IconData(0xe0ff, fontFamily: 'Icons');
   static const letterText = IconData(0xe605, fontFamily: 'Icons');
+  static const lightbulb = IconData(0xe1c2, fontFamily: 'Icons');
   static const list = IconData(0xe106, fontFamily: 'Icons');
   static const listChecks = IconData(0xe1d0, fontFamily: 'Icons');
   static const listVideo = IconData(0xe2e2, fontFamily: 'Icons');

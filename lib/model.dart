@@ -408,6 +408,9 @@ class Play with Filed {
 
   /// Most plays have none, and are saved as they always were.
   List<Branch> options = [];
+
+  /// Hints the coach does not want to see again, by their keys.
+  Set<String> quiet = {};
   // The picture of a custom floor, only while a shared file is read.
   Uint8List? picture;
   Play(this.name, {this.description = '', Look? look}) : look = look ?? Look();
@@ -430,6 +433,7 @@ class Play with Filed {
     if (j['options'] case final List all) {
       p.options = [for (final o in all) Branch.parse(o, p.slides.length)];
     }
+    if (j['quiet'] case final List all) p.quiet = {...all.cast<String>()};
     // Version 2.0 never showed which way an attacker faced, so any angle it
     // saved means nothing. They start out facing the basket.
     if (j['attackArms'] == null) {
@@ -563,6 +567,7 @@ class Play with Filed {
     'changed': changed,
     'slides': slides.map((s) => s.toJson()).toList(),
     if (options.isNotEmpty) 'options': [for (final o in options) o.toJson()],
+    if (quiet.isNotEmpty) 'quiet': [...quiet],
   };
   // Someone added late still belongs on the slides that follow.
   void place(int index, Piece p, [Branch? way]) {

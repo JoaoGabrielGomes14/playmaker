@@ -331,6 +331,10 @@ const _help = <(String, List<(String, String)>)>[
         'Tap the line of a shot and choose “[Missed]”. The ball comes off the rim to whoever you pick, and “[Box out]” sends the defenders between their players and the basket. The next slide goes on from there.',
       ),
       (
+        'A second look',
+        '“[Check this play]”, under the dots beside the slides, points out what may be wrong: a run nobody could make, two players in one spot, a ball that changes hands without a pass. Tap a hint to see it, or hide it. “[Hints while drawing]” in the options shows a small lamp as soon as there is one.',
+      ),
+      (
         'Point something out',
         '“[Highlight]” lays a zone, an arrow or a text on the court, under the players. It belongs to its slide and shows in 2D, 3D, prints and videos. Choose it to change its color, size and transparency, or to show it on the following slides too.',
       ),
