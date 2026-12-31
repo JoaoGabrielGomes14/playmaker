@@ -5,6 +5,7 @@ import 'package:vector_math/vector_math.dart' show Vector3;
 import 'package:playmaker/footwork_grip.dart';
 import 'dart:io';
 import 'package:playmaker/storage.dart';
+import 'package:playmaker/trash.dart';
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playmaker/lessons.dart';
@@ -27,7 +28,7 @@ void main() {
     final copy = sent.copy();
     expect(copy.id, isNot(sent.id));
     lib.moves.save(copy);
-    lib.moves.delete(restored);
+    lib.discardWork(restored);
     expect(lib.moves.read().single.id, copy.id);
     sent.steps.first.feet.first.toe = const Offset(5, 2);
     expect(() => Exercise.decode(jsonEncode(sent)), throwsFormatException);
