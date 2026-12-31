@@ -1322,11 +1322,16 @@ String? stanceHint(Moment m) {
 
 /// A warning for the authored contacts, not a referee. A moving gather
 /// counts the next landing, not the shoe already down at control.
-String? travelHint(Exercise move, int until) {
+String? travelHint(Exercise move, int until) => travel(move, until)?.text;
+
+/// Where the ball is carried too far: the step, the foot that is wrong there
+/// and why. Follows article 25 of the FIBA rules of 2026: the foot already
+/// down at control does not count, two steps may follow it.
+({int step, int foot, String text})? travel(Exercise move, [int? until]) {
   int? pivot;
   bool lifted = false, gather = false, holding = false;
   int landings = 0;
-  for (int i = 0; i <= until; i++) {
+  for (int i = 0; i <= (until ?? move.steps.length - 1); i++) {
     final m = move.steps[i];
     if (m.hold == Hold.empty || m.hold == Hold.guard) {
       holding = false;
@@ -1339,7 +1344,12 @@ String? travelHint(Exercise move, int until) {
     if (holding &&
         m.hold == Hold.gather &&
         move.steps[i - 1].hold != Hold.gather) {
-      return 'Already holding the ball. Mark control once, when the catch or dribble ends.';
+      return (
+        step: i,
+        foot: m.feet[0].lifted ? 1 : 0,
+        text:
+            'Already holding the ball. Mark control once, when the catch or dribble ends.',
+      );
     }
     if (!holding) {
       landings = 0;
@@ -1367,7 +1377,12 @@ String? travelHint(Exercise move, int until) {
       landings++;
       if (landings == 1) {
         if (lands.length == 1 && lands.first == pivot) {
-          return 'Possible travel. Avoid consecutive contacts with the same foot after control.';
+          return (
+            step: i,
+            foot: lands.first,
+            text:
+                'Possible travel. Avoid consecutive contacts with the same foot after control.',
+          );
         }
         if (m.feet.every((shoe) => !shoe.lifted)) {
           pivot = null;
@@ -1377,13 +1392,31 @@ String? travelHint(Exercise move, int until) {
         }
         continue;
       }
+      // The first foot never left the floor, so it slid.
+      if (lands.contains(pivot) && !prev.feet[pivot!].lifted) {
+        return (
+          step: i,
+          foot: pivot,
+          text:
+              'Possible travel. Keep the pivot on its mark or release before another foot lands.',
+        );
+      }
       if (landings > 2 || lands.contains(pivot) && lands.length == 1)
-        return 'Check the gather. Use two different steps, then release before landing again.';
+        return (
+          step: i,
+          foot: lands.first,
+          text:
+              'Check the gather. Use two different steps, then release before landing again.',
+        );
       if (lands.length == 2) {
         pivot = null;
         lifted = true;
         if (m.feet.any((s) => s.contact == Contact.pivot))
-          return 'Both feet landed on step two. Neither can pivot.';
+          return (
+            step: i,
+            foot: m.feet.indexWhere((s) => s.contact == Contact.pivot),
+            text: 'Both feet landed on step two. Neither can pivot.',
+          );
       } else {
         lifted = m.feet[pivot!].lifted;
       }
@@ -1393,7 +1426,11 @@ String? travelHint(Exercise move, int until) {
     if (lifted &&
         pivot == null &&
         m.feet.any((s) => s.contact == Contact.pivot)) {
-      return 'Both feet landed on step two. Neither can pivot.';
+      return (
+        step: i,
+        foot: m.feet.indexWhere((s) => s.contact == Contact.pivot),
+        text: 'Both feet landed on step two. Neither can pivot.',
+      );
     }
     if (pivot == null && !lifted) {
       for (int j = 0; j < 2; j++) {
@@ -1404,7 +1441,12 @@ String? travelHint(Exercise move, int until) {
       }
     }
     if (lifted && lands.isNotEmpty || pivot != null && lands.contains(pivot)) {
-      return 'Possible travel. Keep the pivot on its mark or release before another foot lands.';
+      return (
+        step: i,
+        foot: lands.contains(pivot) ? pivot! : lands.first,
+        text:
+            'Possible travel. Keep the pivot on its mark or release before another foot lands.',
+      );
     }
     if (pivot != null && m.feet[pivot].lifted) lifted = true;
     if (m.hold.released) holding = false;

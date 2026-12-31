@@ -159,6 +159,9 @@ class _FootMap extends CustomPainter {
   final int selected;
   final Offset centre;
   final double width;
+
+  /// The shoe that travels here.
+  final int? wrong;
   _FootMap(
     this.moment,
     this.sequence,
@@ -168,6 +171,7 @@ class _FootMap extends CustomPainter {
     this.selected = 0,
     this.centre = Offset.zero,
     this.width = 2,
+    this.wrong,
   });
   @override
   void paint(Canvas c, Size size) {
@@ -233,6 +237,14 @@ class _FootMap extends CustomPainter {
           shape,
           Paint()..color = color.withValues(alpha: active ? 1 : .19),
         );
+        if (active && wrong == i)
+          c.drawRRect(
+            shape.inflate(size.width > 80 ? 8 : 4),
+            Paint()
+              ..color = const Color(0xffc9352b)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.5,
+          );
         if (!preview && active && selected == i && size.width > 80)
           c.drawRRect(
             shape.inflate(4),
@@ -984,6 +996,11 @@ class _Practice extends State<Practice>
     child: ListView(
       scrollDirection: Axis.horizontal,
       children: [
+        if (!editing)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: chip(c, 'Compare', I.columns2, false, compare),
+          ),
         for (final (name, glyph, active, tap)
             in <(String, IconData, bool, VoidCallback)>[
               (
@@ -1019,6 +1036,29 @@ class _Practice extends State<Practice>
       ],
     ),
   );
+
+  /// A lesson goes beside its usual mistake, anything else beside a choice.
+  Future<void> compare() async {
+    pause();
+    flush();
+    var other = mistakeOf(move.example)?.speak(context.tr);
+    final wrong = other != null;
+    other ??= await chooseMove(context, widget.library, move);
+    if (!mounted || other == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Compare(
+          widget.library,
+          move,
+          other!,
+          wrong: wrong,
+          host: ready ? studio : null,
+        ),
+      ),
+    );
+  }
+
   Widget transport(BuildContext c, {bool stripVisible = true}) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -1109,6 +1149,10 @@ class _Practice extends State<Practice>
         arrow: c.colors.primary,
         selected: side,
         centre: stanceCentre(move.steps[i]),
+        wrong: switch (travel(move)) {
+          final slip? when slip.step == i => slip.foot,
+          _ => null,
+        },
         width: 1.04,
       ),
     ),
@@ -1134,6 +1178,16 @@ class _Practice extends State<Practice>
       gap,
       heading(m.name.isEmpty ? c.tr('Step {0}', index + 1) : m.name, 21, 2),
       if (m.note.isNotEmpty) ...[gap, Text(m.note)],
+      if (travel(move) case final slip? when widget.editable) ...[
+        gap,
+        InkWell(
+          onTap: () => select(slip.step),
+          child: Text(
+            '${c.tr('Step {0}', slip.step + 1)} · ${c.tr(slip.text)}',
+            style: TextStyle(color: c.colors.error, fontSize: 14),
+          ),
+        ),
+      ],
       const Divider(height: 28),
       for (final (name, body) in [
         ('When to use it', move.description),

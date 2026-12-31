@@ -363,6 +363,10 @@ const _help = <(String, List<(String, String)>)>[
         'Your own footwork',
         '“[Copy & edit]” changes a ready-made move, and “[New move]” starts from the beginning. Drag the feet to place them.',
       ),
+      (
+        'Two moves side by side',
+        '“[Compare]” in a footwork lesson shows it next to its most common mistake, step by step and from the same camera. A foot that travels gets a red ring. Your own moves can stand beside any other, and the pair can be shared as a video.',
+      ),
     ],
   ),
   (
