@@ -27,12 +27,31 @@ void main() {
       final play = Play.decode(
         File('plays/01-backdoor.playmaker').readAsStringSync(),
       );
+      final lib = Library(dir)..read('[]');
       await t.pumpWidget(
         MaterialApp(
-          home: Playback(play, Library(dir)..read('[]'), staged: true),
+          home: Builder(
+            builder: (c) => Row(
+              children: [
+                for (final staged in [true, false])
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => showMovie(c, play, lib, staged: staged),
+                      child: Text('$staged'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       );
-      await t.pump();
+      Future<void> open(bool staged) async {
+        await t.tap(find.text('$staged'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+      }
+
+      await open(true);
       Finder tip(String s) => find.byTooltip(s);
       Finder count(int i) => find.textContaining(RegExp('^$i/'));
       // The coach says when it begins.
@@ -77,11 +96,26 @@ void main() {
       await t.pump();
       expect(ink.strokes, isEmpty);
 
-      // Escape leaves the whole screen first, then the playback stays.
+      // Opened to present, it closes. From a playback, it goes back to that.
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pump();
-      expect(tip('Leave full screen'), findsNothing);
-      expect(tip('Present'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byType(Playback), findsNothing);
+      await open(false);
+      for (final leave in [
+        () => t.sendKeyEvent(LogicalKeyboardKey.escape),
+        () => t.sendKeyEvent(LogicalKeyboardKey.f11),
+        () => t.binding.handlePopRoute(),
+      ]) {
+        await t.sendKeyEvent(LogicalKeyboardKey.f11);
+        await t.pump();
+        expect(tip('Leave full screen'), findsOneWidget);
+        await leave();
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        expect(tip('Leave full screen'), findsNothing);
+        expect(tip('Present'), findsOneWidget);
+      }
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });

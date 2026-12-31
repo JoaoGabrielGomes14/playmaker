@@ -1640,6 +1640,13 @@ class _Playback extends State<Playback>
 
   void present(bool on) {
     if (on == staged) return;
+    // Opened to present, so there is no playback page to go back to.
+    if (!on && widget.staged) return Navigator.pop(context);
+    if (on) {
+      // It waits for the coach, from the start if it was over.
+      clock.stop();
+      if (clock.isCompleted) clock.reset();
+    }
     setState(() {
       staged = on;
       if (!on) {
@@ -1986,201 +1993,212 @@ class _Playback extends State<Playback>
           ])
             SingleActivator(key): back,
       },
-      child: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Column(
-              children: [
-                if (staged)
-                  const SizedBox(height: 10)
-                else
-                  Row(
-                    children: [
-                      Expanded(child: heading(p.name, 20)),
-                      if (widget.sample) ...[
-                        TextButton.icon(
-                          onPressed: () => Navigator.pushReplacement(
-                            c,
-                            MaterialPageRoute(
-                              builder: (_) => Playback(
-                                p,
-                                widget.library,
-                                solid: !widget.solid,
-                                sample: true,
-                                add: addable ? widget.add : null,
+      child: PopScope(
+        canPop: !staged || widget.staged,
+        onPopInvokedWithResult: (gone, _) {
+          if (!gone) present(false);
+        },
+        child: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Column(
+                children: [
+                  if (staged)
+                    const SizedBox(height: 10)
+                  else
+                    Row(
+                      children: [
+                        Expanded(child: heading(p.name, 20)),
+                        if (widget.sample) ...[
+                          TextButton.icon(
+                            onPressed: () => Navigator.pushReplacement(
+                              c,
+                              MaterialPageRoute(
+                                builder: (_) => Playback(
+                                  p,
+                                  widget.library,
+                                  solid: !widget.solid,
+                                  sample: true,
+                                  add: addable ? widget.add : null,
+                                ),
                               ),
                             ),
+                            icon: Icon(
+                              widget.solid ? I.panelTop : I.box,
+                              size: 16,
+                            ),
+                            label: Text(widget.solid ? '2D' : '3D'),
                           ),
-                          icon: Icon(
-                            widget.solid ? I.panelTop : I.box,
-                            size: 16,
-                          ),
-                          label: Text(widget.solid ? '2D' : '3D'),
-                        ),
-                        if (addable)
-                          FilledButton.icon(
-                            onPressed: () {
-                              widget.add!();
-                              setState(() => addable = false);
-                            },
-                            icon: const Icon(I.plus, size: 16),
-                            label: Text(c.tr('Add')),
-                          ),
+                          if (addable)
+                            FilledButton.icon(
+                              onPressed: () {
+                                widget.add!();
+                                setState(() => addable = false);
+                              },
+                              icon: const Icon(I.plus, size: 16),
+                              label: Text(c.tr('Add')),
+                            ),
+                        ],
+                        icon(I.maximize, 'Present', () => present(true)),
+                        icon(I.x, 'Close', () => Navigator.pop(c)),
                       ],
-                      icon(I.maximize, 'Present', () => present(true)),
-                      icon(I.x, 'Close', () => Navigator.pop(c)),
-                    ],
-                  ),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (_, box) => widget.solid
-                        ? stadium(c)
-                        : Center(
-                            child: AspectRatio(
-                              aspectRatio: p.full
-                                  ? (box.maxWidth > box.maxHeight
-                                        ? 29.4 / 16.4
-                                        : 16.4 / 29.4)
-                                  : 16.4 / 15.4,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: Stack(
-                                  children: [
-                                    Positioned.fill(
-                                      child: diagram(
-                                        Board(
-                                          p,
-                                          movie.plans.first,
-                                          playing: true,
-                                          dark: c.dark,
-                                          live: () {
-                                            final (i, t) = now();
-                                            return (movie.plans[i], t);
-                                          },
-                                          repaint: clock,
+                    ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (_, box) => widget.solid
+                          ? stadium(c)
+                          : Center(
+                              child: AspectRatio(
+                                aspectRatio: p.full
+                                    ? (box.maxWidth > box.maxHeight
+                                          ? 29.4 / 16.4
+                                          : 16.4 / 29.4)
+                                    : 16.4 / 15.4,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: diagram(
+                                          Board(
+                                            p,
+                                            movie.plans.first,
+                                            playing: true,
+                                            dark: c.dark,
+                                            live: () {
+                                              final (i, t) = now();
+                                              return (movie.plans[i], t);
+                                            },
+                                            repaint: clock,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    Positioned.fill(
-                                      child: CaptionLayer(
-                                        captions,
-                                        clock,
-                                        top2D,
+                                      Positioned.fill(
+                                        child: CaptionLayer(
+                                          captions,
+                                          clock,
+                                          top2D,
+                                        ),
                                       ),
-                                    ),
-                                    Positioned.fill(
-                                      child: InkLayer(ink, drawing),
-                                    ),
-                                  ],
+                                      Positioned.fill(
+                                        child: InkLayer(ink, drawing),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                    ),
                   ),
-                ),
-                AnimatedBuilder(
-                  animation: clock,
-                  builder: (c, _) {
-                    final i = now().$1, s = p.slides[i];
-                    final note = [
-                      s.name,
-                      s.description,
-                    ].where((v) => v.isNotEmpty).join('  ·  ');
-                    return Column(
-                      children: [
-                        if (note.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              note,
-                              maxLines: staged ? 4 : 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: staged
-                                  ? const TextStyle(fontSize: 20, height: 1.25)
-                                  : null,
+                  AnimatedBuilder(
+                    animation: clock,
+                    builder: (c, _) {
+                      final i = now().$1, s = p.slides[i];
+                      final note = [
+                        s.name,
+                        s.description,
+                      ].where((v) => v.isNotEmpty).join('  ·  ');
+                      return Column(
+                        children: [
+                          if (note.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                note,
+                                maxLines: staged ? 4 : 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: staged
+                                    ? const TextStyle(
+                                        fontSize: 20,
+                                        height: 1.25,
+                                      )
+                                    : null,
+                              ),
                             ),
-                          ),
-                        if (staged)
-                          desk(c)
-                        else
-                          Row(
-                            children: [
-                              icon(I.skipBack, 'Restart', () {
-                                clock.reset();
-                                start();
-                              }),
-                              icon(
-                                clock.isAnimating ? I.pause : I.play,
-                                clock.isAnimating ? 'Pause' : 'Play',
-                                toggle,
-                                color: c.colors.primary,
-                              ),
-                              if (widget.solid)
+                          if (staged)
+                            desk(c)
+                          else
+                            Row(
+                              children: [
+                                icon(I.skipBack, 'Restart', () {
+                                  clock.reset();
+                                  start();
+                                }),
                                 icon(
-                                  I.video,
-                                  'Camera',
-                                  () => setState(() => seats = !seats),
-                                  color: seats ? c.colors.primary : null,
+                                  clock.isAnimating ? I.pause : I.play,
+                                  clock.isAnimating ? 'Pause' : 'Play',
+                                  toggle,
+                                  color: c.colors.primary,
                                 ),
-                              if (p.slides.any((s) => s.caption != null))
-                                icon(
-                                  I.captions,
-                                  captioned ? 'Hide captions' : 'Show captions',
-                                  () => setState(() {
-                                    // The same moment of the play, now with or
-                                    // without its holds.
-                                    final moment = shown.value,
-                                        running = clock.isAnimating;
-                                    clock.stop();
-                                    captioned = !captioned;
-                                    final c = captions;
-                                    clock.value = c.total <= 0
-                                        ? 0
-                                        : c.real(moment * c.length) / c.total;
+                                if (widget.solid)
+                                  icon(
+                                    I.video,
+                                    'Camera',
+                                    () => setState(() => seats = !seats),
+                                    color: seats ? c.colors.primary : null,
+                                  ),
+                                if (p.slides.any((s) => s.caption != null))
+                                  icon(
+                                    I.captions,
+                                    captioned
+                                        ? 'Hide captions'
+                                        : 'Show captions',
+                                    () => setState(() {
+                                      // The same moment of the play, now with or
+                                      // without its holds.
+                                      final moment = shown.value,
+                                          running = clock.isAnimating;
+                                      clock.stop();
+                                      captioned = !captioned;
+                                      final c = captions;
+                                      clock.value = c.total <= 0
+                                          ? 0
+                                          : c.real(moment * c.length) / c.total;
+                                      if (running) start();
+                                    }),
+                                    color: captioned ? c.colors.primary : null,
+                                  ),
+                                if (widget.solid && arena != null)
+                                  choiceMenu(
+                                    'Appearance',
+                                    I.shirt,
+                                    const {
+                                      'Players in uniform': I.shirt,
+                                      'Stands and fans': I.users,
+                                      'Energy wall on screens':
+                                          I.rectangleVertical,
+                                    },
+                                    dress,
+                                    on: {
+                                      if (p.look.uniforms) 'Players in uniform',
+                                      if (p.look.fans) 'Stands and fans',
+                                      if (p.look.wall) 'Energy wall on screens',
+                                    },
+                                  ),
+                                Text('${i + 1}/${p.slides.length}'),
+                                Expanded(
+                                  child: Slider(
+                                    value: clock.value,
+                                    onChanged: (v) => clock.value = v,
+                                  ),
+                                ),
+                                rates(p.rate, (v) {
+                                  final running = clock.isAnimating;
+                                  p.rate = v;
+                                  if (!widget.sample) widget.library.save(p);
+                                  setState(() {
                                     if (running) start();
-                                  }),
-                                  color: captioned ? c.colors.primary : null,
-                                ),
-                              if (widget.solid && arena != null)
-                                choiceMenu(
-                                  'Appearance',
-                                  I.shirt,
-                                  const {
-                                    'Players in uniform': I.shirt,
-                                    'Stands and fans': I.users,
-                                    'Energy wall on screens':
-                                        I.rectangleVertical,
-                                  },
-                                  dress,
-                                  on: {
-                                    if (p.look.uniforms) 'Players in uniform',
-                                    if (p.look.fans) 'Stands and fans',
-                                    if (p.look.wall) 'Energy wall on screens',
-                                  },
-                                ),
-                              Text('${i + 1}/${p.slides.length}'),
-                              Expanded(
-                                child: Slider(
-                                  value: clock.value,
-                                  onChanged: (v) => clock.value = v,
-                                ),
-                              ),
-                              rates(p.rate, (v) {
-                                final running = clock.isAnimating;
-                                p.rate = v;
-                                if (!widget.sample) widget.library.save(p);
-                                setState(() {
-                                  if (running) start();
-                                });
-                              }),
-                            ],
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ],
+                                  });
+                                }),
+                              ],
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
