@@ -170,7 +170,7 @@ class _Suggestion {
           if (p.suggested) p.id,
     };
     for (final s in all) {
-      s.lines.removeWhere((l) => l.suggested);
+      s.lines.removeWhere((l) => l.suggested && ids.contains(l.from));
     }
     for (final id in ids) {
       final touched = all.any(
@@ -715,4 +715,126 @@ class _Suggestion {
           if (!ids.contains(p.id)) p,
       ];
   }
+}
+
+/// Lets [shot] on slide [index] go in, or miss and come down to [by]. Who gets
+/// it runs there by an ordinary line, unless the coach drew them one.
+void miss(
+  Play p,
+  int index,
+  Line shot, {
+  required bool missed,
+  String? by,
+  Branch? way,
+}) {
+  final s = p.path(way)[index];
+  Offset? landing() {
+    shot.rebound = null;
+    return TransitionPlan(s).rebounds[shot]?.samples.last;
+  }
+
+  // The run to the last place goes with it.
+  final old = shot.rebound, last = shot.missed ? landing() : null;
+  if (old != null && last != null) {
+    s.lines.removeWhere(
+      (l) =>
+          l.from == old &&
+          l.kind == 'Move' &&
+          l.points.length == 2 &&
+          (l.points.last - last).distance < .01,
+    );
+  }
+  shot.missed = missed;
+  if (!missed) return;
+  final at = landing(), who = s.find(by);
+  shot.rebound = who?.id;
+  if (at == null || who == null) return;
+  final since = s.lines.indexOf(shot);
+  final busy = s.lines.indexed.any(
+    (e) =>
+        e.$2.from == by &&
+        !flight(e.$2.kind) &&
+        // A shooter can run in once the ball is gone.
+        (shot.from != by || e.$1 > since),
+  );
+  final from = TransitionPlan(s).tracks[by]!.at(1);
+  if (busy || (from - at).distance < .3) return;
+  s.lines.add(Line('Move', [from, at], from: by, straight: true));
+}
+
+/// Whoever is likely to get the ball: the nearest but for the shooter.
+String? rebounder(Stage s, Line shot) {
+  final by = shot.rebound, missed = shot.missed;
+  shot
+    ..missed = true
+    ..rebound = null;
+  final plan = TransitionPlan(s), at = plan.rebounds[shot]?.samples.last;
+  shot
+    ..missed = missed
+    ..rebound = by;
+  if (at == null) return null;
+  final all = [
+    for (final p in s.items)
+      if (p.kind != 'Coach' && player(p.kind) && p.id != plan.initial) p,
+  ];
+  if (all.isEmpty) return null;
+  double far(Piece p) => (plan.tracks[p.id]!.at(1) - at).distance;
+  return all.reduce((a, b) => far(a) <= far(b) ? a : b).id;
+}
+
+/// Sends every defender without a line on slide [index] between an attacker
+/// and the basket. Gives back how many went.
+int boxOut(Play p, int index, Line shot, [Branch? way]) {
+  final path = p.path(way), s = path[index];
+  final next = index + 1 < path.length ? path[index + 1] : null;
+  final help = _Suggestion(p, Cover.man, false)..far = shot.points.last.dy > 14;
+  final plan = TransitionPlan(s, next, const {}, 2400 / s.rate);
+  Offset end(Piece x) => help._turn(plan.tracks[x.id]!.at(1));
+  final free = [
+    for (final d in s.items)
+      if (d.kind == 'Defense' &&
+          d.id != shot.rebound &&
+          !s.lines.any((l) => l.from == d.id))
+        d,
+  ];
+  final men = [
+    for (final m in s.items)
+      if (m.kind == 'Attack') m,
+  ];
+  final open = [...men], left = [...free], goals = <String, Offset>{};
+  while (left.isNotEmpty && open.isNotEmpty) {
+    var best = double.infinity;
+    late Piece who, whom;
+    for (final d in left) {
+      for (final m in open) {
+        final gap = (help._turn(d.pos) - end(m)).distance;
+        if (gap < best) (best, who, whom) = (gap, d, m);
+      }
+    }
+    goals[who.id] = _guard(end(whom), end(whom), shot: true);
+    left.remove(who);
+    open.remove(whom);
+  }
+  if (goals.isEmpty) return 0;
+  help
+    .._part(
+      goals,
+      [for (final m in men) end(m)],
+      [
+        for (final d in s.items)
+          if (d.kind == 'Defense' && !goals.containsKey(d.id)) end(d),
+      ],
+    )
+    .._routes(
+      s,
+      next,
+      2400 / s.rate,
+      [
+        for (final d in free)
+          if (goals.containsKey(d.id)) d,
+      ],
+      goals,
+      const {},
+    );
+  return goals.length;
 }

@@ -279,6 +279,7 @@ class Copied {
       l
         ..from = from
         ..to = to
+        ..rebound = names[l.rebound] ?? s.find(l.rebound)?.id
         ..points = [for (final o in l.points) keep(o + by, .45)];
       s.lines.add(l);
       out.add(l);

@@ -697,6 +697,26 @@ class Board extends CustomPainter {
               ? 0.33
               : clearance(plan.paths[l]!, s.find(l.to)?.pos),
         );
+        if (plan.rebounds[l] case final off?) {
+          // Crossed out at the rim, and where the ball goes from there.
+          final pen = stroke(bright ? white : navy, .1);
+          final hoop = l.points.last;
+          for (final k in const [-1.0, 1.0]) {
+            c.drawLine(
+              hoop + Offset(-.26, -.26 * k),
+              hoop + Offset(.26, .26 * k),
+              pen,
+            );
+          }
+          drawAction(
+            c,
+            'Pass',
+            off,
+            (bright ? white : navy).withValues(alpha: .65),
+            halo: rim,
+            trim: clearance(off, s.find(l.rebound)?.pos),
+          );
+        }
         if (l.bounce)
           c.drawCircle(
             plan.paths[l]!.at(bouncePoint),

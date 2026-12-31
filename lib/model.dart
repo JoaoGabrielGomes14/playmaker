@@ -106,6 +106,10 @@ class Line {
   List<Offset> points;
   bool straight, layup, bounce;
 
+  /// A shot that does not go in, and who gets the ball then, if anyone.
+  bool missed;
+  String? rebound;
+
   /// Drawn by the suggested defense, and not changed by the coach since.
   bool suggested;
   Line(
@@ -117,6 +121,8 @@ class Line {
     this.bounce = false,
     this.straight = false,
     this.suggested = false,
+    this.missed = false,
+    this.rebound,
   });
   factory Line.parse(Json j, {int min = 2}) {
     final points = (j['points'] as List).map((p) => position(p)).toList();
@@ -128,6 +134,8 @@ class Line {
       to: j['to'],
       bounce: j['kind'] == 'Pass' && j['bounce'] == true,
       layup: j['kind'] == 'Shot' && j['layup'] == true,
+      missed: j['kind'] == 'Shot' && j['missed'] == true,
+      rebound: j['kind'] == 'Shot' ? j['rebound'] as String? : null,
       straight: j['straight'] == true,
       suggested: j['suggested'] == true,
     );
@@ -140,6 +148,8 @@ class Line {
     'straight': straight,
     if (layup) 'layup': true,
     if (bounce) 'bounce': true,
+    if (missed) 'missed': true,
+    if (missed && rebound != null) 'rebound': rebound,
     if (suggested) 'suggested': true,
   };
 }
@@ -567,6 +577,9 @@ class Play with Filed {
       if (p == null) continue;
       s.items.remove(p);
       s.lines.removeWhere((l) => l.from == id || l.to == id);
+      for (final l in s.lines) {
+        if (l.rebound == id) l.rebound = null;
+      }
       if (s.owner == id) {
         s.owner = null;
         s.loose = grip(p.pos, p.bearing);
@@ -731,6 +744,21 @@ class Track {
 
 const bouncePoint = .64;
 
+/// Where a missed shot from [from] touches the rim, and where the ball comes
+/// down. Long shots go further, mostly to the other side. From the front it
+/// comes back to one side, never behind the board.
+({Offset contact, Offset landing}) carom(Offset from, Offset rim) {
+  final into = rim.dy > 14 ? -1.0 : 1.0, d = from - rim, far = d.distance;
+  var x = far < .1 ? .6 : -d.dx / far, y = far < .1 ? .8 : -d.dy * into / far;
+  if (x.abs() < .5) x = d.dx > 0 ? -.6 : .6;
+  y = far < 2.2 ? .75 : max(.35, y.abs() * .55);
+  final way = Offset(x, y * into) / sqrt(x * x + y * y);
+  return (
+    contact: rim + way * .2,
+    landing: rim + way * (1.15 + .17 * far).clamp(1.2, 2.6),
+  );
+}
+
 typedef Flight = ({
   double start,
   double end,
@@ -844,6 +872,9 @@ class TransitionPlan {
   final inside = <Line>{};
   final layups = <Line, int>{};
   final paths = <Line, Track>{};
+
+  /// The way of the ball from the rim after each missed shot.
+  final rebounds = <Line, Track>{};
   final transfers = <Flight>[];
   String? initial;
   // How everyone faced when this slide began, and how long it lasts.
@@ -906,7 +937,16 @@ class TransitionPlan {
     this.elapsed = 0,
     bool drawn = true,
   ]) {
-    final sends = stage.lines.where((l) => flight(l.kind)).toList();
+    // A missed shot goes on from the rim, as a flight of its own.
+    final off = <Line, Line>{};
+    final sends = <Line>[];
+    for (final l in stage.lines) {
+      if (!flight(l.kind)) continue;
+      sends.add(l);
+      if (!l.missed) continue;
+      final to = stage.find(l.rebound)?.id;
+      sends.add(off[l] = Line('Rebound', [l.points.last], to: to));
+    }
     initial = stage.owner;
     if (initial == null && stage.loose == null)
       initial =
@@ -1008,6 +1048,17 @@ class TransitionPlan {
           retreats.add(p.id);
       }
     }
+    for (final MapEntry(key: l, value: rest) in off.entries) {
+      final i = sends.indexOf(l), by = i == 0 ? initial : sends[i - 1].to;
+      final way = tracks[by], gone = reach[l];
+      final from = way == null
+          ? l.points.first
+          : gone == null
+          ? way.samples.last
+          : way._point(gone);
+      final (:contact, :landing) = carom(from, l.points.last);
+      rest.points = [contact, landing];
+    }
     // Who holds the ball at the end, and who should hold it on the next slide.
     final last = sends.lastOrNull, taker = next?.find(next!.owner);
     final keeper = last == null ? initial : last.to;
@@ -1031,12 +1082,32 @@ class TransitionPlan {
       return tracks[id]?.at(t);
     }
 
+    final room = exchange ? 0.75 : 1.0;
+    // Everything takes as long, but for the way down from the rim.
+    const fall = .72;
+    final parts = sends.length - off.length * (1 - fall);
+    // The moment [part] of the way through action [i].
+    double at(int i, double part) {
+      if (off.isEmpty) return (i + part) * (room / sends.length);
+      final before = sends.take(i).where((l) => l.kind == 'Rebound').length;
+      final long = sends[i].kind == 'Rebound' ? fall : 1.0;
+      return (i - before * (1 - fall) + part * long) * room / parts;
+    }
+
     for (int i = 0; i < sends.length; i++) {
-      final span = (exchange ? 0.75 : 1) / sends.length;
+      final span = at(i, 1) - at(i, 0);
       final send = sends[i], route = tracks[holder];
       final leaves = reach.containsKey(send);
       final before = reach[send] ?? route?.length ?? 0;
-      var start = (i + (before > 0 ? .55 : 0)) * span;
+      if (send.kind == 'Rebound') {
+        // Up from the rim and down into someone's hands, or to the floor.
+        final start = times.last.$2;
+        final air = (send.to == null ? 1250 : 860) / duration;
+        times.add((start, min(at(i, send.to == null ? 1 : .92), start + air)));
+        holder = send.to;
+        continue;
+      }
+      var start = at(i, before > 0 ? .55 : 0);
       if (send.kind == 'Shot' && holder != null && route != null) {
         final distance = (send.points.last - spot(holder, start, i)!).distance;
         final hand = layups[send];
@@ -1044,30 +1115,33 @@ class TransitionPlan {
             ? .41
             : sqrt(8 * (.65 + .13 * distance) / 9.81);
         start =
-            (i + 1) * span -
-            min(span * (hand == null ? .52 : .24), air * 1000 / duration);
+            at(i, 1) -
+            min(
+              span * (hand != null ? .24 : (send.missed ? .7 : .52)),
+              air * 1000 / duration,
+            );
         // Someone who goes on afterwards needs time for that.
-        if (leaves) start = min(start, (i + .4) * span);
+        if (leaves) start = min(start, at(i, .4));
         (_contacts[holder] ??= []).add((
           start,
-          min(start - i * span, 550 / duration),
+          min(start - at(i, 0), 550 / duration),
           hand == null
               ? const Offset(.165, .29)
               : Offset(hand == 0 ? -.2 : .2, .31),
         ));
       }
       var end = leaves && send.kind == 'Shot'
-          ? min((i + 1) * span, start + span * .52)
-          : (i + 1) * span;
+          ? min(at(i, 1), start + span * .52)
+          : at(i, 1);
       if ((send.kind == 'Pass' || send.kind == 'Handoff') &&
           route != null &&
           holder != null) {
         final moving = before > .05;
-        start = (i + (moving ? .67 : .36)) * span;
+        start = at(i, moving ? .67 : .36);
         // Pass early enough to pause afterwards without a faster run.
         if (leaves && !moving && send.kind == 'Pass')
           start = max(
-            i * span + min(.36 * span, 350 / duration),
+            at(i, 0) + min(.36 * span, 350 / duration),
             start - 500 / duration,
           );
         final target = tracks[send.to];
@@ -1083,7 +1157,7 @@ class TransitionPlan {
           var best = double.infinity;
           for (int k = 0; k <= 64; k++) {
             // Someone who goes on afterwards needs time for that.
-            final u = (i + .22 + (leaves ? .4 : .65) * k / 64) * span;
+            final u = at(i, .22 + (leaves ? .4 : .65) * k / 64);
             final gap =
                 ((spot(send.to, u, i + 1) ?? send.points.last) -
                         spot(holder, u, i)!)
@@ -1113,12 +1187,12 @@ class TransitionPlan {
             before: min(
               520 / duration,
               handoff || leaves && !moving
-                  ? start - i * span
+                  ? start - at(i, 0)
                   : span * (moving ? .17 : .35),
             ),
             after: min(
               355 / duration,
-              handoff ? (i + 1) * span - start : end - start,
+              handoff ? at(i, 1) - start : end - start,
             ),
             offer: offer,
             sending: true,
@@ -1131,10 +1205,10 @@ class TransitionPlan {
               angle: bearingOf(-d),
               before: min(
                 510 / duration,
-                handoff ? end - i * span : end - start,
+                handoff ? end - at(i, 0) : end - start,
               ),
               offer: offer,
-              after: min(360 / duration, (i + 1) * span - end),
+              after: min(360 / duration, at(i, 1) - end),
               sending: false,
               bounce: send.bounce,
               toward: null,
@@ -1168,6 +1242,18 @@ class TransitionPlan {
         close: send.kind == 'Handoff',
         shot: send.kind == 'Shot',
       );
+      // Off the rim, everybody turns to the ball.
+      if (send.kind == 'Rebound') {
+        for (final p in stage.items.where((p) => player(p.kind))) {
+          final t = tracks[p.id]!, away = send.points.first - t.at(end);
+          if (away.distance < .3) continue;
+          (_looks[p.id] ??= []).add((
+            t.length > .05 ? max(.8, start) : start - .1,
+            1,
+            bearingOf(away),
+          ));
+        }
+      }
       holder = send.to;
     }
     if (exchange)
@@ -1202,7 +1288,7 @@ class TransitionPlan {
       final l = sends[i];
       final (start, end) = times[i];
       final source = location(holder, start, loose ?? l.points.first)!;
-      final dest = location(l.to, end, l.points.last)!;
+      final dest = location(l.to, end, off[l]?.points.first ?? l.points.last)!;
       final r = Track.line([
         source,
         if (!layups.containsKey(l))
@@ -1217,8 +1303,14 @@ class TransitionPlan {
         to: l.to,
         kind: l.kind,
         finishHand: layups[l],
-        bounce: l.bounce,
+        bounce: l.bounce || l.kind == 'Rebound' && l.to == null,
       ));
+      if (l.kind == 'Rebound') {
+        rebounds[sends[i - 1]] = r;
+        holder = l.to;
+        loose = dest;
+        continue;
+      }
       if (!layups.containsKey(l)) paths[l] = r;
       // The editor shows a pass as if the passer stayed, so that drawing or
       // editing a later run never touches it.
