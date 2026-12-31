@@ -22,6 +22,7 @@ void main() {
     (Size(393, 873), Language.portuguese),
     (Size(873, 393), Language.german),
     (Size(1280, 800), Language.english),
+    (Size(960, 420), Language.russian),
   ]) {
     testWidgets('undo and the trash at $size', (t) async {
       t.view

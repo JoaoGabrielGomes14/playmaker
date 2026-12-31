@@ -1659,77 +1659,94 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     return Container(
       width: 226,
       color: c.colors.surfaceContainer,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
-            child: brand(c),
-          ),
-          for (final e in {
-            'All plays': I.bookOpen,
-            'Starred': I.star,
-            'Half court': I.panelTop,
-            'Full court': I.columns2,
-          }.entries) ...[
-            if (e.key == 'Half court')
-              const Divider(height: 15, indent: 10, endIndent: 10),
-            entry(
-              e.value,
-              e.key,
-              on: section == e.key,
-              tap: () => enter(e.key),
+      // It scrolls where the window is too low for all of it.
+      child: LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - 28),
             ),
-          ],
-          entry(
-            I.sparkles,
-            'Coaching plays',
-            on: coaching,
-            tap: () => enter('Coaching plays'),
-          ),
-          const Divider(height: 15, indent: 10, endIndent: 10),
-          entry(
-            I.footprints,
-            'Footwork',
-            on: moves,
-            tap: () => enter('Footwork'),
-          ),
-          entry(
-            I.hand,
-            'Ball Handling',
-            on: ballwork,
-            tap: () => enter('Ball Handling'),
-          ),
-          const Divider(height: 15, indent: 10, endIndent: 10),
-          entry(I.trash2, 'Trash', on: binned, tap: () => enter('Trash')),
-          const Spacer(),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            decoration: BoxDecoration(
-              color: Theme.of(c).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.colors.outlineVariant),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
+                    child: brand(c),
+                  ),
+                  for (final e in {
+                    'All plays': I.bookOpen,
+                    'Starred': I.star,
+                    'Half court': I.panelTop,
+                    'Full court': I.columns2,
+                  }.entries) ...[
+                    if (e.key == 'Half court')
+                      const Divider(height: 15, indent: 10, endIndent: 10),
+                    entry(
+                      e.value,
+                      e.key,
+                      on: section == e.key,
+                      tap: () => enter(e.key),
+                    ),
+                  ],
+                  entry(
+                    I.sparkles,
+                    'Coaching plays',
+                    on: coaching,
+                    tap: () => enter('Coaching plays'),
+                  ),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  entry(
+                    I.footprints,
+                    'Footwork',
+                    on: moves,
+                    tap: () => enter('Footwork'),
+                  ),
+                  entry(
+                    I.hand,
+                    'Ball Handling',
+                    on: ballwork,
+                    tap: () => enter('Ball Handling'),
+                  ),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  entry(
+                    I.trash2,
+                    'Trash',
+                    on: binned,
+                    tap: () => enter('Trash'),
+                  ),
+                  const Spacer(),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(c).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.colors.outlineVariant),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.tr('Saved on this device'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        quiet(
+                          c,
+                          '${c.language.count(lib.plays.length)}, ${c.language.count(slides, slides: true)}',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  settings(child: entry(I.settings, 'Options')),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  c.tr('Saved on this device'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                quiet(
-                  c,
-                  '${c.language.count(lib.plays.length)}, ${c.language.count(slides, slides: true)}',
-                ),
-              ],
-            ),
           ),
-          const SizedBox(height: 6),
-          settings(child: entry(I.settings, 'Options')),
-        ],
+        ),
       ),
     );
   }

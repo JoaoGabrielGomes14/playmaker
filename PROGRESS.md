@@ -2,8 +2,8 @@
 SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-trash
-- Next step: item 4, undo and a 30-day trash (folder trash/, files moved unchanged) in all three sections
+- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-backup
+- Next step: item 5, one backup file with everything, restore that shows what will happen, gentle reminder
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -19,7 +19,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 1. New play: one tap opens Untitled, named later; left empty it leaves nothing behind. 8 attacking and 5 defensive formations (lib/formations.dart) plus the coach's own, offered on the empty court and under Formation. test/formation_test.dart checks lane, arc, spacing and man-to-man geometry. Seen on Linux at PC and phone size
 - [x] 2. Coaching plays: a page of their own in the sidebar and section menu, a last card under All plays and a button in an empty library. Watch in 2D or 3D without saving, add one or the rest. Names, descriptions and all 44 slide notes in five languages (lib/clinic.dart); test/coaching_test.dart
 - [x] 3. Visible options: selecting a pass, a close shot or a defender shows its two choices above the court (a button with a list on phones); right click and long press still work. test/options_test.dart, seen at PC and phone size. Error messages are now translated too
-- [ ] 4. Safe deleting
+- [x] 4. Safe deleting: plays, own moves and movements, My moves and own formations go to trash/ (files moved unchanged, name says when, what and which), with Undo at once and a Trash page for all sections; swept after 30 days at start. Floor pictures of deleted plays stay. Restoring never replaces. test/trash_test.dart and trash_screen_test.dart, seen at PC size
 - [ ] 5. Full backup
 - [ ] 6. First-time guide
 - [ ] 7. Folders and tags

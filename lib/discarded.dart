@@ -87,6 +87,8 @@ class _TrashShelf extends State<TrashShelf> {
   }
 
   void erase(List<Scrapped> list) {
+    // Its Undo would have nothing left to bring back.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     try {
       list.forEach(lib.erase);
     } catch (_) {
@@ -254,7 +256,14 @@ class _TrashShelf extends State<TrashShelf> {
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 90),
                   itemCount: data.length,
-                  itemBuilder: (_, i) => row(data[i]),
+                  // Near its buttons, also in a wide window.
+                  itemBuilder: (_, i) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: row(data[i]),
+                    ),
+                  ),
                 ),
         ),
       ],
