@@ -1329,4 +1329,28 @@ const texts = <String, List<String>>{
     "Reihenfolge ändern",
     "Изменить порядок",
   ],
+  "Practice plans": [
+    "Planos de treino",
+    "训练计划",
+    "Trainingspläne",
+    "Планы тренировок",
+  ],
+  "Running a practice": [
+    "Conduzir um treino",
+    "执行训练",
+    "Ein Training leiten",
+    "Проведение тренировки",
+  ],
+  "Put plays, moves and own activities in order under “[Practice]”. Touch one for its minutes, notes, equipment and group. Two groups can work at the same time.": [
+    "Ordene jogadas, movimentos e atividades próprias em “[Practice]”. Toque numa para ver os minutos, as notas, o material e o grupo. Dois grupos podem trabalhar ao mesmo tempo.",
+    "在“[Practice]”中安排战术、动作和自定义活动的顺序。点按其中一项可设置分钟数、备注、器材和分组。两个小组可以同时训练。",
+    "Ordnen Sie Spielzüge, Bewegungen und eigene Übungen unter „[Practice]“. Tippen Sie eine an, um Minuten, Notizen, Material und Gruppe festzulegen. Zwei Gruppen können gleichzeitig arbeiten.",
+    "Расставьте комбинации, движения и свои упражнения в разделе «[Practice]». Нажмите на любое, чтобы указать минуты, заметки, инвентарь и группу. Две группы могут работать одновременно.",
+  ],
+  "“[Start practice]” shows a large timer, what is on and what comes next. A whistle says when the time is up. The screen stays on.": [
+    "“[Start practice]” mostra um cronómetro grande, o que está a decorrer e o que se segue. Um apito avisa quando o tempo acaba. O ecrã fica ligado.",
+    "“[Start practice]”会显示大号计时器、当前活动和下一项活动。时间到时会响哨。屏幕保持常亮。",
+    "„[Start practice]“ zeigt einen großen Timer, die aktuelle und die nächste Übung. Ein Pfiff meldet, wenn die Zeit um ist. Der Bildschirm bleibt an.",
+    "«[Start practice]» показывает крупный таймер, текущее и следующее упражнение. Свисток сообщает, что время вышло. Экран не гаснет.",
+  ],
 };

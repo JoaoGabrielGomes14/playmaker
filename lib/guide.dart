@@ -295,6 +295,14 @@ const _help = <(String, List<(String, String)>)>[
         '“[Edit play]” changes the court color and the floor. “[Defaults for new plays]”, under “[Options]”, does the same for every new play.',
       ),
       (
+        'Practice plans',
+        'Put plays, moves and own activities in order under “[Practice]”. Touch one for its minutes, notes, equipment and group. Two groups can work at the same time.',
+      ),
+      (
+        'Running a practice',
+        '“[Start practice]” shows a large timer, what is on and what comes next. A whistle says when the time is up. The screen stays on.',
+      ),
+      (
         'Folders and tags',
         'Use “[Folder and tags]” in the menu of a play to sort your library. “[Select several]”, or a long press on a card, does it for many at once. The search also reads your notes.',
       ),
