@@ -7,7 +7,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
 - Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
 - Version 3.2 on branch version/3.2, beta 1 published, waits for "approve 3.2" (after 3.0 and 3.1). Windows installer: GitHub run 53039925690, added, not tried on a real PC
-- Version 4.0 on branch version/4.0, from version/3.2. Next step: item 30, iPhone and iPad (feature/4.0-ios)
+- Version 4.0 on branch version/4.0, from version/3.2. Next step: polish (feature/4.0-polish), then the beta
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -58,7 +58,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 27. Club packs (lib/merge.dart, pack.dart, packs.dart), under Options: whole folders (later plays come along), single plays, moves, movements and practices with what they point at, teams and names only when chosen. A new version is compared with what is here and with what came last time: new, updated, changed by both (keep both, new or mine, both can be watched), deleted here, no longer in it. Stars, folders and tags stay; what is replaced goes to the trash. Backups keep the packs. 300 plays compared in 50 ms. test/pack_test.dart; seen at PC and phone size
 - [x] 28. Player mode under Options (lib/quiz.dart, locker.dart): only watching and learning. Plays in 2D and 3D, moves and movements step by step with speed, mirror and drills, nothing editable. Quizzes from the plays, options included: where does 3 go next, who gets the ball, what does 4 do. The slide before leads up to each question and the answer is acted out. For one position or all, wrong ones come back first, progress stays on the device and starts anew for a moment the coach changes. 246 questions from the ten coaching plays in 36 ms. test/quiz_test.dart; seen at PC and phone size
 - [x] 29. Club library under Options (lib/club.dart, clubhouse.dart): a folder the coaches already sync, no server. One file per version, so no sync service can make conflicts; both changed: watch both and choose; deleted, taken out, half-arrived, damaged, missing and full folders lose nothing. News show at the start. test/club_test.dart. Tried on Linux and in the Android emulator with files of the PC and back, also after a restart. Not tried with a real sync service. The plan for an online version is in DECISIONS.md
-- [ ] 30. iPhone and iPad
+- [x] 30. iPhone and iPad (ios/, handheld in lib/version.dart): the same app, with sharing, printing, whistle, club folder and video written in Swift. Built and tried in an iPhone 17 and an iPad simulator on GitHub's free Mac (run 53049733449): 3D in both styles, a video written and read back, all sections, a file opened from outside, the share sheet. Not on a real device, not a claim that it works there: folder choice, printing, sound and speed need one. Requirements and cost of Apple in DECISIONS.md
 - [ ] Whole app used again as a new coach, tests, benchmarks, beta published
 
 ## Every version

@@ -6,6 +6,7 @@ export JAVA_HOME=$HOME/development/jdk-21 ANDROID_HOME=$HOME/Android/Sdk FLUTTER
 export PATH="$HOME/development/flutter/bin:$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/19.0/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 Flutter commands: flutter pub get, flutter run -d linux, flutter analyze lib test tool, flutter test
 Build the Fedora RPM with native/fedora.sh (output in dist/native) and the signed APKs with sh native/android.sh (dist/android). On Windows run Build-Windows.cmd; Android tools there are in C:\playmaker-build\android, and PLAYMAKER_TEST_SIGNING=1 makes a debug-signed test APK.
+iPhone and iPad (ios/, needs a Mac): sh native/ios.sh builds unsigned, bash native/ios_simulator.sh tries it in simulators, the GitHub workflow ios.yml does both. handheld in lib/version.dart means Android or iOS.
 Shared: lib/model.dart plays and motion, storage.dart files, share.dart sharing, video.dart and native/video MP4, language.dart translations, main.dart theme and library, floors.dart floor pictures.
 Shared looks: caption.dart captions and holds, icons.dart icons, strip.dart slide row and caption dialog, shelf.dart library page of Footwork and Ball Handling, animate.dart playback, cameras and style switch, film_dialog.dart video dialog, cover.dart card pictures.
 3D: arena.dart is the scene and the Classic style, cinema.dart and performer.dart the Cinema style, acting.dart the poses of plays, stands.dart the fans, closeup.dart the close view of one player.
