@@ -247,7 +247,10 @@ class Arrival {
   Pick pick = Pick.both;
   bool again = false;
   Arrival(this.key, this.meet, this.here, this.there);
-  String get name => nameOf(there ?? here!);
+
+  /// The one to show: what was changed here, or what arrives.
+  Object get shown => meet == Meet.mine ? here! : there ?? here!;
+  String get name => nameOf(shown);
 }
 
 /// What opening a pack would do here. Nothing happens before [apply].
@@ -315,7 +318,7 @@ class Receiving {
       final both = a.meet == Meet.clash && a.pick == Pick.both;
       if (both) {
         // Beside the one of the coach, under an identity of its own.
-        _rename(thing);
+        renamed(thing);
         ids[a.key] = idOf(keyOf(thing));
       } else if (ids[a.key] case final id?) {
         thing is Play ? thing.id = id : (thing as Item).id = id;
@@ -349,19 +352,26 @@ class Receiving {
     library.nameAll();
     library.changes.value++;
   }
+}
 
-  static void _rename(Object thing) {
-    if (thing is Play) {
-      thing.id = uid();
-      return;
-    }
-    (thing as Item).id = uid();
-    if (thing is Team) {
-      for (final m in thing.mates) {
-        m.id = uid();
+/// Gives [thing] an identity of its own, and [name] if there is one.
+Object renamed(Object thing, [String? name]) {
+  switch (thing) {
+    case final Play p:
+      p
+        ..id = uid()
+        ..name = name ?? p.name;
+    case final Item w:
+      w
+        ..id = uid()
+        ..name = name ?? w.name;
+      if (w is Team) {
+        for (final m in w.mates) {
+          m.id = uid();
+        }
       }
-    }
   }
+  return thing;
 }
 
 extension Packs on Library {

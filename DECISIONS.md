@@ -147,3 +147,15 @@
 
 - Print and PDF (3.1): pages are drawn on the app's own canvas and stored as 300 dpi pictures in a PDF written by lib/paper.dart, without a package. The preview is then exactly the print, and every language prints without shipping a Chinese font. The price: the text of a PDF cannot be searched, and a page takes about 0.3 to 0.5 MB
 - Courtside drawings (3.1) are an optional "ink" list of a slide. A play without one is stored exactly as before; older versions ignore it
+
+## Club library and a possible online version (item 29)
+Shared folder: every version of a thing is its own file, named after its content, and lists all versions it follows. Two coaches never write the same file, so sync services cannot make conflicts, half-arrived files do not match their name, and two versions that follow the same one mean that both changed it. Superseded files go after 60 days. An empty folder never deletes anything.
+
+Plan for an online version. Nothing of it is built or published, and the app must stay complete without it.
+- What it adds: accounts by invitation, groups (club, team), the same version files over HTTPS instead of a folder, notice of news. The engine in club.dart stays: only a third kind of Depot is new. No live editing together at first.
+- Server: one small program with SQLite and a folder of files, on one rented machine in the EU, with daily backups to a second place and a tested way back.
+- Cost: about 6 EUR a month for the smallest Hetzner machine with IPv4 and 3 EUR for backup space, before tax (prices of December 2026, from comparison sites; check with Hetzner), plus a domain and a mail service: roughly 10 to 20 EUR a month for a few clubs. Files are small, so more clubs cost little more. Time costs more than machines.
+- Privacy: whoever runs it becomes responsible for data of others, under the GDPR. Needs a privacy text, a contract with each club and with the host, export and deletion, and a short list of what is kept. Players are often minors: no player accounts, no names of players by default, no analytics. In Portugal children consent for themselves from 13, and a rise to 16 is being discussed. Ask a lawyer before it opens.
+- Security: sign-in by a link in a mail or passkeys, no passwords; roles (owner, coach, read only); invitations that run out; limits on size and speed; TLS; updates of the system by itself; a log of who changed what. Encrypting on the devices would keep even the server from reading plays, but a lost key loses everything: decide with a real club.
+- Maintenance: a few hours a month for updates, backups, questions and lost access, a second person who can step in, and a promise of how it ends (notice, export). Without somebody who wants that job, the shared folder is the better answer.
+- Order: first one club for some months on the shared folder; then the server for that club; accounts for others only after that.

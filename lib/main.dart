@@ -44,6 +44,7 @@ import 'reports.dart';
 import 'roster.dart';
 import 'storage.dart';
 import 'backup.dart';
+import 'club.dart';
 import 'footage.dart';
 import 'screening.dart';
 import 'trash.dart';
@@ -54,6 +55,7 @@ import 'whistle.dart';
 part 'advice.dart';
 part 'animate.dart';
 part 'beside.dart';
+part 'clubhouse.dart';
 part 'editor.dart';
 part 'folders.dart';
 part 'share.dart';
@@ -1159,6 +1161,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (!mounted) return;
       remind();
       look();
+      ask();
       if (widget.incoming != null) {
         receive(widget.incoming!);
       } else if (lib.unseen.contains('welcome')) {
@@ -1276,6 +1279,30 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     } catch (_) {
       // Without space for the note, nothing is lost.
     }
+  }
+
+  /// How much the other coaches put into the shared folder. Looked up once at
+  /// the start, and quietly: a folder that is not there is no trouble.
+  int news = 0;
+  Future<void> ask() async {
+    if (!lib.live || lib.player) return;
+    try {
+      final club = Club.joined(lib);
+      if (club == null) return;
+      await club.look();
+      if (mounted && club.news != news) setState(() => news = club.news);
+    } catch (_) {
+      // The page of the club says so.
+    }
+  }
+
+  Future<void> clubhouse() async {
+    setState(() => news = 0);
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => ClubPage(lib)),
+    );
+    if (mounted) setState(() {});
   }
 
   void enter(String name) {
@@ -1756,6 +1783,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Defaults for new plays': I.slidersHorizontal,
       'Language': I.languages,
       'Club packs': I.box,
+      'Club library': I.users,
       'Player mode': I.user,
       'Backup': I.shield,
       // The sidebar has a place of its own for it.
@@ -1778,6 +1806,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ? toggleUpdates()
         : v == 'Backup'
         ? backups(context, lib, import).then((_) => remind())
+        : v == 'Club library'
+        ? clubhouse()
         : v == 'Player mode'
         ? playerMode(true)
         : v == 'Club packs'
@@ -2517,6 +2547,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                   }
                                   remind();
                                 },
+                              )
+                            else if (news > 0)
+                              NoteLine(
+                                I.users,
+                                c.tr('News in the club library: {0}', news),
+                                'See',
+                                clubhouse,
+                                () => setState(() => news = 0),
                               )
                             else if (release case final r?)
                               NoteLine(
