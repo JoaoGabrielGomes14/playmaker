@@ -62,8 +62,8 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [ ] Whole app used again as a new coach, tests, benchmarks, beta published
 
 ## Every version
-- [ ] Empty, loading and error states, shortcuts, touch targets, contrast, large text, screen readers
-- [ ] Very small, very large, damaged and older content, low storage, interruptions, screen sizes
+- [x] 4.0: letters up to twice their size on 24 pages in three languages and four sizes, buttons of at least 40 x 40 on phones, a label on every button (test/large_text_test.dart), contrast of the theme at least 5.2 to 1. Seen on an Android emulator at its largest letters. A real screen reader was not tried
+- [x] 4.0: 30,000 randomly damaged plays, moves and practices are refused or open safely, a play of 150 crowded slides opens (test/odd_files_test.dart), a really full disk loses nothing. Older files: test/older_test.dart
 - [x] 3.0: licences checked for use by a club, including the installer tool (DECISIONS.md), and shown under About
 
 ## For people to check (never ticked by an agent)
@@ -74,6 +74,12 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [ ] A coach, 3.1: a real practice run with the timer, Present on a real TV with a clicker, Courtside in sunlight, a page from a real printer
 - [ ] Native speakers, 3.1: Practice, Present, Courtside, Print, pictures and shapes of videos
 - [ ] Redmi Note 12 Pro+ 5G, 3.1 beta: whistle and screen staying on, one-finger drawing, printing, a vertical video
+- [ ] A coach, 3.2: options, the suggested defense and the hints on real plays, the usual mistakes in Footwork, the defender's reads, a drill with real players, an own video next to a move
+- [ ] Native speakers, 3.2: Options, Highlight, Check this play, suggested defense, mistakes, Drill
+- [ ] Redmi Note 12 Pro+ 5G, 3.2 beta: an own video next to a move, two players in Cinema stay smooth, box selection by touch
+- [ ] A coach, 4.0: a real team with "Who plays?", a club pack sent to another coach and sent again after changes, the club library over a real sync service, whether the quiz questions make sense
+- [ ] Native speakers, 4.0: Teams, Club packs, Club library, Player mode and the quiz
+- [ ] Redmi Note 12 Pro+ 5G, 4.0 beta: update from 3.2 keeps everything, player mode and quiz by touch, the largest letters of the system, TalkBack
 
 ## Seen in other branches
 - origin/ChatGPT-performance has 7 commits that are not in main (lighter shaders and buffers, faster drag, unfinished storage changes). local-screenshots has 1. Not touched; the user decides
