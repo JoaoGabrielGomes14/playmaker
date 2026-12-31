@@ -1,7 +1,13 @@
 part of 'main.dart';
 
 /// Everything that leaves the app starts here.
-Future<void> share(BuildContext c, Library library, Play play) async {
+Future<void> share(
+  BuildContext c,
+  Library library,
+  Play play, {
+  // The slide on screen, if it is open.
+  int? slide,
+}) async {
   final what = await _ask(c, c.tr('Share “{0}”', play.name), const [
     (
       'play',
@@ -15,8 +21,15 @@ Future<void> share(BuildContext c, Library library, Play play) async {
       'Share animation',
       'A video anyone can watch, in chat or on a computer',
     ),
+    (
+      'picture',
+      I.image,
+      'Share picture',
+      'One slide or the whole play, to post or to send',
+    ),
   ]);
   if (what == null || !c.mounted) return;
+  if (what == 'picture') return sharePicture(c, library, play, slide ?? -1);
   if (what == 'play') return sharePlays(c, library, [play]);
   final kind = await _ask(c, c.tr('Which animation?'), const [
     ('2D', I.panelTop, '2D animation', 'The court from above, as you drew it'),
@@ -25,10 +38,31 @@ Future<void> share(BuildContext c, Library library, Play play) async {
   if (kind == null || !c.mounted) return;
   Seat? view;
   String? style;
+  Shape? shape;
   if (kind == '3D') {
     final asked = await askSeat(c, play);
     if (asked == null || !c.mounted) return;
-    (view, style) = asked;
+    (view, style, shape) = asked;
+  } else {
+    final asked = await _ask(c, c.tr('Which shape?'), [
+      if (!play.full)
+        (
+          '',
+          I.panelTop,
+          'Only the court',
+          'As before, without space around it',
+        ),
+      ('wide', I.rectangleHorizontal, 'Wide', 'For a television or a computer'),
+      ('square', I.square, 'Square', 'For a chat or a post'),
+      (
+        'tall',
+        I.rectangleVertical,
+        'Vertical',
+        'Fills a phone, with the names of the play and its slides',
+      ),
+    ]);
+    if (asked == null || !c.mounted) return;
+    shape = asked.isEmpty ? null : Shape.values.byName(asked);
   }
   final captioned = await withCaptions(c, play.slides.map((s) => s.caption));
   if (captioned == null || !c.mounted) return;
@@ -38,9 +72,10 @@ Future<void> share(BuildContext c, Library library, Play play) async {
       c,
       library,
       play.name,
+      shape: shape,
       () => captioned
           ? Captioned(Diagram(play), () => movie.captions(play), (i, size) {
-              final court = CourtView(size, play.full);
+              final court = CourtView(size, play.full, air: airOf(play));
               return topFree(
                 movie.spots(i).map((s) {
                   final q = court.screen(s);
@@ -52,7 +87,7 @@ Future<void> share(BuildContext c, Library library, Play play) async {
     );
   }
   final seat = view;
-  await shareFilm(c, library, play.name, () {
+  await shareFilm(c, library, play.name, shape: shape, () {
     final stadium = Stadium(play, seat, style);
     if (!captioned) return stadium;
     return Captioned(
@@ -68,6 +103,151 @@ Future<void> share(BuildContext c, Library library, Play play) async {
       ),
     );
   });
+}
+
+Widget shapes(BuildContext c, Shape now, ValueChanged<Shape> pick) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: steps(
+    c,
+    [for (final s in Shape.values) s.label],
+    now.label,
+    (v) => pick(Shape.values.firstWhere((s) => s.label == v)),
+  ),
+);
+
+/// A picture of one slide, or of the whole play when [slide] is -1. It is
+/// shown first, exactly as it will be.
+Future<void> sharePicture(
+  BuildContext c,
+  Library library,
+  Play play,
+  int slide,
+) async {
+  var shape = Shape.square, index = slide;
+  final wanted = await showDialog<bool>(
+    context: c,
+    builder: (d) => StatefulBuilder(
+      builder: (d, set) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                heading(d.tr('Share picture'), 21),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: math.min(
+                    360,
+                    math.max(180, MediaQuery.sizeOf(d).height - 330),
+                  ),
+                  child: Center(
+                    child: DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: d.colors.outlineVariant),
+                      ),
+                      child: AspectRatio(
+                        aspectRatio: shape.size.aspectRatio,
+                        child: CustomPaint(
+                          key: const ValueKey('picture'),
+                          painter: _PicturePainter(play, index, shape),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = -1; i < play.slides.length; i++)
+                      ChoiceChip(
+                        label: Text(i < 0 ? d.tr('Whole play') : '${i + 1}'),
+                        selected: index == i,
+                        showCheckmark: false,
+                        onSelected: (_) => set(() => index = i),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Center(child: shapes(d, shape, (v) => set(() => shape = v))),
+                const SizedBox(height: 14),
+                OverflowBar(
+                  spacing: 8,
+                  alignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(d),
+                      child: Text(d.tr('Cancel')),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(d, true),
+                      child: Text(
+                        d.tr(Platform.isAndroid ? 'Share' : 'Save picture'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  if (wanted != true || !c.mounted) return;
+  final title = index < 0 ? play.name : '${play.name} ${index + 1}';
+  try {
+    String? path;
+    if (!Platform.isAndroid) {
+      path = await library.savePath(title, 'png');
+      if (path == null) return;
+    }
+    await Floors.all.load(play.look.floor);
+    // Many slides in one picture need more points to stay sharp.
+    final size = shape.size * (index < 0 && play.slides.length > 4 ? 2 : 1);
+    final bytes = await png(
+      size,
+      (canvas) => _PicturePainter(play, index, shape).paint(canvas, size),
+    );
+    final folder = await Directory.systemTemp.createTemp('playmaker-picture');
+    final file = File('${folder.path}/picture.png');
+    await file.writeAsBytes(bytes, flush: true);
+    await library.deliver(file, title, path, 'png');
+    await folder.delete(recursive: true);
+    if (c.mounted && path != null) c.message('Saved.');
+  } catch (_) {
+    if (c.mounted) c.message('Could not save. Check available storage.');
+  }
+}
+
+class _PicturePainter extends CustomPainter {
+  final Play play;
+  final int index;
+  final Shape shape;
+  _PicturePainter(this.play, this.index, this.shape)
+    : super(repaint: Floors.all);
+  @override
+  void paint(Canvas c, Size size) {
+    // Laid out in the size of the file, so the preview is the same picture.
+    c.save();
+    c.scale(size.width / shape.size.width);
+    if (index < 0) {
+      paintPlay(c, shape.size, play);
+    } else {
+      paintSlide(c, shape.size, play, index);
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PicturePainter old) =>
+      old.index != index || old.shape != shape;
 }
 
 /// Asks whether a video shows the captions of its slides, only when there
@@ -154,8 +334,9 @@ Future<void> shareFilm(
   BuildContext c,
   Library library,
   String title,
-  Scenes Function() make,
-) async {
+  Scenes Function() make, {
+  Shape? shape,
+}) async {
   String? path;
   if (!Platform.isAndroid) {
     try {
@@ -207,7 +388,7 @@ Future<void> shareFilm(
   );
   navigator.push(sheet);
   String? problem;
-  final scenes = make();
+  final scenes = make()..shape = shape;
   try {
     final file = await film(scenes, (value) {
       done.value = value;

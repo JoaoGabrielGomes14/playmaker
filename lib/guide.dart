@@ -315,6 +315,10 @@ const _help = <(String, List<(String, String)>)>[
         '“[Print]” in the menu of a play, a folder, a practice or several selected plays shows the pages first. Print them or keep them as a PDF, on A4 or Letter, in color or black and white.',
       ),
       (
+        'Pictures and shapes',
+        '“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.',
+      ),
+      (
         'Folders and tags',
         'Use “[Folder and tags]” in the menu of a play to sort your library. “[Select several]”, or a long press on a card, does it for many at once. The search also reads your notes.',
       ),

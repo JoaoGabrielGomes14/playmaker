@@ -11,6 +11,8 @@ import 'caption.dart';
 import 'court.dart';
 import 'floors.dart';
 import 'model.dart';
+import 'poster.dart';
+export 'poster.dart' show Shape;
 
 const _fps = 30;
 
@@ -18,7 +20,11 @@ const _fps = 30;
 abstract class Scenes {
   /// Loads what the pictures need, before anything else is asked.
   Future<void> prepare() async {}
-  ui.Size get size;
+
+  /// The shape the coach chose, or null for the one that suits the scene.
+  Shape? shape;
+  ui.Size get natural;
+  ui.Size get size => shape?.size ?? natural;
   double get seconds;
 
   /// The picture at [t], from 0 at the start to 1 at the end.
@@ -32,8 +38,11 @@ class Diagram extends Scenes {
   final Movie movie;
   ui.Image? _floor;
   Diagram(this.play) : movie = Movie(play);
+
+  /// Whoever throws the ball in is never cut off.
+  late final air = airOf(play);
   @override
-  ui.Size get size =>
+  ui.Size get natural =>
       play.full ? const ui.Size(1920, 1080) : const ui.Size(1152, 1080);
   @override
   double get seconds => movie.total / play.rate / 1000;
@@ -50,12 +59,19 @@ class Diagram extends Scenes {
 
     await Floors.all.load(play.look.floor);
     _floor ??= still(
-      (c) => Floor(play.look, play.full, false, false).paint(c, area),
+      (c) => Floor(play.look, play.full, false, false, air: air).paint(c, area),
     );
     final (i, now) = movie.sample(movie.total * t);
     final r = ui.PictureRecorder();
     final c = ui.Canvas(r)..drawImage(_floor!, ui.Offset.zero, ui.Paint());
-    Board(play, movie.plans[i], time: now, playing: true).paint(c, area);
+    Board(
+      play,
+      movie.plans[i],
+      time: now,
+      playing: true,
+      air: air,
+    ).paint(c, area);
+    paintNames(c, area, play, play.slides[i]);
     final p = r.endRecording(), image = await p.toImage(width, height);
     p.dispose();
     return image;
@@ -81,7 +97,11 @@ class Captioned extends Scenes {
   }
 
   @override
-  ui.Size get size => inner.size;
+  Shape? get shape => inner.shape;
+  @override
+  set shape(Shape? value) => inner.shape = value;
+  @override
+  ui.Size get natural => inner.natural;
   @override
   double get seconds => _track.total;
   @override

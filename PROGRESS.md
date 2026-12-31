@@ -5,7 +5,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Version 3.0 on branch version/3.0. Feature branch: none, on version/3.0
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
-- Version 3.1 on branch version/3.1. Next step: item 14, pictures and videos, on feature/3.1-pictures
+- Version 3.1 on branch version/3.1, items 10 to 14 merged. Next step: the whole app as a new coach, benchmarks, then beta 3.1.0-beta.1 (feature/3.1-ready)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -34,7 +34,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 11. Presentation mode (lib/stage.dart, Playback in editor.dart): “Present” in a play's menu, the button in 2D and 3D playback, or F11. Large controls, one step at a time, arrows and clickers, drawing in four colors that is never saved. Used on Linux (2D, 3D, real full screen) and an Android emulator, upright and sideways. The Windows full screen code is written but not tried yet. test/stage_test.dart
 - [x] 12. Courtside mode (lib/sideline.dart): the Courtside button, then a blank board or a starred play. Black on white, one finger draws, players move like magnets, one tap clears. It works on a copy; “Save” makes a play of it, also for a while after leaving. Drawings are stored as an optional “ink” of a slide. Used on Linux and by touch on an Android emulator. Bright sun needs a real phone. test/sideline_test.dart
 - [x] 13. Print and PDF (lib/paper.dart pages and PDF, printing.dart page with preview): one play per page, small cards, folders and selections as a playbook with a list, practices with or without their plays, A4 and Letter, color and black and white. Checked with a separate PDF reader, on Linux and in Android's print service. Not on a real printer. test/paper_test.dart
-- [ ] 14. Pictures and videos
+- [x] 14. Pictures and videos (lib/poster.dart, sharePicture in share.dart): PNG of a slide or the whole play, and wide, square and vertical MP4 of 2D, 3D, Footwork and Ball Handling. Vertical 2D shows the names in the free space. Whoever throws the ball in gets extra room. 12 videos looked at on Linux, picture and vertical video shared on an Android emulator. test/picture_test.dart
 - [ ] Whole app used again as a new coach, tests, benchmarks, beta published
 
 ## Version 3.2

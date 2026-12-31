@@ -152,7 +152,13 @@ class Press {
   }
 
   void _slide(Play p, Stage s, Rect r, {required bool tight}) {
-    final board = Board(p, TransitionPlan(s), preview: tight, mono: mono);
+    final board = Board(
+      p,
+      TransitionPlan(s),
+      preview: tight,
+      mono: mono,
+      air: _air(p),
+    );
     _draw((c) {
       c.save();
       c.translate(r.left, r.top);
@@ -162,7 +168,7 @@ class Press {
       );
       c.clipRRect(shape);
       c.save();
-      CourtView(r.size, p.full, preview: tight).apply(c);
+      CourtView(r.size, p.full, preview: tight, air: _air(p)).apply(c);
       floor(c, p.look, p.full, false, finish: Finish.paper);
       c.restore();
       board.paint(c, r.size);
@@ -188,6 +194,9 @@ class Press {
           ?s.loose,
         ].every((o) => o.dy < 9.6),
       );
+
+  /// Room for someone behind the line, only where there is one.
+  static double _air(Play p) => outside(p) ? CourtView.roomy : 0;
 
   static double _ratio(Play p, bool tight) => p.full
       ? 29.4 / 16.4

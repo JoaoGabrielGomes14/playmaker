@@ -1595,7 +1595,7 @@ class _Workshop extends State<Workshop>
       return;
     }
     if (!ready) return say('The 3D view is not ready.');
-    final settings = await showDialog<(Orbit, double)>(
+    final settings = await showDialog<(Orbit, double, Shape)>(
       context: context,
       builder: (_) => FilmDialog(
         (canvas, size, at, ratio, view) =>
@@ -1624,11 +1624,17 @@ class _Workshop extends State<Workshop>
     );
     if (!mounted || captioned == null) return;
     final film = routine.copy(), pan = court.pan, rate = settings.$2;
-    await shareFilm(context, widget.library, routine.name, () {
-      final side = Courtside(film, view: settings.$1, speed: rate)..pan = pan;
-      if (!captioned) return side;
-      return Captioned(side, () => side.captions(rate), (_, _) => true);
-    });
+    await shareFilm(
+      context,
+      widget.library,
+      routine.name,
+      shape: settings.$3,
+      () {
+        final side = Courtside(film, view: settings.$1, speed: rate)..pan = pan;
+        if (!captioned) return side;
+        return Captioned(side, () => side.captions(rate), (_, _) => true);
+      },
+    );
   }
 
   // --- What is on the screen ------------------------------------------------

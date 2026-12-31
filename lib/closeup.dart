@@ -88,7 +88,7 @@ abstract class Closeup extends Scenes {
   }
 
   @override
-  Size get size => const Size(1920, 1080);
+  Size get natural => const Size(1920, 1080);
   @override
   double get seconds => length / speed;
   @override

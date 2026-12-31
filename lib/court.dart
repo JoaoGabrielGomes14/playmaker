@@ -22,15 +22,21 @@ const zero = Offset.zero;
 class CourtView {
   final Size size;
   final bool full, preview;
-  CourtView(this.size, this.full, {this.preview = false});
+
+  /// Meters of room around the court, for someone who throws the ball in.
+  final double air;
+  static const roomy = 1.1;
+  CourtView(this.size, this.full, {this.preview = false, this.air = 0});
   bool get wide => full && size.width > size.height;
   double get h => full
       ? 29.4
       : preview
       ? 11.2
       : 15.4;
-  double get scale =>
-      math.min(size.width / (wide ? h : 16.4), size.height / (wide ? 16.4 : h));
+  double get scale => math.min(
+    size.width / ((wide ? h : 16.4) + air),
+    size.height / ((wide ? 16.4 : h) + air),
+  );
   Offset get center => Offset(7.5, h / 2 - .7);
   void apply(Canvas c) {
     c.translate(size.width / 2, size.height / 2);
@@ -464,24 +470,27 @@ class Floor extends CustomPainter {
   final Look look;
   final bool full, preview, dark;
   final Finish finish;
+  final double air;
   Floor(
     Look look,
     this.full,
     this.preview,
     this.dark, {
     this.finish = Finish.look,
+    this.air = 0,
   }) : look = look.copy(),
        super(repaint: Floors.all);
   @override
   void paint(Canvas c, Size size) {
     c.clipRect(zero & size);
-    CourtView(size, full, preview: preview).apply(c);
+    CourtView(size, full, preview: preview, air: air).apply(c);
     floor(c, look, full, dark, finish: finish);
   }
 
   @override
   bool shouldRepaint(Floor old) =>
       old.finish != finish ||
+      old.air != air ||
       old.look.tone != look.tone ||
       old.look.floor != look.floor ||
       old.full != full ||
@@ -517,6 +526,7 @@ class Board extends CustomPainter {
 
   /// For a black and white printer: attackers white, defenders black.
   final bool mono;
+  final double air;
   final Object? selection;
   Board(
     this.play,
@@ -526,6 +536,7 @@ class Board extends CustomPainter {
     this.dark = false,
     this.playing = false,
     this.mono = false,
+    this.air = 0,
     this.selection,
     this.live,
     Listenable? repaint,
@@ -533,7 +544,8 @@ class Board extends CustomPainter {
   @override
   void paint(Canvas c, Size size) {
     final (plan, time) = live?.call() ?? (this.plan, this.time);
-    final v = CourtView(size, play.full, preview: preview), s = plan.stage;
+    final v = CourtView(size, play.full, preview: preview, air: air),
+        s = plan.stage;
     c.save();
     c.clipRect(zero & size);
     v.apply(c);

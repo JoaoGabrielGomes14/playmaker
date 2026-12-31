@@ -1482,4 +1482,70 @@ const texts = <String, List<String>>{
     "„[Print]“ im Menü eines Spielzugs, eines Ordners, eines Trainings oder mehrerer ausgewählter Spielzüge zeigt zuerst die Seiten. Drucken Sie sie oder behalten Sie sie als PDF, in A4 oder Letter, in Farbe oder Schwarzweiß.",
     "«[Print]» в меню комбинации, папки, тренировки или нескольких выбранных комбинаций сначала показывает страницы. Напечатайте их или сохраните в PDF: A4 или Letter, цветные или чёрно-белые.",
   ],
+
+  // Pictures and shapes.
+  "Wide": ["Horizontal", "横屏", "Breit", "Широкий"],
+  "Vertical": ["Vertical", "竖屏", "Hochformat", "Вертикальный"],
+  "Which shape?": [
+    "Que formato?",
+    "选择画面比例",
+    "Welches Format?",
+    "Какой формат?",
+  ],
+  "Only the court": ["Só o campo", "仅球场", "Nur das Feld", "Только площадка"],
+  "As before, without space around it": [
+    "Como antes, sem espaço à volta",
+    "与之前相同，四周不留空",
+    "Wie bisher, ohne Rand",
+    "Как раньше, без полей вокруг",
+  ],
+  "For a television or a computer": [
+    "Para um televisor ou computador",
+    "适合电视或电脑",
+    "Für Fernseher oder Computer",
+    "Для телевизора или компьютера",
+  ],
+  "For a chat or a post": [
+    "Para uma conversa ou publicação",
+    "适合聊天或发帖",
+    "Für einen Chat oder Beitrag",
+    "Для чата или публикации",
+  ],
+  "Fills a phone, with the names of the play and its slides": [
+    "Ocupa todo o telemóvel, com os nomes da jogada e dos diapositivos",
+    "填满手机屏幕，并显示战术和页面名称",
+    "Füllt ein Handy, mit den Namen des Spielzugs und der Folien",
+    "Во весь экран телефона, с названиями комбинации и слайдов",
+  ],
+  "Share picture": [
+    "Partilhar imagem",
+    "分享图片",
+    "Bild teilen",
+    "Отправить картинку",
+  ],
+  "One slide or the whole play, to post or to send": [
+    "Um diapositivo ou a jogada inteira, para publicar ou enviar",
+    "单页或整个战术，可发帖或发送",
+    "Eine Folie oder der ganze Spielzug, zum Posten oder Senden",
+    "Один слайд или вся комбинация, для публикации или отправки",
+  ],
+  "Whole play": ["Jogada inteira", "整个战术", "Ganzer Spielzug", "Вся комбинация"],
+  "Save picture": [
+    "Guardar imagem",
+    "保存图片",
+    "Bild speichern",
+    "Сохранить картинку",
+  ],
+  "Pictures and shapes": [
+    "Imagens e formatos",
+    "图片和画面比例",
+    "Bilder und Formate",
+    "Картинки и форматы",
+  ],
+  "“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.": [
+    "“[Share]” também cria uma imagem de um diapositivo ou da jogada inteira. Os vídeos e as imagens podem ser horizontais, quadrados ou verticais.",
+    "“[Share]”还可以生成单页或整个战术的图片。视频和图片可选横屏、方形或竖屏。",
+    "„[Share]“ erstellt auch ein Bild von einer Folie oder dem ganzen Spielzug. Videos und Bilder können breit, quadratisch oder im Hochformat sein.",
+    "«[Share]» также делает картинку одного слайда или всей комбинации. Видео и картинки бывают широкими, квадратными и вертикальными.",
+  ],
 };

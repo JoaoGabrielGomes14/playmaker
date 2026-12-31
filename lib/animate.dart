@@ -178,10 +178,10 @@ class Styles extends StatelessWidget {
 }
 
 /// Asks where the camera of a 3D video stands, and which look it shows.
-Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
+Future<(Seat, String, Shape)?> askSeat(BuildContext c, Play play) {
   final full = play.full;
-  var view = Seat.first(full), style = play.look.style;
-  return showDialog<(Seat, String)>(
+  var view = Seat.first(full), style = play.look.style, shape = Shape.wide;
+  return showDialog<(Seat, String, Shape)>(
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
@@ -195,6 +195,8 @@ Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
               label(view.name),
               const SizedBox(height: 16),
               Styles(style, (v) => set(() => style = v)),
+              const SizedBox(height: 12),
+              shapes(d, shape, (v) => set(() => shape = v)),
             ],
           ),
         ),
@@ -204,7 +206,7 @@ Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
             child: Text(c.tr('Cancel')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(d, (view, style)),
+            onPressed: () => Navigator.pop(d, (view, style, shape)),
             child: Text(c.tr('Make video')),
           ),
         ],

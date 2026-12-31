@@ -394,6 +394,16 @@ class Play with Filed {
   }
 }
 
+/// Whether someone stands or goes behind a line of the court.
+bool outside(Play p) {
+  final court = Rect.fromLTRB(.1, .1, 14.9, (p.full ? 28 : 14) - .1);
+  return p.slides.any(
+    (s) =>
+        s.items.any((i) => !court.contains(i.pos)) ||
+        s.lines.any((l) => l.points.any((o) => !court.contains(o))),
+  );
+}
+
 class Track {
   final List<Offset> samples;
   final List<double> lengths = [0];
