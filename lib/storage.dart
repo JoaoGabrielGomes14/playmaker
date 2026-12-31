@@ -45,6 +45,11 @@ class Library {
   }
 
   int theme = 0;
+  void setTheme(int value) {
+    write('appearance', '$value');
+    theme = value;
+  }
+
   // What a new play starts with.
   Look look = Look();
   // Files that could not be read. They stay on disk and never hide the rest.

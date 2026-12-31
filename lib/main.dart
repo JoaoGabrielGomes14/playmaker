@@ -3,6 +3,7 @@ import 'dart:ui' show FramePhase, FrameTiming;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,7 @@ import 'court.dart';
 import 'floors.dart';
 import 'formations.dart';
 import 'storage.dart';
+import 'backup.dart';
 import 'trash.dart';
 import 'version.dart';
 import 'video.dart';
@@ -39,6 +41,7 @@ part 'strip.dart';
 part 'lineup.dart';
 part 'coaching.dart';
 part 'discarded.dart';
+part 'safety.dart';
 part 'workshop.dart';
 
 Future<void> main(List<String> args) async {
@@ -256,6 +259,20 @@ ThemeData skin(bool dark) {
 }
 
 class _Playmaker extends State<Playmaker> {
+  // A restored backup may bring another language or theme.
+  void refresh() => setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    widget.library.changes.addListener(refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.library.changes.removeListener(refresh);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     locale: widget.library.language.locale,
@@ -270,10 +287,7 @@ class _Playmaker extends State<Playmaker> {
       widget.library,
       onLanguage: (value) => setState(() => widget.library.setLanguage(value)),
       incoming: widget.incoming,
-      theme: (mode) => setState(() {
-        widget.library.theme = mode;
-        widget.library.write('appearance', '$mode');
-      }),
+      theme: (mode) => setState(() => widget.library.setTheme(mode)),
     ),
   );
 }
@@ -293,6 +307,8 @@ extension Design on BuildContext {
           content: Text(tr(text)),
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
+          // Beside the sidebar rather than over it.
+          width: MediaQuery.sizeOf(this).width >= 650 ? 460 : null,
         ),
       );
   }
@@ -1087,6 +1103,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         );
       if (lib.greet) await greet();
       if (!mounted) return;
+      remind();
       if (widget.incoming != null) receive(widget.incoming!);
       if (Platform.isAndroid) {
         files.setMethodCallHandler((_) => take());
@@ -1174,6 +1191,19 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   bool get coaching => section == 'Coaching plays';
   bool get binned => section == 'Trash';
   void refresh() => setState(() {});
+
+  /// Whether to show the line about a backup. Looked up only now and then.
+  bool reminding = false;
+  void remind() {
+    if (!mounted) return;
+    try {
+      final value = lib.remind();
+      if (value != reminding) setState(() => reminding = value);
+    } catch (_) {
+      // Without space for the note, nothing is lost.
+    }
+  }
+
   void enter(String name) {
     // Otherwise the keyboard would come back with every return from a play.
     focus.unfocus();
@@ -1186,6 +1216,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> receive(String text) async {
     try {
       final data = jsonDecode(text);
+      if (Backup.recognizes(data)) {
+        if (await restoreBackup(context, lib, data) && mounted) {
+          enter('All plays');
+          remind();
+        }
+        return;
+      }
       if (data is Map && data.containsKey('handling')) {
         final routine = await _receive(
           context,
@@ -1457,12 +1494,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Dark': I.moon,
       'Defaults for new plays': I.slidersHorizontal,
       'Language': I.languages,
+      'Backup': I.shield,
       // The sidebar has a place of its own for it.
       if (child == null) 'Trash': I.trash2,
       'How it works': I.circleQuestionMark,
       'About': I.info,
     },
-    (v) => v == 'Trash'
+    (v) => v == 'Backup'
+        ? backups(context, lib, import).then((_) => remind())
+        : v == 'Trash'
         ? enter(v)
         : v == 'Language'
         ? chooseLanguage()
@@ -2005,6 +2045,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                           ),
                         )
                       else ...[
+                        if (reminding) BackupNote(lib, remind),
                         Row(
                           children: [
                             Expanded(
