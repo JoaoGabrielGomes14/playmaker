@@ -2256,7 +2256,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               : 'Search plays',
         ),
         hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
-        constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
+        constraints: BoxConstraints(
+          minHeight: 22 + 20 * c.letters,
+          maxHeight: 22 + 20 * c.letters,
+        ),
         contentPadding: EdgeInsets.zero,
         enabledBorder: rim(c.colors.outlineVariant),
         focusedBorder: rim(c.colors.primary, 2),
@@ -2430,7 +2433,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                               if (!phone) ...[gap, load],
                               gap,
                               // Long words in large letters give way.
-                              if (phone && c.letters > 1.2)
+                              if (phone &&
+                                  c.letters > 1.2 &&
+                                  MediaQuery.sizeOf(c).width < 650)
                                 Flexible(
                                   flex: 2,
                                   child: FittedBox(

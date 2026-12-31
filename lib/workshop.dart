@@ -2623,7 +2623,7 @@ class _Workshop extends State<Workshop>
     VoidCallback? type,
   }) => Row(
     children: [
-      SizedBox(width: 104, child: label(name)),
+      SizedBox(width: 104 * math.min(1.4, context.letters), child: label(name)),
       Expanded(
         child: Slider(
           value: v.clamp(low, high),
