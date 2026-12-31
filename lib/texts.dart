@@ -180,4 +180,7 @@ const texts = <String, List<String>>{
     "Diese Spielzüge konnten nicht geöffnet werden.",
     "Не удалось открыть эти комбинации.",
   ],
+
+  // Shots, passes and arms.
+  "Choose how": ["Escolher como", "选择方式", "Art wählen", "Выбрать как"],
 };
