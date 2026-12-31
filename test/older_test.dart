@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playmaker/model.dart';
 import 'package:playmaker/storage.dart';
 
+/// By names with slashes, also on Windows.
 Map<String, List<int>> contents(Directory d) => {
   for (final f in d.listSync(recursive: true).whereType<File>())
-    if (!f.path.substring(d.path.length).startsWith('/backups/'))
-      f.path.substring(d.path.length + 1): f.readAsBytesSync(),
+    if (f.path.substring(d.path.length + 1).replaceAll(r'\', '/')
+        case final name when !name.startsWith('backups/'))
+      name: f.readAsBytesSync(),
 };
 
 void main() {
@@ -27,7 +29,7 @@ void main() {
   final versions = Directory('test/old').listSync().whereType<Directory>();
   test('nine versions are covered', () => expect(versions.length, 9));
   for (final old in versions) {
-    final name = old.path.split('/').last;
+    final name = old.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
     test('a library of $name opens whole, and is backed up first', () {
       final before = contents(old), dir = copyOf(old);
       final lib = Library(dir)..read('[]');

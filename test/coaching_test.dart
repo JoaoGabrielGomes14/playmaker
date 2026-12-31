@@ -18,7 +18,7 @@ void main() {
   ];
   test('all ten ship, and every word of them is translated', () {
     expect(
-      Directory('plays').listSync().map((f) => f.path.split('/').last).toSet(),
+      Directory('plays').listSync().map((f) => f.uri.pathSegments.last).toSet(),
       {for (final f in Coaching.files) '$f.playmaker'},
     );
     final numbers = RegExp(r'X?\d');

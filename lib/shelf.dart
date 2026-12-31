@@ -426,7 +426,11 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
               quiet(c, '${data.length}'),
               if (own.length > 1) ...[
                 const Spacer(),
-                icon(I.listChecks, 'Select several', () => pick(own.first)),
+                icon(
+                  I.listChecks,
+                  'Select several',
+                  () => setState(() => picked = {}),
+                ),
               ],
             ],
           ),
