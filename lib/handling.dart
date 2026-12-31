@@ -1761,14 +1761,17 @@ class Motion {
   Vector3 _reach(Vector3 at, List<Vector3?> palms, double t) {
     final body = _body(t), h = facing(t);
     final ball = _world(at, t)..y += _rise(t);
-    for (int pass = 0; pass < 3; pass++) {
+    for (int pass = 0; pass < 5; pass++) {
+      // Both arms pull at once, so that neither hand counts for more.
+      final pull = Vector3.zero();
       for (int side = 0; side < 2; side++) {
         final palm = palms[side];
         if (palm == null) continue;
         final hand = ball + _turned(palm, h) * _palm;
         final arm = hand - body.shoulder[side];
-        if (arm.length > .598) ball.sub(arm * (1 - .598 / arm.length));
+        if (arm.length > .598) pull.add(arm * (1 - .598 / arm.length));
       }
+      ball.sub(pull);
     }
     if (ball.y < ballSize) ball.y = ballSize;
     return ball;
@@ -1948,6 +1951,45 @@ class Motion {
     return smooth((t - f.t + .03) / .1) * (1 - smooth((t - f.lift + .08) / .1));
   }
 
+  /// A foot in the air turns the way the hips do.
+  double _turning(Fall from, Fall to) {
+    final body = facing(to.t) - facing(from.lift);
+    return body + wrap(to.angle - from.angle - body);
+  }
+
+  /// How far a swinging foot bows out so that it goes around the other leg.
+  Offset _around(int side, int step) => _bows[side][step] ??= () {
+    final from = _falls[side][step - 1], to = _falls[side][step];
+    final long = (to.spot - from.spot).distance;
+    if (to.jump || to.pivot || long < .1) return Offset.zero;
+    Offset ankle(Offset toe, double angle) =>
+        toe - Offset(sin(angle), -cos(angle)) * .13;
+    final others = _falls[1 - side];
+    final turn = _turning(from, to);
+    var worst = 0.0, bow = Offset.zero;
+    for (double u = .15; u <= .86; u += .05) {
+      final t = _mix(from.lift, to.t, u), w = smooth(u);
+      final k = others.lastIndexWhere((f) => f.t <= t);
+      if (k < 0 || k + 1 < others.length && others[k].lift < t) continue;
+      final at = ankle(
+        Offset.lerp(from.spot, to.spot, w)!,
+        from.angle + turn * w,
+      );
+      final gap = at - ankle(others[k].spot, others[k].angle);
+      final short = .15 - gap.distance;
+      if (short <= 0 || gap.distance < .001) continue;
+      final push = short / pow(sin(pi * w), 1.5);
+      if (push > worst) {
+        worst = push;
+        bow = gap / gap.distance * push;
+      }
+    }
+    return worst > .3 ? bow * (.3 / worst) : bow;
+  }();
+  late final _bows = [
+    for (final list in _falls) List<Offset?>.filled(list.length, null),
+  ];
+
   /// The foot as it moves over the floor. Planted toes never slide.
   Foot foot(int side, double t) {
     final list = _falls[side];
@@ -1970,8 +2012,7 @@ class Motion {
     // In a jump the feet travel with the body, on the ground they brake.
     final w = next.jump ? _mix(u, smooth(u), .3) : smooth(u);
     final angle =
-        f.angle +
-        (next.pivot ? next.angle - f.angle : wrap(next.angle - f.angle)) * w;
+        f.angle + (next.pivot ? next.angle - f.angle : _turning(f, next)) * w;
     if (next.pivot) {
       return Foot(toe(f.spot), angle, .16 + .2 * sin(pi * u), true);
     }
@@ -1984,9 +2025,17 @@ class Motion {
               (.12 + .8 * brisk) * sin(pi * pow(u, .7)) * (1 - u) +
               .1 * smooth(u);
     final by = _offset('foot$side', t) ?? const [0.0, 0.0, 0.0, 0.0];
+    // Off one foot the free knee drives up and forward with the ball.
+    final drive = next.jump && next.rise > .25 && far > .1
+        ? (next.spot - f.spot) / far * (.4 * sin(pi * pow(u, .62)))
+        : Offset.zero;
     return Foot(
-      toe(Offset.lerp(f.spot, next.spot, w)! + Offset(by[0], by[2]))
-        ..y = max(0, peak * arc + by[1]) + _rise(t),
+      toe(
+        Offset.lerp(f.spot, next.spot, w)! +
+            Offset(by[0], by[2]) +
+            drive +
+            _around(side, i + 1) * pow(sin(pi * w), 1.5).toDouble(),
+      )..y = max(0, peak * arc + by[1]) + _rise(t),
       angle,
       pitch,
       false,
@@ -2211,6 +2260,10 @@ class Motion {
             final short = room - gap.length;
             if (short <= 0) return;
             final flat = Vector3(gap.x, 0, gap.z);
+            // In front of the body the way around a leg is over the knee.
+            final front = frontOf(facing(t));
+            final fore = (at - body.hips).dot(front);
+            flat.add(front * (.12 * smooth((fore - .05) / .14)));
             if (flat.length < .01) return;
             away.add(flat * (short / flat.length));
           }
@@ -2226,7 +2279,7 @@ class Motion {
           final mine = Vector3(away.dot(rightOf(h)), 0, away.dot(frontOf(h)));
           for (final (n, w) in [(i, 1 - u), (i + 1, u)]) {
             final v = mine * w;
-            if (v.length2 > push[n].length2) push[n].setFrom(v);
+            if (v.length2 > push[n].length2 * 1.001 + 1e-8) push[n].setFrom(v);
           }
         }
       }
@@ -2354,6 +2407,12 @@ class Motion {
           w1 /= sum;
         }
         hand = free * (1 - w0 - w1) + leave * w0 + meet * w1;
+        // Coming back from the other side it goes around the chest.
+        if (w0 > 0 && !quick) {
+          final from = leave - p.neck, over = -from.dot(across) * s;
+          final front = smooth(from.dot(ahead) / .2);
+          hand += ahead * (.72 * w0 * (1 - w0) * front * smooth(over / .15));
+        }
         grip = max(w0, w1);
         // A passing ball pushes the palm aside, never through it.
         if (ball != null) {
@@ -2386,7 +2445,15 @@ class Motion {
           hand,
           .30,
           .31,
-          bend * cos(swing) + (up + across * (s * .4)) * sin(swing),
+          elbowOut(
+            p.hips,
+            p.spine,
+            across,
+            shoulder,
+            hand,
+            bend * cos(swing) + (up + across * (s * .4)) * sin(swing),
+            s,
+          ),
         ),
       );
       p.hand.add(hand);

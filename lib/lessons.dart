@@ -234,7 +234,7 @@ Exercise _post(_Read read) {
               .53,
               .49,
               .24,
-              twist: 37,
+              twist: 12,
             ),
             hook: true,
           ),
