@@ -998,4 +998,27 @@ const texts = <String, List<String>>{
     "Что нового",
   ],
   "All versions": ["Todas as versões", "所有版本", "Alle Versionen", "Все версии"],
+
+  // Reports of errors.
+  "Error reports": [
+    "Relatórios de erros",
+    "错误报告",
+    "Fehlerberichte",
+    "Отчёты об ошибках",
+  ],
+  "No reports": ["Sem relatórios", "没有报告", "Keine Berichte", "Отчётов нет"],
+  "Delete all": ["Eliminar tudo", "全部删除", "Alle löschen", "Удалить все"],
+  "Read": ["Ler", "查看", "Lesen", "Прочитать"],
+  "Something went wrong. A report was kept on this device.": [
+    "Algo correu mal. Ficou um relatório neste dispositivo.",
+    "出现问题。报告已保存在本设备上。",
+    "Etwas ist schiefgelaufen. Ein Bericht liegt auf diesem Gerät.",
+    "Что-то пошло не так. Отчёт сохранён на этом устройстве.",
+  ],
+  "When something fails, a short text about it is kept here. It goes nowhere unless you share it, and you can read all of it first.": [
+    "Quando algo falha, fica aqui um pequeno texto sobre isso. Não sai daqui, a não ser que o partilhe, e pode lê-lo todo antes.",
+    "出现故障时，此处会保存一段简短说明。除非您主动分享，否则不会发送到任何地方，分享前您可以查看全部内容。",
+    "Wenn etwas fehlschlägt, bleibt hier ein kurzer Text darüber. Er geht nirgendwohin, außer Sie teilen ihn, und Sie können ihn vorher ganz lesen.",
+    "Если что-то не сработает, здесь останется короткий текст об этом. Он никуда не уходит, пока вы сами им не поделитесь, и его можно сначала прочитать целиком.",
+  ],
 };
