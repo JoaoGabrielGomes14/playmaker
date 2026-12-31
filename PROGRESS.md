@@ -7,7 +7,8 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
 - Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
 - Version 3.2 on branch version/3.2, beta 1 published, waits for "approve 3.2" (after 3.0 and 3.1). Windows installer: GitHub run 53039925690, added, not tried on a real PC
-- Version 4.0 on branch version/4.0, from version/3.2. Next step: polish (feature/4.0-polish), then the beta
+- Version 4.0 on branch version/4.0, beta 1 published, waits for "approve 4.0" (after 3.0, 3.1 and 3.2). Windows installer: GitHub run 53052984854, not tried on a real PC
+- All 30 items are built. Next step: nothing until the user approves or reports a problem. Fix a problem first on the version where it belongs, then merge forward
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -16,7 +17,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] Fetch, worktrees checked: all clean, nothing loose. main equals GitHub and works
 - [x] Safe point tagged, branched and pushed
 - [x] Playmaker Beta: a version with -beta in pubspec.yaml builds a separate app (name, icon mark, ID, data folder). Fedora: runs beside a copy of the normal data and leaves it byte for byte the same; its RPM shares no file with the normal one. Android: org.playmaker.beta, same certificate. It says on first start how to bring a copy of the plays
-- [ ] The Windows side of the beta (own folder, ID, installer, mutex) is written but not built yet: needs the GitHub workflow or Build-Windows.cmd
+- [ ] The Windows side of the beta (own folder, ID, installer, mutex) is built and tested by GitHub, but not tried on a real PC
 - [x] test/old holds libraries written by the code of nine versions, 2.0.0 to 2.7.2; test/older_test.dart opens and saves them all. The first start of 3.0 copies everything to plays/backups/before-3, checked against the original; if that fails nothing is changed and the app says why
 
 ## Version 3.0
@@ -59,7 +60,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 28. Player mode under Options (lib/quiz.dart, locker.dart): only watching and learning. Plays in 2D and 3D, moves and movements step by step with speed, mirror and drills, nothing editable. Quizzes from the plays, options included: where does 3 go next, who gets the ball, what does 4 do. The slide before leads up to each question and the answer is acted out. For one position or all, wrong ones come back first, progress stays on the device and starts anew for a moment the coach changes. 246 questions from the ten coaching plays in 36 ms. test/quiz_test.dart; seen at PC and phone size
 - [x] 29. Club library under Options (lib/club.dart, clubhouse.dart): a folder the coaches already sync, no server. One file per version, so no sync service can make conflicts; both changed: watch both and choose; deleted, taken out, half-arrived, damaged, missing and full folders lose nothing. News show at the start. test/club_test.dart. Tried on Linux and in the Android emulator with files of the PC and back, also after a restart. Not tried with a real sync service. The plan for an online version is in DECISIONS.md
 - [x] 30. iPhone and iPad (ios/, handheld in lib/version.dart): the same app, with sharing, printing, whistle, club folder and video written in Swift. Built and tried in an iPhone 17 and an iPad simulator on GitHub's free Mac (run 53049733449): 3D in both styles, a video written and read back, all sections, a file opened from outside, the share sheet. Not on a real device, not a claim that it works there: folder choice, printing, sound and speed need one. Requirements and cost of Apple in DECISIONS.md
-- [ ] Whole app used again as a new coach, tests, benchmarks, beta published
+- [x] 4.0 used again on Linux (packaged app) and by touch on an Android emulator: 3.2 beta updated to 4.0 with its 13 library files identical, teams, names in Cinema and in a 3D video, player mode, a whole quiz, a drill, the largest letters. 736 tests. Plays 60 fps in Classic and Cinema at 1280 x 800 (limit 60 Hz), as 3.2. v4.0.0-beta.1 published as a pre-release on 31 December 2026 from e7cbc7d, Android and Fedora
 
 ## Every version
 - [x] 4.0: letters up to twice their size on 24 pages in three languages and four sizes, buttons of at least 40 x 40 on phones, a label on every button (test/large_text_test.dart), contrast of the theme at least 5.2 to 1. Seen on an Android emulator at its largest letters. A real screen reader was not tried
