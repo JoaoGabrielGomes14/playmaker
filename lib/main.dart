@@ -53,7 +53,21 @@ part 'workshop.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   Bench.start();
+  LicenseRegistry.addLicense(licences);
   await begin(args);
+}
+
+/// The fonts and icons, beside the packages that Flutter lists by itself.
+Stream<LicenseEntry> licences() async* {
+  for (final (name, file) in const [
+    ('Figtree', 'figtree'),
+    ('Bricolage Grotesque', 'bricolagegrotesque'),
+    ('Lucide', 'icons'),
+  ]) {
+    yield LicenseEntryWithLineBreaks([
+      name,
+    ], await rootBundle.loadString('assets/$file.LICENSE'));
+  }
 }
 
 Future<void> begin(List<String> args) async {
@@ -1536,6 +1550,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           Text(c.tr('Movement data')),
           const SelectableText(
             'mocap.cs.cmu.edu\nCreated with funding from NSF EIA-0196217',
+          ),
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => showLicensePage(
+              context: c,
+              applicationName: appName,
+              applicationVersion: version,
+            ),
+            child: Text(c.tr('Licences')),
           ),
         ],
       ),
