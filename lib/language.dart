@@ -69,6 +69,11 @@ extension Translation on BuildContext {
       Language.fromCode(Localizations.localeOf(this).languageCode);
   String tr(String key, [Object? first, Object? second]) =>
       language.tr(key, first, second);
+
+  /// A text that names controls as [Finish] says what each is called in this
+  /// language, so a guide always matches the buttons.
+  String told(String key) =>
+      tr(key).replaceAllMapped(RegExp(r'\[([^\]]+)\]'), (m) => tr(m[1]!));
 }
 
 // English UI keys, then Portuguese, Simplified Chinese, German and Russian.

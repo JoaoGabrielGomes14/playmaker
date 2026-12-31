@@ -41,6 +41,7 @@ part 'strip.dart';
 part 'lineup.dart';
 part 'coaching.dart';
 part 'discarded.dart';
+part 'guide.dart';
 part 'safety.dart';
 part 'workshop.dart';
 
@@ -975,64 +976,6 @@ Future<({String name, String notes, Look look})?> details(
   );
 }
 
-Future<void> help(BuildContext c) => showDialog<void>(
-  context: c,
-  builder: (d) => AlertDialog(
-    title: heading(c.tr('How it works'), 20, 3),
-    content: SizedBox(
-      width: 400,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (title, text) in const [
-              (
-                'Place',
-                'Pick Attack or Defense and tap the court. Drag anyone to move them.',
-              ),
-              (
-                'Draw',
-                'Pick a line, tap the player, then tap points along the way and choose Finish. Tap a line later to change it.',
-              ),
-              (
-                'Next slide',
-                'Add slide starts where everyone ended. Hold a slide to reorder it.',
-              ),
-              (
-                'Watch',
-                'Play runs every slide. Everyone moves together and arrives together.',
-              ),
-              (
-                'Move to your phone',
-                'Share, then Share play. Send yourself the file and tap it on the phone.',
-              ),
-              (
-                'Send a video',
-                'Share, then Share animation, makes an MP4 that anyone can watch.',
-              ),
-            ]) ...[
-              Text(
-                c.tr(title),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 14),
-                child: Text(c.tr(text)),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      FilledButton(
-        onPressed: () => Navigator.pop(d),
-        child: Text(c.tr('Done')),
-      ),
-    ],
-  ),
-);
-
 Future<void> sharePlays(
   BuildContext c,
   Library library,
@@ -1104,7 +1047,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (lib.greet) await greet();
       if (!mounted) return;
       remind();
-      if (widget.incoming != null) receive(widget.incoming!);
+      if (widget.incoming != null) {
+        receive(widget.incoming!);
+      } else if (lib.unseen.contains('welcome')) {
+        final start = await welcome(context, lib, widget.onLanguage);
+        lib.saw('welcome');
+        if (start && mounted) await begin(guided: true);
+      }
       if (Platform.isAndroid) {
         files.setMethodCallHandler((_) => take());
         take();
@@ -1133,8 +1082,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  d.tr(
-                    'To try it with your own plays, open your normal Playmaker, choose Options and Share all plays, then import that file here.',
+                  d.told(
+                    'To try it with your own plays, open your normal Playmaker, choose “[Options]” and “[Share all plays]”, then import that file here.',
                   ),
                 ),
               ],
@@ -1211,6 +1160,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       section = name;
       search.clear();
     });
+    if (_intros.containsKey(name)) introduce(context, lib, name);
   }
 
   Future<void> receive(String text) async {
@@ -1333,11 +1283,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> open(Play p) async {
+  Future<void> open(Play p, {bool guided = false}) async {
     focus.unfocus();
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Editor(p, lib)),
+      MaterialPageRoute(builder: (_) => Editor(p, lib, guided: guided)),
     );
     if (mounted) setState(() {});
   }
@@ -1354,9 +1304,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> create() async {
     if (moves) return footwork.currentState?.create();
     if (ballwork) return handling.currentState?.create();
-    // One tap: the court opens at once, and the name can wait.
+    return begin();
+  }
+
+  /// One tap: the court opens at once, and the name can wait.
+  Future<void> begin({bool guided = false}) async {
     final names = {for (final p in lib.plays) p.name};
-    final plain = context.tr('Untitled');
+    final plain = context.tr(guided ? 'My first play' : 'Untitled');
     var name = plain;
     for (int n = 2; names.contains(name); n++) {
       name = '$plain $n';
@@ -1370,7 +1324,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
     section = 'All plays';
     search.clear();
-    await open(p);
+    await open(p, guided: guided);
     // Opened and left without a single mark: nothing worth keeping.
     final left = lib.twin(p);
     if (left == null || left.name != name || !left.blank || !mounted) return;
@@ -1513,7 +1467,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         : v == 'Defaults for new plays'
         ? prefer()
         : v == 'How it works'
-        ? help(context)
+        ? Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => HelpPage(() => begin(guided: true)),
+            ),
+          )
         : widget.theme(['System theme', 'Light', 'Dark'].indexOf(v)),
     current: ['System theme', 'Light', 'Dark'][lib.theme],
     child: child,

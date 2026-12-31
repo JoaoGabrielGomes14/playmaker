@@ -8,7 +8,7 @@ void main() {
   test('every text shown through tr, message or say is translated', () {
     // Literals in tr(...), message(...) and say(...), also across lines, with either quote.
     final call = RegExp(
-      r'''\b(?:tr|message|say)\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")''',
+      r'''\b(?:tr|told|message|say)\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")''',
     );
     final missing = <String>{};
     for (final f in Directory('lib').listSync().whereType<File>()) {
@@ -35,5 +35,26 @@ void main() {
         );
       }
     });
+  });
+  test('controls named in a text exist, and are the same everywhere', () {
+    final named = RegExp(r'\[([^\]]+)\]');
+    Set<String> controls(String s) => {
+      for (final m in named.allMatches(s)) m[1]!,
+    };
+    texts.forEach((key, list) {
+      expect(controls(key).every(knows), isTrue, reason: key);
+      for (final text in list) {
+        expect(controls(text), controls(key), reason: text);
+      }
+    });
+  });
+  test('the guide, the introductions and the help are translated', () {
+    final source = File('lib/guide.dart').readAsStringSync();
+    // Every sentence and title in it, wherever it is shown.
+    for (final m in RegExp(
+      r"'([^'\n]*[A-Z][^'\n]* [^'\n]*)'",
+    ).allMatches(source)) {
+      if (!m[1]!.contains(r'$')) expect(knows(m[1]!), isTrue, reason: m[1]);
+    }
   });
 }
