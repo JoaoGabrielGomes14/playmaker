@@ -6,7 +6,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
 - Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
-- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 25, visual flaws (feature/3.2-polish)
+- Version 3.2 on branch version/3.2, from version/3.1. Next step: whole app again, Android, benchmarks, then beta 3.2.0-beta.1
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -50,7 +50,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 22. Footwork: “Video” puts a real clip of the coach beside a move, with a common start and finish set by hand, one control for both, and slow motion. It stays on the device; the move remembers only the marks (lib/footage.dart, screening.dart, beside.dart). Decoded by each system itself: Linux tried with several formats at 60 fps, Android 15 emulator tried, Windows built and tested by GitHub (run 53034064619) but not watched on a real PC. 10-bit HDR is refused on Android with a clear message. test/footage_test.dart
 - [x] 23. Ball Handling: a defender who reacts (lib/shadow.dart), an option of each movement with the room they give. They react late, step with planted feet and bite on fakes; a coach sets what they do before a move and the right answer, and “Practise the reads” stops there and asks. “Read the defender” is ready-made. Seen in Classic and Cinema at PC, phone and landscape size, 60 fps with two bodies. test/shadow_test.dart
 - [x] 24. Ball Handling drills (lib/dose.dart, drilling.dart): “Drill” runs a movement with sets, repetitions or time, rest and the right, left or both hands, counting and whistling. The other hand is the exact mirror, checked on every move. In a practice plan a movement can be run as a drill; its minutes follow, also in courtside mode and in print. 60 fps on the RTX. Seen at PC, phone and landscape size. test/dose_test.dart
-- [ ] 25. Known visual flaws
+- [x] 25. Visual flaws: hooks stay side on with a long arm and the elbow out, jump shots keep the guide hand at the ball, the knee drives up in layups, turning feet follow the hips and go around the other leg, elbows and forearms stay out of the trunk, dribbles go over the knee. All 22 lessons and 10 ready-made movements looked at in Classic or Cinema, four coaching plays in both. test/body_test.dart measures every lesson and move; in the ten plays the contacts fell to about a third (170 to 55), what is left are legs touching for a moment in very sharp turns. 60 fps in Classic and Cinema
 - [ ] Whole app used again as a new coach, tests, benchmarks, beta published
 
 ## Version 4.0
