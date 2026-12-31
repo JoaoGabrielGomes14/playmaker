@@ -27,6 +27,7 @@ abstract final class I {
   static const compass = IconData(0xe09b, fontFamily: 'Icons');
   static const copy = IconData(0xe09e, fontFamily: 'Icons');
   static const ellipsis = IconData(0xe0b6, fontFamily: 'Icons');
+  static const eraser = IconData(0xe28f, fontFamily: 'Icons');
   static const fileInput = IconData(0xe0c5, fontFamily: 'Icons');
   static const film = IconData(0xe0d0, fontFamily: 'Icons');
   static const flipHorizontal2 = IconData(0xe35e, fontFamily: 'Icons');
@@ -46,6 +47,8 @@ abstract final class I {
   static const letterText = IconData(0xe605, fontFamily: 'Icons');
   static const list = IconData(0xe106, fontFamily: 'Icons');
   static const listChecks = IconData(0xe1d0, fontFamily: 'Icons');
+  static const maximize = IconData(0xe112, fontFamily: 'Icons');
+  static const minimize = IconData(0xe11a, fontFamily: 'Icons');
   static const minus = IconData(0xe11c, fontFamily: 'Icons');
   static const monitor = IconData(0xe11d, fontFamily: 'Icons');
   static const moon = IconData(0xe11e, fontFamily: 'Icons');

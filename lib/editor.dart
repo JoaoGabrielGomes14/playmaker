@@ -1438,9 +1438,12 @@ Future<void> showMovie(
   Play p,
   Library lib, {
   bool solid = false,
+  bool staged = false,
 }) => Navigator.push(
   c,
-  MaterialPageRoute(builder: (_) => Playback(p, lib, solid: solid)),
+  MaterialPageRoute(
+    builder: (_) => Playback(p, lib, solid: solid, staged: staged),
+  ),
 );
 
 class Playback extends StatefulWidget {
@@ -1452,6 +1455,9 @@ class Playback extends StatefulWidget {
   /// A play that is only being looked at: nothing about it is saved.
   final bool sample;
 
+  /// Starts on the whole screen, one step at a time, for a team to watch.
+  final bool staged;
+
   /// Adds the sample to the coach's plays. Gone once it is there.
   final VoidCallback? add;
   const Playback(
@@ -1459,6 +1465,7 @@ class Playback extends StatefulWidget {
     this.library, {
     this.solid = false,
     this.sample = false,
+    this.staged = false,
     this.add,
     super.key,
   });
@@ -1513,7 +1520,16 @@ class _Playback extends State<Playback>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.solid ? enter() : start();
+    if (staged) {
+      FullScreen.set(true);
+      Awake.hold();
+    }
+    // In front of a team, the coach says when it begins.
+    if (widget.solid) {
+      enter();
+    } else if (!staged) {
+      start();
+    }
   }
 
   /// Counts how often the scenes were asked for, so that a slow one of an
@@ -1526,7 +1542,7 @@ class _Playback extends State<Playback>
     if (!await load() || !mounted) return;
     // The play waits until the first words about 3D are read.
     await introduce(context, widget.library, '3D');
-    if (mounted) start();
+    if (mounted && !staged) start();
   }
 
   /// Opens the chosen style, then the other one behind the scenes, so that
@@ -1592,7 +1608,7 @@ class _Playback extends State<Playback>
     clock.stop();
     setState(() => style = wanted);
     clock.value = (moment / length).clamp(0.0, 1.0);
-    if (running) start();
+    if (running) staged ? forward() : start();
     widget.play.look.style = wanted;
     keep();
   }
@@ -1617,6 +1633,207 @@ class _Playback extends State<Playback>
     }
     if (ready && running) start();
   }
+
+  late bool staged = widget.staged;
+  final ink = Ink();
+  bool drawing = false;
+
+  void present(bool on) {
+    if (on == staged) return;
+    setState(() {
+      staged = on;
+      if (!on) {
+        drawing = false;
+        ink.clear();
+      }
+    });
+    FullScreen.set(on);
+    on ? Awake.hold() : Awake.release();
+  }
+
+  /// Where on the clock every slide ends, from 0 to 1.
+  List<double> get ends {
+    final c = captions, all = <double>[];
+    if (c.total <= 0) return const [1];
+    for (var i = 0; i < movie.ends.length; i++) {
+      final at = i == movie.ends.length - 1
+          ? 1.0
+          : (i < c.slides.length
+                    ? c.after(i)
+                    : movie.ends[i] / 1000 / widget.play.rate) /
+                c.total;
+      // A last slide without lines takes no time of its own.
+      if (all.isEmpty || at > all.last + 1e-6) all.add(at.clamp(0.0, 1.0));
+    }
+    return all;
+  }
+
+  /// Which step is on: the one that ended is still on until the next begins.
+  int get step {
+    final at = clock.value - 1e-6;
+    final i = ends.indexWhere((e) => at < e);
+    return i < 0 ? ends.length - 1 : i;
+  }
+
+  /// Plays to the end of the next slide and waits there.
+  void forward() {
+    if (widget.solid && arena == null) return;
+    final to = ends.where((e) => e > clock.value + 1e-6).firstOrNull;
+    if (to == null) return;
+    clock.duration = Duration(microseconds: (captions.total * 1000000).round());
+    clock.stop();
+    clock.animateTo(to, duration: clock.duration! * (to - clock.value));
+    setState(() {});
+  }
+
+  /// Back to where this step began, or the one before when it just did.
+  void back() {
+    clock.stop();
+    final before = [
+      0.0,
+      ...ends,
+    ].lastWhere((e) => e < clock.value - .012, orElse: () => 0);
+    setState(() => clock.value = before);
+  }
+
+  /// Everything a coach needs in front of a team, large.
+  Widget desk(BuildContext c) => AnimatedBuilder(
+    animation: Listenable.merge([clock, ink]),
+    builder: (c, _) {
+      final last = clock.value >= 1 - 1e-6;
+      final steps = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          BigButton(
+            I.skipBack,
+            'Previous step',
+            clock.value <= 0 ? null : back,
+          ),
+          const SizedBox(width: 10),
+          BigButton(
+            clock.isAnimating ? I.pause : I.play,
+            clock.isAnimating ? 'Pause' : 'Play',
+            toggle,
+            main: true,
+          ),
+          const SizedBox(width: 10),
+          BigButton(I.skipForward, 'Next step', last ? null : forward),
+          const SizedBox(width: 14),
+          Text(
+            '${step + 1}/${ends.length}',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      );
+      final pen = BigButton(
+        I.pencil,
+        'Draw on the picture',
+        () => setState(() => drawing = !drawing),
+        on: drawing,
+      );
+      final palette = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (drawing)
+            for (final (i, color) in Ink.colors.indexed)
+              Semantics(
+                button: true,
+                selected: ink.color == color,
+                label: '${c.tr('Color')} ${i + 1}',
+                child: InkResponse(
+                  radius: 26,
+                  onTap: () => setState(() => ink.color = color),
+                  child: Container(
+                    width: 48,
+                    height: 56,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: ink.color == color ? 34 : 26,
+                      height: ink.color == color ? 34 : 26,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: ink.color == color
+                              ? c.colors.primary
+                              : c.colors.outline,
+                          width: ink.color == color ? 4 : 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          if (ink.strokes.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            BigButton(I.undo2, 'Undo', ink.undo),
+            const SizedBox(width: 8),
+            BigButton(I.eraser, 'Clear the drawing', ink.clear),
+          ],
+        ],
+      );
+      final camera = widget.solid
+          ? BigButton(
+              I.video,
+              'Camera',
+              () => setState(() => seats = !seats),
+              on: seats,
+            )
+          : null;
+      final leave = BigButton(
+        I.minimize,
+        'Leave full screen',
+        () => present(false),
+      );
+      const gap = SizedBox(width: 8);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: LayoutBuilder(
+          builder: (_, box) => box.maxWidth >= 800
+              ? Row(
+                  children: [
+                    steps,
+                    const Spacer(),
+                    pen,
+                    palette,
+                    const Spacer(),
+                    if (camera != null) ...[camera, gap],
+                    leave,
+                  ],
+                )
+              : Column(
+                  children: [
+                    if (drawing || ink.strokes.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: palette),
+                      ),
+                    if (box.maxWidth >= 500)
+                      Row(
+                        children: [
+                          steps,
+                          const Spacer(),
+                          pen,
+                          gap,
+                          if (camera != null) ...[camera, gap],
+                          leave,
+                        ],
+                      )
+                    else ...[
+                      steps,
+                      const SizedBox(height: 8),
+                      Row(children: [pen, gap, ?camera, const Spacer(), leave]),
+                    ],
+                  ],
+                ),
+        ),
+      );
+    },
+  );
 
   void start() {
     clock.duration = Duration(microseconds: (captions.total * 1000000).round());
@@ -1643,6 +1860,11 @@ class _Playback extends State<Playback>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (staged) {
+      FullScreen.set(false);
+      Awake.release();
+    }
+    ink.dispose();
     clock.dispose();
     keys.dispose();
     closed = true;
@@ -1695,6 +1917,7 @@ class _Playback extends State<Playback>
             child: ArenaView(ready, shown, view),
           ),
         ),
+        Positioned.fill(child: InkLayer(ink, drawing)),
         Positioned.fill(
           // Clear of the style switch above.
           child: CaptionLayer(
@@ -1747,7 +1970,21 @@ class _Playback extends State<Playback>
       bindings: {
         const SingleActivator(LogicalKeyboardKey.space): toggle,
         const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.pop(context),
+            staged ? present(false) : Navigator.pop(context),
+        const SingleActivator(LogicalKeyboardKey.f11): () => present(!staged),
+        // What the clickers for presentations send.
+        if (staged)
+          for (final key in [
+            LogicalKeyboardKey.arrowRight,
+            LogicalKeyboardKey.pageDown,
+          ])
+            SingleActivator(key): forward,
+        if (staged)
+          for (final key in [
+            LogicalKeyboardKey.arrowLeft,
+            LogicalKeyboardKey.pageUp,
+          ])
+            SingleActivator(key): back,
       },
       child: Scaffold(
         body: SafeArea(
@@ -1755,39 +1992,46 @@ class _Playback extends State<Playback>
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    Expanded(child: heading(p.name, 20)),
-                    if (widget.sample) ...[
-                      TextButton.icon(
-                        onPressed: () => Navigator.pushReplacement(
-                          c,
-                          MaterialPageRoute(
-                            builder: (_) => Playback(
-                              p,
-                              widget.library,
-                              solid: !widget.solid,
-                              sample: true,
-                              add: addable ? widget.add : null,
+                if (staged)
+                  const SizedBox(height: 10)
+                else
+                  Row(
+                    children: [
+                      Expanded(child: heading(p.name, 20)),
+                      if (widget.sample) ...[
+                        TextButton.icon(
+                          onPressed: () => Navigator.pushReplacement(
+                            c,
+                            MaterialPageRoute(
+                              builder: (_) => Playback(
+                                p,
+                                widget.library,
+                                solid: !widget.solid,
+                                sample: true,
+                                add: addable ? widget.add : null,
+                              ),
                             ),
                           ),
+                          icon: Icon(
+                            widget.solid ? I.panelTop : I.box,
+                            size: 16,
+                          ),
+                          label: Text(widget.solid ? '2D' : '3D'),
                         ),
-                        icon: Icon(widget.solid ? I.panelTop : I.box, size: 16),
-                        label: Text(widget.solid ? '2D' : '3D'),
-                      ),
-                      if (addable)
-                        FilledButton.icon(
-                          onPressed: () {
-                            widget.add!();
-                            setState(() => addable = false);
-                          },
-                          icon: const Icon(I.plus, size: 16),
-                          label: Text(c.tr('Add')),
-                        ),
+                        if (addable)
+                          FilledButton.icon(
+                            onPressed: () {
+                              widget.add!();
+                              setState(() => addable = false);
+                            },
+                            icon: const Icon(I.plus, size: 16),
+                            label: Text(c.tr('Add')),
+                          ),
+                      ],
+                      icon(I.maximize, 'Present', () => present(true)),
+                      icon(I.x, 'Close', () => Navigator.pop(c)),
                     ],
-                    icon(I.x, 'Close', () => Navigator.pop(c)),
-                  ],
-                ),
+                  ),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (_, box) => widget.solid
@@ -1825,6 +2069,9 @@ class _Playback extends State<Playback>
                                         top2D,
                                       ),
                                     ),
+                                    Positioned.fill(
+                                      child: InkLayer(ink, drawing),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1847,81 +2094,88 @@ class _Playback extends State<Playback>
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               note,
-                              maxLines: 2,
+                              maxLines: staged ? 4 : 2,
                               overflow: TextOverflow.ellipsis,
+                              style: staged
+                                  ? const TextStyle(fontSize: 20, height: 1.25)
+                                  : null,
                             ),
                           ),
-                        Row(
-                          children: [
-                            icon(I.skipBack, 'Restart', () {
-                              clock.reset();
-                              start();
-                            }),
-                            icon(
-                              clock.isAnimating ? I.pause : I.play,
-                              clock.isAnimating ? 'Pause' : 'Play',
-                              toggle,
-                              color: c.colors.primary,
-                            ),
-                            if (widget.solid)
+                        if (staged)
+                          desk(c)
+                        else
+                          Row(
+                            children: [
+                              icon(I.skipBack, 'Restart', () {
+                                clock.reset();
+                                start();
+                              }),
                               icon(
-                                I.video,
-                                'Camera',
-                                () => setState(() => seats = !seats),
-                                color: seats ? c.colors.primary : null,
+                                clock.isAnimating ? I.pause : I.play,
+                                clock.isAnimating ? 'Pause' : 'Play',
+                                toggle,
+                                color: c.colors.primary,
                               ),
-                            if (p.slides.any((s) => s.caption != null))
-                              icon(
-                                I.captions,
-                                captioned ? 'Hide captions' : 'Show captions',
-                                () => setState(() {
-                                  // The same moment of the play, now with or
-                                  // without its holds.
-                                  final moment = shown.value,
-                                      running = clock.isAnimating;
-                                  clock.stop();
-                                  captioned = !captioned;
-                                  final c = captions;
-                                  clock.value = c.total <= 0
-                                      ? 0
-                                      : c.real(moment * c.length) / c.total;
+                              if (widget.solid)
+                                icon(
+                                  I.video,
+                                  'Camera',
+                                  () => setState(() => seats = !seats),
+                                  color: seats ? c.colors.primary : null,
+                                ),
+                              if (p.slides.any((s) => s.caption != null))
+                                icon(
+                                  I.captions,
+                                  captioned ? 'Hide captions' : 'Show captions',
+                                  () => setState(() {
+                                    // The same moment of the play, now with or
+                                    // without its holds.
+                                    final moment = shown.value,
+                                        running = clock.isAnimating;
+                                    clock.stop();
+                                    captioned = !captioned;
+                                    final c = captions;
+                                    clock.value = c.total <= 0
+                                        ? 0
+                                        : c.real(moment * c.length) / c.total;
+                                    if (running) start();
+                                  }),
+                                  color: captioned ? c.colors.primary : null,
+                                ),
+                              if (widget.solid && arena != null)
+                                choiceMenu(
+                                  'Appearance',
+                                  I.shirt,
+                                  const {
+                                    'Players in uniform': I.shirt,
+                                    'Stands and fans': I.users,
+                                    'Energy wall on screens':
+                                        I.rectangleVertical,
+                                  },
+                                  dress,
+                                  on: {
+                                    if (p.look.uniforms) 'Players in uniform',
+                                    if (p.look.fans) 'Stands and fans',
+                                    if (p.look.wall) 'Energy wall on screens',
+                                  },
+                                ),
+                              Text('${i + 1}/${p.slides.length}'),
+                              Expanded(
+                                child: Slider(
+                                  value: clock.value,
+                                  onChanged: (v) => clock.value = v,
+                                ),
+                              ),
+                              rates(p.rate, (v) {
+                                final running = clock.isAnimating;
+                                p.rate = v;
+                                if (!widget.sample) widget.library.save(p);
+                                setState(() {
                                   if (running) start();
-                                }),
-                                color: captioned ? c.colors.primary : null,
-                              ),
-                            if (widget.solid && arena != null)
-                              choiceMenu(
-                                'Appearance',
-                                I.shirt,
-                                const {
-                                  'Players in uniform': I.shirt,
-                                  'Stands and fans': I.users,
-                                  'Energy wall on screens': I.rectangleVertical,
-                                },
-                                dress,
-                                on: {
-                                  if (p.look.uniforms) 'Players in uniform',
-                                  if (p.look.fans) 'Stands and fans',
-                                  if (p.look.wall) 'Energy wall on screens',
-                                },
-                              ),
-                            Text('${i + 1}/${p.slides.length}'),
-                            Expanded(
-                              child: Slider(
-                                value: clock.value,
-                                onChanged: (v) => clock.value = v,
-                              ),
-                            ),
-                            rates(p.rate, (v) {
-                              final running = clock.isAnimating;
-                              p.rate = v;
-                              if (!widget.sample) widget.library.save(p);
-                              setState(() {
-                                if (running) start();
-                              });
-                            }),
-                          ],
-                        ),
+                                });
+                              }),
+                            ],
+                          ),
                       ],
                     );
                   },

@@ -100,6 +100,9 @@ class Captions {
     return (start + shift, end + shift + (c?.hold ?? 0));
   }
 
+  /// When the slide at [index] is over, its hold included.
+  double after(int index) => _span(index).$2;
+
   /// The caption showing at [real] seconds, how far it has come in (0 to 1)
   /// and the slide it belongs to.
   (Caption, double, int)? at(double real) {

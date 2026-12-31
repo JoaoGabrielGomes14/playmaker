@@ -1353,4 +1353,38 @@ const texts = <String, List<String>>{
     "„[Start practice]“ zeigt einen großen Timer, die aktuelle und die nächste Übung. Ein Pfiff meldet, wenn die Zeit um ist. Der Bildschirm bleibt an.",
     "«[Start practice]» показывает крупный таймер, текущее и следующее упражнение. Свисток сообщает, что время вышло. Экран не гаснет.",
   ],
+
+  // Presenting.
+  "Present": ["Apresentar", "演示", "Präsentieren", "Показать команде"],
+  "Draw on the picture": [
+    "Desenhar por cima",
+    "在画面上绘制",
+    "Auf das Bild zeichnen",
+    "Рисовать поверх",
+  ],
+  "Clear the drawing": [
+    "Apagar o desenho",
+    "清除绘制",
+    "Zeichnung löschen",
+    "Стереть рисунок",
+  ],
+  "Leave full screen": [
+    "Sair do ecrã inteiro",
+    "退出全屏",
+    "Vollbild verlassen",
+    "Выйти из полного экрана",
+  ],
+  "Color": ["Cor", "颜色", "Farbe", "Цвет"],
+  "Presenting to the team": [
+    "Apresentar à equipa",
+    "向球队演示",
+    "Dem Team präsentieren",
+    "Показ команде",
+  ],
+  "“[Present]” in the menu of a play fills the screen of a television or projector. It plays one step at a time, and you can draw on top. Clickers for presentations work too.": [
+    "“[Present]” no menu de uma jogada ocupa todo o ecrã de um televisor ou projetor. Mostra um passo de cada vez e pode desenhar por cima. Os comandos de apresentação também funcionam.",
+    "战术菜单中的“[Present]”会占满电视或投影仪的屏幕。逐步播放，还可以在画面上绘制。演示遥控器也可使用。",
+    "„[Present]“ im Menü eines Spielzugs füllt den Bildschirm eines Fernsehers oder Beamers. Es läuft Schritt für Schritt, und Sie können darauf zeichnen. Auch Presenter-Fernbedienungen funktionieren.",
+    "«[Present]» в меню комбинации занимает весь экран телевизора или проектора. Показ идёт по шагам, а поверх можно рисовать. Пульты для презентаций тоже работают.",
+  ],
 };
