@@ -281,12 +281,14 @@ extension Design on BuildContext {
   bool get dark => colors.brightness == Brightness.dark;
   bool get compact => MediaQuery.sizeOf(this).width < 650;
   bool get touch => defaultTargetPlatform == TargetPlatform.android;
+
+  /// Says [text] at the bottom, in the language of the app.
   void message(String text) {
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(text),
+          content: Text(tr(text)),
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),

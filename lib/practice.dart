@@ -699,7 +699,8 @@ class _Practice extends State<Practice>
           move.bundle(),
           suffix: 'footwork',
         );
-        if (mounted && path != null) context.message('Saved to $path');
+        if (mounted && path != null)
+          context.message(context.tr('Saved to {0}', path));
       } catch (_) {
         if (mounted) context.message('Could not share this move.');
       }

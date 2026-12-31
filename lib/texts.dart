@@ -183,4 +183,78 @@ const texts = <String, List<String>>{
 
   // Shots, passes and arms.
   "Choose how": ["Escolher como", "选择方式", "Art wählen", "Выбрать как"],
+
+  // Short messages at the bottom.
+  "Saved to {0}": [
+    "Guardado em {0}",
+    "已保存到 {0}",
+    "Gespeichert unter {0}",
+    "Сохранено: {0}",
+  ],
+  "Save failed. Check available storage.": [
+    "Não foi possível guardar. Verifique o espaço disponível.",
+    "保存失败。请检查可用存储空间。",
+    "Speichern fehlgeschlagen. Bitte prüfen Sie den freien Speicher.",
+    "Не удалось сохранить. Проверьте свободное место.",
+  ],
+  "Save failed. Export your play before leaving.": [
+    "Não foi possível guardar. Exporte a jogada antes de sair.",
+    "保存失败。离开前请先导出战术。",
+    "Speichern fehlgeschlagen. Exportieren Sie den Spielzug, bevor Sie gehen.",
+    "Не удалось сохранить. Экспортируйте комбинацию перед выходом.",
+  ],
+  "Choose a Playmaker footwork file.": [
+    "Escolha um ficheiro de trabalho de pés do Playmaker.",
+    "请选择 Playmaker 脚步文件。",
+    "Wählen Sie eine Playmaker-Datei für Fußarbeit.",
+    "Выберите файл Playmaker с работой ног.",
+  ],
+  "Could not share. Try saving somewhere else.": [
+    "Não foi possível partilhar. Tente guardar noutro local.",
+    "无法分享。请尝试保存到其他位置。",
+    "Teilen fehlgeschlagen. Versuchen Sie einen anderen Speicherort.",
+    "Не удалось поделиться. Попробуйте сохранить в другое место.",
+  ],
+  "This file could not be opened.": [
+    "Não foi possível abrir este ficheiro.",
+    "无法打开此文件。",
+    "Diese Datei konnte nicht geöffnet werden.",
+    "Не удалось открыть этот файл.",
+  ],
+  "This is not a Playmaker file.": [
+    "Este não é um ficheiro do Playmaker.",
+    "这不是 Playmaker 文件。",
+    "Das ist keine Playmaker-Datei.",
+    "Это не файл Playmaker.",
+  ],
+  "This picture could not be opened.": [
+    "Não foi possível abrir esta imagem.",
+    "无法打开此图片。",
+    "Dieses Bild konnte nicht geöffnet werden.",
+    "Не удалось открыть это изображение.",
+  ],
+  "Could not save this move.": [
+    "Não foi possível guardar este movimento.",
+    "无法保存此动作。",
+    "Diese Bewegung konnte nicht gespeichert werden.",
+    "Не удалось сохранить это движение.",
+  ],
+  "Could not share this move.": [
+    "Não foi possível partilhar este movimento.",
+    "无法分享此动作。",
+    "Diese Bewegung konnte nicht geteilt werden.",
+    "Не удалось поделиться этим движением.",
+  ],
+  "Too many slides": [
+    "Demasiados diapositivos",
+    "幻灯片过多",
+    "Zu viele Folien",
+    "Слишком много слайдов",
+  ],
+  "Could not open the save window.": [
+    "Não foi possível abrir a janela para guardar.",
+    "无法打开保存窗口。",
+    "Das Speicherfenster konnte nicht geöffnet werden.",
+    "Не удалось открыть окно сохранения.",
+  ],
 };
