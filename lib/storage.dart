@@ -62,8 +62,21 @@ class Library {
     if (!ownFolder(folder.path))
       throw StateError('This build must not open the data in ${folder.path}');
     final lib = Library(Directory('${folder.path}/plays'));
+    final fresh = !lib.file('initialized').existsSync();
+    // A new library starts in the language of the device, if there is one.
+    if (fresh) {
+      lib.directory.createSync(recursive: true);
+      final code = PlatformDispatcher.instance.locale.languageCode;
+      if (!lib.file('language').existsSync() &&
+          Language.values.any((l) => l.locale.languageCode == code))
+        lib.write('language', code);
+    }
     lib.read(await rootBundle.loadString('assets/plays.json'));
     lib.greet = beta && !lib.file('greeted').existsSync();
+    if (fresh) {
+      lib.write('unseen', jsonEncode(['welcome', '3D', ...newParts]));
+    }
+    lib.unseen = lib._unseen();
     return lib;
   }
 
@@ -72,6 +85,28 @@ class Library {
   static bool ownFolder(String path, {bool? isBeta}) =>
       (isBeta ?? beta) ==
       RegExp(r'org\.playmaker\.beta|Playmaker Beta').hasMatch(path);
+
+  static const newParts = ['Footwork', 'Ball Handling'];
+
+  /// What a new coach has not been shown yet. Empty for everyone who had the
+  /// app before.
+  Set<String> unseen = {};
+  Set<String> _unseen() {
+    try {
+      return {...jsonDecode(file('unseen').readAsStringSync()) as List};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void saw(String part) {
+    unseen.remove(part);
+    try {
+      write('unseen', jsonEncode([...unseen]));
+    } on FileSystemException {
+      // It is only shown once more.
+    }
+  }
 
   /// The first start of a beta explains where its plays come from.
   bool greet = false;

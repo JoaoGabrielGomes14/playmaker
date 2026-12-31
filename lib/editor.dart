@@ -67,7 +67,10 @@ class Glyph extends CustomPainter {
 class Editor extends StatefulWidget {
   final Play play;
   final Library library;
-  const Editor(this.play, this.library, {super.key});
+
+  /// Shows a new coach how to make a first play.
+  final bool guided;
+  const Editor(this.play, this.library, {this.guided = false, super.key});
   @override
   State<Editor> createState() => _Editor();
 }
@@ -88,6 +91,18 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   Snapshot? beforeDrag;
   // The formations offered on an empty court were waved away.
   bool hushed = false;
+  bool get offering => p.blank && !hushed;
+  late bool guided = widget.guided;
+  bool watched = false;
+
+  /// The control that the guide points at.
+  String get target =>
+      guided ? Guide.now(Guide.step(p, watched), tool, s.draft).$2 : '';
+  Future<void> watch() async {
+    await showMovie(context, p, widget.library);
+    if (mounted) setState(() => watched = true);
+  }
+
   Offset? origin, grab;
   Stage get s => p.slides[index];
   Snapshot snapshot() => (jsonEncode(p), index);
@@ -905,7 +920,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           );
         if ((l?.points.length ?? 0) >= 2) {
           controls.add(
-            FilledButton(onPressed: finish, child: Text(context.tr('Finish'))),
+            _Glow(
+              target == 'Finish',
+              FilledButton(
+                onPressed: finish,
+                child: Text(context.tr('Finish')),
+              ),
+            ),
           );
         } else {
           controls.add(
@@ -923,10 +944,13 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     } else if (obj == null) {
       if (tool == 'Select')
         controls.add(
-          TextButton.icon(
-            onPressed: formations,
-            icon: const Icon(I.users, size: 17),
-            label: Text(context.tr('Formation')),
+          _Glow(
+            target == 'Formation' && !offering,
+            TextButton.icon(
+              onPressed: formations,
+              icon: const Icon(I.users, size: 17),
+              label: Text(context.tr('Formation')),
+            ),
           ),
         );
       controls.add(
@@ -975,40 +999,43 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       mainAxisExtent: dock && !tight ? 55 : 48,
       children: [
         for (final k in names)
-          Material(
-            borderRadius: BorderRadius.circular(9),
-            color: tool == k
-                ? context.colors.primaryContainer
-                : Colors.transparent,
-            child: InkWell(
+          _Glow(
+            target == k,
+            Material(
               borderRadius: BorderRadius.circular(9),
-              onTap: () => choose(k),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  k == 'Select'
-                      ? const Icon(I.mousePointer2, size: 21)
-                      : CustomPaint(
-                          size: const Size(36, 21),
-                          painter: Glyph(
-                            k,
-                            context.colors.onSurface,
-                            p.look.arms(k),
+              color: tool == k
+                  ? context.colors.primaryContainer
+                  : Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: () => choose(k),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    k == 'Select'
+                        ? const Icon(I.mousePointer2, size: 21)
+                        : CustomPaint(
+                            size: const Size(36, 21),
+                            painter: Glyph(
+                              k,
+                              context.colors.onSurface,
+                              p.look.arms(k),
+                            ),
                           ),
+                    FittedBox(
+                      child: Text(
+                        context.tr(k),
+                        style: TextStyle(
+                          fontSize: dock && !tight ? 13 : 11,
+                          fontWeight: FontWeight.w600,
+                          color: tool == k
+                              ? context.colors.primary
+                              : context.colors.onSurfaceVariant,
                         ),
-                  FittedBox(
-                    child: Text(
-                      context.tr(k),
-                      style: TextStyle(
-                        fontSize: dock && !tight ? 13 : 11,
-                        fontWeight: FontWeight.w600,
-                        color: tool == k
-                            ? context.colors.primary
-                            : context.colors.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1078,19 +1105,22 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             child: Stack(
               children: [
                 Positioned.fill(child: court2D()),
-                if (p.blank && !hushed)
+                if (offering)
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
                       padding: const EdgeInsets.all(8),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 660),
-                        child: FormationStrip(
-                          p,
-                          widget.library,
-                          pick: line,
-                          all: formations,
-                          close: () => setState(() => hushed = true),
+                        child: _Glow(
+                          target == 'Formation',
+                          FormationStrip(
+                            p,
+                            widget.library,
+                            pick: line,
+                            all: formations,
+                            close: () => setState(() => hushed = true),
+                          ),
                         ),
                       ),
                     ),
@@ -1177,18 +1207,24 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           )
         : null;
     final controls = [
-      FilledButton.icon(
-        onPressed: () => showMovie(context, p, widget.library),
-        icon: small ? null : const Icon(I.play, size: 16),
-        label: Text(context.tr('Play')),
-        style: tight,
+      _Glow(
+        target == 'Play',
+        FilledButton.icon(
+          onPressed: watch,
+          icon: small ? null : const Icon(I.play, size: 16),
+          label: Text(context.tr('Play')),
+          style: tight,
+        ),
       ),
       const SizedBox(width: 6),
-      OutlinedButton.icon(
-        onPressed: () => showMovie(context, p, widget.library, solid: true),
-        icon: small ? null : const Icon(I.box, size: 16),
-        label: Text(context.tr('Animate')),
-        style: tight,
+      _Glow(
+        target == 'Animate',
+        OutlinedButton.icon(
+          onPressed: () => showMovie(context, p, widget.library, solid: true),
+          icon: small ? null : const Icon(I.box, size: 16),
+          label: Text(context.tr('Animate')),
+          style: tight,
+        ),
       ),
       // The smallest phones set the speed while watching instead.
       if (!narrow || MediaQuery.sizeOf(context).width >= 350)
@@ -1241,6 +1277,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       }),
       reorder: reorder,
       add: () => slideOp('Add slide'),
+      glow: target == 'Add slide',
       height: narrow ? 62 : 76,
       upright: side,
     );
@@ -1282,8 +1319,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         const SingleActivator(LogicalKeyboardKey.enter): finish,
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             choose('Select'),
-        const SingleActivator(LogicalKeyboardKey.space): () =>
-            showMovie(c, p, widget.library),
+        const SingleActivator(LogicalKeyboardKey.space): watch,
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false,
@@ -1365,6 +1401,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                 ),
               ),
               const Divider(),
+              if (guided)
+                Builder(
+                  builder: (_) {
+                    final step = Guide.step(p, watched);
+                    return GuideBar(
+                      step,
+                      Guide.now(step, tool, s.draft).$1,
+                      () => setState(() => guided = false),
+                    );
+                  },
+                ),
               Expanded(
                 child: Row(
                   children: [
@@ -1386,11 +1433,15 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   }
 }
 
-void showMovie(BuildContext c, Play p, Library lib, {bool solid = false}) =>
-    Navigator.push(
-      c,
-      MaterialPageRoute(builder: (_) => Playback(p, lib, solid: solid)),
-    );
+Future<void> showMovie(
+  BuildContext c,
+  Play p,
+  Library lib, {
+  bool solid = false,
+}) => Navigator.push(
+  c,
+  MaterialPageRoute(builder: (_) => Playback(p, lib, solid: solid)),
+);
 
 class Playback extends StatefulWidget {
   final Play play;
@@ -1496,6 +1547,7 @@ class _Playback extends State<Playback>
     }
     if (!mounted || mine != wave) return false;
     unawaited(warm(mine));
+    if (mounted) introduce(context, widget.library, '3D');
     return true;
   }
 

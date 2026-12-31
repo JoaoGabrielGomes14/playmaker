@@ -19,6 +19,9 @@ class SlideStrip extends StatelessWidget {
   final double height;
   final bool upright;
   final String empty;
+
+  /// Whether the guide points at the plus.
+  final bool glow;
   const SlideStrip({
     required this.scroll,
     required this.count,
@@ -35,6 +38,7 @@ class SlideStrip extends StatelessWidget {
     this.upright = false,
     this.empty = '',
     super.key,
+    this.glow = false,
   });
 
   /// Brings a slide into sight once the strip has been laid out.
@@ -161,29 +165,32 @@ class SlideStrip extends StatelessWidget {
         ),
       ),
     ];
-    final plus = Opacity(
-      opacity: add == null ? .4 : 1,
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Tooltip(
-          message: c.tr('Add slide'),
-          child: Material(
-            color: c.colors.primary,
-            borderRadius: BorderRadius.circular(10),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: add,
-              hoverColor: Colors.white24,
-              focusColor: Colors.white24,
-              child: SizedBox(
-                width: upright ? double.infinity : 74,
-                height: upright ? 40 : double.infinity,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Flex(
-                    direction: upright ? Axis.horizontal : Axis.vertical,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: sign,
+    final plus = _Glow(
+      glow,
+      Opacity(
+        opacity: add == null ? .4 : 1,
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Tooltip(
+            message: c.tr('Add slide'),
+            child: Material(
+              color: c.colors.primary,
+              borderRadius: BorderRadius.circular(10),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: add,
+                hoverColor: Colors.white24,
+                focusColor: Colors.white24,
+                child: SizedBox(
+                  width: upright ? double.infinity : 74,
+                  height: upright ? 40 : double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Flex(
+                      direction: upright ? Axis.horizontal : Axis.vertical,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: sign,
+                    ),
                   ),
                 ),
               ),
