@@ -24,6 +24,32 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var film: Film? = null
 
+    /** Plays 16 bit mono sound at 44.1 kHz through the media volume. */
+    private fun sound(data: ByteArray) {
+        try {
+            val track = android.media.AudioTrack.Builder()
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                )
+                .setAudioFormat(
+                    android.media.AudioFormat.Builder()
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(44100)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()
+                )
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(data.size).build()
+            track.write(data, 0, data.size)
+            track.play()
+            Thread.sleep(data.size / 2 * 1000L / 44100 + 150)
+            track.release()
+        } catch (_: Exception) {
+            // The timer still shows it.
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "playmaker/files").apply {
@@ -35,6 +61,16 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("share", e.message, null)
+                    }
+                    "sound" -> {
+                        val data = call.arguments as ByteArray
+                        studio.execute { sound(data) }
+                        result.success(null)
+                    }
+                    "awake" -> {
+                        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
+                        result.success(null)
                     }
                     "browse" -> try {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))

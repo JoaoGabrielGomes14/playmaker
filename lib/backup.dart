@@ -6,6 +6,7 @@ import 'formations.dart';
 import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
+import 'plan.dart';
 import 'storage.dart';
 import 'trash.dart';
 import 'version.dart';
@@ -25,7 +26,7 @@ class Kept {
   Kept(this.kind, this.saved, {this.here, this.edited});
   String get name => switch (saved) {
     final Play p => p.name,
-    final Work w => w.name,
+    final Item w => w.name,
     final Part p => p.name.isEmpty ? p.kind.name : p.name,
     final Formation f => f.name,
     _ => '',
@@ -75,6 +76,7 @@ class Backup {
     folder('', _plays);
     folder('footwork/', r'\.move$');
     folder('handling/', r'\.routine$');
+    folder('practice/', r'\.plan$');
     for (final name in [
       'handling/moves',
       'formations',
@@ -160,6 +162,7 @@ class Restoring {
 
     final moves = {for (final w in library.moves.read()) w.id: w};
     final movements = {for (final w in library.movements.read()) w.id: w};
+    final plans = {for (final w in library.plans.read()) w.id: w};
     final parts = {for (final p in library.readParts()) _content(p)};
     for (final MapEntry(key: name, value: (text, time))
         in backup._files.entries) {
@@ -180,6 +183,9 @@ class Restoring {
             movements[id],
             time,
           );
+        } else if (name.startsWith('practice/')) {
+          if (!Exercise.validId(id)) throw const FormatException('Bad name');
+          compare(Scrap.plan, Plan.decode(text)..id = id, plans[id], time);
         } else if (name == 'handling/moves') {
           for (final j in jsonDecode(text)) {
             final p = Part.parse(j);
@@ -250,6 +256,10 @@ class Restoring {
         if (fresh) w.id = uid();
         library.movements.save(w);
         _age('handling/${w.id}.routine', k);
+      case final Plan w:
+        if (fresh) w.id = uid();
+        library.plans.save(w);
+        _age('practice/${w.id}.plan', k);
       case final Part p:
         library.saveParts([...library.readParts(), p]);
       case final Formation f:
@@ -281,7 +291,7 @@ class Restoring {
       }
       final gone = switch (k.here!) {
         final Play p => library.discard(p),
-        final Work w => library.discardWork(w),
+        final Item w => library.discardWork(w),
         final Formation f => library.discardFormation(f),
         _ => throw StateError('Nothing to replace'),
       };
@@ -330,7 +340,7 @@ extension Reminder on Library {
   bool _worked(DateTime? time) {
     final at = time?.millisecondsSinceEpoch ?? 0;
     if (plays.any((p) => p.changed > at)) return true;
-    return [moves.directory, movements.directory].any(
+    return [moves.directory, movements.directory, plans.directory].any(
       (d) =>
           d.existsSync() &&
           d.listSync().whereType<File>().any(

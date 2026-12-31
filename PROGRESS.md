@@ -5,7 +5,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Version 3.0 on branch version/3.0. Feature branch: none, on version/3.0
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
-- Next step: version/3.1 from version/3.0, item 10 on its own feature branch. The Windows run 52879252020 for beta 1: add its installer to the pre-release if it succeeded, else the user runs Build-Windows.cmd once
+- Version 3.1 on branch version/3.1. Next step: item 11, presentation mode, on feature/3.1-presentation. Windows run 52880929751 (version/3.0, after the path fix in the tests): add its installer to the pre-release if it succeeded, else the user runs Build-Windows.cmd once
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -30,7 +30,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] Whole app used again as a new coach on Linux and an Android emulator (beta beside an old 2.2.2, whose files stayed identical), 387 tests, speed as 2.7.2. v3.0.0-beta.1 published as a pre-release on 31 December 2026 from 76e2ac8, Android and Fedora
 
 ## Version 3.1
-- [ ] 10. Practice plans
+- [x] 10. Practice plans (lib/plan.dart data, planner.dart page, courtsider.dart timer, whistle.dart sounds and keeping the screen on): plays, footwork, ball handling and own activities by drag or tap, minutes, notes, equipment, groups at the same time, undo, duplicate, templates, folders, trash, backup, sharing with the plays inside. Used by mouse on Linux and by touch on an Android emulator; the sound was recorded on Linux. Windows sound and keep-awake not tried yet. test/plan_test.dart, planner_test.dart
 - [ ] 11. Presentation mode
 - [ ] 12. Courtside mode
 - [ ] 13. Print and PDF
