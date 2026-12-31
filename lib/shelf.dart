@@ -342,7 +342,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
                 ),
               ),
               SizedBox(
-                height: 54,
+                height: 14 + 40 * c.letters,
                 child: Padding(
                   padding: const EdgeInsets.only(left: 4),
                   child: Row(
@@ -478,7 +478,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
                       padding: const EdgeInsets.only(bottom: 24),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
-                        mainAxisExtent: 54 + 12 + width * 9 / 16,
+                        mainAxisExtent: 26 + 40 * c.letters + width * 9 / 16,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 16,
                       ),

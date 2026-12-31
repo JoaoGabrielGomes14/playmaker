@@ -15,7 +15,7 @@ Widget rates(
         PopupMenuItem(value: speed, child: Text('$speed×')),
     ],
     child: Padding(
-      padding: const EdgeInsets.all(9),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1621,6 +1621,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                     FittedBox(
                       child: Text(
                         context.tr(k),
+                        // The tools keep their place, whatever the letters.
+                        textScaler: TextScaler.noScaling,
                         style: TextStyle(
                           fontSize: dock && !tight ? 13 : 11,
                           fontWeight: FontWeight.w600,
@@ -1756,46 +1758,51 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                 cursor: tool == 'Select'
                     ? SystemMouseCursors.basic
                     : SystemMouseCursors.precise,
-                child: GestureDetector(
-                  onSecondaryTapUp: (e) =>
-                      actionMenu(e.localPosition, e.globalPosition, v),
-                  onLongPressStart: (e) =>
-                      actionMenu(e.localPosition, e.globalPosition, v),
-                  child: Listener(
-                    onPointerDown: (e) {
-                      // One finger or the main button draws.
-                      if (finger != null ||
-                          e.kind == PointerDeviceKind.mouse &&
-                              e.buttons != kPrimaryButton)
-                        return;
-                      finger = e.pointer;
-                      down(
-                        v.local(e.localPosition),
-                        v,
-                        mouse: e.kind == PointerDeviceKind.mouse,
-                      );
-                    },
-                    onPointerMove: (e) {
-                      if (e.pointer == finger)
-                        move(
+                child: Semantics(
+                  label:
+                      '${context.tr('Court')}, ${context.tr('Slide {0} of {1}', index + 1, path.length)}',
+                  child: GestureDetector(
+                    onSecondaryTapUp: (e) =>
+                        actionMenu(e.localPosition, e.globalPosition, v),
+                    onLongPressStart: (e) =>
+                        actionMenu(e.localPosition, e.globalPosition, v),
+                    child: Listener(
+                      onPointerDown: (e) {
+                        // One finger or the main button draws.
+                        if (finger != null ||
+                            e.kind == PointerDeviceKind.mouse &&
+                                e.buttons != kPrimaryButton)
+                          return;
+                        finger = e.pointer;
+                        down(
                           v.local(e.localPosition),
-                          (e.kind == PointerDeviceKind.touch ? 7 : 3) / v.scale,
+                          v,
+                          mouse: e.kind == PointerDeviceKind.mouse,
                         );
-                    },
-                    onPointerUp: (e) => lift(e.pointer),
-                    onPointerCancel: (e) => lift(e.pointer),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: diagram(
-                        Board(
-                          p,
-                          TransitionPlan(s),
-                          selection: selected,
-                          group: group,
-                          band: () => band,
-                          dark: c.dark,
-                          live: () => (TransitionPlan(s), 0),
-                          repaint: moved,
+                      },
+                      onPointerMove: (e) {
+                        if (e.pointer == finger)
+                          move(
+                            v.local(e.localPosition),
+                            (e.kind == PointerDeviceKind.touch ? 7 : 3) /
+                                v.scale,
+                          );
+                      },
+                      onPointerUp: (e) => lift(e.pointer),
+                      onPointerCancel: (e) => lift(e.pointer),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: diagram(
+                          Board(
+                            p,
+                            TransitionPlan(s),
+                            selection: selected,
+                            group: group,
+                            band: () => band,
+                            dark: c.dark,
+                            live: () => (TransitionPlan(s), 0),
+                            repaint: moved,
+                          ),
                         ),
                       ),
                     ),
@@ -1810,7 +1817,9 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   );
 
   Widget timeline(bool narrow, bool side) {
-    final small = narrow && MediaQuery.sizeOf(context).width < 400;
+    final small = narrow && context.room < 400;
+    // Beside the court, or with large letters, the controls take more rows.
+    final wrap = side || context.letters > 1.2;
     final tight = small
         ? const ButtonStyle(
             padding: WidgetStatePropertyAll(
@@ -1842,9 +1851,9 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         ),
       ),
       // The smallest phones set the speed while watching instead.
-      if (!narrow || MediaQuery.sizeOf(context).width >= 350)
+      if (!narrow || context.room >= 350)
         rates(p.rate, (v) => edit(() => p.rate = v)),
-      if (!side) const Spacer(),
+      if (!wrap) const Spacer(),
       // The slide's own settings, in sight. They light up when set; the
       // smallest phones keep them in the menu.
       if (!small) ...[
@@ -1910,7 +1919,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          side ? Wrap(children: controls) : Row(children: controls),
+          wrap ? Wrap(children: controls) : Row(children: controls),
           if (p.options.isNotEmpty)
             Ways(
               p,
@@ -1932,8 +1941,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   Widget build(BuildContext c) {
     final size = MediaQuery.sizeOf(c),
         side = size.height < 525 && size.width > 590,
-        narrow = side || size.width < 780,
-        dock = side || size.width >= 860;
+        narrow = side || c.room < 780,
+        dock = side || c.room >= 860;
     return Shortcut(
       node: keys,
       bindings: {
@@ -1983,14 +1992,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                       Expanded(
                         child: InkWell(
                           onTap: () => changeDetails(false),
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: heading(p.name, narrow ? 16 : 20),
-                              ),
-                              gap,
-                              Icon(I.pencil, size: narrow ? 14 : 16),
-                            ],
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: heading(p.name, narrow ? 16 : 20),
+                                ),
+                                gap,
+                                Icon(I.pencil, size: narrow ? 14 : 16),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -2656,7 +2668,11 @@ class _Playback extends State<Playback>
               const SizedBox(height: 14),
               label('This device cannot show 3D'),
               const SizedBox(height: 4),
-              quiet(c, c.tr('Everything else in the app still works.')),
+              quiet(
+                c,
+                c.tr('Everything else in the app still works.'),
+                lines: null,
+              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => Navigator.pushReplacement(

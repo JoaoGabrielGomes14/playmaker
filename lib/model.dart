@@ -42,6 +42,10 @@ Offset position(Json j) {
   return p;
 }
 
+/// Degrees of any size, as damage may leave them, within a few turns.
+double turned(num degrees) =>
+    degrees.isFinite ? degrees.remainder(3600).toDouble() : 0;
+
 double speed(Json j) => (j['speed'] as num? ?? 1).clamp(.25, 3).toDouble();
 String choice(dynamic v, List<String> options) {
   if (!options.contains(v)) throw const FormatException('Unknown type');
@@ -82,7 +86,7 @@ class Piece {
     position(j),
     key: j['id'] as String,
     number: (j['num'] ?? 1).toString(),
-    angle: (j['angle'] as num? ?? 0).toDouble(),
+    angle: turned(j['angle'] as num? ?? 0),
     shape: j['shape'] ?? 'Circle',
     style: j['style'] ?? 'Bold',
     fill: colorOf(j['color']),
@@ -1601,8 +1605,9 @@ class Movie {
       if (i == 0) {
         // Whoever passes in the first instant already looks that way.
         final first = plan.transfers.firstOrNull;
-        if (first != null && first.start == 0 && first.from != null) {
-          final d = first.path.samples.last - plan.tracks[first.from]!.at(0);
+        final giver = plan.tracks[first?.from];
+        if (first != null && first.start == 0 && giver != null) {
+          final d = first.path.samples.last - giver.at(0);
           facing = {first.from!: bearingOf(d)};
           plan = TransitionPlan(s, next, facing, length, screeners, ms);
         }

@@ -102,7 +102,8 @@ void main() {
           await tap(
             find.descendant(
               of: find.byWidgetPredicate(
-                (w) => w is PopupMenuButton<String> && w.child is Row,
+                (w) =>
+                    w is PopupMenuButton<String> && w.child is ConstrainedBox,
               ),
               matching: find.byIcon(I.chevronDown),
             ),

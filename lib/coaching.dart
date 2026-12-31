@@ -270,7 +270,8 @@ class _CoachingShelf extends State<CoachingShelf> {
                       padding: const EdgeInsets.only(bottom: 24),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: count,
-                        mainAxisExtent: (width * .63).clamp(150, 290) + 126,
+                        mainAxisExtent:
+                            (width * .63).clamp(150, 290) + 56 + 70 * c.letters,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 16,
                       ),

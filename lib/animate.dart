@@ -149,7 +149,7 @@ class Styles extends StatelessWidget {
               onTap: ready == null || ready!(id) ? () => pick(id) : null,
               child: Container(
                 constraints: BoxConstraints(
-                  minHeight: low ? (c.touch ? 36 : 30) : 40,
+                  minHeight: low && !c.touch ? 30 : 40,
                   minWidth: 72,
                 ),
                 alignment: Alignment.center,

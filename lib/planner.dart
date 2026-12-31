@@ -915,9 +915,11 @@ class _Planner extends State<Planner> {
                   ),
                 ),
                 SizedBox(
-                  width: 38,
+                  width: 38 * math.min(1.5, c.letters),
                   child: Text(
                     a.along ? '=' : "$start'",
+                    softWrap: false,
+                    overflow: TextOverflow.visible,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: c.colors.onSurfaceVariant,
@@ -1139,7 +1141,10 @@ class _Planner extends State<Planner> {
                           borderRadius: BorderRadius.circular(8),
                           onTap: rename,
                           child: Padding(
-                            padding: const EdgeInsets.all(6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 9,
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -1230,7 +1235,10 @@ class _Planner extends State<Planner> {
                           ),
                           onPressed: browseLibrary,
                           icon: const Icon(I.plus, size: 18),
-                          label: Text(c.tr('Add')),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(c.tr('Add')),
+                          ),
                         ),
                       ),
                       gap,

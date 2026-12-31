@@ -383,7 +383,14 @@ class _Playmaker extends State<Playmaker> {
 extension Design on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   bool get dark => colors.brightness == Brightness.dark;
-  bool get compact => MediaQuery.sizeOf(this).width < 650;
+
+  /// How much larger than usual the system wants its letters, at least 1.
+  double get letters =>
+      math.max(1, MediaQuery.textScalerOf(this).scale(14) / 14);
+
+  /// The width as the letters see it: with large ones a page has less room.
+  double get room => MediaQuery.sizeOf(this).width / letters;
+  bool get compact => room < 650;
   bool get touch => onTouch;
 
   /// Says [text] at the bottom, in the language of the app. An [act] can be
@@ -418,11 +425,13 @@ Widget heading(String s, [double size = 24, int lines = 1]) => Text(
     fontWeight: FontWeight.w700,
   ),
 );
-Widget quiet(BuildContext c, String text) => Text(
+
+/// A small grey text on one line, or on as many as a whole sentence needs.
+Widget quiet(BuildContext c, String text, {int? lines = 1}) => Text(
   text,
   style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
-  maxLines: 1,
-  overflow: TextOverflow.ellipsis,
+  maxLines: lines,
+  overflow: lines == null ? null : TextOverflow.ellipsis,
 );
 Widget icon(IconData data, String tip, VoidCallback? fn, {Color? color}) =>
     Builder(
@@ -437,8 +446,9 @@ Widget steps(
   BuildContext c,
   List<String> labels,
   String value,
-  ValueChanged<String> pick,
-) => Container(
+  ValueChanged<String> pick, {
+  double pad = 11,
+}) => Container(
   padding: const EdgeInsets.all(3),
   decoration: BoxDecoration(
     color: c.colors.surfaceContainerHigh,
@@ -456,8 +466,9 @@ Widget steps(
             onTap: label == value ? null : () => pick(label),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
-              height: c.touch ? 36 : 30,
-              padding: const EdgeInsets.symmetric(horizontal: 11),
+              height: c.touch ? 40 : 30,
+              constraints: const BoxConstraints(minWidth: 40),
+              padding: EdgeInsets.symmetric(horizontal: pad),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: label == value ? c.colors.primary : Colors.transparent,
@@ -1914,7 +1925,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   children: [
                     Expanded(child: art),
                     SizedBox(
-                      height: 54,
+                      height: 14 + 40 * c.letters,
                       child: Padding(
                         padding: const EdgeInsets.only(left: 4),
                         child: info,
@@ -2048,7 +2059,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
-                    child: brand(c),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: brand(c)),
                   ),
                   for (final e in {
                     'All plays': I.bookOpen,
@@ -2151,8 +2162,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext c) {
-    final w = MediaQuery.sizeOf(c).width,
-        rail = w >= 950,
+    final rail = c.room >= 950,
         phone = c.compact,
         query = search.text.toLowerCase(),
         terms = Filed.terms(query);
@@ -2248,7 +2258,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               : 'Search plays',
         ),
         hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
-        constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
+        constraints: BoxConstraints(
+          minHeight: 22 + 20 * c.letters,
+          maxHeight: 22 + 20 * c.letters,
+        ),
         contentPadding: EdgeInsets.zero,
         enabledBorder: rim(c.colors.outlineVariant),
         focusedBorder: rim(c.colors.primary, 2),
@@ -2284,6 +2297,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             ? section
             : 'Plays',
         (v) => enter(v == 'Plays' ? 'All plays' : v),
+        pad: phone ? 8 : 11,
       ),
     );
     // The name of what is shown. Without a sidebar it also opens the rest.
@@ -2330,18 +2344,34 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ],
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!rail && !phone) ...[Flexible(child: part), gap, gap],
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: heading(folder.isEmpty ? c.tr(section) : folder, 20),
-                  ),
-                ),
-                const Icon(I.chevronDown, size: 17),
-              ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!rail && !phone) ...[Flexible(child: part), gap, gap],
+                  // The switch gets what this name leaves.
+                  if (!rail && !phone)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 190),
+                      child: heading(
+                        folder.isEmpty ? c.tr(section) : folder,
+                        20,
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: heading(
+                          folder.isEmpty ? c.tr(section) : folder,
+                          20,
+                        ),
+                      ),
+                    ),
+                  const Icon(I.chevronDown, size: 17),
+                ],
+              ),
             ),
           );
     return CallbackShortcuts(
@@ -2414,7 +2444,19 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                               ],
                               if (!phone) ...[gap, load],
                               gap,
-                              add,
+                              // Long words in large letters give way.
+                              if (phone &&
+                                  c.letters > 1.2 &&
+                                  MediaQuery.sizeOf(c).width < 650)
+                                Flexible(
+                                  flex: 2,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: add,
+                                  ),
+                                )
+                              else
+                                add,
                             ],
                           ),
                           if (phone) ...[
@@ -2638,8 +2680,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                     },
                                     (v) => setState(() => sort = v),
                                     current: sort,
-                                    child: SizedBox(
+                                    child: Container(
                                       height: 40,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 40,
+                                      ),
                                       child: Row(
                                         children: [
                                           gap,
@@ -2755,15 +2800,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                                 (box.maxWidth / 320).round(),
                                               );
                                         final height = list
-                                            ? 100.0
+                                            ? 60 + 40 * c.letters
                                             : ((box.maxWidth -
-                                                              (count - 1) *
-                                                                  16) /
-                                                          count *
-                                                          .63 +
-                                                      76)
-                                                  .clamp(230, 355)
-                                                  .toDouble();
+                                                                  (count - 1) *
+                                                                      16) /
+                                                              count *
+                                                              .63 +
+                                                          76)
+                                                      .clamp(230, 355) +
+                                                  40 * (c.letters - 1);
                                         return GridView.builder(
                                           padding: const EdgeInsets.only(
                                             bottom: 24,

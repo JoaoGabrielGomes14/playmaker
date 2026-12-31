@@ -818,6 +818,7 @@ class _CastDialog extends State<CastDialog> {
                 quiet(
                   c,
                   c.tr('Names stay on this device unless you share them.'),
+                  lines: null,
                 ),
               ],
             ],
