@@ -145,3 +145,5 @@
 - Measuring happens in the installed release with an opt-in log (PLAYMAKER_FRAMES, PLAYMAKER_OFF) rather than PresentMon, which needs administrator rights. Paints per shown frame are part of every report, since that number exposed the bug.
 - Android keeps flutter_scene's own limit of one GPU frame in flight: its authors found a second blocks the app on Vulkan. Windows and Linux keep two.
 
+- Print and PDF (3.1): pages are drawn on the app's own canvas and stored as 300 dpi pictures in a PDF written by lib/paper.dart, without a package. The preview is then exactly the print, and every language prints without shipping a Chinese font. The price: the text of a PDF cannot be searched, and a page takes about 0.3 to 0.5 MB
+- Courtside drawings (3.1) are an optional "ink" list of a slide. A play without one is stored exactly as before; older versions ignore it

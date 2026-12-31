@@ -311,6 +311,10 @@ const _help = <(String, List<(String, String)>)>[
         '“[Courtside]” opens a blank board or a starred play in two taps. One finger draws at once. Your plays never change there, and a drawing is kept only if you save it.',
       ),
       (
+        'Printing and PDF',
+        '“[Print]” in the menu of a play, a folder, a practice or several selected plays shows the pages first. Print them or keep them as a PDF, on A4 or Letter, in color or black and white.',
+      ),
+      (
         'Folders and tags',
         'Use “[Folder and tags]” in the menu of a play to sort your library. “[Select several]”, or a long press on a card, does it for many at once. The search also reads your notes.',
       ),

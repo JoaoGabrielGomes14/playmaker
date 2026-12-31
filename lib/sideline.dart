@@ -67,7 +67,7 @@ class _Sideline extends State<Sideline> {
             child: IgnorePointer(
               child: diagram(
                 Board(p, TransitionPlan(p.slides.first), preview: true),
-                bold: true,
+                finish: Finish.sunny,
               ),
             ),
           ),
@@ -578,7 +578,7 @@ class _Slate extends State<Slate> {
                                         live: () => (plan, 0),
                                         repaint: wake,
                                       ),
-                                      bold: true,
+                                      finish: Finish.sunny,
                                     ),
                                   ),
                                 );

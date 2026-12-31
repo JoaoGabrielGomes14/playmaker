@@ -213,9 +213,24 @@ Widget folderMenu(
 ) => choiceMenu(
   'Folder options',
   I.ellipsis,
-  const {'Rename folder': I.pencil, 'Remove folder': I.trash2},
+  {
+    if (lib.plays.any((p) => p.folder == folder)) 'Print folder': I.printer,
+    'Rename folder': I.pencil,
+    'Remove folder': I.trash2,
+  },
   (action) async {
     try {
+      if (action == 'Print folder') {
+        return await printPlays(
+          c,
+          lib,
+          [
+            for (final p in lib.plays)
+              if (p.folder == folder) p,
+          ]..sort((a, b) => a.name.compareTo(b.name)),
+          folder,
+        );
+      }
       if (action == 'Rename folder') {
         final name = Filed.clean(
           await _askName(c, 'Rename folder', folder) ?? '',
@@ -286,7 +301,7 @@ class TagRow extends StatelessWidget {
 class SelectBar extends StatelessWidget {
   final int count, all;
   final VoidCallback close, every, file, delete;
-  final VoidCallback? share;
+  final VoidCallback? share, print;
   const SelectBar({
     required this.count,
     required this.all,
@@ -295,6 +310,7 @@ class SelectBar extends StatelessWidget {
     required this.file,
     required this.delete,
     this.share,
+    this.print,
     super.key,
   });
   @override
@@ -326,6 +342,9 @@ class SelectBar extends StatelessWidget {
           icon(I.folder, 'Folder and tags', some ? file : null),
           if (share case final share?)
             icon(I.share2, 'Share', some ? share : null),
+          // The narrowest phones have no room for one more.
+          if (print case final print? when MediaQuery.sizeOf(c).width >= 380)
+            icon(I.printer, 'Print', some ? print : null),
           icon(
             I.trash2,
             'Delete',

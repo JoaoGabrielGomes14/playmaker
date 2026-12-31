@@ -64,6 +64,7 @@ abstract final class I {
   static const pencil = IconData(0xe1f9, fontFamily: 'Icons');
   static const play = IconData(0xe13c, fontFamily: 'Icons');
   static const plus = IconData(0xe13d, fontFamily: 'Icons');
+  static const printer = IconData(0xe141, fontFamily: 'Icons');
   static const rectangleVertical = IconData(0xe377, fontFamily: 'Icons');
   static const redo2 = IconData(0xe2a0, fontFamily: 'Icons');
   static const repeat = IconData(0xe146, fontFamily: 'Icons');
