@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playmaker/clinic.dart';
 import 'package:playmaker/language.dart';
 import 'package:playmaker/texts.dart';
 
@@ -22,7 +23,7 @@ void main() {
   });
   test('new texts have four translations with the same blanks', () {
     final blank = RegExp(r'\{[01]\}');
-    texts.forEach((key, list) {
+    ({...texts, ...clinic}).forEach((key, list) {
       expect(list.length, 4, reason: key);
       final wanted = blank.allMatches(key).map((m) => m[0]).toSet();
       for (final text in list) {

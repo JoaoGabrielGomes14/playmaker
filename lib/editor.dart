@@ -1383,7 +1383,20 @@ class Playback extends StatefulWidget {
   final Library library;
   // Acted out in 3D instead of drawn from above.
   final bool solid;
-  const Playback(this.play, this.library, {this.solid = false, super.key});
+
+  /// A play that is only being looked at: nothing about it is saved.
+  final bool sample;
+
+  /// Adds the sample to the coach's plays. Gone once it is there.
+  final VoidCallback? add;
+  const Playback(
+    this.play,
+    this.library, {
+    this.solid = false,
+    this.sample = false,
+    this.add,
+    super.key,
+  });
   @override
   State<Playback> createState() => _Playback();
 }
@@ -1398,6 +1411,7 @@ class _Playback extends State<Playback>
   late String style = widget.play.look.style;
   Arena? get arena => arenas[style];
   bool failed = false, seats = true, closed = false;
+  late bool addable = widget.add != null;
   late Seat view = Seat.first(widget.play.full);
   // Milliseconds. In 3D a last shot also drops through the net.
   double get length => (arena?.acting.total ?? movie.total / 1000) * 1000;
@@ -1495,6 +1509,7 @@ class _Playback extends State<Playback>
   }
 
   void keep() {
+    if (widget.sample) return;
     try {
       widget.library.save(widget.play, touch: false);
     } catch (_) {
@@ -1587,7 +1602,12 @@ class _Playback extends State<Playback>
                 onPressed: () => Navigator.pushReplacement(
                   c,
                   MaterialPageRoute(
-                    builder: (_) => Playback(widget.play, widget.library),
+                    builder: (_) => Playback(
+                      widget.play,
+                      widget.library,
+                      sample: widget.sample,
+                      add: addable ? widget.add : null,
+                    ),
                   ),
                 ),
                 icon: const Icon(I.play, size: 16),
@@ -1670,6 +1690,33 @@ class _Playback extends State<Playback>
                 Row(
                   children: [
                     Expanded(child: heading(p.name, 20)),
+                    if (widget.sample) ...[
+                      TextButton.icon(
+                        onPressed: () => Navigator.pushReplacement(
+                          c,
+                          MaterialPageRoute(
+                            builder: (_) => Playback(
+                              p,
+                              widget.library,
+                              solid: !widget.solid,
+                              sample: true,
+                              add: addable ? widget.add : null,
+                            ),
+                          ),
+                        ),
+                        icon: Icon(widget.solid ? I.panelTop : I.box, size: 16),
+                        label: Text(widget.solid ? '2D' : '3D'),
+                      ),
+                      if (addable)
+                        FilledButton.icon(
+                          onPressed: () {
+                            widget.add!();
+                            setState(() => addable = false);
+                          },
+                          icon: const Icon(I.plus, size: 16),
+                          label: Text(c.tr('Add')),
+                        ),
+                    ],
                     icon(I.x, 'Close', () => Navigator.pop(c)),
                   ],
                 ),
@@ -1800,7 +1847,7 @@ class _Playback extends State<Playback>
                             rates(p.rate, (v) {
                               final running = clock.isAnimating;
                               p.rate = v;
-                              widget.library.save(p);
+                              if (!widget.sample) widget.library.save(p);
                               setState(() {
                                 if (running) start();
                               });
