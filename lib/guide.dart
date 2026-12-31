@@ -327,6 +327,10 @@ const _help = <(String, List<(String, String)>)>[
         'Draw the attack, then tap “[Suggest a defense]”. Defenders follow the ball, the cuts and the screens on every slide, man-to-man or in a zone. Change the attack and ask again: only what you have not touched is worked out anew.',
       ),
       (
+        'When the shot misses',
+        'Tap the line of a shot and choose “[Missed]”. The ball comes off the rim to whoever you pick, and “[Box out]” sends the defenders between their players and the basket. The next slide goes on from there.',
+      ),
+      (
         'Point something out',
         '“[Highlight]” lays a zone, an arrow or a text on the court, under the players. It belongs to its slide and shows in 2D, 3D, prints and videos. Choose it to change its color, size and transparency, or to show it on the following slides too.',
       ),

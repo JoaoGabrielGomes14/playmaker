@@ -252,6 +252,14 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     });
   }
 
+  void box(Line shot) {
+    var went = 0;
+    edit(() => went = boxOut(p, index, shot, way), sync: true);
+    if (went > 0) return;
+    history.removeLast();
+    context.message('Every defender already has something to do here.');
+  }
+
   void edit(VoidCallback fn, {bool sync = false}) {
     final before = snapshot();
     // What the defense suggested is the coach's own once it is changed.
@@ -1245,6 +1253,53 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           gap,
         ]);
       }
+    }
+    if (obj is Line && obj.kind == 'Shot') {
+      final names = {
+        for (final x in s.items)
+          if (x.kind == 'Attack' || x.kind == 'Defense')
+            '${x.kind == 'Defense' ? 'x' : ''}${x.number}': x.id,
+      };
+      controls.addAll([
+        steps(
+          context,
+          const ['Goes in', 'Missed'],
+          obj.missed ? 'Missed' : 'Goes in',
+          (v) => edit(() {
+            final off = v == 'Missed';
+            miss(
+              p,
+              index,
+              obj,
+              missed: off,
+              by: off ? rebounder(s, obj) : null,
+              way: way,
+            );
+          }, sync: true),
+        ),
+        gap,
+        if (obj.missed) ...[
+          quiet(context, context.tr('Rebound')),
+          gap,
+          picker(
+            context,
+            'Who gets the rebound',
+            [...names.keys, 'Nobody'],
+            names.entries
+                    .where((e) => e.value == obj.rebound)
+                    .firstOrNull
+                    ?.key ??
+                'Nobody',
+            (v) => edit(
+              () => miss(p, index, obj, missed: true, by: names[v], way: way),
+              sync: true,
+            ),
+          ),
+          if (s.items.any((x) => x.kind == 'Defense'))
+            icon(I.shield, 'Box out', () => box(obj)),
+          gap,
+        ],
+      ]);
     }
     if (obj is Piece && player(obj.kind)) {
       if (obj.kind != 'Coach') {

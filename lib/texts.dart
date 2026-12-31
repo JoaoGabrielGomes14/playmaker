@@ -1824,4 +1824,33 @@ const texts = <String, List<String>>{
     "Zeichnen Sie den Angriff und tippen Sie auf „[Suggest a defense]“. Die Verteidiger folgen auf jeder Folie dem Ball, den Cuts und den Blöcken, Mann-Mann oder in einer Zone. Ändern Sie den Angriff und fragen Sie erneut: Nur was Sie nicht angefasst haben, wird neu berechnet.",
     "Нарисуйте атаку и нажмите «[Suggest a defense]». Защитники на каждом слайде следуют за мячом, рывками и заслонами, лично или зоной. Измените атаку и попросите снова: пересчитается только то, что вы не трогали.",
   ],
+  "Goes in": ["Entra", "投进", "Trifft", "Попадание"],
+  "Missed": ["Falha", "投失", "Daneben", "Промах"],
+  "Rebound": ["Ressalto", "篮板", "Rebound", "Подбор"],
+  "Nobody": ["Ninguém", "无人", "Niemand", "Никто"],
+  "Who gets the rebound": [
+    "Quem fica com o ressalto",
+    "谁抢到篮板",
+    "Wer den Rebound holt",
+    "Кто забирает подбор",
+  ],
+  "Box out": ["Bloqueio defensivo", "卡位", "Ausboxen", "Отсечь от подбора"],
+  "Every defender already has something to do here.": [
+    "Todos os defensores já têm algo para fazer aqui.",
+    "此处每名防守球员都已有任务。",
+    "Jeder Verteidiger hat hier schon etwas zu tun.",
+    "У каждого защитника здесь уже есть задание.",
+  ],
+  "When the shot misses": [
+    "Quando o lançamento falha",
+    "投篮不中时",
+    "Wenn der Wurf danebengeht",
+    "Если бросок мимо",
+  ],
+  "Tap the line of a shot and choose “[Missed]”. The ball comes off the rim to whoever you pick, and “[Box out]” sends the defenders between their players and the basket. The next slide goes on from there.": [
+    "Toque na linha de um lançamento e escolha “[Missed]”. A bola sai do aro para quem escolher, e “[Box out]” coloca os defensores entre os seus jogadores e o cesto. O diapositivo seguinte continua a partir daí.",
+    "点按投篮线并选择“[Missed]”。球会从篮筐弹向您选定的球员，“[Box out]”则让防守球员挡在对手与篮筐之间。下一页从此处继续。",
+    "Tippen Sie auf die Linie eines Wurfs und wählen Sie „[Missed]“. Der Ball springt vom Ring zu dem Spieler, den Sie wählen, und „[Box out]“ schickt die Verteidiger zwischen ihre Gegenspieler und den Korb. Die nächste Folie geht von dort weiter.",
+    "Нажмите на линию броска и выберите «[Missed]». Мяч отскочит от кольца к тому, кого вы выберете, а «[Box out]» поставит защитников между их игроками и корзиной. Следующий слайд продолжится оттуда.",
+  ],
 };

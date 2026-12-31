@@ -652,6 +652,20 @@ class Performer {
     // Feet first. A planted foot rolls onto its toes before the hips give in.
     final feet = [for (int s = 0; s < 2; s++) _step(s, t, b)];
     final hip = Vector3.copy(b.middle);
+    final (leap, low) = a._leap(t);
+    hip.y += leap - low;
+    if (leap > 0) {
+      for (int s = 0; s < 2; s++) {
+        final (at, yaw, pitch, _) = feet[s];
+        // Toes hang down in the air.
+        feet[s] = (
+          at + up * leap,
+          yaw,
+          _mix(pitch, .7, smooth(leap / .2)),
+          false,
+        );
+      }
+    }
     Vector3 joint(int s) =>
         hip + pelvis.transformed(Vector3(s == 0 ? -.092 : .092, 0, 0));
     const full = leg * .992;
