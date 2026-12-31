@@ -351,7 +351,7 @@ const _help = <(String, List<(String, String)>)>[
       ),
       (
         'No internet needed',
-        'Everything stays on this device. There is no account, and nothing is sent anywhere unless you share it.',
+        'Everything stays on this device. There is no account, and nothing is sent anywhere unless you share it. The app only looks for a newer version now and then, which “[Options]” turns off.',
       ),
     ],
   ),

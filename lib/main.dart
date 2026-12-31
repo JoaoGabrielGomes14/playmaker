@@ -30,6 +30,7 @@ import 'formations.dart';
 import 'storage.dart';
 import 'backup.dart';
 import 'trash.dart';
+import 'updates.dart';
 import 'version.dart';
 import 'video.dart';
 part 'animate.dart';
@@ -1054,6 +1055,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (lib.greet) await greet();
       if (!mounted) return;
       remind();
+      look();
       if (widget.incoming != null) {
         receive(widget.incoming!);
       } else if (lib.unseen.contains('welcome')) {
@@ -1147,6 +1149,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   bool get coaching => section == 'Coaching plays';
   bool get binned => section == 'Trash';
   void refresh() => setState(() {});
+
+  /// A newer version, once one was found.
+  Release? release;
+  Future<void> look() async {
+    if (!lib.live) return;
+    final found = await lib.update();
+    if (mounted && found?.version != release?.version)
+      setState(() => release = found);
+  }
 
   /// Whether to show the line about a backup. Looked up only now and then.
   bool reminding = false;
@@ -1449,6 +1460,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  void toggleUpdates() {
+    try {
+      lib.checksUpdates = !lib.checksUpdates;
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+    }
+    setState(() => release = null);
+    look();
+  }
+
   Future<void> about() => showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
@@ -1460,6 +1481,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         children: [
           heading(appName),
           quiet(c, version),
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => browse('${Release.home}releases'),
+            child: Text(c.tr('All versions')),
+          ),
           gap,
           Text(c.tr('Made by')),
           const SelectableText('João Gabriel Bexiga Gomes'),
@@ -1493,10 +1519,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Backup': I.shield,
       // The sidebar has a place of its own for it.
       if (child == null) 'Trash': I.trash2,
+      'Tell me about new versions': lib.checksUpdates ? I.check : null,
       'How it works': I.circleQuestionMark,
       'About': I.info,
     },
-    (v) => v == 'Backup'
+    (v) => v == 'Tell me about new versions'
+        ? toggleUpdates()
+        : v == 'Backup'
         ? backups(context, lib, import).then((_) => remind())
         : v == 'Trash'
         ? enter(v)
@@ -2110,7 +2139,48 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                           ),
                         )
                       else ...[
-                        if (reminding) BackupNote(lib, remind),
+                        if (reminding)
+                          NoteLine(
+                            I.shield,
+                            switch (lib.backedUp) {
+                              null => c.tr('Your plays have no backup yet.'),
+                              final last => c.tr(
+                                'Last backup: {0}',
+                                _day(c, last),
+                              ),
+                            },
+                            'Back up',
+                            () async {
+                              await _backUp(c, lib);
+                              remind();
+                            },
+                            () {
+                              try {
+                                lib.remindLater();
+                              } catch (_) {
+                                // It only comes back sooner.
+                              }
+                              remind();
+                            },
+                          )
+                        else if (release case final r?)
+                          NoteLine(
+                            I.sparkles,
+                            c.tr('Playmaker {0} is here.', r.version),
+                            'See what is new',
+                            () async {
+                              if (!await browse(r.page) && mounted)
+                                context.message(r.page);
+                            },
+                            () {
+                              try {
+                                lib.skipUpdate(r);
+                              } catch (_) {
+                                // It only comes back.
+                              }
+                              setState(() => release = null);
+                            },
+                          ),
                         if (picked case final some?)
                           SelectBar(
                             count: some.length,

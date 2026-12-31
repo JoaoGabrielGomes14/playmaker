@@ -2,8 +2,8 @@
 SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-updates
-- Next step: item 8, optional check of GitHub releases (lib/updates.dart)
+- Version 3.0 on branch version/3.0. Feature branch: feature/3.0-reports
+- Next step: item 9, error reports kept on the device (lib/reports.dart)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -23,7 +23,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] 5. Full backup: Options, Backup writes one .playmaker file with plays, own moves and movements, My moves, formations, floor pictures and settings. Opening it shows what is new, the same or different (keep both, use the backup with yours going to the trash, or keep yours); settings only if ticked. A quiet line reminds after a week without one or a month since the last, only with new work. Proven with the nine old libraries (test/backup_test.dart). Saving on Android still to be seen on the emulator
 - [x] 6. First-time guide: a new library opens in the language of the device and offers a first play. The guide reads the play itself (lib/guide.dart), rings the control it speaks of and can be skipped; also under How it works, now a searchable page. 3D, Footwork and Ball Handling introduce themselves once; people who had the app before see none of it. Texts name buttons as [Finish], so they always match (test/texts_test.dart). test/guide_test.dart plays it through at four sizes
 - [x] 7. Folders and tags in all three sections, kept inside each file (lib/filing.dart), so they travel with sharing and backups; older versions ignore them. Folders in the sidebar and section menu, tag chips to filter, long press or Select several to file, share or delete many with one Undo, search in all notes showing the note found. 500 plays open in about 70 ms in tests. test/filing_test.dart, folders_test.dart
-- [ ] 8. Update notice
+- [x] 8. Update notice: once a day the app reads the public list of GitHub releases (lib/updates.dart), sends nothing about the coach and stays silent on any trouble. One quiet line with a link, dismissed per version, turned off under Options. The normal app ignores betas, the beta hears of both. Android needed the internet permission for this, which the app never had before. test/updates_test.dart; seen against the real GitHub on Linux
 - [ ] 9. Error reports
 - [ ] Whole app used again as a new coach, tests, benchmarks, beta published
 
