@@ -528,6 +528,10 @@ class Board extends CustomPainter {
   final bool mono;
   final double air;
   final Object? selection;
+
+  /// Several things chosen together, and the area being drawn to choose them.
+  final Set<Object> group;
+  final Rect? Function()? band;
   Board(
     this.play,
     this.plan, {
@@ -538,6 +542,8 @@ class Board extends CustomPainter {
     this.mono = false,
     this.air = 0,
     this.selection,
+    this.group = const {},
+    this.band,
     this.live,
     Listenable? repaint,
   }) : super(repaint: Listenable.merge([repaint, Floors.all]));
@@ -559,7 +565,7 @@ class Board extends CustomPainter {
           c,
           l.kind,
           plan.paths[l]!,
-          selection == l
+          selection == l || group.contains(l)
               ? blue
               : bright
               ? white
@@ -601,7 +607,7 @@ class Board extends CustomPainter {
         p,
         plan.tracks[p.id]!.at(time),
         wide: v.wide,
-        selected: selection == p,
+        selected: selection == p || group.contains(p),
         arms: play.look.arms(p.kind),
         mono: mono,
         armWave: p.activeArms
@@ -625,7 +631,8 @@ class Board extends CustomPainter {
             stroke((bright ? white : navy).withValues(alpha: 1 - d / .13), .06),
           );
       }
-      if (selection == 'ball') c.drawCircle(b, .42, stroke(blue, .07));
+      if (selection == 'ball' || group.contains('ball'))
+        c.drawCircle(b, .42, stroke(blue, .07));
       ball(c, b, mono: mono);
     }
     if (!playing && !preview) {
@@ -650,6 +657,11 @@ class Board extends CustomPainter {
           c.drawCircle(p, .19, stroke(blue, .07));
         }
       }
+    }
+    if (band?.call() case final area?) {
+      c
+        ..drawRect(area, fill(blue.withValues(alpha: .12)))
+        ..drawRect(area, stroke(blue, .05));
     }
     for (final line in s.ink) {
       scrawl(

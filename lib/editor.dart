@@ -89,6 +89,19 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   bool straight = false, turning = false, dragging = false;
   Object? selected;
   Snapshot? beforeDrag;
+
+  /// Several things chosen together. While [several] is on, a tap adds or
+  /// takes one away; with a mouse Ctrl or Shift does the same.
+  final group = <Object>{};
+  bool several = false;
+  bool get grouping => several || group.isNotEmpty;
+  Offset? bandFrom;
+  Rect? band;
+  Bunch? bunch;
+  Object? tapped;
+
+  /// Kept while the app is open, so that it can be pasted into another play.
+  static Copied? copied;
   // The formations offered on an empty court were waved away.
   bool hushed = false;
   bool get offering => p.blank && !hushed;
@@ -150,6 +163,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
 
   void resume() {
     selected = null;
+    ungroup();
     tool = s.draft?.kind ?? 'Select';
     straight = s.draft?.straight ?? false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -199,16 +213,88 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  void ungroup() {
+    group.clear();
+    several = false;
+    bandFrom = band = bunch = tapped = null;
+  }
+
+  Iterable<Object> get chosen => grouping ? group : [?selected];
+  void copy() {
+    if (chosen.isEmpty) return;
+    copied = Copied(s, chosen);
+    context.message(
+      'Copied. Paste it here, on another slide or in another play.',
+    );
+    setState(() {});
+  }
+
+  void paste() {
+    final what = copied;
+    if (what == null || s.draft != null) return;
+    var out = <Object>{};
+    edit(() {
+      tool = 'Select';
+      selected = null;
+      ungroup();
+      out = what.paste(p, index, way);
+      if (out.length == 1) {
+        selected = out.single;
+      } else {
+        group.addAll(out);
+        several = out.isNotEmpty;
+      }
+    });
+    if (out.isEmpty) {
+      history.removeLast();
+      context.message('Its players are not on this slide.');
+    }
+  }
+
+  void everything() => setState(() {
+    if (s.draft != null) return;
+    tool = 'Select';
+    selected = null;
+    group
+      ..clear()
+      ..addAll([...s.items, ...s.lines, if (s.loose != null) ballThing]);
+    several = group.isNotEmpty;
+  });
+
+  /// A full court lies on its side on a wide screen.
+  bool lying = false;
+  Offset turned(Offset by) => lying ? Offset(-by.dy, by.dx) : by;
+
+  /// The arrow keys move what is chosen by ten centimeters.
+  void nudge(Offset by) {
+    if (chosen.isEmpty || s.draft != null || beforeDrag != null) return;
+    edit(() => Bunch(s, chosen).move(by, p.full), sync: true);
+  }
+
   void choose(String kind) {
     if (s.draft != null) edit(() => s.draft = null);
     setState(() {
       selected = null;
+      ungroup();
       tool = kind;
       straight = false;
     });
   }
 
   void remove() {
+    if (group.isNotEmpty) {
+      return edit(() {
+        for (final x in [...group]) {
+          if (x is Piece) p.remove(index, x.id, way);
+          if (x is Line) s.lines.remove(x);
+          if (x == ballThing) {
+            s.loose = null;
+            s.manualBall = true;
+          }
+        }
+        ungroup();
+      }, sync: true);
+    }
     final obj = selected;
     if (obj == null) return;
     edit(() {
@@ -404,7 +490,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     vary(target, chosen);
   }
 
-  void down(Offset q, CourtView v) {
+  void down(Offset q, CourtView v, {bool mouse = false}) {
     keys.requestFocus();
     final press = q;
     q = clamp(q);
@@ -454,6 +540,31 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     handle = -1;
     turning = dragging = false;
     origin = null;
+    final held = HardwareKeyboard.instance;
+    final add = several || held.isControlPressed || held.isShiftPressed;
+    if (add || group.isNotEmpty) {
+      final Object? target = s.loose != null && (s.loose! - q).distance < .5
+          ? ballThing
+          : hit ?? lineAt(q, v, plan);
+      if (target != null && (add || group.contains(target))) {
+        if (group.isEmpty) {
+          if (selected case final first?) group.add(first);
+        }
+        selected = null;
+        // A tap on one of them takes it out, a drag moves them all.
+        tapped = group.add(target) ? null : target;
+        bunch = Bunch(s, group);
+        beforeDrag = snapshot();
+        grab = q;
+        return setState(() {});
+      }
+      if (target == null) {
+        selected = null;
+        bandFrom = grab = q;
+        return setState(() {});
+      }
+      ungroup();
+    }
     if (selected case final Piece d
         when turns(d) &&
             (facing(d) - q).distance < radius * .7 &&
@@ -486,6 +597,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       if (selected == null) {
         selected = lineAt(q, v, plan);
       }
+      if (selected == null) {
+        bandFrom = grab = q;
+        // A finger can add to what it chose; a mouse has the keyboard.
+        fingers = !mouse;
+      }
     }
     if (origin != null) {
       beforeDrag = snapshot();
@@ -494,7 +610,15 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  bool fingers = false;
   void move(Offset q, double slop) {
+    if (bandFrom case final from?) {
+      if (!dragging && (q - grab!).distance < slop) return;
+      dragging = true;
+      band = Rect.fromPoints(from, q);
+      moved.value++;
+      return;
+    }
     if (beforeDrag == null) return;
     if (turning) {
       final d = q - (selected as Piece).pos;
@@ -508,6 +632,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
     // A tap that trembles is still a tap.
     if (!dragging && (q - grab!).distance < slop) return;
     dragging = true;
+    if (bunch case final all?) {
+      all.move(q - grab!, p.full);
+      moved.value++;
+      return;
+    }
     final obj = selected;
     // A player may stand behind the line to throw the ball in.
     final out = obj is Piece && player(obj.kind) ? .45 : 0.0;
@@ -529,11 +658,33 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
   }
 
   void endDrag() {
+    if (bandFrom != null) {
+      final area = band;
+      bandFrom = band = null;
+      finger = null;
+      return setState(() {
+        if (area == null) return ungroup();
+        group.addAll(inside(s, TransitionPlan(s), area));
+        if (group.length == 1 && !several) {
+          selected = group.single;
+          ungroup();
+        } else if (group.isNotEmpty) {
+          several = several || fingers;
+        }
+      });
+    }
     final before = beforeDrag;
     if (before == null) return;
     beforeDrag = null;
     finger = null;
+    final together = bunch != null, out = tapped;
+    bunch = tapped = null;
     if (snapshot() == before) {
+      if (together) {
+        return setState(() {
+          if (out != null) group.remove(out);
+        });
+      }
       // A tap on the turning handle means whoever stands beneath it.
       if (turning) setState(() => selected = near(grab!) ?? selected);
       return;
@@ -616,6 +767,10 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       }
       return;
     }
+    if (op == 'Mirror this slide') {
+      return edit(() => mirrorSlide(p, index, way));
+    }
+    if (op == 'Mirror the whole play') return edit(() => mirrorPlay(p));
     if (op == 'Add an option') return branch();
     // An option goes with its last slide.
     if (op == 'Delete slide' && own(index) && way!.slides.length == 1) {
@@ -864,8 +1019,59 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
       });
   }
 
+  /// What can be done with several things at once.
+  List<Widget> together() {
+    final pieces = group.whereType<Piece>().toList();
+    return [
+      gap,
+      quiet(
+        context,
+        group.isEmpty
+            ? context.tr('Tap what you need, or draw a box around it')
+            : context.tr('{0} selected', group.length),
+      ),
+      gap,
+      if (group.isNotEmpty) ...[
+        icon(I.copy, 'Copy', copy),
+        if (pieces.length > 1)
+          choiceMenu(
+            'Align',
+            I.alignHorizontalDistributeCenter,
+            {
+              for (final a in Alignments.values)
+                if (pieces.length >= a.least) a.label: null,
+            },
+            (v) => edit(
+              () => align(pieces, switch (Alignments.values.firstWhere(
+                (a) => a.label == v,
+              )) {
+                // As they look on the screen.
+                Alignments.row when lying => Alignments.column,
+                Alignments.column when lying => Alignments.row,
+                final a => a,
+              }),
+              sync: true,
+            ),
+          ),
+      ],
+      if (copied != null) icon(I.clipboardPaste, 'Paste', paste),
+      if (group.isNotEmpty)
+        icon(I.trash2, 'Delete selection', remove, color: context.colors.error),
+      icon(I.check, 'Done', () => choose('Select')),
+    ];
+  }
+
   Widget options() {
     final obj = selected;
+    if (grouping) {
+      return SizedBox(
+        height: 48,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: together()),
+        ),
+      );
+    }
     final controls = <Widget>[];
     if (obj != null) {
       if (variants(obj, TransitionPlan(s)) case (final names, final second)) {
@@ -1027,6 +1233,16 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             ),
           ),
         );
+      if (tool == 'Select' && s.items.isNotEmpty)
+        controls.add(
+          icon(
+            I.listChecks,
+            'Select several',
+            () => setState(() => several = true),
+          ),
+        );
+      if (tool == 'Select' && copied != null)
+        controls.add(icon(I.clipboardPaste, 'Paste', paste));
       controls.add(
         quiet(
           context,
@@ -1041,6 +1257,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         ),
       );
     }
+    if (obj != null) controls.add(icon(I.copy, 'Copy', copy));
     if (obj != null)
       controls.add(
         icon(I.trash2, 'Delete selection', remove, color: context.colors.error),
@@ -1220,6 +1437,7 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
           child: LayoutBuilder(
             builder: (c, b) {
               final v = CourtView(b.biggest, p.full);
+              lying = v.wide;
               return MouseRegion(
                 cursor: tool == 'Select'
                     ? SystemMouseCursors.basic
@@ -1237,7 +1455,11 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                               e.buttons != kPrimaryButton)
                         return;
                       finger = e.pointer;
-                      down(v.local(e.localPosition), v);
+                      down(
+                        v.local(e.localPosition),
+                        v,
+                        mouse: e.kind == PointerDeviceKind.mouse,
+                      );
                     },
                     onPointerMove: (e) {
                       if (e.pointer == finger)
@@ -1255,6 +1477,8 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
                           p,
                           TransitionPlan(s),
                           selection: selected,
+                          group: group,
+                          band: () => band,
                           dark: c.dark,
                           live: () => (TransitionPlan(s), 0),
                           repaint: moved,
@@ -1334,6 +1558,9 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
         if (movable && index > (way == null ? 0 : way!.after + 1))
           'Move earlier': I.arrowLeft,
         if (movable && index < path.length - 1) 'Move later': I.arrowRight,
+        if (s.items.isNotEmpty) 'Mirror this slide': I.flipHorizontal2,
+        if (path.length > 1 || p.options.isNotEmpty)
+          'Mirror the whole play': I.flipHorizontal2,
         if (s.ink.isNotEmpty) 'Clear the drawing': I.eraser,
         if (movable && (way != null || p.slides.length > 1))
           'Delete slide': I.trash2,
@@ -1405,6 +1632,17 @@ class _Editor extends State<Editor> with WidgetsBindingObserver {
             restore(future, history),
         const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
             restore(future, history),
+        const SingleActivator(LogicalKeyboardKey.keyA, control: true):
+            everything,
+        const SingleActivator(LogicalKeyboardKey.keyC, control: true): copy,
+        const SingleActivator(LogicalKeyboardKey.keyV, control: true): paste,
+        for (final (key, by) in const [
+          (LogicalKeyboardKey.arrowLeft, Offset(-.1, 0)),
+          (LogicalKeyboardKey.arrowRight, Offset(.1, 0)),
+          (LogicalKeyboardKey.arrowUp, Offset(0, -.1)),
+          (LogicalKeyboardKey.arrowDown, Offset(0, .1)),
+        ])
+          SingleActivator(key): () => nudge(turned(by)),
         const SingleActivator(LogicalKeyboardKey.delete): remove,
         const SingleActivator(LogicalKeyboardKey.backspace): remove,
         const SingleActivator(LogicalKeyboardKey.enter): finish,

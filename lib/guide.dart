@@ -319,6 +319,10 @@ const _help = <(String, List<(String, String)>)>[
         'A play can answer the defense. Choose “[Add an option]” in the menu of a slide, such as “[If they switch]”, and draw how it goes on from there.',
       ),
       (
+        'Several things at once',
+        'Draw a box on the court, or use “[Select several]”, to move, copy, align or delete things together. The menu of a slide can mirror it, or the whole play, to run it on the other side.',
+      ),
+      (
         'Pictures and shapes',
         '“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.',
       ),

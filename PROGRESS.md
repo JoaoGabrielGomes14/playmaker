@@ -6,7 +6,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
 - 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
 - Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
-- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 15, options in a play (feature/3.2-options)
+- Version 3.2 on branch version/3.2, from version/3.1. Next step: item 17, zones, arrows and text (feature/3.2-zones)
 - Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
 - Waiting for approval: nothing yet
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
@@ -41,7 +41,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 
 ## Version 3.2
 - [x] 15. Options in a play (Branch in lib/model.dart, lib/ways.dart): “Add an option” in the menu of a slide, named with one tap, drawn like any slides, watched alone or one after another in 2D, 3D, Present, Courtside, videos, pictures and prints. One level deep: an option does not branch again. A play without options is saved as before. An older app shows the main line only, and drops the options if it saves the play. Used on Linux at PC and phone sizes; 2D and 3D films looked at. test/branches_test.dart
-- [ ] 16. Editing several things
+- [x] 16. Editing several things (lib/several.dart): a box drawn on the court, “Select several”, Ctrl or Shift click, Ctrl+A/C/V and arrow keys. Move, copy and paste across slides and plays, align, delete. Mirror a slide or the whole play: positions, turns, dribbling and layup hands are the exact reflection on all ten coaching plays. test/several_test.dart, mouse and touch at four sizes
 - [ ] 17. Zones, arrows and text on the court, with color, size and transparency, per slide, in 2D, 3D and exports
 - [ ] 18. Automatic defense
 - [ ] 19. Missed shots

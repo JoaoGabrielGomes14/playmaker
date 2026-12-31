@@ -3,6 +3,10 @@
 import 'package:flutter/widgets.dart';
 
 abstract final class I {
+  static const alignHorizontalDistributeCenter = IconData(
+    0xe03c,
+    fontFamily: 'Icons',
+  );
   static const arrowDownWideNarrow = IconData(0xe047, fontFamily: 'Icons');
   static const arrowLeft = IconData(0xe048, fontFamily: 'Icons');
   static const arrowRight = IconData(0xe049, fontFamily: 'Icons');
@@ -23,6 +27,7 @@ abstract final class I {
   static const clapperboard = IconData(0xe29b, fontFamily: 'Icons');
   static const clipboardEdit = IconData(0xe307, fontFamily: 'Icons');
   static const clipboardList = IconData(0xe086, fontFamily: 'Icons');
+  static const clipboardPaste = IconData(0xe3e8, fontFamily: 'Icons');
   static const clock = IconData(0xe087, fontFamily: 'Icons');
   static const columns2 = IconData(0xe098, fontFamily: 'Icons');
   static const compass = IconData(0xe09b, fontFamily: 'Icons');
