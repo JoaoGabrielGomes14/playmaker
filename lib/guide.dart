@@ -347,6 +347,10 @@ const _help = <(String, List<(String, String)>)>[
         '“[Club packs]”, under “[Options]”, puts folders, plays, moves and practices into one file for the other coaches. Share it again later: they see what is new and what changed, and nothing they changed themselves is replaced without asking.',
       ),
       (
+        'For the players',
+        'Send your players a club pack. On their phone, “[Player mode]” under “[Options]” leaves only watching and quizzes made from your plays, such as where 3 goes next. What they know is kept on their phone only.',
+      ),
+      (
         'Pictures and shapes',
         '“[Share]” also makes a picture of one slide or the whole play. Videos and pictures can be wide, square or vertical.',
       ),
