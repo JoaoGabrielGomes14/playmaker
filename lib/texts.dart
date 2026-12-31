@@ -1787,4 +1787,41 @@ const texts = <String, List<String>>{
     "„[Highlight]“ legt eine Zone, einen Pfeil oder einen Text auf das Feld, unter die Spieler. Sie gehört zu ihrer Folie und erscheint in 2D, 3D, im Druck und in Videos. Wählen Sie sie aus, um Farbe, Größe und Transparenz zu ändern oder sie auch auf den folgenden Folien zu zeigen.",
     "«[Highlight]» кладёт на площадку под игроков зону, стрелку или текст. Оно относится к своему слайду и видно в 2D, 3D, на печати и в видео. Выберите его, чтобы изменить цвет, размер и прозрачность или показать и на следующих слайдах.",
   ],
+  "Suggest a defense": [
+    "Sugerir uma defesa",
+    "推荐防守",
+    "Abwehr vorschlagen",
+    "Предложить защиту",
+  ],
+  "On screens": ["Nos bloqueios", "遇到掩护时", "Bei Blöcken", "На заслонах"],
+  "Stay with the player": [
+    "Ficar com o jogador",
+    "跟防原对手",
+    "Beim Spieler bleiben",
+    "Держать своего",
+  ],
+  "Switch players": [
+    "Trocar de jogador",
+    "换防",
+    "Spieler übergeben",
+    "Меняться",
+  ],
+  "These become ordinary defenders that you can move and edit. What you placed or drew yourself stays as it is.": [
+    "Passam a ser defensores normais, que pode mover e editar. O que colocou ou desenhou fica como está.",
+    "它们会成为可移动、可编辑的普通防守球员。您自己放置或绘制的内容保持不变。",
+    "Daraus werden gewöhnliche Verteidiger, die Sie verschieben und bearbeiten können. Was Sie selbst gesetzt oder gezeichnet haben, bleibt, wie es ist.",
+    "Это обычные защитники: их можно двигать и менять. Всё, что вы поставили или нарисовали сами, останется как есть.",
+  ],
+  "A defense for your play": [
+    "Uma defesa para a sua jogada",
+    "为战术添加防守",
+    "Eine Abwehr für Ihren Spielzug",
+    "Защита против вашей комбинации",
+  ],
+  "Draw the attack, then tap “[Suggest a defense]”. Defenders follow the ball, the cuts and the screens on every slide, man-to-man or in a zone. Change the attack and ask again: only what you have not touched is worked out anew.": [
+    "Desenhe o ataque e toque em “[Suggest a defense]”. Os defensores seguem a bola, os cortes e os bloqueios em todos os diapositivos, homem a homem ou à zona. Se mudar o ataque, peça de novo: só é refeito o que não alterou.",
+    "先画出进攻，再点按“[Suggest a defense]”。防守球员会在每一页上根据球、切入和掩护移动，可选人盯人或联防。修改进攻后可再次推荐：只会重新计算您没有改动过的部分。",
+    "Zeichnen Sie den Angriff und tippen Sie auf „[Suggest a defense]“. Die Verteidiger folgen auf jeder Folie dem Ball, den Cuts und den Blöcken, Mann-Mann oder in einer Zone. Ändern Sie den Angriff und fragen Sie erneut: Nur was Sie nicht angefasst haben, wird neu berechnet.",
+    "Нарисуйте атаку и нажмите «[Suggest a defense]». Защитники на каждом слайде следуют за мячом, рывками и заслонами, лично или зоной. Измените атаку и попросите снова: пересчитается только то, что вы не трогали.",
+  ],
 };
