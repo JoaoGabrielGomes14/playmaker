@@ -12,6 +12,7 @@ import 'court.dart';
 import 'floors.dart';
 import 'model.dart';
 import 'poster.dart';
+import 'version.dart';
 export 'poster.dart' show Shape;
 
 const _fps = 30;
@@ -243,12 +244,12 @@ Future<File> film(Scenes scenes, bool Function(double done) progress) async {
   await folder.create(recursive: true);
   final file = File('${folder.path}/animation-$pid.mp4');
   var width = scenes.size.width.round(), height = scenes.size.height.round();
-  final writer = Platform.isAndroid ? _Phone() : _Desk();
+  final writer = handheld ? _Phone() : _Desk();
   try {
     await writer.open(file.path, width, height);
   } catch (_) {
     // Some older phones only encode smaller pictures.
-    if (!Platform.isAndroid) rethrow;
+    if (!handheld) rethrow;
     width = (width / 24).round() * 16;
     height = (height / 24).round() * 16;
     await writer.open(file.path, width, height);

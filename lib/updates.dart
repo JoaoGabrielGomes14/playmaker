@@ -151,7 +151,7 @@ extension Updates on Library {
 Future<bool> browse(String page) async {
   if (!page.startsWith('https://')) return false;
   try {
-    if (Platform.isAndroid) {
+    if (handheld) {
       await files.invokeMethod('browse', page);
       return true;
     }

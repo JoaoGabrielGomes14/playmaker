@@ -269,9 +269,7 @@ Future<void> sharePicture(
                     ),
                     FilledButton(
                       onPressed: () => Navigator.pop(d, true),
-                      child: Text(
-                        d.tr(Platform.isAndroid ? 'Share' : 'Save picture'),
-                      ),
+                      child: Text(d.tr(handheld ? 'Share' : 'Save picture')),
                     ),
                   ],
                 ),
@@ -286,7 +284,7 @@ Future<void> sharePicture(
   final title = index < 0 ? play.name : '${play.name} ${index + 1}';
   try {
     String? path;
-    if (!Platform.isAndroid) {
+    if (!handheld) {
       path = await library.savePath(title, 'png');
       if (path == null) return;
     }
@@ -420,7 +418,7 @@ Future<void> shareFilm(
   Shape? shape,
 }) async {
   String? path;
-  if (!Platform.isAndroid) {
+  if (!handheld) {
     try {
       path = await library.filmPath(title);
     } catch (_) {

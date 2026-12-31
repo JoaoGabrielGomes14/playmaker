@@ -30,10 +30,10 @@ Future<void> _backUp(BuildContext c, Library lib) async {
     var path = await FilePicker.platform.saveFile(
       dialogTitle: c.tr('Save the backup'),
       fileName: name,
-      bytes: Platform.isAndroid ? bytes : null,
+      bytes: handheld ? bytes : null,
     );
     if (path == null) return;
-    if (!Platform.isAndroid) {
+    if (!handheld) {
       if (!path.endsWith('.$extension')) path += '.$extension';
       final file = File(path);
       await file.writeAsBytes(bytes, flush: true);
