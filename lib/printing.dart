@@ -199,17 +199,22 @@ class _PrintPage extends State<PrintPage> {
     );
   }
 
+  static const tight = ButtonStyle(
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+  );
   Widget buttons(BuildContext c) => done == null
       ? Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: save,
+                style: tight,
                 icon: Icon(Platform.isAndroid ? I.share2 : I.save, size: 17),
-                label: Text(
-                  c.tr(Platform.isAndroid ? 'Share PDF' : 'Save PDF'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    c.tr(Platform.isAndroid ? 'Share PDF' : 'Save PDF'),
+                  ),
                 ),
               ),
             ),
@@ -217,11 +222,11 @@ class _PrintPage extends State<PrintPage> {
             Expanded(
               child: FilledButton.icon(
                 onPressed: send,
+                style: tight,
                 icon: const Icon(I.printer, size: 17),
-                label: Text(
-                  c.tr('Print'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(c.tr('Print')),
                 ),
               ),
             ),
