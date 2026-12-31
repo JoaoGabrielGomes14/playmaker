@@ -621,7 +621,7 @@ Take _run(Part p, Entry e, String kind) {
       .12,
       ref: land + .1,
       swing: land + .05 - (b + .05),
-      rise: float ? .3 : .38,
+      rise: float ? .38 : .5,
       jump: true,
     )
     ..step(jump, land + .44, .15 * out(jump), .1, ref: land + .55)
@@ -643,16 +643,18 @@ Take _run(Part p, Entry e, String kind) {
     );
   if (euro) {
     k
-      ..hold(a + .06, .3 * s, .86, .3, palm: _r, other: _l)
-      ..hold(b, -.2 * s, .92, .34, palm: _r, other: _l, beat: 'Second step');
+      ..hold(a + .06, .3 * s, .9, .37, palm: _r, other: _l)
+      ..hold(b, -.2 * s, .95, .42, palm: _r, other: _l, beat: 'Second step');
   } else {
     k.hold(b, .16 * s, low, .31, palm: _r, other: _l);
   }
+  // After the side step the body is still over the foot it jumps from.
+  final by = euro ? .17 : 0.0;
   k.hold(
     off,
-    .14 * s,
+    (.14 - by) * s,
     1.34,
-    .34,
+    euro ? .4 : .34,
     palm: _v(.75, -.45, -.4),
     other: _v(-.75, -.45, -.4),
     beat: 'Take-off',
@@ -680,8 +682,8 @@ Take _run(Part p, Entry e, String kind) {
     carry(off + .1, .24, 1.68, .22, _v(.35, -.85, -.1));
     carry(up, .30, 1.98, -.02, _v(.25, -.92, .3), 'Release');
   } else {
-    carry(off + .1, .17, 1.70, .37, _v(.35, -.85, -.35));
-    carry(up, .16, 1.98, .4, _v(.05, -.95, -.3), 'Release');
+    carry(off + .1, .17 - by * .8, 1.70, .37, _v(.35, -.85, -.35));
+    carry(up, .16 - by * .5, 1.98, .4, _v(.05, -.95, -.3), 'Release');
   }
   if (!float) {
     k.ball.add(
@@ -1065,8 +1067,9 @@ Take _spin(Part p, Entry e) {
   k
     ..step(0, 0, .0, .34, yaw: -4, ref: .26)
     ..step(0, .47, 0, 0, yaw: 150, swing: .4, pivot: true)
-    ..step(1, .52, -.16, .30, yaw: 214, ref: .66, swing: .38, rise: .1)
-    ..step(0, .82, -.12, .18, yaw: 352, ref: .92, swing: .27, rise: .08)
+    ..step(1, .52, -.1, .30, yaw: 214, ref: .66, swing: .38, rise: .1)
+    ..step(0, .82, -.2, .16, yaw: 352, ref: .92, swing: .27, rise: .08)
+    ..step(1, .84, 0, 0, yaw: 318, swing: .27, pivot: true)
     ..step(1, 1.14, .1, .1, yaw: 360, ref: 1.24)
     // The arm pulls the ball around with the hip.
     ..hold(0, .34, .76, .26, palm: _top)
