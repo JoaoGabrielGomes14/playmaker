@@ -155,7 +155,7 @@ void main() {
       best = min(best, clock.elapsedMicroseconds);
     }
     // Less than one frame for each letter typed, even on the slow computers
-    // of GitHub. Here it is about a third of that.
+    // of GitHub. Here it takes about a fifth of that.
     expect(best, lessThan(16000));
   });
 }
