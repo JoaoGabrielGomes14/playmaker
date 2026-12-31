@@ -1523,7 +1523,10 @@ class _Playback extends State<Playback>
     // Let the page slide in first, since loading takes a moment.
     await Future.delayed(const Duration(milliseconds: 320));
     if (!mounted) return;
-    if (await load()) start();
+    if (!await load() || !mounted) return;
+    // The play waits until the first words about 3D are read.
+    await introduce(context, widget.library, '3D');
+    if (mounted) start();
   }
 
   /// Opens the chosen style, then the other one behind the scenes, so that
@@ -1547,7 +1550,6 @@ class _Playback extends State<Playback>
     }
     if (!mounted || mine != wave) return false;
     unawaited(warm(mine));
-    if (mounted) introduce(context, widget.library, '3D');
     return true;
   }
 
