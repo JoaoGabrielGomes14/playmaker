@@ -17,6 +17,7 @@ abstract final class I {
   static const chevronLeft = IconData(0xe06e, fontFamily: 'Icons');
   static const chevronRight = IconData(0xe06f, fontFamily: 'Icons');
   static const chevronUp = IconData(0xe070, fontFamily: 'Icons');
+  static const circle = IconData(0xe076, fontFamily: 'Icons');
   static const circleDot = IconData(0xe345, fontFamily: 'Icons');
   static const circleQuestionMark = IconData(0xe082, fontFamily: 'Icons');
   static const clapperboard = IconData(0xe29b, fontFamily: 'Icons');
@@ -28,7 +29,9 @@ abstract final class I {
   static const fileInput = IconData(0xe0c5, fontFamily: 'Icons');
   static const film = IconData(0xe0d0, fontFamily: 'Icons');
   static const flipHorizontal2 = IconData(0xe35e, fontFamily: 'Icons');
+  static const folder = IconData(0xe0d7, fontFamily: 'Icons');
   static const folderOpen = IconData(0xe247, fontFamily: 'Icons');
+  static const folderPlus = IconData(0xe0d9, fontFamily: 'Icons');
   static const footprints = IconData(0xe3b9, fontFamily: 'Icons');
   static const hand = IconData(0xe1d7, fontFamily: 'Icons');
   static const hourglass = IconData(0xe296, fontFamily: 'Icons');
@@ -40,6 +43,7 @@ abstract final class I {
   static const layoutGrid = IconData(0xe0ff, fontFamily: 'Icons');
   static const letterText = IconData(0xe605, fontFamily: 'Icons');
   static const list = IconData(0xe106, fontFamily: 'Icons');
+  static const listChecks = IconData(0xe1d0, fontFamily: 'Icons');
   static const minus = IconData(0xe11c, fontFamily: 'Icons');
   static const monitor = IconData(0xe11d, fontFamily: 'Icons');
   static const moon = IconData(0xe11e, fontFamily: 'Icons');
@@ -74,6 +78,7 @@ abstract final class I {
   static const star = IconData(0xe176, fontFamily: 'Icons');
   static const stickyNote = IconData(0xe303, fontFamily: 'Icons');
   static const sun = IconData(0xe178, fontFamily: 'Icons');
+  static const tag = IconData(0xe17f, fontFamily: 'Icons');
   static const timer = IconData(0xe1e0, fontFamily: 'Icons');
   static const trash2 = IconData(0xe18e, fontFamily: 'Icons');
   static const triangleAlert = IconData(0xe193, fontFamily: 'Icons');

@@ -24,6 +24,7 @@ import 'drills.dart';
 import 'cover.dart';
 import 'studio.dart';
 import 'court.dart';
+import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
 import 'storage.dart';
@@ -33,6 +34,7 @@ import 'version.dart';
 import 'video.dart';
 part 'animate.dart';
 part 'editor.dart';
+part 'folders.dart';
 part 'share.dart';
 part 'practice.dart';
 part 'film_dialog.dart';
@@ -590,7 +592,12 @@ Widget brand(BuildContext c) => Row(
     ],
   ],
 );
-Future<bool> confirm(BuildContext c, String title, String info) async =>
+Future<bool> confirm(
+  BuildContext c,
+  String title,
+  String info, {
+  String act = 'Delete',
+}) async =>
     await showDialog<bool>(
       context: c,
       builder: (d) => AlertDialog(
@@ -607,7 +614,7 @@ Future<bool> confirm(BuildContext c, String title, String info) async =>
               foregroundColor: d.colors.onError,
             ),
             onPressed: () => Navigator.pop(d, true),
-            child: Text(c.tr('Delete')),
+            child: Text(c.tr(act)),
           ),
         ],
       ),
@@ -1158,6 +1165,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     focus.unfocus();
     setState(() {
       section = name;
+      folder = '';
+      tagged.clear();
+      picked = null;
       search.clear();
     });
     if (_intros.containsKey(name)) introduce(context, lib, name);
@@ -1315,7 +1325,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     for (int n = 2; names.contains(name); n++) {
       name = '$plain $n';
     }
-    final p = Play(name, look: lib.look.copy());
+    // It belongs to the folder that is open.
+    final p = Play(name, look: lib.look.copy())..folder = guided ? '' : folder;
     try {
       lib.add(p);
     } catch (_) {
@@ -1323,6 +1334,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       return;
     }
     section = 'All plays';
+    if (guided) folder = '';
+    tagged.clear();
+    picked = null;
     search.clear();
     await open(p, guided: guided);
     // Opened and left without a single mark: nothing worth keeping.
@@ -1341,6 +1355,32 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  /// The folder that is open, or empty, and the tags everything must have.
+  String folder = '';
+  final tagged = <String>{};
+
+  /// The plays being selected, or null when that is not going on.
+  Set<Play>? picked;
+  void pick(Play p) => setState(() {
+    final set = picked ??= {};
+    if (!set.remove(p)) set.add(p);
+  });
+
+  Future<void> fileMany(List<Play> list) async {
+    final changed = await fileAway(context, lib, list, TagRow.used(lib.plays));
+    if (mounted && changed) setState(() => picked = null);
+  }
+
+  void openFolder(String name) {
+    enter('All plays');
+    setState(() => folder = name);
+  }
+
+  Future<void> addFolder() async {
+    final name = await newFolder(context, lib);
+    if (name != null && mounted) openFolder(name);
+  }
+
   Future<void> option(Play p, String value) async {
     switch (value) {
       case 'Edit play':
@@ -1356,8 +1396,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         lib.add(copy);
         setState(() {});
       case 'Delete':
-        _discard(context, lib, () => lib.discard(p));
+        _discard(context, lib, [() => lib.discard(p)]);
         setState(() {});
+      case 'Folder and tags':
+        await fileMany([p]);
       case 'Share':
         await share(context, lib, p);
       case 'Play animation':
@@ -1477,8 +1519,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     current: ['System theme', 'Light', 'Dark'][lib.theme],
     child: child,
   );
-  Widget tile(Play p) {
+  Widget tile(Play p, List<String> terms) {
     final c = context;
+    // Why it is here, when the search found it in its notes.
+    final note = p.found(terms);
     final art = ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: diagram(
@@ -1504,7 +1548,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               const SizedBox(height: 1),
               quiet(
                 c,
-                '${c.language.count(p.slides.length, slides: true)}  ·  ${c.tr(p.full ? 'Full court' : 'Half court')}',
+                note ??
+                    [
+                      c.language.count(p.slides.length, slides: true),
+                      if (p.folder.isNotEmpty && folder.isEmpty)
+                        p.folder
+                      else
+                        c.tr(p.full ? 'Full court' : 'Half court'),
+                      ...p.tags,
+                    ].join('  ·  '),
               ),
               if (list && p.description.isNotEmpty) quiet(c, p.description),
             ],
@@ -1514,6 +1566,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         choiceMenu('Play options', I.ellipsis, {
           'Play animation': I.play,
           'Edit play': I.pencil,
+          'Folder and tags': I.folder,
           'Duplicate': I.copy,
           'Share': I.share2,
           'Delete': I.trash2,
@@ -1525,7 +1578,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => open(p),
+        onTap: () => picked == null ? open(p) : pick(p),
+        // The way to select several that every phone knows.
+        onLongPress: () => pick(p),
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: list
@@ -1611,6 +1666,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     IconData glyph,
     String label, {
     bool on = false,
+    // A name the coach gave is never translated.
+    bool own = false,
     VoidCallback? tap,
   }) {
     final color = on ? context.colors.primary : context.colors.onSurfaceVariant;
@@ -1626,7 +1683,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                context.tr(label),
+                own ? label : context.tr(label),
                 style: TextStyle(
                   color: color,
                   fontWeight: on ? FontWeight.w700 : FontWeight.w500,
@@ -1685,7 +1742,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     entry(
                       e.value,
                       e.key,
-                      on: section == e.key,
+                      on: section == e.key && folder.isEmpty,
                       tap: () => enter(e.key),
                     ),
                   ],
@@ -1695,6 +1752,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     on: coaching,
                     tap: () => enter('Coaching plays'),
                   ),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  for (final f in lib.folders)
+                    entry(
+                      I.folder,
+                      f,
+                      own: true,
+                      on: folder == f,
+                      tap: () => openFolder(f),
+                    ),
+                  entry(I.folderPlus, 'New folder', tap: addFolder),
                   const Divider(height: 15, indent: 10, endIndent: 10),
                   entry(
                     I.footprints,
@@ -1755,7 +1822,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final w = MediaQuery.sizeOf(c).width,
         rail = w >= 950,
         phone = c.compact,
-        query = search.text.toLowerCase();
+        query = search.text.toLowerCase(),
+        terms = Filed.terms(query);
     final data =
         lib.plays
             .where(
@@ -1763,7 +1831,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   (section == 'All plays' ||
                       section == 'Starred' && p.star ||
                       section == (p.full ? 'Full court' : 'Half court')) &&
-                  '${p.name} ${p.description}'.toLowerCase().contains(query),
+                  (folder.isEmpty || p.folder == folder) &&
+                  TagRow.passes(p, tagged) &&
+                  p.matches(terms),
             )
             .toList()
           ..sort(
@@ -1775,9 +1845,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ? a.tone.compareTo(b.tone)
                 : b.changed.compareTo(a.changed),
           );
+    // What went away meanwhile cannot stay selected.
+    picked?.retainAll(data.toSet());
+    final inside = folder.isEmpty
+        ? lib.plays
+        : lib.plays.where((p) => p.folder == folder);
+    final labels = inside.any((p) => p.tags.isNotEmpty) || tagged.isNotEmpty;
     // Until the coach has them all, the last card leads to the coaching plays.
     final offer =
         section == 'All plays' &&
+        folder.isEmpty &&
+        tagged.isEmpty &&
+        picked == null &&
         query.isEmpty &&
         lib.plays.where((p) => p.id.startsWith('clinic-')).length <
             Coaching.files.length;
@@ -1855,9 +1934,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     );
     // The name of what is shown. Without a sidebar it also opens the rest.
     final Widget place = rail
-        ? heading(c.tr(section), 26)
+        ? heading(folder.isEmpty ? c.tr(section) : folder, 26)
         : PopupMenuButton<String>(
-            onSelected: enter,
+            // A folder comes with a slash before its name, which no section has.
+            onSelected: (v) => v == '/'
+                ? addFolder()
+                : v.startsWith('/')
+                ? openFolder(v.substring(1))
+                : enter(v),
             itemBuilder: (_) => [
               for (final t in [
                 'All plays',
@@ -1868,6 +1952,28 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 'Trash',
               ])
                 PopupMenuItem(value: t, child: Text(c.tr(t))),
+              const PopupMenuDivider(),
+              for (final f in lib.folders)
+                PopupMenuItem(
+                  value: '/$f',
+                  child: Row(
+                    children: [
+                      const Icon(I.folder, size: 17),
+                      gap,
+                      Flexible(child: Text(f, overflow: TextOverflow.ellipsis)),
+                    ],
+                  ),
+                ),
+              PopupMenuItem(
+                value: '/',
+                child: Row(
+                  children: [
+                    const Icon(I.folderPlus, size: 17),
+                    gap,
+                    Flexible(child: Text(c.tr('New folder'))),
+                  ],
+                ),
+              ),
             ],
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1876,7 +1982,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: heading(c.tr(section), 20),
+                    child: heading(folder.isEmpty ? c.tr(section) : folder, 20),
                   ),
                 ),
                 const Icon(I.chevronDown, size: 17),
@@ -2005,73 +2111,129 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         )
                       else ...[
                         if (reminding) BackupNote(lib, remind),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Flexible(child: place),
-                                  gap,
-                                  quiet(c, '${data.length}'),
-                                ],
-                              ),
+                        if (picked case final some?)
+                          SelectBar(
+                            count: some.length,
+                            all: data.length,
+                            close: () => setState(() => picked = null),
+                            every: () => setState(
+                              () => some.length == data.length
+                                  ? some.clear()
+                                  : some.addAll(data),
                             ),
-                            choiceMenu(
-                              'Sort plays',
-                              I.arrowDownWideNarrow,
-                              {
-                                'Last edited': I.clock,
-                                'Name': I.letterText,
-                                'Most slides': I.layers,
-                              },
-                              (v) => setState(() => sort = v),
-                              current: sort,
-                              child: SizedBox(
-                                height: 40,
+                            file: () =>
+                                fileMany(data.where(some.contains).toList()),
+                            share: () => sharePlays(
+                              context,
+                              lib,
+                              data.where(some.contains).toList(),
+                            ),
+                            delete: () {
+                              _discard(context, lib, [
+                                for (final p in data.where(some.contains))
+                                  () => lib.discard(p),
+                              ]);
+                              setState(() => picked = null);
+                            },
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
                                 child: Row(
                                   children: [
+                                    Flexible(child: place),
                                     gap,
-                                    Icon(
-                                      I.arrowDownWideNarrow,
-                                      size: 17,
-                                      color: c.colors.onSurfaceVariant,
-                                    ),
-                                    if (!phone) ...[
-                                      gap,
-                                      Text(
-                                        c.tr(sort),
-                                        style: TextStyle(
-                                          color: c.colors.onSurfaceVariant,
-                                          fontWeight: FontWeight.w500,
-                                        ),
+                                    quiet(c, '${data.length}'),
+                                    if (folder.isNotEmpty)
+                                      folderMenu(
+                                        c,
+                                        lib,
+                                        folder,
+                                        (name) =>
+                                            setState(() => folder = name ?? ''),
                                       ),
-                                    ],
-                                    gap,
                                   ],
                                 ),
                               ),
-                            ),
-                            for (final (glyph, label, on) in [
-                              (I.layoutGrid, 'Grid view', !list),
-                              (I.list, 'List view', list),
-                            ])
-                              IconButton(
-                                tooltip: c.tr(label),
-                                isSelected: on,
-                                style: IconButton.styleFrom(
-                                  backgroundColor: on
-                                      ? c.colors.primaryContainer
-                                      : null,
-                                  foregroundColor: on
-                                      ? c.colors.primary
-                                      : c.colors.onSurfaceVariant,
+                              if (data.length > 1)
+                                icon(
+                                  I.listChecks,
+                                  'Select several',
+                                  () => setState(() => picked = {}),
                                 ),
-                                onPressed: () =>
-                                    setState(() => list = label == 'List view'),
-                                icon: Icon(glyph, size: 18),
+                              choiceMenu(
+                                'Sort plays',
+                                I.arrowDownWideNarrow,
+                                {
+                                  'Last edited': I.clock,
+                                  'Name': I.letterText,
+                                  'Most slides': I.layers,
+                                },
+                                (v) => setState(() => sort = v),
+                                current: sort,
+                                child: SizedBox(
+                                  height: 40,
+                                  child: Row(
+                                    children: [
+                                      gap,
+                                      Icon(
+                                        I.arrowDownWideNarrow,
+                                        size: 17,
+                                        color: c.colors.onSurfaceVariant,
+                                      ),
+                                      if (!phone) ...[
+                                        gap,
+                                        Text(
+                                          c.tr(sort),
+                                          style: TextStyle(
+                                            color: c.colors.onSurfaceVariant,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                      gap,
+                                    ],
+                                  ),
+                                ),
                               ),
-                          ],
-                        ),
+                              for (final (glyph, label, on) in [
+                                (I.layoutGrid, 'Grid view', !list),
+                                (I.list, 'List view', list),
+                              ])
+                                IconButton(
+                                  tooltip: c.tr(label),
+                                  isSelected: on,
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: on
+                                        ? c.colors.primaryContainer
+                                        : null,
+                                    foregroundColor: on
+                                        ? c.colors.primary
+                                        : c.colors.onSurfaceVariant,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => list = label == 'List view',
+                                  ),
+                                  icon: Icon(glyph, size: 18),
+                                ),
+                            ],
+                          ),
+                        if (labels)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: TagRow(
+                                  inside,
+                                  tagged,
+                                  () => setState(() {}),
+                                ),
+                              ),
+                            ),
+                          ),
                         gap,
                         Expanded(
                           child: data.isEmpty
@@ -2146,7 +2308,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                           ),
                                       itemCount: data.length + (offer ? 1 : 0),
                                       itemBuilder: (_, i) => i < data.length
-                                          ? tile(data[i])
+                                          ? _Picked(
+                                              picked?.contains(data[i]),
+                                              tile(data[i], terms),
+                                            )
                                           : more(),
                                     );
                                   },

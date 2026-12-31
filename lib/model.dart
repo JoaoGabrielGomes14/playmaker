@@ -1,3 +1,4 @@
+import 'filing.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -236,8 +237,10 @@ class Look {
   };
 }
 
-class Play {
-  String name, description, id = uid();
+class Play with Filed {
+  @override
+  String name;
+  String description, id = uid();
   int changed = 0;
   Look look;
   int get tone => look.tone;
@@ -259,6 +262,7 @@ class Play {
     p.id = j['id'] ?? uid();
     p.full = j['full'] == true;
     p.star = j['star'] == true;
+    p.readFiling(j);
     p.rate = speed(j);
     p.changed = j['changed'] ?? 0;
     p.slides = (j['slides'] as List).map((s) => Stage.parse(s)).toList();
@@ -282,6 +286,16 @@ class Play {
     return [for (final j in data) Play.parse(j)];
   }
 
+  @override
+  Iterable<String> get notes => [
+    description,
+    for (final s in slides) ...[
+      s.name,
+      s.description,
+      if (s.caption case final c?) c.text,
+    ],
+  ].where((t) => t.isNotEmpty);
+
   /// Nothing was drawn, placed or written yet.
   bool get blank =>
       description.isEmpty && slides.length == 1 && slides.single.blank;
@@ -293,6 +307,7 @@ class Play {
     'id': id,
     'full': full,
     'star': star,
+    ...filing,
     ...look.toJson(),
     'speed': rate,
     'changed': changed,
