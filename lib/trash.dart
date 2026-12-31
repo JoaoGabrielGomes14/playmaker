@@ -5,6 +5,7 @@ import 'formations.dart';
 import 'handling.dart';
 import 'model.dart';
 import 'plan.dart';
+import 'roster.dart';
 import 'storage.dart';
 
 /// What the trash can hold, in the words shown for it.
@@ -14,7 +15,8 @@ enum Scrap {
   routine('Ball Handling'),
   part('My moves'),
   formation('Formation'),
-  plan('Practice');
+  plan('Practice'),
+  team('Team');
 
   final String label;
   const Scrap(this.label);
@@ -59,6 +61,7 @@ class Scrapped {
         Scrap.part => Part.parse(jsonDecode(text)),
         Scrap.formation => Formation.parse(jsonDecode(text)),
         Scrap.plan => Plan.decode(text)..id = id,
+        Scrap.team => Team.decode(text)..id = id,
       };
     } catch (_) {
       return null;
@@ -125,6 +128,7 @@ extension Trash on Library {
   Scrapped discardWork(Item w) => switch (w) {
     Exercise() => _move('footwork/${w.id}.move', Scrap.move, w.id, null),
     Plan() => _move('practice/${w.id}.plan', Scrap.plan, w.id, null),
+    Team() => _move('teams/${w.id}.team', Scrap.team, w.id, null),
     _ => _move('handling/${w.id}.routine', Scrap.routine, w.id, null),
   };
 
@@ -184,12 +188,14 @@ extension Trash on Library {
         final (folder, suffix) = switch (s.kind) {
           Scrap.move => ('footwork', 'move'),
           Scrap.plan => ('practice', 'plan'),
+          Scrap.team => ('teams', 'team'),
           _ => ('handling', 'routine'),
         };
         final taken = file('$folder/${s.id}.$suffix').existsSync();
         final id = taken ? uid() : s.id;
         Directory('${directory.path}/$folder').createSync(recursive: true);
         s.file.renameSync(file('$folder/$id.$suffix').path);
+        if (s.kind == Scrap.team) nameAll();
       case final Part p:
         saveParts([p, ...readParts()]);
         s.file.deleteSync();

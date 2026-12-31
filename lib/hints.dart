@@ -47,7 +47,7 @@ class Hint {
 }
 
 /// How a player is called in a text, as on the court.
-String label(Piece p) => '${p.kind == 'Defense' ? 'x' : ''}${p.number}';
+String label(Piece p) => numberOf(p);
 
 /// Faster than the best players run with a start and a stop, in m/s.
 const _sprint = 9.0;

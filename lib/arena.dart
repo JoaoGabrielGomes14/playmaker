@@ -485,7 +485,7 @@ class Arena {
     String? style,
   }) async {
     // Work on a copy, so that later edits cannot disturb a running animation.
-    final copy = Play.parse(play.toJson());
+    final copy = Play.parse(play.toJson())..called = {...play.names};
     final arena = (style ?? play.look.style) == Look.cinema
         ? await Cinema.create(copy, film)
         : Arena._(
@@ -1135,9 +1135,7 @@ class Arena {
       final p = a.piece;
       final text = TextPainter(
         text: TextSpan(
-          text: p.kind == 'Coach'
-              ? 'C'
-              : '${p.kind == 'Defense' ? 'x' : ''}${p.number}',
+          text: p.kind == 'Coach' ? 'C' : shirtOf(play, p),
           style: TextStyle(
             fontFamily: 'Figtree',
             fontSize: cell * 100 / 128,
@@ -1601,8 +1599,46 @@ class Arena {
         pixelRatio: pixelRatio == null ? null : math.max(1.25, pixelRatio),
       );
       Bench.scene.stop();
+      if (study == null && play.names.isNotEmpty) _tags(c, size, seconds, view);
     } finally {
       _painting = false;
+    }
+  }
+
+  /// The names over the heads, the nearest player's on top.
+  void _tags(ui.Canvas c, Size size, double t, PerspectiveCamera view) {
+    final area = Size2D(size.width, size.height);
+    final font = (size.shortestSide * .026).clamp(11.0, 60.0);
+    final all = <(double, Offset, Actor, String)>[];
+    for (final a in acting.actors) {
+      if (!a.person || a.piece.kind == 'Coach' || !a.here(t)) continue;
+      final name = play.names[numberOf(a.piece)]?.name ?? '';
+      if (name.isEmpty) continue;
+      final p = a.pose(t);
+      final top = _V(p.neck.x, p.neck.y + .46, p.neck.z);
+      final uv = view.projectToScreenUv(top, area);
+      if (uv == null) continue;
+      all.add((
+        (top - view.position).length,
+        Offset(uv.x * size.width, uv.y * size.height),
+        a,
+        name,
+      ));
+    }
+    all.sort((a, b) => b.$1.compareTo(a.$1));
+    for (final (_, at, a, name) in all) {
+      final p = a.piece;
+      nameTag(
+        c,
+        name,
+        at,
+        font,
+        above: true,
+        within: Offset.zero & size,
+        edge: p.fill == null
+            ? (p.kind == 'Defense' ? red : blue)
+            : Color(p.fill!),
+      );
     }
   }
 

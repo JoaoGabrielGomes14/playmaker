@@ -12,6 +12,7 @@ import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
 import 'plan.dart';
+import 'roster.dart';
 import 'footage.dart';
 import 'trash.dart';
 import 'version.dart';
@@ -199,13 +200,20 @@ class Library {
       for (final s in trash())
         if (s.kind == Scrap.play) s.content as Play?,
     ];
+    nameAll();
     // An unreadable play may still own a picture, also one in the trash.
-    if (damaged == 0 && !deleted.contains(null))
+    if (damaged == 0 && !deleted.contains(null)) {
+      try {
+        forgetCasts();
+      } on FileSystemException {
+        // Another time.
+      }
       Floors.all.prune({
         look.floor,
         for (final p in plays) p.look.floor,
         for (final p in deleted) p!.look.floor,
       });
+    }
   }
 
   /// The formations a coach keeps, newest first.
@@ -288,13 +296,16 @@ class Library {
   Play? twin(Play p) => plays.where((o) => o.id == p.id).firstOrNull;
   // A play keeps its identity between devices, so a newer copy can update it.
   void receive(Play p, {bool replace = false}) {
-    final picture = p.picture;
-    p.picture = null;
+    final picture = p.picture, came = p.cast;
+    p
+      ..picture = null
+      ..cast = null;
     if (picture != null) Floors.all.store(p.look.floor, picture);
     final old = twin(p);
     if (old != null && !replace ||
         !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(p.id)) {
       add(p);
+      _casting(p, came);
       return;
     }
     if (old != null) {
@@ -306,6 +317,17 @@ class Library {
     save(p);
     plays.remove(old);
     plays.insert(0, p);
+    _casting(p, came);
+  }
+
+  /// Names that came with a play. The ones of this device win.
+  void _casting(Play p, Json? came) {
+    if (came == null || castOf(p) != null) return;
+    try {
+      cast(p, Cast.parse(came));
+    } catch (_) {
+      // The play itself is here.
+    }
   }
 
   /// For good, without the trash: only for a play without a mark on it.
@@ -326,7 +348,8 @@ class Library {
   }
 
   /// What another device needs to show these plays the same way.
-  static String bundle(List<Play> list) {
+  /// Only with [casts] does it say who plays.
+  static String bundle(List<Play> list, [Map<String, Cast>? casts]) {
     final sent = <String>{};
     final data = [
       for (final p in list)
@@ -335,6 +358,7 @@ class Library {
           if (sent.add(p.look.floor))
             if (Floors.all.bytes(p.look.floor) case final bytes?)
               'picture': base64Encode(bytes),
+          if (casts?[p.id] case final cast?) 'cast': cast,
         },
     ];
     return jsonEncode(data.length == 1 ? data.single : data);
@@ -359,9 +383,9 @@ class Library {
 
   /// Opens Android's share sheet, or saves a file on a computer.
   /// Returns where the file went, or null when there is nothing to report.
-  Future<String?> export(List<Play> list) async {
+  Future<String?> export(List<Play> list, [Map<String, Cast>? casts]) async {
     final title = list.length == 1 ? list.single.name : language.tr('Playbook');
-    return exportText(title, bundle(list));
+    return exportText(title, bundle(list, casts));
   }
 
   Future<String?> exportText(

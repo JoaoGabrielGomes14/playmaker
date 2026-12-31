@@ -6,12 +6,26 @@ String _day(BuildContext c, DateTime time) =>
 
 /// Asks where, and writes everything into one file there.
 Future<void> _backUp(BuildContext c, Library lib) async {
+  var names = true;
+  if (lib.teams.read().isNotEmpty || lib.readCasts().isNotEmpty) {
+    final answer = await _ask(c, c.tr('The names of your players'), const [
+      ('with', I.shirt, 'With names', 'To get everything back as it is now'),
+      (
+        'without',
+        I.eyeOff,
+        'Without names',
+        'For a file that someone else will open',
+      ),
+    ]);
+    if (answer == null || !c.mounted) return;
+    names = answer == 'with';
+  }
   final now = DateTime.now();
   final day = now.toIso8601String().substring(0, 10);
   final name =
       '${Library.fileName('$appName ${c.tr('Backup')} $day')}.$extension';
   try {
-    final bytes = utf8.encode(Backup.write(lib, now: now));
+    final bytes = utf8.encode(Backup.write(lib, now: now, names: names));
     // Android writes the file itself, wherever the coach points to.
     var path = await FilePicker.platform.saveFile(
       dialogTitle: c.tr('Save the backup'),
@@ -122,6 +136,7 @@ Future<bool> restoreBackup(BuildContext c, Library lib, Object? data) async {
         final busy =
             plan.added.isNotEmpty ||
             plan.different.isNotEmpty && clash != Clash.mine ||
+            plan.casting ||
             settings;
         Widget line(IconData glyph, String text, [List<Kept> list = const []]) {
           final names = [
@@ -236,7 +251,7 @@ Future<bool> restoreBackup(BuildContext c, Library lib, Object? data) async {
                       ),
                       onChanged: (v) => update(() => settings = v!),
                     ),
-                  if (plan.nothing)
+                  if (plan.nothing && !plan.casting)
                     Text(d.tr('Everything in it is already here.')),
                 ],
               ),

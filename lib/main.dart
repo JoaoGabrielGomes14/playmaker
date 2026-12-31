@@ -34,9 +34,11 @@ import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
 import 'paper.dart';
+import 'names.dart';
 import 'plan.dart';
 import 'poster.dart';
 import 'reports.dart';
+import 'roster.dart';
 import 'storage.dart';
 import 'backup.dart';
 import 'footage.dart';
@@ -52,6 +54,7 @@ part 'beside.dart';
 part 'editor.dart';
 part 'folders.dart';
 part 'share.dart';
+part 'teams.dart';
 part 'planner.dart';
 part 'printing.dart';
 part 'ways.dart';
@@ -1073,8 +1076,13 @@ Future<void> sharePlays(
   Library library,
   List<Play> plays,
 ) async {
+  final named = await withNames(c, plays);
+  if (named == null || !c.mounted) return;
   try {
-    final path = await library.export(plays);
+    final path = await library.export(
+      plays,
+      named ? library.casting(plays) : null,
+    );
     if (path == null || !c.mounted) return;
     await showDialog<void>(
       context: c,
@@ -1236,6 +1244,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   bool get coaching => section == 'Coaching plays';
   bool get binned => section == 'Trash';
   bool get planning => section == 'Practice';
+  bool get rostering => section == 'Teams';
+  final squads = GlobalKey<_Teams>();
   final sessions = GlobalKey<_Plans>();
   void refresh() => setState(() {});
 
@@ -1422,6 +1432,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (moves) return footwork.currentState?.create();
     if (ballwork) return handling.currentState?.create();
     if (planning) return sessions.currentState?.create();
+    if (rostering) return squads.currentState?.create();
     return begin();
   }
 
@@ -1521,10 +1532,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         final copy = Play.parse(p.toJson())
           ..name = '${p.name} ${context.tr('copy')}';
         lib.add(copy);
+        if (lib.castOf(p) case final cast?) lib.cast(copy, cast);
         setState(() {});
       case 'Delete':
         _discard(context, lib, [() => lib.discard(p)]);
         setState(() {});
+      case 'Who plays?':
+        await castPlayers(context, lib, p);
       case 'Folder and tags':
         await fileMany([p]);
       case 'Share':
@@ -1663,7 +1677,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Language': I.languages,
       'Backup': I.shield,
       // The sidebar has a place of its own for it.
-      if (child == null) 'Trash': I.trash2,
+      if (child == null) ...{'Teams': I.shirt, 'Trash': I.trash2},
       'Tell me about new versions': lib.checksUpdates ? I.check : null,
       'Hints while drawing': lib.givesHints ? I.check : null,
       'How it works': I.circleQuestionMark,
@@ -1682,7 +1696,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ? toggleUpdates()
         : v == 'Backup'
         ? backups(context, lib, import).then((_) => remind())
-        : v == 'Trash'
+        : v == 'Trash' || v == 'Teams'
         ? enter(v)
         : v == 'Language'
         ? chooseLanguage()
@@ -1755,6 +1769,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           'Play animation': I.play,
           'Present': I.maximize,
           'Edit play': I.pencil,
+          'Who plays?': I.shirt,
           'Folder and tags': I.folder,
           'Duplicate': I.copy,
           'Share': I.share2,
@@ -1972,6 +1987,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     tap: () => enter('Practice'),
                   ),
                   entry(I.clipboardEdit, 'Courtside', tap: courtside),
+                  entry(
+                    I.shirt,
+                    'Teams',
+                    on: rostering,
+                    tap: () => enter('Teams'),
+                  ),
                   const Divider(height: 15, indent: 10, endIndent: 10),
                   entry(
                     I.trash2,
@@ -2080,6 +2101,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ? 'New movement'
               : moves
               ? 'New move'
+              : rostering
+              ? 'New team'
               : 'New play',
         ),
       ),
@@ -2102,6 +2125,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ? 'Search movements'
               : moves
               ? 'Search moves'
+              : rostering
+              ? 'Search teams'
               : binned
               ? 'Search the trash'
               : 'Search plays',
@@ -2129,7 +2154,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       child: steps(
         c,
         const ['Plays', 'Footwork', 'Ball Handling', 'Practice'],
-        moves || ballwork || planning || binned ? section : 'Plays',
+        moves || ballwork || planning || binned || rostering
+            ? section
+            : 'Plays',
         (v) => enter(v == 'Plays' ? 'All plays' : v),
       ),
     );
@@ -2150,6 +2177,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 'Half court',
                 'Full court',
                 'Coaching plays',
+                'Teams',
                 'Trash',
               ])
                 PopupMenuItem(value: t, child: Text(c.tr(t))),
@@ -2331,6 +2359,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                     ? null
                                     : part,
                                 key: footwork,
+                              ),
+                            )
+                          else if (rostering)
+                            Expanded(
+                              child: Teams(
+                                lib,
+                                query: query,
+                                title: place,
+                                key: squads,
                               ),
                             )
                           else if (binned)
