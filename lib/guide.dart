@@ -303,6 +303,10 @@ const _help = <(String, List<(String, String)>)>[
         '“[Start practice]” shows a large timer, what is on and what comes next. A whistle says when the time is up. The screen stays on.',
       ),
       (
+        'Presenting to the team',
+        '“[Present]” in the menu of a play fills the screen of a television or projector. It plays one step at a time, and you can draw on top. Clickers for presentations work too.',
+      ),
+      (
         'Folders and tags',
         'Use “[Folder and tags]” in the menu of a play to sort your library. “[Select several]”, or a long press on a card, does it for many at once. The search also reads your notes.',
       ),

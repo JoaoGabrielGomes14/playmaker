@@ -44,6 +44,7 @@ part 'planner.dart';
 part 'practice.dart';
 part 'film_dialog.dart';
 part 'shelf.dart';
+part 'stage.dart';
 part 'strip.dart';
 part 'lineup.dart';
 part 'coaching.dart';
@@ -1498,6 +1499,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         await share(context, lib, p);
       case 'Play animation':
         showMovie(context, p, lib);
+      case 'Present':
+        showMovie(context, p, lib, staged: true);
     }
   }
 
@@ -1693,6 +1696,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         star(p),
         choiceMenu('Play options', I.ellipsis, {
           'Play animation': I.play,
+          'Present': I.maximize,
           'Edit play': I.pencil,
           'Folder and tags': I.folder,
           'Duplicate': I.copy,
