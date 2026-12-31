@@ -397,6 +397,7 @@ class _PackPage extends State<PackPage> {
                         quiet(
                           c,
                           c.tr('What you add to them later comes along too.'),
+                          lines: null,
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -430,6 +431,7 @@ class _PackPage extends State<PackPage> {
                           child: quiet(
                             c,
                             c.tr('Your plays and moves will be listed here.'),
+                            lines: null,
                           ),
                         ),
                       if (teams)

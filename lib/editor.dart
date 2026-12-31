@@ -2668,7 +2668,11 @@ class _Playback extends State<Playback>
               const SizedBox(height: 14),
               label('This device cannot show 3D'),
               const SizedBox(height: 4),
-              quiet(c, c.tr('Everything else in the app still works.')),
+              quiet(
+                c,
+                c.tr('Everything else in the app still works.'),
+                lines: null,
+              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => Navigator.pushReplacement(

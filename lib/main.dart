@@ -425,11 +425,13 @@ Widget heading(String s, [double size = 24, int lines = 1]) => Text(
     fontWeight: FontWeight.w700,
   ),
 );
-Widget quiet(BuildContext c, String text) => Text(
+
+/// A small grey text on one line, or on as many as a whole sentence needs.
+Widget quiet(BuildContext c, String text, {int? lines = 1}) => Text(
   text,
   style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
-  maxLines: 1,
-  overflow: TextOverflow.ellipsis,
+  maxLines: lines,
+  overflow: lines == null ? null : TextOverflow.ellipsis,
 );
 Widget icon(IconData data, String tip, VoidCallback? fn, {Color? color}) =>
     Builder(
@@ -2348,15 +2350,25 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!rail && !phone) ...[Flexible(child: part), gap, gap],
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
+                  // The switch gets what this name leaves.
+                  if (!rail && !phone)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 190),
                       child: heading(
                         folder.isEmpty ? c.tr(section) : folder,
                         20,
                       ),
+                    )
+                  else
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: heading(
+                          folder.isEmpty ? c.tr(section) : folder,
+                          20,
+                        ),
+                      ),
                     ),
-                  ),
                   const Icon(I.chevronDown, size: 17),
                 ],
               ),
