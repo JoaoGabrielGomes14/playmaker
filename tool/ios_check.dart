@@ -9,6 +9,8 @@ import 'package:playmaker/arena.dart';
 import 'package:playmaker/footage.dart';
 import 'package:playmaker/main.dart' as app;
 import 'package:playmaker/model.dart';
+import 'package:playmaker/quiz.dart';
+import 'package:playmaker/storage.dart';
 import 'package:playmaker/video.dart';
 import 'package:playmaker/whistle.dart';
 
@@ -114,28 +116,52 @@ Future<void> _run(Directory folder) async {
     return 'asked';
   });
   final home = _home();
+  final lib = home.lib as Library;
   final pages = Navigator.of(home.context as BuildContext);
-  pages.popUntil((r) => r.isFirst);
-  await _shot('library');
-  home.open(home.lib.plays.first);
-  await _shot('editor');
-  pages.popUntil((r) => r.isFirst);
-  app.showMovie(home.context, home.lib.plays.first, home.lib, solid: true);
-  await _shot('3d', 12);
-  pages.popUntil((r) => r.isFirst);
+  void back() => pages.popUntil((r) => r.isFirst);
+  // The windows for a new coach were photographed at the start.
+  for (final part in {...lib.unseen}) lib.saw(part);
+  back();
+  await _shot('library', 3);
+  home.open(lib.plays.first);
+  await _shot('editor', 3);
+  back();
+  final play3d = lib.plays.first..look.style = Look.cinema;
+  app.showMovie(home.context, play3d, lib, solid: true);
+  await _shot('cinema', 10);
+  back();
   home.enter('Footwork');
-  await _shot('footwork', 8);
-  pages.popUntil((r) => r.isFirst);
+  await _shot('footwork', 6);
+  back();
+  home.enter('Ball Handling');
+  await _shot('handling', 6);
+  back();
   home.enter('All plays');
   home.clubhouse();
-  await _shot('club');
-  pages.popUntil((r) => r.isFirst);
-  home.playerMode(true);
-  await _shot('question', 2);
-  pages.popUntil((r) => r.isFirst);
+  await _shot('club', 3);
+  back();
+  lib.player = true;
+  home.enter('All plays');
+  await _shot('player', 3);
+  lib.player = false;
+  home.enter('All plays');
+  // A file from outside: the script opens it with the app.
+  await _check('file from outside', () async {
+    File(
+      '${folder.path}/arrives.playmaker',
+    ).writeAsStringSync(Library.bundle([lib.plays.last]));
+    await _shot('open', 0);
+    return 'asked';
+  });
+  await _shot('arrival', 6);
+  back();
   await _check('share sheet', () async {
-    await home.lib.export([home.lib.plays.first]);
+    final list = <Play>[lib.plays.first];
+    await files.invokeMethod('share', {
+      'name': 'Horns Flare.playmaker',
+      'text': Library.bundle(list),
+    });
     return 'opened';
   });
-  await _shot('share');
+  await _shot('share', 6);
 }

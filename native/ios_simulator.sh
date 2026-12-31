@@ -18,9 +18,12 @@ for kind in iPhone iPad; do
   xcrun simctl install "$device" "$app"
   xcrun simctl launch "$device" "$id"
   data=$(xcrun simctl get_app_container "$device" "$id" data)/Documents
-  # Tenths of a minute at most; the app says when it is done.
+  # Ten minutes at most. The app says when it is done.
   for _ in $(seq 1500); do
-    if [ -f "$data/want.txt" ]; then
+    if [ "$(cat "$data/want.txt" 2> /dev/null)" = open ]; then
+      xcrun simctl openurl "$device" "file://$data/arrives.playmaker" || true
+      rm "$data/want.txt"
+    elif [ -f "$data/want.txt" ]; then
       xcrun simctl io "$device" screenshot "$out/$name-$(cat "$data/want.txt").png" > /dev/null 2>&1 || true
       rm "$data/want.txt"
     fi
