@@ -2445,12 +2445,14 @@ class Motion {
           hand,
           .30,
           .31,
-          _outside(
-            p,
+          elbowOut(
+            p.hips,
+            p.spine,
+            across,
             shoulder,
             hand,
             bend * cos(swing) + (up + across * (s * .4)) * sin(swing),
-            across * s,
+            s,
           ),
         ),
       );
@@ -2477,41 +2479,6 @@ class Motion {
     if (i < 1) return 1;
     return _nodes[i - 1].palms[1] != null ? 1 : 0;
   }();
-
-  /// Swings the elbow out until neither it nor the forearm is in the chest.
-  static Vector3 _outside(
-    Pose p,
-    Vector3 shoulder,
-    Vector3 hand,
-    Vector3 pole,
-    Vector3 out,
-  ) {
-    final line = (hand - shoulder)..normalize();
-    var way = pole - line * pole.dot(line);
-    if (way.length < 1e-6) return pole;
-    way.normalize();
-    final across = rightOf(p.chestYaw);
-    for (int k = 0; k < 14; k++) {
-      final elbow = bendJoint(shoulder, hand, .30, .31, way);
-      final push = Vector3.zero();
-      for (final u in const [0.0, .3, .6]) {
-        final d = elbow + (hand - elbow) * u - p.hips;
-        final h = d.dot(p.spine);
-        if (h < -.05 || h > .56) continue;
-        final o = d - p.spine * h, x = o.dot(across);
-        final z = sqrt(max(0, o.length2 - x * x));
-        const w = .185, deep = .135;
-        final short = 1 - sqrt(x * x / (w * w) + z * z / (deep * deep));
-        if (short <= 0) continue;
-        push.add((o.normalized() + out * .5) * (short * (1 - u * .5)));
-      }
-      if (push.length2 == 0) break;
-      way = (way + push * .8)..sub(line * (way + push * .8).dot(line));
-      if (way.length < 1e-4) way = out - line * out.dot(line);
-      way.normalize();
-    }
-    return way;
-  }
 
   static Vector3 _clear(Vector3 q, Pose p, double r) {
     final u = ((q - p.hips).dot(p.spine)).clamp(-.12, .5);
