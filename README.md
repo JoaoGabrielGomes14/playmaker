@@ -46,13 +46,16 @@ The Windows version is coming soon.
 
 Shared by all three:
 
-- 🗂 **One library**: cards with pictures, stars, search and filters.
+- 🗂 **One library**: cards with pictures, stars, search, tags, and folders that hold plays, footwork and ball handling together.
 - 🎞 **Slides**: a strip with an always-visible ➕.
 - 🎥 **3D**: in **Classic** or **Cinema** style.
+- 📋 **Practice**: plans with a timer, a full-screen Present mode, a board for time-outs, and printing.
+- 👕 **Teams and player mode**: real names on the court, and quizzes for the players.
+- 🛟 **Safe**: a trash, and backups in one file.
 - 📤 **Sharing**: as `.playmaker` / `.footwork` files or as **MP4 videos**.
 - 💬 **Captions** per slide, and a 🧱 **energy wall** for screens. Both are options, off by default.
 - 🌍 **Languages**: English, Portuguese, Chinese, German and Russian.
-- 📴 **Offline**: no account and no internet.
+- 📴 **Offline**: no account. The internet is only used to look for a new version, which can be turned off.
 
 ---
 
@@ -83,7 +86,7 @@ The files are on the [latest release](https://github.com/JoaoGabrielGomes14/play
 
 | Platform | How |
 |---|---|
-| 🪟 **Windows** | Coming soon to the release page. Then: double-click `Playmaker-Windows.exe`. If Windows shows *"Windows protected your PC"*, click **More info**, then **Run anyway**, then **Install**. No administrator password is needed. Saved plays are kept when you update. |
+| 🪟 **Windows** | Double-click `Playmaker-Windows.exe`. If Windows shows *"Windows protected your PC"*, click **More info**, then **Run anyway**, then **Install**. No administrator password is needed. Saved plays are kept when you update. |
 | 🐧 **Fedora** | `sudo dnf install ./Playmaker-Fedora.rpm`. It pulls in `openh264` for video. |
 | 🤖 **Android** | Open `Playmaker-Android.apk` on the phone and allow the installation when Android asks. It works on any phone and keeps saved plays when you update. |
 
