@@ -203,22 +203,159 @@ Future<String?> newFolder(BuildContext c, Library lib) async {
   return lib.folders.firstWhere((f) => f.toLowerCase() == name.toLowerCase());
 }
 
+/// Shows what is not in [folder] yet and moves the chosen ones into it.
+/// Gives true when something changed.
+Future<bool> fillFolder(
+  BuildContext c,
+  Library lib,
+  String folder,
+  Iterable<Filed> items,
+) async {
+  final others = [
+    for (final w in items)
+      if (w.folder != folder) w,
+  ];
+  final chosen = <Filed>{};
+  var query = '';
+  final ok = await showDialog<bool>(
+    context: c,
+    builder: (d) => StatefulBuilder(
+      builder: (d, update) {
+        final terms = Filed.terms(query);
+        final shown = others.where((w) => w.matches(terms)).toList();
+        return AlertDialog(
+          title: heading(d.tr('Add to “{0}”', folder), 20, 2),
+          contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
+          content: SizedBox(
+            width: 440,
+            height: math.min(
+              MediaQuery.sizeOf(d).height * .6,
+              68 + others.length * 60,
+            ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: TextField(
+                    onChanged: (v) => update(() => query = v),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(I.search, size: 18),
+                      hintText: d.tr('Search'),
+                    ),
+                  ),
+                ),
+                gap,
+                Expanded(
+                  child: shown.isEmpty
+                      ? Center(child: quiet(d, d.tr('Try another name')))
+                      : Material(
+                          type: MaterialType.transparency,
+                          child: ListView.builder(
+                            itemCount: shown.length,
+                            itemBuilder: (_, i) {
+                              final w = shown[i];
+                              return CheckboxListTile(
+                                value: chosen.contains(w),
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                title: Text(
+                                  w.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                // It can be in one folder only.
+                                subtitle: w.folder.isEmpty
+                                    ? null
+                                    : quiet(
+                                        d,
+                                        d.tr('Moves here from “{0}”', w.folder),
+                                      ),
+                                onChanged: (on) => update(
+                                  () => on! ? chosen.add(w) : chosen.remove(w),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d),
+              child: Text(d.tr('Cancel')),
+            ),
+            FilledButton(
+              onPressed: chosen.isEmpty ? null : () => Navigator.pop(d, true),
+              child: Text(
+                chosen.isEmpty
+                    ? d.tr('Add')
+                    : '${d.tr('Add')}  ${chosen.length}',
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (ok != true) return false;
+  try {
+    for (final w in others.where(chosen.contains)) {
+      final before = w.folder;
+      try {
+        lib.refile(w..folder = folder);
+      } catch (_) {
+        w.folder = before;
+        rethrow;
+      }
+    }
+  } catch (_) {
+    if (c.mounted) c.message('Could not save. Check available storage.');
+  }
+  return true;
+}
+
+/// What an empty folder offers as long as there is something to put in.
+class FillHint extends StatelessWidget {
+  final VoidCallback fill;
+  const FillHint(this.fill, {super.key});
+  @override
+  Widget build(BuildContext c) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: FilledButton.icon(
+      onPressed: fill,
+      icon: const Icon(I.folderPlus, size: 17),
+      label: Text(c.tr('Add to this folder')),
+    ),
+  );
+}
+
 /// What a folder itself can do. Gives its new name through [done], or null
 /// once it is gone.
 Widget folderMenu(
   BuildContext c,
   Library lib,
   String folder,
-  ValueChanged<String?> done,
-) => choiceMenu(
+  ValueChanged<String?> done, {
+  VoidCallback? fill,
+}) => choiceMenu(
   'Folder options',
   I.ellipsis,
   {
+    if (fill != null) 'Add to this folder': I.plus,
     if (lib.plays.any((p) => p.folder == folder)) 'Print folder': I.printer,
     'Rename folder': I.pencil,
     'Remove folder': I.trash2,
   },
   (action) async {
+    if (action == 'Add to this folder') return fill!();
     try {
       if (action == 'Print folder') {
         return await printPlays(
