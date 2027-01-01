@@ -2,15 +2,10 @@
 SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- Version 3.0 on branch version/3.0. Feature branch: none, on version/3.0
-- Speed on Fedora, RTX, Spain Pick & Roll at 1280 x 800 (limit 60 Hz), 2.7.2 and 3.0 alike: 2D, Classic and Cinema playback 60 fps, no stutters in the 3D stretches. The 3D files did not change
-- 3.0 waits for the user's "approve 3.0". Until then only its reported problems are fixed there, then merged forward
-- Version 3.1 on branch version/3.1, beta 1 published, waits for the user's "approve 3.1" (after 3.0). Windows installer built by GitHub (run 52889352027) and added, not tried on a real PC
-- Version 3.2 on branch version/3.2, beta 1 published, waits for "approve 3.2" (after 3.0 and 3.1). Windows installer: GitHub run 53039925690, added, not tried on a real PC
-- Version 4.0 on branch version/4.0, beta 1 published, waits for "approve 4.0" (after 3.0, 3.1 and 3.2). Windows installer: GitHub run 53052984854, not tried on a real PC
-- All 30 items are built. Next step: nothing until the user approves or reports a problem. Fix a problem first on the version where it belongs, then merge forward
-- Safe point: tag before-3.0 and branch stable/2.x, both at eea5a21 (2.7.2: analyze clean, 273 tests, release build). Never change them
-- Waiting for approval: nothing yet
+- On 1 January 2027 the user approved everything in one go: BACKUP commit on main, version/4.0 merged into main with all its commits, out of beta as 4.0.0
+- No feature branch is open. Next step: publish v4.0.0 (Fedora, Android, Windows by the GitHub workflow), then wait for the user
+- Fix a problem on a feature branch from main. Merging into main again needs the user's word
+- Safe points: the commit BACKUP on main, and tag before-3.0 with branch stable/2.x at eea5a21 (2.7.2). Never change them
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
 
 ## Before the first feature
