@@ -13,12 +13,21 @@ class SlideStrip extends StatelessWidget {
   /// What a slide is drawn attention to with, or null.
   final Color? Function(int)? alarm;
   final bool Function(int)? changed;
+
+  /// Whether a slide belongs to an option alone.
+  final bool Function(int)? apart;
+
+  /// How many options leave a slide.
+  final int Function(int)? ways;
   final ValueChanged<int> pick;
   final void Function(int from, int to)? reorder;
   final VoidCallback? add;
   final double height;
   final bool upright;
   final String empty;
+
+  /// Whether the guide points at the plus.
+  final bool glow;
   const SlideStrip({
     required this.scroll,
     required this.count,
@@ -31,10 +40,13 @@ class SlideStrip extends StatelessWidget {
     this.name,
     this.alarm,
     this.changed,
+    this.apart,
+    this.ways,
     this.height = 76,
     this.upright = false,
     this.empty = '',
     super.key,
+    this.glow = false,
   });
 
   /// Brings a slide into sight once the strip has been laid out.
@@ -88,7 +100,11 @@ class SlideStrip extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
-                    color: on ? c.colors.primary : navy.withValues(alpha: .77),
+                    color: on
+                        ? c.colors.primary
+                        : apart?.call(i) ?? false
+                        ? const Color(0xffa8480f)
+                        : navy.withValues(alpha: .77),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -101,6 +117,36 @@ class SlideStrip extends StatelessWidget {
                   ),
                 ),
               ),
+              if (ways?.call(i) case final n? when n > 0)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffa8480f),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(I.gitBranch, size: 12, color: white),
+                        Text(
+                          '$n',
+                          semanticsLabel: c.tr('Options: {0}', n),
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (changed?.call(i) ?? false)
                 Positioned(
                   top: 5,
@@ -161,29 +207,32 @@ class SlideStrip extends StatelessWidget {
         ),
       ),
     ];
-    final plus = Opacity(
-      opacity: add == null ? .4 : 1,
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Tooltip(
-          message: c.tr('Add slide'),
-          child: Material(
-            color: c.colors.primary,
-            borderRadius: BorderRadius.circular(10),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: add,
-              hoverColor: Colors.white24,
-              focusColor: Colors.white24,
-              child: SizedBox(
-                width: upright ? double.infinity : 74,
-                height: upright ? 40 : double.infinity,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Flex(
-                    direction: upright ? Axis.horizontal : Axis.vertical,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: sign,
+    final plus = _Glow(
+      glow,
+      Opacity(
+        opacity: add == null ? .4 : 1,
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Tooltip(
+            message: c.tr('Add slide'),
+            child: Material(
+              color: c.colors.primary,
+              borderRadius: BorderRadius.circular(10),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: add,
+                hoverColor: Colors.white24,
+                focusColor: Colors.white24,
+                child: SizedBox(
+                  width: upright ? double.infinity : 74,
+                  height: upright ? 40 : double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Flex(
+                      direction: upright ? Axis.horizontal : Axis.vertical,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: sign,
+                    ),
                   ),
                 ),
               ),

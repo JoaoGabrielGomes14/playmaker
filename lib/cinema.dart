@@ -182,7 +182,7 @@ class Cinema extends Arena {
   @override
   Future<void> _build() async {
     // Phones get the lighter bodies and shadows from the start.
-    final small = !film && defaultTargetPlatform == TargetPlatform.android;
+    final small = !film && onTouch;
     _detail = small ? 1 : 0;
     _scene.features = _lighting;
     _scene.antiAliasingMode = Bench.without('msaa')

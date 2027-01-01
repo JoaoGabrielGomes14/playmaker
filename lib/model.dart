@@ -1,8 +1,10 @@
+import 'filing.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 import 'caption.dart' show Caption, Captions;
+import 'names.dart';
 export 'caption.dart' show Caption;
 
 typedef Json = Map<String, dynamic>;
@@ -10,6 +12,12 @@ const actions = ['Move', 'Dribble', 'Pass', 'Screen', 'Handoff', 'Shot'];
 const pieces = ['Attack', 'Defense', 'Coach', 'Cone', 'Marker'];
 bool flight(String k) => const ['Pass', 'Handoff', 'Shot'].contains(k);
 bool player(String k) => pieces.take(3).contains(k);
+
+/// Someone of a side, who can face a way and have a name.
+bool turns(Piece p) => p.kind == 'Attack' || p.kind == 'Defense';
+
+/// How a player is called on the court: 4, or x4 for a defender.
+String numberOf(Piece p) => '${p.kind == 'Defense' ? 'x' : ''}${p.number}';
 final _rng = Random.secure();
 String uid() => List.generate(
   4,
@@ -34,6 +42,10 @@ Offset position(Json j) {
   return p;
 }
 
+/// Degrees of any size, as damage may leave them, within a few turns.
+double turned(num degrees) =>
+    degrees.isFinite ? degrees.remainder(3600).toDouble() : 0;
+
 double speed(Json j) => (j['speed'] as num? ?? 1).clamp(.25, 3).toDouble();
 String choice(dynamic v, List<String> options) {
   if (!options.contains(v)) throw const FormatException('Unknown type');
@@ -51,6 +63,9 @@ class Piece {
   int? fill, ink;
   double angle;
   bool manual, activeArms;
+
+  /// Placed by the suggested defense, and not changed by the coach since.
+  bool suggested;
   double get bearing => angle * pi / 180;
   Piece(
     this.kind,
@@ -64,19 +79,21 @@ class Piece {
     this.ink,
     this.manual = false,
     this.activeArms = false,
+    this.suggested = false,
   }) : id = key ?? uid();
   factory Piece.parse(Json j) => Piece(
     choice(j['kind'], pieces),
     position(j),
     key: j['id'] as String,
     number: (j['num'] ?? 1).toString(),
-    angle: (j['angle'] as num? ?? 0).toDouble(),
+    angle: turned(j['angle'] as num? ?? 0),
     shape: j['shape'] ?? 'Circle',
     style: j['style'] ?? 'Bold',
     fill: colorOf(j['color']),
     ink: colorOf(j['text']),
     activeArms: j['kind'] == 'Defense' && j['activeArms'] == true,
     manual: j['manual'] == true,
+    suggested: j['suggested'] == true,
   );
   Json toJson() => {
     'id': id,
@@ -90,6 +107,7 @@ class Piece {
     'text': colorHex(ink),
     'manual': manual,
     if (activeArms) 'activeArms': true,
+    if (suggested) 'suggested': true,
   };
 }
 
@@ -98,6 +116,13 @@ class Line {
   String? from, to;
   List<Offset> points;
   bool straight, layup, bounce;
+
+  /// A shot that does not go in, and who gets the ball then, if anyone.
+  bool missed;
+  String? rebound;
+
+  /// Drawn by the suggested defense, and not changed by the coach since.
+  bool suggested;
   Line(
     this.kind,
     this.points, {
@@ -106,6 +131,9 @@ class Line {
     this.layup = false,
     this.bounce = false,
     this.straight = false,
+    this.suggested = false,
+    this.missed = false,
+    this.rebound,
   });
   factory Line.parse(Json j, {int min = 2}) {
     final points = (j['points'] as List).map((p) => position(p)).toList();
@@ -117,7 +145,10 @@ class Line {
       to: j['to'],
       bounce: j['kind'] == 'Pass' && j['bounce'] == true,
       layup: j['kind'] == 'Shot' && j['layup'] == true,
+      missed: j['kind'] == 'Shot' && j['missed'] == true,
+      rebound: j['kind'] == 'Shot' ? j['rebound'] as String? : null,
       straight: j['straight'] == true,
+      suggested: j['suggested'] == true,
     );
   }
   Json toJson() => {
@@ -128,11 +159,114 @@ class Line {
     'straight': straight,
     if (layup) 'layup': true,
     if (bounce) 'bounce': true,
+    if (missed) 'missed': true,
+    if (missed && rebound != null) 'rebound': rebound,
+    if (suggested) 'suggested': true,
   };
+}
+
+/// A line drawn by hand on a slide, in the places of the court.
+class Scribble {
+  final int color;
+  final List<Offset> points;
+  Scribble(this.color, this.points);
+  factory Scribble.parse(Json j) {
+    final n = (j['points'] as List).cast<num>();
+    if (n.length < 2 || n.length.isOdd || n.length > 20000) {
+      throw const FormatException('Invalid drawing');
+    }
+    return Scribble(colorOf(j['color'] as String)!, [
+      for (var i = 0; i < n.length; i += 2)
+        position({'x': n[i], 'y': n[i + 1]}),
+    ]);
+  }
+  // A centimeter is finer than any finger.
+  Json toJson() => {
+    'color': colorHex(color),
+    'points': [
+      for (final p in points) ...[
+        (p.dx * 100).round() / 100,
+        (p.dy * 100).round() / 100,
+      ],
+    ],
+  };
+}
+
+/// A zone, an arrow or a text that lies on the court under the players, for
+/// one slide. [a] and [b] are opposite corners of a zone, the two ends of an
+/// arrow, and the same point for a text.
+class Highlight {
+  static const kinds = ['Zone', 'Arrow', 'Text'];
+  String kind, text;
+  Offset a, b;
+  int color;
+
+  /// From hardly there to solid, and how large a text or how wide an arrow.
+  double strength, size;
+  bool oval;
+  Highlight(
+    this.kind,
+    this.a,
+    this.b, {
+    this.text = '',
+    this.color = 0xff0b9a79,
+    this.strength = .3,
+    this.size = 1,
+    this.oval = false,
+  });
+  factory Highlight.parse(Json j) => Highlight(
+    choice(j['kind'], kinds),
+    position(j['a']),
+    position(j['b']),
+    text: j['text'] ?? '',
+    color: colorOf(j['color'] as String)!,
+    strength: (j['strength'] as num).clamp(.05, 1).toDouble(),
+    size: (j['size'] as num).clamp(.3, 4).toDouble(),
+    oval: j['oval'] == true,
+  );
+  Json toJson() => {
+    'kind': kind,
+    'a': coords(a),
+    'b': coords(b),
+    if (text.isNotEmpty) 'text': text,
+    'color': colorHex(color),
+    'strength': strength,
+    'size': size,
+    if (oval) 'oval': true,
+  };
+  Highlight copy() => Highlight.parse(toJson());
+  Rect get area => Rect.fromPoints(a, b);
+
+  /// Four corners of a zone, two ends of an arrow, none of a text.
+  List<Offset> get handles => switch (kind) {
+    'Zone' => [a, Offset(b.dx, a.dy), b, Offset(a.dx, b.dy)],
+    'Arrow' => [a, b],
+    _ => const [],
+  };
+  void pull(int handle, Offset to) {
+    if (kind == 'Arrow') {
+      handle == 0 ? a = to : b = to;
+      return;
+    }
+    final left = handle == 0 || handle == 3, top = handle < 2;
+    a = Offset(left ? to.dx : a.dx, top ? to.dy : a.dy);
+    b = Offset(left ? b.dx : to.dx, top ? b.dy : to.dy);
+  }
+
+  void shift(Offset by) {
+    a += by;
+    b += by;
+  }
 }
 
 class Stage {
   List<Piece> items = [];
+
+  /// What lies on the court to point something out.
+  List<Highlight> highlights = [];
+
+  /// What was drawn by hand on the courtside board.
+  List<Scribble> ink = [];
   List<Line> lines = [];
   Line? draft;
   String? owner;
@@ -156,7 +290,23 @@ class Stage {
     rate = speed(j);
     manualBall = j['manualBall'] == true;
     caption = Caption.read(j);
+    if (j['highlights'] case final List all) {
+      highlights = [for (final h in all) Highlight.parse(h)];
+    }
+    if (j['ink'] case final List all) {
+      ink = [for (final s in all) Scribble.parse(s)];
+    }
   }
+  bool get blank =>
+      items.isEmpty &&
+      highlights.isEmpty &&
+      ink.isEmpty &&
+      lines.isEmpty &&
+      draft == null &&
+      loose == null &&
+      name.isEmpty &&
+      description.isEmpty &&
+      caption == null;
   Stage copy() => Stage.parse(toJson());
   Json toJson() => {
     'items': items.map((p) => p.toJson()).toList(),
@@ -169,6 +319,9 @@ class Stage {
     'pending': draft?.toJson(),
     'manualBall': manualBall,
     ...Caption.write(caption),
+    if (highlights.isNotEmpty)
+      'highlights': highlights.map((h) => h.toJson()).toList(),
+    if (ink.isNotEmpty) 'ink': ink.map((s) => s.toJson()).toList(),
   };
 }
 
@@ -228,16 +381,74 @@ class Look {
   };
 }
 
-class Play {
-  String name, description, id = uid();
+/// Another way a play can go: it follows the main slides up to the one at
+/// [after] and then has slides of its own.
+class Branch {
+  String name;
+  int after;
+  List<Stage> slides;
+  Branch(this.name, this.after, this.slides);
+  factory Branch.parse(Json j, int count) {
+    final slides = [for (final s in j['slides'] as List) Stage.parse(s)];
+    final name = (j['name'] as String).trim();
+    if (slides.isEmpty || name.isEmpty) {
+      throw const FormatException('Invalid option');
+    }
+    return Branch(name, (j['after'] as int).clamp(0, count - 1), slides);
+  }
+  Json toJson() => {
+    'name': name,
+    'after': after,
+    'slides': slides.map((s) => s.toJson()).toList(),
+  };
+}
+
+class Play with Filed {
+  @override
+  String name;
+  String description, id = uid();
   int changed = 0;
   Look look;
   int get tone => look.tone;
   bool full = false, star = false;
   double rate = 1;
   List<Stage> slides = [Stage()];
+
+  /// The option this is a view of, at the end of its name. Never saved.
+  String view = '';
+
+  /// Most plays have none, and are saved as they always were.
+  List<Branch> options = [];
+
+  /// Hints the coach does not want to see again, by their keys.
+  Set<String> quiet = {};
+
+  /// Who plays each number, where it is not what this device knows. Only a
+  /// file that is shared with its names ever holds it.
+  Map<String, Called>? called;
+  Map<String, Called> get names => called ?? Names.all.of(id);
+
+  /// The same play without anyone's name. The slides are not copies.
+  Play get unnamed => names.isEmpty
+      ? this
+      : (Play(name, description: description, look: look)
+          ..id = id
+          ..view = view
+          ..full = full
+          ..star = star
+          ..folder = folder
+          ..tags = tags
+          ..rate = rate
+          ..slides = slides
+          ..options = options
+          ..quiet = quiet
+          ..called = const {});
+
   // The picture of a custom floor, only while a shared file is read.
   Uint8List? picture;
+
+  /// Who plays, as it came with a shared file.
+  Json? cast;
   Play(this.name, {this.description = '', Look? look}) : look = look ?? Look();
   factory Play.parse(Json j) {
     if (j['version'] != 1)
@@ -248,12 +459,18 @@ class Play {
       look: Look.parse(j),
     );
     if (j['picture'] is String) p.picture = base64Decode(j['picture']);
+    if (j['cast'] case final Json cast) p.cast = cast;
     p.id = j['id'] ?? uid();
     p.full = j['full'] == true;
     p.star = j['star'] == true;
+    p.readFiling(j);
     p.rate = speed(j);
     p.changed = j['changed'] ?? 0;
     p.slides = (j['slides'] as List).map((s) => Stage.parse(s)).toList();
+    if (j['options'] case final List all) {
+      p.options = [for (final o in all) Branch.parse(o, p.slides.length)];
+    }
+    if (j['quiet'] case final List all) p.quiet = {...all.cast<String>()};
     // Version 2.0 never showed which way an attacker faced, so any angle it
     // saved means nothing. They start out facing the basket.
     if (j['attackArms'] == null) {
@@ -274,6 +491,107 @@ class Play {
     return [for (final j in data) Play.parse(j)];
   }
 
+  @override
+  Iterable<String> get notes => [
+    description,
+    for (final o in options) o.name,
+    for (final s in all) ...[
+      s.name,
+      s.description,
+      if (s.caption case final c?) c.text,
+      for (final h in s.highlights) h.text,
+    ],
+  ].where((t) => t.isNotEmpty);
+
+  /// Nothing was drawn, placed or written yet.
+  bool get blank =>
+      description.isEmpty &&
+      options.isEmpty &&
+      slides.length == 1 &&
+      slides.single.blank;
+
+  /// Every slide there is, of the main line and of the options.
+  Iterable<Stage> get all => [...slides, for (final o in options) ...o.slides];
+
+  /// The slides from the start to the end of [way], or of the main line.
+  List<Stage> path([Branch? way]) =>
+      way == null ? slides : [...slides.take(way.after + 1), ...way.slides];
+
+  /// Whether slide [index] of the path belongs to [way] alone.
+  static bool own(int index, Branch? way) => way != null && index > way.after;
+
+  /// [way] as a play that can be watched, printed or filmed like any other.
+  /// The slides are the same ones, not copies.
+  Play along(Branch? way) => way == null
+      ? this
+      : (Play('$name · ${way.name}', description: description, look: look)
+          ..id = id
+          ..view = way.name
+          ..full = full
+          ..star = star
+          ..folder = folder
+          ..tags = tags
+          ..rate = rate
+          ..called = called
+          ..slides = path(way));
+
+  /// Slide [index] of the path and everything that can come after it.
+  Iterable<Stage> _from(int index, Branch? way) => own(index, way)
+      ? way!.slides.skip(index - way.after - 1)
+      : [
+          ...slides.skip(index),
+          for (final o in options)
+            if (o.after >= index) ...o.slides,
+        ];
+
+  /// The numbers in use from slide [index] on.
+  Set<String> numbers(int index, String kind, [Branch? way]) => {
+    for (final s in _from(index, way))
+      for (final p in s.items)
+        if (p.kind == kind) p.number,
+  };
+
+  /// Puts [s] in the path at [at], which is after another slide.
+  void insert(int at, Stage s, [Branch? way]) {
+    if (own(at, way)) {
+      way!.slides.insert(at - way.after - 1, s);
+      return;
+    }
+    slides.insert(at, s);
+    for (final o in options) {
+      if (o.after >= at) o.after++;
+    }
+  }
+
+  /// Takes a slide out. An option goes with its last slide; one that came
+  /// after a main slide follows the slide before it instead.
+  void drop(int index, [Branch? way]) {
+    if (own(index, way)) {
+      way!.slides.removeAt(index - way.after - 1);
+      if (way.slides.isEmpty) options.remove(way);
+      return;
+    }
+    slides.removeAt(index);
+    for (final o in options) {
+      if (o.after >= index) o.after = max(0, o.after - 1);
+    }
+  }
+
+  /// Moves a slide within the main line, or within its option.
+  void shift(int from, int to, [Branch? way]) {
+    if (own(from, way)) {
+      final base = way!.after + 1;
+      way.slides.insert(max(0, to - base), way.slides.removeAt(from - base));
+      return;
+    }
+    final stems = [for (final o in options) slides[o.after]];
+    to = min(to, slides.length - 1);
+    slides.insert(to, slides.removeAt(from));
+    for (final (i, o) in options.indexed) {
+      o.after = slides.indexOf(stems[i]);
+    }
+  }
+
   Json toJson() => {
     'version': 1,
     'name': name,
@@ -281,24 +599,30 @@ class Play {
     'id': id,
     'full': full,
     'star': star,
+    ...filing,
     ...look.toJson(),
     'speed': rate,
     'changed': changed,
     'slides': slides.map((s) => s.toJson()).toList(),
+    if (options.isNotEmpty) 'options': [for (final o in options) o.toJson()],
+    if (quiet.isNotEmpty) 'quiet': [...quiet],
   };
   // Someone added late still belongs on the slides that follow.
-  void place(int index, Piece p) {
-    for (final s in slides.skip(index)) {
+  void place(int index, Piece p, [Branch? way]) {
+    for (final s in _from(index, way)) {
       s.items.add(Piece.parse(p.toJson()));
     }
   }
 
-  void remove(int index, String id) {
-    for (final s in slides.skip(index)) {
+  void remove(int index, String id, [Branch? way]) {
+    for (final s in _from(index, way)) {
       final p = s.find(id);
       if (p == null) continue;
       s.items.remove(p);
       s.lines.removeWhere((l) => l.from == id || l.to == id);
+      for (final l in s.lines) {
+        if (l.rebound == id) l.rebound = null;
+      }
       if (s.owner == id) {
         s.owner = null;
         s.loose = grip(p.pos, p.bearing);
@@ -307,9 +631,17 @@ class Play {
   }
 
   // Carry the consequences of earlier edits through inherited positions.
-  void propagate(int index) {
-    for (int i = index; i < slides.length - 1; i++) {
-      final s = slides[i], n = slides[i + 1], plan = TransitionPlan(s);
+  void propagate(int index, [Branch? way]) {
+    if (own(index, way)) return _carryOn(path(way), index);
+    _carryOn(slides, index);
+    for (final o in options) {
+      if (o.after >= index) _carryOn(path(o), o.after);
+    }
+  }
+
+  static void _carryOn(List<Stage> path, int index) {
+    for (int i = index; i < path.length - 1; i++) {
+      final s = path[i], n = path[i + 1], plan = TransitionPlan(s);
       final end = plan.advance();
       for (final p in n.items) {
         final source = end.find(p.id);
@@ -330,6 +662,16 @@ class Play {
       }
     }
   }
+}
+
+/// Whether someone stands or goes behind a line of the court.
+bool outside(Play p) {
+  final court = Rect.fromLTRB(.1, .1, 14.9, (p.full ? 28 : 14) - .1);
+  return p.all.any(
+    (s) =>
+        s.items.any((i) => !court.contains(i.pos)) ||
+        s.lines.any((l) => l.points.any((o) => !court.contains(o))),
+  );
 }
 
 class Track {
@@ -445,6 +787,21 @@ class Track {
 
 const bouncePoint = .64;
 
+/// Where a missed shot from [from] touches the rim, and where the ball comes
+/// down. Long shots go further, mostly to the other side. From the front it
+/// comes back to one side, never behind the board.
+({Offset contact, Offset landing}) carom(Offset from, Offset rim) {
+  final into = rim.dy > 14 ? -1.0 : 1.0, d = from - rim, far = d.distance;
+  var x = far < .1 ? .6 : -d.dx / far, y = far < .1 ? .8 : -d.dy * into / far;
+  if (x.abs() < .5) x = d.dx > 0 ? -.6 : .6;
+  y = far < 2.2 ? .75 : max(.35, y.abs() * .55);
+  final way = Offset(x, y * into) / sqrt(x * x + y * y);
+  return (
+    contact: rim + way * .2,
+    landing: rim + way * (1.15 + .17 * far).clamp(1.2, 2.6),
+  );
+}
+
 typedef Flight = ({
   double start,
   double end,
@@ -558,6 +915,9 @@ class TransitionPlan {
   final inside = <Line>{};
   final layups = <Line, int>{};
   final paths = <Line, Track>{};
+
+  /// The way of the ball from the rim after each missed shot.
+  final rebounds = <Line, Track>{};
   final transfers = <Flight>[];
   String? initial;
   // How everyone faced when this slide began, and how long it lasts.
@@ -575,6 +935,19 @@ class TransitionPlan {
   }
 
   final Stage? next;
+
+  /// Highlights that were not on the slide before, and those that are gone on
+  /// the next one. The others stay as they are from slide to slide.
+  final appear = <Highlight>{}, vanish = <Highlight>{};
+
+  /// How much of [h] shows at [t], from 0 to 1.
+  double shows(Highlight h, double t) {
+    double ease(double x) => x <= 0 ? 0 : (x >= 1 ? 1 : x * x * (3 - 2 * x));
+    final ms = duration.clamp(1, 1e9);
+    return (appear.contains(h) ? ease(t * ms / 260) : 1.0) *
+        (vanish.contains(h) ? ease((1 - t) * ms / 200) : 1.0);
+  }
+
   // Whoever set a screen on the slide before keeps facing the same way.
   final Set<String> screeners;
   final _bearings = <String, List<double>>{};
@@ -607,7 +980,16 @@ class TransitionPlan {
     this.elapsed = 0,
     bool drawn = true,
   ]) {
-    final sends = stage.lines.where((l) => flight(l.kind)).toList();
+    // A missed shot goes on from the rim, as a flight of its own.
+    final off = <Line, Line>{};
+    final sends = <Line>[];
+    for (final l in stage.lines) {
+      if (!flight(l.kind)) continue;
+      sends.add(l);
+      if (!l.missed) continue;
+      final to = stage.find(l.rebound)?.id;
+      sends.add(off[l] = Line('Rebound', [l.points.last], to: to));
+    }
     initial = stage.owner;
     if (initial == null && stage.loose == null)
       initial =
@@ -709,6 +1091,17 @@ class TransitionPlan {
           retreats.add(p.id);
       }
     }
+    for (final MapEntry(key: l, value: rest) in off.entries) {
+      final i = sends.indexOf(l), by = i == 0 ? initial : sends[i - 1].to;
+      final way = tracks[by], gone = reach[l];
+      final from = way == null
+          ? l.points.first
+          : gone == null
+          ? way.samples.last
+          : way._point(gone);
+      final (:contact, :landing) = carom(from, l.points.last);
+      rest.points = [contact, landing];
+    }
     // Who holds the ball at the end, and who should hold it on the next slide.
     final last = sends.lastOrNull, taker = next?.find(next!.owner);
     final keeper = last == null ? initial : last.to;
@@ -732,12 +1125,32 @@ class TransitionPlan {
       return tracks[id]?.at(t);
     }
 
+    final room = exchange ? 0.75 : 1.0;
+    // Everything takes as long, but for the way down from the rim.
+    const fall = .72;
+    final parts = sends.length - off.length * (1 - fall);
+    // The moment [part] of the way through action [i].
+    double at(int i, double part) {
+      if (off.isEmpty) return (i + part) * (room / sends.length);
+      final before = sends.take(i).where((l) => l.kind == 'Rebound').length;
+      final long = sends[i].kind == 'Rebound' ? fall : 1.0;
+      return (i - before * (1 - fall) + part * long) * room / parts;
+    }
+
     for (int i = 0; i < sends.length; i++) {
-      final span = (exchange ? 0.75 : 1) / sends.length;
+      final span = at(i, 1) - at(i, 0);
       final send = sends[i], route = tracks[holder];
       final leaves = reach.containsKey(send);
       final before = reach[send] ?? route?.length ?? 0;
-      var start = (i + (before > 0 ? .55 : 0)) * span;
+      if (send.kind == 'Rebound') {
+        // Up from the rim and down into someone's hands, or to the floor.
+        final start = times.last.$2;
+        final air = (send.to == null ? 1250 : 860) / duration;
+        times.add((start, min(at(i, send.to == null ? 1 : .92), start + air)));
+        holder = send.to;
+        continue;
+      }
+      var start = at(i, before > 0 ? .55 : 0);
       if (send.kind == 'Shot' && holder != null && route != null) {
         final distance = (send.points.last - spot(holder, start, i)!).distance;
         final hand = layups[send];
@@ -745,30 +1158,33 @@ class TransitionPlan {
             ? .41
             : sqrt(8 * (.65 + .13 * distance) / 9.81);
         start =
-            (i + 1) * span -
-            min(span * (hand == null ? .52 : .24), air * 1000 / duration);
+            at(i, 1) -
+            min(
+              span * (hand != null ? .24 : (send.missed ? .7 : .52)),
+              air * 1000 / duration,
+            );
         // Someone who goes on afterwards needs time for that.
-        if (leaves) start = min(start, (i + .4) * span);
+        if (leaves) start = min(start, at(i, .4));
         (_contacts[holder] ??= []).add((
           start,
-          min(start - i * span, 550 / duration),
+          min(start - at(i, 0), 550 / duration),
           hand == null
               ? const Offset(.165, .29)
               : Offset(hand == 0 ? -.2 : .2, .31),
         ));
       }
       var end = leaves && send.kind == 'Shot'
-          ? min((i + 1) * span, start + span * .52)
-          : (i + 1) * span;
+          ? min(at(i, 1), start + span * .52)
+          : at(i, 1);
       if ((send.kind == 'Pass' || send.kind == 'Handoff') &&
           route != null &&
           holder != null) {
         final moving = before > .05;
-        start = (i + (moving ? .67 : .36)) * span;
+        start = at(i, moving ? .67 : .36);
         // Pass early enough to pause afterwards without a faster run.
         if (leaves && !moving && send.kind == 'Pass')
           start = max(
-            i * span + min(.36 * span, 350 / duration),
+            at(i, 0) + min(.36 * span, 350 / duration),
             start - 500 / duration,
           );
         final target = tracks[send.to];
@@ -784,7 +1200,7 @@ class TransitionPlan {
           var best = double.infinity;
           for (int k = 0; k <= 64; k++) {
             // Someone who goes on afterwards needs time for that.
-            final u = (i + .22 + (leaves ? .4 : .65) * k / 64) * span;
+            final u = at(i, .22 + (leaves ? .4 : .65) * k / 64);
             final gap =
                 ((spot(send.to, u, i + 1) ?? send.points.last) -
                         spot(holder, u, i)!)
@@ -814,12 +1230,12 @@ class TransitionPlan {
             before: min(
               520 / duration,
               handoff || leaves && !moving
-                  ? start - i * span
+                  ? start - at(i, 0)
                   : span * (moving ? .17 : .35),
             ),
             after: min(
               355 / duration,
-              handoff ? (i + 1) * span - start : end - start,
+              handoff ? at(i, 1) - start : end - start,
             ),
             offer: offer,
             sending: true,
@@ -832,10 +1248,10 @@ class TransitionPlan {
               angle: bearingOf(-d),
               before: min(
                 510 / duration,
-                handoff ? end - i * span : end - start,
+                handoff ? end - at(i, 0) : end - start,
               ),
               offer: offer,
-              after: min(360 / duration, (i + 1) * span - end),
+              after: min(360 / duration, at(i, 1) - end),
               sending: false,
               bounce: send.bounce,
               toward: null,
@@ -869,6 +1285,18 @@ class TransitionPlan {
         close: send.kind == 'Handoff',
         shot: send.kind == 'Shot',
       );
+      // Off the rim, everybody turns to the ball.
+      if (send.kind == 'Rebound') {
+        for (final p in stage.items.where((p) => player(p.kind))) {
+          final t = tracks[p.id]!, away = send.points.first - t.at(end);
+          if (away.distance < .3) continue;
+          (_looks[p.id] ??= []).add((
+            t.length > .05 ? max(.8, start) : start - .1,
+            1,
+            bearingOf(away),
+          ));
+        }
+      }
       holder = send.to;
     }
     if (exchange)
@@ -903,7 +1331,7 @@ class TransitionPlan {
       final l = sends[i];
       final (start, end) = times[i];
       final source = location(holder, start, loose ?? l.points.first)!;
-      final dest = location(l.to, end, l.points.last)!;
+      final dest = location(l.to, end, off[l]?.points.first ?? l.points.last)!;
       final r = Track.line([
         source,
         if (!layups.containsKey(l))
@@ -918,8 +1346,14 @@ class TransitionPlan {
         to: l.to,
         kind: l.kind,
         finishHand: layups[l],
-        bounce: l.bounce,
+        bounce: l.bounce || l.kind == 'Rebound' && l.to == null,
       ));
+      if (l.kind == 'Rebound') {
+        rebounds[sends[i - 1]] = r;
+        holder = l.to;
+        loose = dest;
+        continue;
+      }
       if (!layups.containsKey(l)) paths[l] = r;
       // The editor shows a pass as if the passer stayed, so that drawing or
       // editing a later run never touches it.
@@ -1171,8 +1605,9 @@ class Movie {
       if (i == 0) {
         // Whoever passes in the first instant already looks that way.
         final first = plan.transfers.firstOrNull;
-        if (first != null && first.start == 0 && first.from != null) {
-          final d = first.path.samples.last - plan.tracks[first.from]!.at(0);
+        final giver = plan.tracks[first?.from];
+        if (first != null && first.start == 0 && giver != null) {
+          final d = first.path.samples.last - giver.at(0);
           facing = {first.from!: bearingOf(d)};
           plan = TransitionPlan(s, next, facing, length, screeners, ms);
         }
@@ -1188,6 +1623,27 @@ class Movie {
       };
       if (!last || s.lines.isNotEmpty || i == 0) ms += 2400 / s.rate;
       ends.add(ms);
+    }
+    _highlights();
+  }
+
+  void _highlights() {
+    if (plans.every((p) => p.stage.highlights.isEmpty)) return;
+    final texts = [
+      for (final p in plans)
+        {for (final h in p.stage.highlights) h: jsonEncode(h)},
+    ];
+    for (final (i, p) in plans.indexed) {
+      // A last slide that takes no time shows everything at once.
+      final still = i > 0 && ends[i] == ends[i - 1];
+      for (final MapEntry(key: h, value: text) in texts[i].entries) {
+        if (i > 0 && !still && !texts[i - 1].containsValue(text)) {
+          p.appear.add(h);
+        }
+        if (i < plans.length - 1 && !texts[i + 1].containsValue(text)) {
+          p.vanish.add(h);
+        }
+      }
     }
   }
 

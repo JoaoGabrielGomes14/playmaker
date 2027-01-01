@@ -53,9 +53,10 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 # Writes animations as MP4 through Windows' own Media Foundation.
-add_library(playmaker_video SHARED "../native/video/windows.cc")
+add_library(playmaker_video SHARED "../native/video/windows.cc"
+  "../native/video/read_windows.cc")
 apply_standard_settings(playmaker_video)
-target_link_libraries(playmaker_video PRIVATE mfplat mfreadwrite mfuuid ole32 delayimp)
+target_link_libraries(playmaker_video PRIVATE mfplat mfreadwrite mfuuid ole32 windowscodecs delayimp)
 # Loaded late, so Windows N editions without it get a clear message instead.
 target_link_options(playmaker_video PRIVATE "/DELAYLOAD:mfplat.dll" "/DELAYLOAD:mfreadwrite.dll")
 add_dependencies(${BINARY_NAME} playmaker_video)

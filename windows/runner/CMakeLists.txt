@@ -27,6 +27,12 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MINOR=${FLUTT
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_PATCH=${FLUTTER_VERSION_PATCH}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTTER_VERSION_BUILD}")
 
+# A version such as 3.0.0-beta.1 is a separate app with its own data.
+file(STRINGS "${CMAKE_SOURCE_DIR}/../pubspec.yaml" BETA REGEX "^version:.*-beta")
+if(BETA)
+  target_compile_definitions(${BINARY_NAME} PRIVATE "PLAYMAKER_BETA")
+endif()
+
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 

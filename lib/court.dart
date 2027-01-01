@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'floors.dart';
 import 'model.dart';
+import 'names.dart';
 
 const surfaces = [
   [0xffe1eee5, 0xffc7dfd1, 0xff7fa18f],
@@ -22,15 +23,21 @@ const zero = Offset.zero;
 class CourtView {
   final Size size;
   final bool full, preview;
-  CourtView(this.size, this.full, {this.preview = false});
+
+  /// Meters of room around the court, for someone who throws the ball in.
+  final double air;
+  static const roomy = 1.1;
+  CourtView(this.size, this.full, {this.preview = false, this.air = 0});
   bool get wide => full && size.width > size.height;
   double get h => full
       ? 29.4
       : preview
       ? 11.2
       : 15.4;
-  double get scale =>
-      math.min(size.width / (wide ? h : 16.4), size.height / (wide ? 16.4 : h));
+  double get scale => math.min(
+    size.width / ((wide ? h : 16.4) + air),
+    size.height / ((wide ? 16.4 : h) + air),
+  );
   Offset get center => Offset(7.5, h / 2 - .7);
   void apply(Canvas c) {
     c.translate(size.width / 2, size.height / 2);
@@ -58,6 +65,138 @@ Paint stroke(Color color, double w) => Paint()
   ..strokeCap = StrokeCap.round
   ..strokeJoin = StrokeJoin.round;
 Paint fill(Color color) => Paint()..color = color;
+
+/// A line drawn by hand. Its rim keeps every color readable on every floor.
+void scrawl(Canvas c, List<Offset> points, Color color, double width) {
+  final rim = color.computeLuminance() > .5
+      ? const Color(0x99000000)
+      : const Color(0xb3ffffff);
+  if (points.length == 1) {
+    c
+      ..drawCircle(points.single, width * .9, fill(rim))
+      ..drawCircle(points.single, width * .65, fill(color));
+    return;
+  }
+  final path = Path()..moveTo(points.first.dx, points.first.dy);
+  for (var i = 1; i < points.length - 1; i++) {
+    final mid = (points[i] + points[i + 1]) / 2;
+    path.quadraticBezierTo(points[i].dx, points[i].dy, mid.dx, mid.dy);
+  }
+  path.lineTo(points.last.dx, points.last.dy);
+  c
+    ..drawPath(path, stroke(rim, width * 1.5))
+    ..drawPath(path, stroke(color, width));
+}
+
+/// A zone, an arrow or a text on the court. [show] fades it in and out. A text
+/// stays upright where the court lies on its side.
+void highlight(
+  Canvas c,
+  Highlight h, {
+  double show = 1,
+  bool wide = false,
+  double? turn,
+  bool mono = false,
+}) {
+  if (show <= 0) return;
+  final base = mono ? const Color(0xff39453f) : Color(h.color);
+  final strength = mono ? math.min(h.strength, .16) : h.strength;
+  Color ink(double alpha) => base.withValues(alpha: alpha * show);
+  void words(Offset at, double size, Color color, double room) {
+    final rim = color.computeLuminance() > .5 ? const Color(0xff101714) : white;
+    TextPainter text(Paint? line) => TextPainter(
+      text: TextSpan(
+        text: h.text,
+        style: TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 60,
+          height: 1.1,
+          fontWeight: FontWeight.w800,
+          foreground: line ?? (Paint()..color = color),
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: math.max(120, room / size * 60));
+    final top = text(null);
+    final back = text(stroke(rim.withValues(alpha: color.a * .85), 9));
+    c.save();
+    c.translate(at.dx, at.dy);
+    c.rotate(turn ?? (wide ? math.pi / 2 : 0));
+    c.scale(size / 60);
+    final from = Offset(-top.width / 2, -top.height / 2);
+    back.paint(c, from);
+    top.paint(c, from);
+    c.restore();
+    top.dispose();
+    back.dispose();
+  }
+
+  switch (h.kind) {
+    case 'Zone':
+      final edge = stroke(ink(math.min(1, strength + .4)), .07);
+      final r = h.area;
+      if (h.oval) {
+        c
+          ..drawOval(r, fill(ink(strength)))
+          ..drawOval(r, edge);
+      } else {
+        final round = RRect.fromRectAndRadius(r, const Radius.circular(.22));
+        c
+          ..drawRRect(round, fill(ink(strength)))
+          ..drawRRect(round, edge);
+      }
+      if (h.text.isNotEmpty) {
+        words(r.center, .52 * h.size, ink(1), (wide ? r.height : r.width) - .2);
+      }
+    case 'Arrow':
+      final way = h.b - h.a, long = way.distance;
+      if (long < .05) return;
+      final w = .2 * h.size, head = math.min(long * .6, w * 3.1);
+      c.save();
+      c.translate(h.a.dx, h.a.dy);
+      c.rotate(way.direction);
+      // One shape, so that a see-through arrow has no darker seams.
+      c.drawPath(
+        Path()
+          ..moveTo(0, -w * .32)
+          ..lineTo(long - head, -w / 2)
+          ..lineTo(long - head, -w * 1.35)
+          ..lineTo(long, 0)
+          ..lineTo(long - head, w * 1.35)
+          ..lineTo(long - head, w / 2)
+          ..lineTo(0, w * .32)
+          ..close(),
+        fill(ink(math.max(strength, mono ? .5 : 0))),
+      );
+      c.restore();
+    default:
+      words(h.a, .62 * h.size, ink(math.max(.25, h.strength)), 9);
+  }
+}
+
+/// The floor that [h] needs, with its words turned to any side.
+Rect spread(Highlight h) {
+  final words = h.kind == 'Arrow' ? 0 : h.text.length;
+  return h.area.inflate(
+    .1 + math.max(math.min(4.6, .19 * h.size * words), .4 * h.size),
+  );
+}
+
+/// Whether [q] is on [h].
+bool touches(Highlight h, Offset q) => switch (h.kind) {
+  'Zone' => h.area.contains(q),
+  'Arrow' => () {
+    final d = h.b - h.a, l = d.distanceSquared;
+    if (l == 0) return false;
+    final to = q - h.a;
+    final t = ((to.dx * d.dx + to.dy * d.dy) / l).clamp(0.0, 1.0);
+    return (h.a + d * t - q).distance < math.max(.35, .25 * h.size);
+  }(),
+  _ =>
+    (q.dy - h.a.dy).abs() < .5 * h.size &&
+        (q.dx - h.a.dx).abs() < math.max(.5, .19 * h.size * h.text.length),
+};
 
 /// Lays a picture over the court without stretching it. The wood keeps its real
 /// size, so half a court shows half the boards. A picture covers the shown
@@ -98,11 +237,29 @@ void lay(Canvas c, Ground g, String name, bool full) {
   c.drawPaint(fill(g.average.withValues(alpha: ours ? .18 : .38)));
 }
 
-void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
-  final colors = surfaces[look.tone], ground = Floors.all[look.floor];
+/// What the court is shown on: a screen in the look of the play, a screen in
+/// bright sunlight, or paper.
+enum Finish { look, sunny, paper }
+
+void floor(
+  Canvas c,
+  Look look,
+  bool full,
+  bool dark, {
+  bool hoops = true,
+  Finish finish = Finish.look,
+}) {
+  final colors = surfaces[look.tone];
+  var ground = Floors.all[look.floor];
   // Championship colors: maple, blue lanes and surround, white lines.
   final fiba = ground != null && look.floor == Floors.fiba;
-  Color shade(int n) => dark
+  if (finish != Finish.look) ground = null;
+  Color shade(int n) => finish == Finish.paper
+      // Quiet lines, so that the arrows stand out on any printer.
+      ? const [white, Color(0xfff1f3f2), Color(0xff8b9791)][n]
+      : finish == Finish.sunny
+      ? const [white, Color(0xffe9eeeb), Color(0xff2c3833)][n]
+      : dark
       ? Color.alphaBlend(
           Color(colors[n]).withValues(alpha: [.19, .32, .88][n]),
           const Color(0xff0d1914),
@@ -132,7 +289,8 @@ void floor(Canvas c, Look look, bool full, bool dark, {bool hoops = true}) {
       : fiba
       ? const Color(0xff0a86cf)
       : (ground.deep ? white : navy).withValues(alpha: .16);
-  final pen = stroke(tape, .05)..strokeCap = StrokeCap.butt;
+  final pen = stroke(tape, finish == Finish.sunny ? .08 : .05)
+    ..strokeCap = StrokeCap.butt;
   void line(double x, double y, double x2, double y2) =>
       c.drawLine(Offset(x, y), Offset(x2, y2), pen);
   void arc(double y, double r, bool top) => c.drawArc(
@@ -292,11 +450,11 @@ void drawAction(
   c.restore();
 }
 
-void ball(Canvas c, Offset p) {
+void ball(Canvas c, Offset p, {bool mono = false}) {
   c.save();
   c.translate(p.dx, p.dy);
-  final pen = stroke(const Color(0xff5e300c), .03);
-  c.drawCircle(zero, .26, fill(orange));
+  final pen = stroke(mono ? navy : const Color(0xff5e300c), mono ? .045 : .03);
+  c.drawCircle(zero, .26, fill(mono ? white : orange));
   c.drawCircle(zero, .26, pen);
   for (int i = 0; i < 2; i++) {
     c.drawLine(const Offset(-.26, 0), const Offset(.26, 0), pen);
@@ -319,13 +477,19 @@ void token(
   bool wide = false,
   bool selected = false,
   bool arms = true,
+  bool mono = false,
   double? bearing,
   double armWave = 0,
+  String shirt = '',
 }) {
   c.save();
   c.translate(pos.dx, pos.dy);
   final defense = p.kind == 'Defense',
-      color = p.fill == null ? (defense ? red : blue) : Color(p.fill!);
+      color = mono
+          ? navy
+          : p.fill == null
+          ? (defense ? red : blue)
+          : Color(p.fill!);
   if (selected) c.drawCircle(zero, .78, stroke(const Color(0xff0b9a79), .09));
   if (p.kind == 'Cone') {
     final path = Path()
@@ -333,11 +497,19 @@ void token(
       ..lineTo(0, -.48)
       ..lineTo(.4, .4)
       ..close();
-    c.drawPath(path, fill(orange));
+    c.drawPath(path, fill(mono ? white : orange));
     c.drawPath(path, stroke(navy, .045));
-    c.drawLine(const Offset(-.16, 0), const Offset(.16, 0), stroke(white, .13));
+    c.drawLine(
+      const Offset(-.16, 0),
+      const Offset(.16, 0),
+      stroke(mono ? navy : white, .13),
+    );
   } else if (p.kind == 'Marker') {
-    c.drawCircle(zero, .35, fill(const Color(0xffffc34f)));
+    c.drawCircle(
+      zero,
+      .35,
+      fill(mono ? const Color(0xffd0d5d2) : const Color(0xffffc34f)),
+    );
     c.drawCircle(zero, .35, stroke(navy, .05));
   } else {
     final shape = Path();
@@ -357,8 +529,9 @@ void token(
     } else {
       shape.addOval(Rect.fromCircle(center: zero, radius: .49));
     }
-    c.drawPath(shape, fill(color));
-    c.drawPath(shape, stroke(white, .05));
+    final hollow = mono && !defense;
+    c.drawPath(shape, fill(hollow ? white : color));
+    c.drawPath(shape, stroke(hollow ? navy : white, hollow ? .075 : .05));
     if (arms && p.kind != 'Coach') {
       c.save();
       c.rotate(bearing ?? p.bearing);
@@ -373,7 +546,11 @@ void token(
       c.restore();
     }
     if (wide) c.rotate(math.pi / 2);
-    final label = p.kind == 'Coach' ? 'C' : '${defense ? 'x' : ''}${p.number}';
+    final label = p.kind == 'Coach'
+        ? 'C'
+        : shirt.isEmpty
+        ? numberOf(p)
+        : shirt;
     final text = TextPainter(
       text: TextSpan(
         text: label,
@@ -382,7 +559,11 @@ void token(
           fontSize: 55,
           fontWeight: p.style == 'Regular' ? FontWeight.w400 : FontWeight.w800,
           fontStyle: p.style == 'Italic' ? FontStyle.italic : FontStyle.normal,
-          color: p.ink == null ? white : Color(p.ink!),
+          color: mono
+              ? (hollow ? navy : white)
+              : p.ink == null
+              ? white
+              : Color(p.ink!),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -394,8 +575,63 @@ void token(
   c.restore();
 }
 
+/// What stands on the shirt of [p]: the number of the play, or the player's
+/// own where the coach wants that.
+String shirtOf(Play play, Piece p) {
+  final own = play.names[numberOf(p)]?.number ?? '';
+  return own.isEmpty ? numberOf(p) : own;
+}
+
+/// The name of a player on a small plate, hanging from [at] or standing on it,
+/// moved sideways where it would leave [within].
+void nameTag(
+  Canvas c,
+  String name,
+  Offset at,
+  double font, {
+  bool above = false,
+  Color edge = navy,
+  Rect? within,
+}) {
+  final text = TextPainter(
+    text: TextSpan(
+      text: name,
+      style: TextStyle(
+        fontFamily: 'Figtree',
+        // Laid out large, since tiny text is spaced badly.
+        fontSize: 40,
+        height: 1.15,
+        fontWeight: FontWeight.w700,
+        color: navy,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+    ellipsis: '…',
+  )..layout(maxWidth: 330);
+  c.save();
+  final half = (text.width + 32) * font / 80;
+  final x = within == null || within.width < 2 * half
+      ? at.dx
+      : at.dx.clamp(within.left + half, within.right - half);
+  c.translate(x, at.dy);
+  c.scale(font / 40);
+  final box = Rect.fromLTWH(
+    -text.width / 2 - 13,
+    above ? -text.height - 6 : 0,
+    text.width + 26,
+    text.height + 6,
+  );
+  final plate = RRect.fromRectAndRadius(box, const Radius.circular(14));
+  c.drawRRect(plate, fill(white.withValues(alpha: .95)));
+  c.drawRRect(plate, stroke(edge, 3));
+  text.paint(c, box.topLeft + const Offset(13, 3));
+  text.dispose();
+  c.restore();
+}
+
 // Where someone faces: the handle that turns them sits here.
-bool turns(Piece p) => p.kind == 'Attack' || p.kind == 'Defense';
+
 Offset facing(Piece p, [double reach = 1.2]) {
   return p.pos + ahead(p.bearing) * reach;
 }
@@ -404,18 +640,28 @@ Offset facing(Piece p, [double reach = 1.2]) {
 class Floor extends CustomPainter {
   final Look look;
   final bool full, preview, dark;
-  Floor(Look look, this.full, this.preview, this.dark)
-    : look = look.copy(),
-      super(repaint: Floors.all);
+  final Finish finish;
+  final double air;
+  Floor(
+    Look look,
+    this.full,
+    this.preview,
+    this.dark, {
+    this.finish = Finish.look,
+    this.air = 0,
+  }) : look = look.copy(),
+       super(repaint: Floors.all);
   @override
   void paint(Canvas c, Size size) {
     c.clipRect(zero & size);
-    CourtView(size, full, preview: preview).apply(c);
-    floor(c, look, full, dark);
+    CourtView(size, full, preview: preview, air: air).apply(c);
+    floor(c, look, full, dark, finish: finish);
   }
 
   @override
   bool shouldRepaint(Floor old) =>
+      old.finish != finish ||
+      old.air != air ||
       old.look.tone != look.tone ||
       old.look.floor != look.floor ||
       old.full != full ||
@@ -423,12 +669,18 @@ class Floor extends CustomPainter {
       old.dark != dark;
 }
 
-Widget diagram(Board b) => Stack(
+Widget diagram(Board b, {Finish finish = Finish.look}) => Stack(
   fit: StackFit.expand,
   children: [
     RepaintBoundary(
       child: CustomPaint(
-        painter: Floor(b.play.look, b.play.full, b.preview, b.dark),
+        painter: Floor(
+          b.play.look,
+          b.play.full,
+          b.preview,
+          b.dark,
+          finish: finish,
+        ),
       ),
     ),
     RepaintBoundary(child: CustomPaint(painter: b)),
@@ -442,7 +694,18 @@ class Board extends CustomPainter {
   // Read at paint time, so dragging and playback repaint without a rebuild.
   final (TransitionPlan, double) Function()? live;
   final bool preview, dark, playing;
+
+  /// For a black and white printer: attackers white, defenders black.
+  final bool mono;
+  final double air;
   final Object? selection;
+
+  /// Whether the names of the players show. Small cards have no room.
+  final bool names;
+
+  /// Several things chosen together, and the area being drawn to choose them.
+  final Set<Object> group;
+  final Rect? Function()? band;
   Board(
     this.play,
     this.plan, {
@@ -450,28 +713,47 @@ class Board extends CustomPainter {
     this.preview = false,
     this.dark = false,
     this.playing = false,
+    this.mono = false,
+    this.air = 0,
+    bool? names,
     this.selection,
+    this.group = const {},
+    this.band,
     this.live,
     Listenable? repaint,
-  }) : super(repaint: Listenable.merge([repaint, Floors.all]));
+  }) : names = names ?? !preview,
+       super(repaint: Listenable.merge([repaint, Floors.all, Names.all]));
   @override
   void paint(Canvas c, Size size) {
     final (plan, time) = live?.call() ?? (this.plan, this.time);
-    final v = CourtView(size, play.full, preview: preview), s = plan.stage;
+    final v = CourtView(size, play.full, preview: preview, air: air),
+        s = plan.stage;
     c.save();
     c.clipRect(zero & size);
     v.apply(c);
     // On a picture the ink follows the floor, elsewhere it follows the theme.
-    final ground = Floors.all[play.look.floor];
+    final ground = mono ? null : Floors.all[play.look.floor];
     final bright = ground == null ? dark : ground.deep;
     final rim = ground == null ? null : (bright ? navy : white);
+    for (final h in s.highlights) {
+      highlight(
+        c,
+        h,
+        show: playing ? plan.shows(h, time) : 1,
+        wide: v.wide,
+        mono: mono,
+      );
+      if (group.contains(h)) {
+        c.drawRect(h.area.inflate(.2), stroke(const Color(0xff0b9a79), .06));
+      }
+    }
     if (!playing) {
       for (final l in s.lines) {
         drawAction(
           c,
           l.kind,
           plan.paths[l]!,
-          selection == l
+          selection == l || group.contains(l)
               ? blue
               : bright
               ? white
@@ -481,6 +763,26 @@ class Board extends CustomPainter {
               ? 0.33
               : clearance(plan.paths[l]!, s.find(l.to)?.pos),
         );
+        if (plan.rebounds[l] case final off?) {
+          // Crossed out at the rim, and where the ball goes from there.
+          final pen = stroke(bright ? white : navy, .1);
+          final hoop = l.points.last;
+          for (final k in const [-1.0, 1.0]) {
+            c.drawLine(
+              hoop + Offset(-.26, -.26 * k),
+              hoop + Offset(.26, .26 * k),
+              pen,
+            );
+          }
+          drawAction(
+            c,
+            'Pass',
+            off,
+            (bright ? white : navy).withValues(alpha: .65),
+            halo: rim,
+            trim: clearance(off, s.find(l.rebound)?.pos),
+          );
+        }
         if (l.bounce)
           c.drawCircle(
             plan.paths[l]!.at(bouncePoint),
@@ -507,14 +809,16 @@ class Board extends CustomPainter {
         }
       }
     }
+    if (names && play.names.isNotEmpty) _names(c, v, plan, time);
     for (final p in s.items) {
       token(
         c,
         p,
         plan.tracks[p.id]!.at(time),
         wide: v.wide,
-        selected: selection == p,
+        selected: selection == p || group.contains(p),
         arms: play.look.arms(p.kind),
+        mono: mono,
         armWave: p.activeArms
             ? (playing ? plan.armWave(p.id, time, 1) : .8)
             : 0,
@@ -522,6 +826,7 @@ class Board extends CustomPainter {
         bearing: playing && p.kind == 'Attack'
             ? plan.bearing(p.id, time)
             : null,
+        shirt: turns(p) && play.names.isNotEmpty ? shirtOf(play, p) : '',
       );
     }
     final b = plan.ball(time);
@@ -536,8 +841,9 @@ class Board extends CustomPainter {
             stroke((bright ? white : navy).withValues(alpha: 1 - d / .13), .06),
           );
       }
-      if (selection == 'ball') c.drawCircle(b, .42, stroke(blue, .07));
-      ball(c, b);
+      if (selection == 'ball' || group.contains('ball'))
+        c.drawCircle(b, .42, stroke(blue, .07));
+      ball(c, b, mono: mono);
     }
     if (!playing && !preview) {
       if (selection case final Piece p when turns(p)) {
@@ -545,6 +851,15 @@ class Board extends CustomPainter {
         c.drawLine(facing(p, .8), h, stroke(blue, .05));
         c.drawCircle(h, .2, fill(white));
         c.drawCircle(h, .2, stroke(blue, .07));
+      }
+      if (selection case final Highlight h) {
+        if (h.kind == 'Text') {
+          c.drawCircle(h.a, .12, fill(blue.withValues(alpha: .6)));
+        }
+        for (final at in h.handles) {
+          c.drawCircle(at, .19, fill(white));
+          c.drawCircle(at, .19, stroke(blue, .07));
+        }
       }
       final l = s.draft ?? (selection is Line ? selection as Line : null);
       if (l != null) {
@@ -562,7 +877,101 @@ class Board extends CustomPainter {
         }
       }
     }
+    if (band?.call() case final area?) {
+      c
+        ..drawRect(area, fill(blue.withValues(alpha: .12)))
+        ..drawRect(area, stroke(blue, .05));
+    }
+    for (final line in s.ink) {
+      scrawl(
+        c,
+        line.points,
+        mono ? const Color(0xff000000) : Color(line.color),
+        .11,
+      );
+    }
     c.restore();
+  }
+
+  /// The names lie under every circle, so that no number is ever covered.
+  /// Each takes the freer side of its player, and glides to the other one
+  /// while the slide runs when that is better at its end.
+  void _names(Canvas c, CourtView v, TransitionPlan plan, double time) {
+    // Readable however far the court is away.
+    final font = (10.5 / v.scale).clamp(.36, .62);
+    final all = [
+      for (final p in plan.stage.items)
+        if (turns(p))
+          if (play.names[numberOf(p)]?.name case final name?)
+            if (name.isNotEmpty) (p, name),
+    ];
+    Offset seen(Offset o) => v.wide ? Offset(o.dy, -o.dx) : o;
+    final page = Rect.fromCenter(
+      center: seen(v.center),
+      width: v.size.width / v.scale,
+      height: v.size.height / v.scale,
+    );
+    List<double> sides(double at) {
+      final people = [
+        for (final p in plan.stage.items) seen(plan.tracks[p.id]!.at(at)),
+      ];
+      final taken = <Rect>[];
+      return [
+        for (final (p, name) in all)
+          () {
+            final own = seen(plan.tracks[p.id]!.at(at));
+            Rect plate(double side) => Rect.fromCenter(
+              center: own + Offset(0, side * (.6 + font * .6)),
+              width: math.min(name.length * .56 + .6, 9) * font,
+              height: font * 1.2,
+            );
+            double cost(Rect r) {
+              // Cut off is worse than anything.
+              var sum = math.max(
+                0.0,
+                math.max(r.bottom - page.bottom, page.top - r.top) * 9,
+              );
+              for (final o in people) {
+                if (o == own) continue;
+                final x = r.intersect(Rect.fromCircle(center: o, radius: .5));
+                if (x.width > 0 && x.height > 0) sum += x.width * x.height;
+              }
+              for (final o in taken) {
+                final x = r.intersect(o);
+                if (x.width > 0 && x.height > 0) sum += x.width * x.height;
+              }
+              return sum;
+            }
+
+            final low = plate(1), high = plate(-1);
+            final up = cost(high) < cost(low) - .02;
+            taken.add(up ? high : low);
+            return up ? -1.0 : 1.0;
+          }(),
+      ];
+    }
+
+    final from = sides(0), to = playing ? sides(1) : from;
+    for (final (i, (p, name)) in all.indexed) {
+      final at = plan.tracks[p.id]!.at(time);
+      final side = from[i] + (to[i] - from[i]) * time * time * (3 - 2 * time);
+      c.save();
+      c.translate(at.dx, at.dy);
+      if (v.wide) c.rotate(math.pi / 2);
+      nameTag(
+        c,
+        name,
+        Offset(0, side * (.6 + font * .6) - font * .6),
+        font,
+        within: page.shift(-seen(at)),
+        edge: mono
+            ? navy
+            : p.fill == null
+            ? (p.kind == 'Defense' ? red : blue)
+            : Color(p.fill!),
+      );
+      c.restore();
+    }
   }
 
   @override

@@ -32,7 +32,7 @@
 
 ## Windows
 - Build-Windows.cmd runs native/windows.ps1. It fetches signed official tools when missing (VS Build Tools 2022 C++ workload with --passive --wait --norestart, Inno Setup 6.7.4 pinned and signer-checked, Flutter 3.50.4 zip checked by SHA-256), tests, builds, makes the installer, installs it quietly and copies it to the Desktop. The first run needs Developer Mode for plugin symlinks and one administrator prompt for Visual Studio.
-- Inno Setup over MSIX or WiX: one .exe that a beginner double-clicks, per-user install without administrator rights, file associations and a localized wizard. MSIX needs signing to install at all. Inno Setup is free for non-commercial use; commercial users are asked to buy a license.
+- Inno Setup over MSIX or WiX: one .exe that a beginner double-clicks, per-user install without administrator rights, file associations and a localized wizard. MSIX needs signing to install at all. Inno Setup is free for non-commercial use; commercial users are asked to buy a license. Checked 31 December 2026 (jrsoftware.org/isorder.php and its FAQ): commercial means a for-profit organization or freelancer with over USD 5000 a year, a build machine counts as a user, and installing or running a finished Setup does not. So clubs may use the app; whoever builds it for profit should buy one. Every package in the app is MIT, BSD, Apache 2 or, for dbus, MPL 2; fonts are SIL OFL and icons ISC. All allow commercial use and are listed under About.
 - Install per user in %LOCALAPPDATA%\Programs\Playmaker (PrivilegesRequired=lowest). Saved work stays in %APPDATA%\Playmaker, outside the install folder, so updates never touch it. Uninstall asks before deleting it, default No; a silent uninstall keeps it.
 - The Visual C++ runtime DLLs are copied next to playmaker.exe from the newest numeric MSVC redist folder, sorted as versions; the v143 folder sorts wrongly as text. No separate runtime installer runs.
 - playmaker_video.dll delay-loads mfplat and mfreadwrite and checks them first, so Windows N editions without the Media Feature Pack get a clear message on export instead of a failed start.
@@ -145,3 +145,19 @@
 - Measuring happens in the installed release with an opt-in log (PLAYMAKER_FRAMES, PLAYMAKER_OFF) rather than PresentMon, which needs administrator rights. Paints per shown frame are part of every report, since that number exposed the bug.
 - Android keeps flutter_scene's own limit of one GPU frame in flight: its authors found a second blocks the app on Vulkan. Windows and Linux keep two.
 
+- Print and PDF (3.1): pages are drawn on the app's own canvas and stored as 300 dpi pictures in a PDF written by lib/paper.dart, without a package. The preview is then exactly the print, and every language prints without shipping a Chinese font. The price: the text of a PDF cannot be searched, and a page takes about 0.3 to 0.5 MB
+- Courtside drawings (3.1) are an optional "ink" list of a slide. A play without one is stored exactly as before; older versions ignore it
+
+## Removed: club packs and the club library (items 27 and 29)
+- Built for the 4.0 beta and removed on 1 January 2027: the user found them weird. They stay in git before the merge of feature/4.0-no-club. Backups made by that beta still open; the packs in them are skipped.
+- An online version (accounts, a small server) was planned and not built; the plan is in git at the same place.
+- Plays for other coaches or players travel with Share, as before.
+
+## Folders
+- A folder shows plays, footwork and ball handling on one page. Ready-made moves cannot be filed, so choosing one puts a copy in the folder, with its packaged picture.
+
+## iPhone and iPad (item 30)
+- The same Dart code. Files.swift and Video.swift answer the calls that MainActivity.kt, Film.kt and Clip.kt answer on Android: share, print, whistle, screen (a bookmark), MP4 with AVAssetWriter, reading with AVAssetReader. No new package. 3D needs FLTEnableFlutterGPU in Info.plist.
+- native/ios.sh builds without a signature. native/ios_simulator.sh runs tool/ios_check.dart on an iPhone and an iPad simulator and photographs the pages; .github/workflows/ios.yml does that on GitHub's Macs, free for a public repository.
+- Not known without a real device: speed and heat in 3D, the sound of the whistle, printing, the folders of sync apps, opening the file chooser.
+- What Apple asks for (December 2026): a Mac with Xcode. With a free Apple ID an app runs only on own devices and stops after 7 days. For others the Apple Developer Program, 99 USD a year: TestFlight (up to 10,000 testers, a build lasts 90 days, the first is reviewed) and the App Store after review. The fee is only waived for organisations, not for a person. Accounts, payment and the terms are the user's to decide.

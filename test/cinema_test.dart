@@ -214,6 +214,6 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Make video'));
     await t.pumpAndSettle();
-    expect((asked as (Object, String)).$2, Look.cinema);
+    expect((asked as (Object, String, Object)).$2, Look.cinema);
   });
 }

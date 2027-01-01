@@ -1,3 +1,4 @@
+import 'filing.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
@@ -242,11 +243,18 @@ class Orbit {
 
 /// What a coach keeps in a library and shares as a file: a move or a movement,
 /// with the view it opens in and the picture on its card.
-abstract class Work {
-  String id = uid(), name;
-  Work(this.name);
-  Orbit get view;
+/// Something with a file of its own beside the plays.
+abstract class Item with Filed {
+  String id = uid();
+  @override
+  String name;
+  Item(this.name);
   Json toJson();
+}
+
+abstract class Work extends Item {
+  Work(super.name);
+  Orbit get view;
 
   /// Which packaged picture belongs to it. Only ready-made ones have one.
   int? example;
@@ -291,6 +299,17 @@ class Exercise extends Work {
   @override
   Orbit view = Orbit();
   List<Moment> steps;
+  @override
+  Iterable<String> get notes => [
+    description,
+    keyPoint,
+    mistake,
+    for (final m in steps) ...[
+      m.name,
+      m.note,
+      if (m.caption case final c?) c.text,
+    ],
+  ].where((t) => t.isNotEmpty);
   Exercise(
     super.name,
     this.steps, {
@@ -306,6 +325,7 @@ class Exercise extends Work {
     'id': id,
     if (level > 0) 'level': level,
     if (drill) 'drill': true,
+    ...filing,
     ...art,
     'settings': view.toJson(),
     'rightHanded': rightHanded,
@@ -353,6 +373,7 @@ class Exercise extends Work {
     );
     if (!legacy) {
       move.readArt(j);
+      move.readFiling(j);
       move.level = j['level'] ?? 0;
       move.drill = j['drill'] ?? false;
       if (move.level < 0 || move.level > 3)
@@ -713,13 +734,18 @@ class Study {
     return Foot(_point(anchor - ahead(yaw) * .15, h), yaw, pitch, h < 1e-7);
   }
 
-  Pose _lower(
+  /// A body with its hips over its feet, without the arms. In a quick run they
+  /// go [over] a place on the floor instead, as long as the legs reach, and no
+  /// higher than [top].
+  static Pose lower(
     List<Foot> feet,
     double yaw,
     double weight,
     double bend,
-    double twist,
-  ) {
+    double twist, {
+    Offset? over,
+    double top = 9,
+  }) {
     final p = Pose()
       ..yaw = yaw
       ..headYaw = yaw + twist * 1.35
@@ -732,13 +758,26 @@ class Study {
     final spread = feet[1].ankle - feet[0].ankle - right * .2
       ..y = 0;
     final limit = (.68 / max(.01, spread.length) - .5).clamp(0.0, .37);
-    final middle =
+    var middle =
         _lerp(
           feet[0].ankle,
           feet[1].ankle,
           .5 + (.74 * (weight - .5)).clamp(-limit, limit),
         ) -
         front * (.09 * bend);
+    if (over != null) {
+      middle = Vector3(over.dx, middle.y, over.dy) - front * (.09 * bend);
+      for (int pass = 0; pass < 3; pass++) {
+        for (int i = 0; i < 2; i++) {
+          final hip = middle + right * (i == 0 ? -.1 : .1);
+          final away = hip - feet[i].ankle
+            ..y = 0;
+          if (away.length > .7) {
+            middle -= away * (1 - .7 / away.length);
+          }
+        }
+      }
+    }
     double height =
         .956 - .235 * bend + min(feet.first.sole.y, feet.last.sole.y);
     for (int i = 0; i < 2; i++) {
@@ -749,7 +788,7 @@ class Study {
         feet[i].ankle.y + sqrt(max(.045, .797 - away.length2)),
       );
     }
-    p.hips = middle..y = height;
+    p.hips = middle..y = min(height, top);
     for (int i = 0; i < 2; i++) {
       final hip = p.hips + right * (i == 0 ? -.1 : .1);
       p.hip.add(hip);
@@ -776,10 +815,12 @@ class Study {
     Hold.fake => Vector3(-.09 * sign, .235, .32),
     Hold.hook => Vector3(-.31 * sign, .265, .235),
     Hold.layup => Vector3(-.26 * sign, .58, .38),
-    Hold.release => Vector3(-.21 * sign, .629, .27),
+    Hold.release => Vector3(-.21 * sign, .68, .25),
     _ => Vector3(0, -.15, .36),
   };
-  void _arm(
+
+  /// Adds an arm that ends at [aim].
+  static void arm(
     Pose p,
     int i,
     Vector3 aim,
@@ -911,7 +952,7 @@ class Study {
         sink +
         .012 * breath +
         (launches ? .08 * sin(2 * pi * v) : 0);
-    final p = _lower(
+    final p = lower(
       feet,
       yaw,
       weight + .21 * load,
@@ -976,6 +1017,11 @@ class Study {
     p.gaze +=
         .31 * (fake + lift + influence(Hold.set)) + (look ? .09 * arc : 0);
     p.gaze += .19 * influence(Hold.empty);
+    // The shooter's eyes find the rim, as far as the neck turns.
+    final rim = hoops(false).first;
+    final aim = atan2(rim.dx - p.neck.x, p.neck.z - rim.dy);
+    final eyes = rotation(p.chestYaw / degree, aim / degree).clamp(-1.15, 1.15);
+    p.headYaw += (p.chestYaw + eyes - p.headYaw) * min(1, lift);
     final guard = influence(Hold.guard);
     final free = influence(Hold.empty) + guard;
     final lane = guard == 0
@@ -988,13 +1034,22 @@ class Study {
     // Keep eyes upcourt through a drop step. Let the chest open
     // further than the chin, which tracks the ball.
     p.headYaw -= guard * (.76 * (p.chestYaw - yaw) + .09 * lane);
+    final hooked = influence(Hold.hook) + hook;
+    final bar = lift == 0
+        ? 0.0
+        : ((hooked + influence(Hold.layup)) / lift).clamp(0.0, 1.0);
     for (int side = 0; side < 2; side++) {
       final s = side == 0 ? -1.0 : 1.0, shoot = s == -sign;
       final grip =
           ball + r * (s * .137) - f * .031 + up * (shoot ? -.028 : .014);
+      // The guide hand stays by the ball on a jump shot. On a hook and a
+      // layup the arm is a bar in front of the chest.
       final seat = shoot
           ? ball - up * .129 - f * .058
-          : p.neck + r * (s * .23) + f * .32 - up * .08;
+          : p.neck +
+                r * (s * mix(.1, .3, bar)) +
+                f * mix(.29, .31, bar) +
+                up * mix(.27, -.03, bar);
       final arm = _lerp(grip, seat, lift);
       final snap = shoot && follow ? smooth(u / .34) * (1 - armTime) : 0.0;
       final shade = s * (weight - .5);
@@ -1016,6 +1071,8 @@ class Study {
           f *
               (guard * .065 * s * load +
                   relaxed * (.13 * load * s + .019 * cos(3 * t + s * sign)));
+      // Lower the shooting hand in front of the body, never past the ear.
+      if (shoot && follow) target.add(f * (.3 * sin(pi * armTime)));
       final shoulderLift =
           .024 * show + (shoot ? .054 : .005) * lift - .028 * s * shift;
       final socket =
@@ -1023,11 +1080,11 @@ class Study {
       final reach = target - socket;
       if (reach.length > .606)
         target.setFrom(socket + reach.normalized() * .606);
-      _arm(
+      Study.arm(
         p,
         side,
         target,
-        r * (s * .42) - up - f * (.57 - lift),
+        r * (s * (.42 + .75 * hooked)) - up - f * (.57 - lift),
         _lerp(
           _lerp(f + up * .25, shoot ? f + up * (.24 - 1.6 * snap) : f, lift),
           f * .31 - up,
@@ -1185,7 +1242,7 @@ class Study {
       sin((then.yaw + then.twist) * degree),
       smooth(u),
     );
-    final p = _lower(
+    final p = lower(
       [step(0), step(1)],
       yaw,
       .5 + .2 * sway * (1 - reach),
@@ -1199,7 +1256,7 @@ class Study {
       final s = i == 0 ? -1.0 : 1.0;
       // Contest with the hand nearest the ball and keep the other one wide.
       final raise = reach * (s == sign ? 1 : .42);
-      _arm(
+      arm(
         p,
         i,
         p.neck +
@@ -1301,11 +1358,16 @@ String? stanceHint(Moment m) {
 
 /// A warning for the authored contacts, not a referee. A moving gather
 /// counts the next landing, not the shoe already down at control.
-String? travelHint(Exercise move, int until) {
+String? travelHint(Exercise move, int until) => travel(move, until)?.text;
+
+/// Where the ball is carried too far: the step, the foot that is wrong there
+/// and why. Follows article 25 of the FIBA rules of 2026: the foot already
+/// down at control does not count, two steps may follow it.
+({int step, int foot, String text})? travel(Exercise move, [int? until]) {
   int? pivot;
   bool lifted = false, gather = false, holding = false;
   int landings = 0;
-  for (int i = 0; i <= until; i++) {
+  for (int i = 0; i <= (until ?? move.steps.length - 1); i++) {
     final m = move.steps[i];
     if (m.hold == Hold.empty || m.hold == Hold.guard) {
       holding = false;
@@ -1318,7 +1380,12 @@ String? travelHint(Exercise move, int until) {
     if (holding &&
         m.hold == Hold.gather &&
         move.steps[i - 1].hold != Hold.gather) {
-      return 'Already holding the ball. Mark control once, when the catch or dribble ends.';
+      return (
+        step: i,
+        foot: m.feet[0].lifted ? 1 : 0,
+        text:
+            'Already holding the ball. Mark control once, when the catch or dribble ends.',
+      );
     }
     if (!holding) {
       landings = 0;
@@ -1346,7 +1413,12 @@ String? travelHint(Exercise move, int until) {
       landings++;
       if (landings == 1) {
         if (lands.length == 1 && lands.first == pivot) {
-          return 'Possible travel. Avoid consecutive contacts with the same foot after control.';
+          return (
+            step: i,
+            foot: lands.first,
+            text:
+                'Possible travel. Avoid consecutive contacts with the same foot after control.',
+          );
         }
         if (m.feet.every((shoe) => !shoe.lifted)) {
           pivot = null;
@@ -1356,13 +1428,31 @@ String? travelHint(Exercise move, int until) {
         }
         continue;
       }
+      // The first foot never left the floor, so it slid.
+      if (lands.contains(pivot) && !prev.feet[pivot!].lifted) {
+        return (
+          step: i,
+          foot: pivot,
+          text:
+              'Possible travel. Keep the pivot on its mark or release before another foot lands.',
+        );
+      }
       if (landings > 2 || lands.contains(pivot) && lands.length == 1)
-        return 'Check the gather. Use two different steps, then release before landing again.';
+        return (
+          step: i,
+          foot: lands.first,
+          text:
+              'Check the gather. Use two different steps, then release before landing again.',
+        );
       if (lands.length == 2) {
         pivot = null;
         lifted = true;
         if (m.feet.any((s) => s.contact == Contact.pivot))
-          return 'Both feet landed on step two. Neither can pivot.';
+          return (
+            step: i,
+            foot: m.feet.indexWhere((s) => s.contact == Contact.pivot),
+            text: 'Both feet landed on step two. Neither can pivot.',
+          );
       } else {
         lifted = m.feet[pivot!].lifted;
       }
@@ -1372,7 +1462,11 @@ String? travelHint(Exercise move, int until) {
     if (lifted &&
         pivot == null &&
         m.feet.any((s) => s.contact == Contact.pivot)) {
-      return 'Both feet landed on step two. Neither can pivot.';
+      return (
+        step: i,
+        foot: m.feet.indexWhere((s) => s.contact == Contact.pivot),
+        text: 'Both feet landed on step two. Neither can pivot.',
+      );
     }
     if (pivot == null && !lifted) {
       for (int j = 0; j < 2; j++) {
@@ -1383,7 +1477,12 @@ String? travelHint(Exercise move, int until) {
       }
     }
     if (lifted && lands.isNotEmpty || pivot != null && lands.contains(pivot)) {
-      return 'Possible travel. Keep the pivot on its mark or release before another foot lands.';
+      return (
+        step: i,
+        foot: lands.contains(pivot) ? pivot! : lands.first,
+        text:
+            'Possible travel. Keep the pivot on its mark or release before another foot lands.',
+      );
     }
     if (pivot != null && m.feet[pivot].lifted) lifted = true;
     if (m.hold.released) holding = false;

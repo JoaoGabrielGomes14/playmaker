@@ -1,6 +1,7 @@
 // Renders ball handling sequences as frames for close inspection.
 // moves.dart <folder> <width> <frames> <views> <hand> <id+id/id ...>
 // A view can name the style, as cinema:Front. #3 is a ready-made movement.
+// A view that ends in * has the defender, who reads cross?left before that move.
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -27,8 +28,17 @@ Future<void> main(List<String> args) async {
           : Routine('Test', [
               for (final id in moves.split('+'))
                 Part(
-                  id.split(':').first,
-                  way: id.split(':').skip(1).map(spot).toList(),
+                  id.split(RegExp('[:?]')).first,
+                  way: id
+                      .split('?')
+                      .first
+                      .split(':')
+                      .skip(1)
+                      .map(spot)
+                      .toList(),
+                  read: id.contains('?')
+                      ? Read(Cue.values.byName(id.split('?').last))
+                      : null,
                 ),
             ], start: start.isEmpty ? null : spot(start.first));
       if (!ids.startsWith('#'))
@@ -37,16 +47,17 @@ Future<void> main(List<String> args) async {
       await side.prepare();
       if (args[3].contains('cinema:')) await side.warm();
       for (final name in args[3].split(',')) {
-        final view = name.split(':').last;
+        final view = name.split(':').last.replaceAll('*', '');
         side.view
           ..style = name.contains(':') ? name.split(':').first : ''
-          ..preset(view);
+          ..preset(view)
+          ..defender = name.endsWith('*');
         for (int i = 0; i < count; i++) {
           final w = int.parse(args[1]);
           final im = await side.draw(i / max(1, count - 1), w, w * 3 ~/ 4);
           final data = await im.toByteData(format: ImageByteFormat.png);
           File(
-            '${out.path}/$n-${name.replaceAll(':', '_')}-${i.toString().padLeft(2, '0')}.png',
+            '${out.path}/$n-${name.replaceAll(RegExp('[:*]'), '_')}-${i.toString().padLeft(2, '0')}.png',
           ).writeAsBytesSync(data!.buffer.asUint8List());
           im.dispose();
         }

@@ -7,6 +7,7 @@ import 'package:playmaker/footwork.dart';
 import 'package:playmaker/cover.dart';
 import 'package:playmaker/drills.dart';
 import 'package:playmaker/storage.dart';
+import 'package:playmaker/trash.dart';
 
 void main() {
   final art = File(lessonArt(3)).readAsBytesSync();
@@ -77,7 +78,7 @@ void main() {
     expect(lib.moves.cacheCover(changed, jsonEncode(changed), art), true);
     expect(saved.lastModifiedSync(), stamp);
     expect(lib.moves.read().single.cover, art);
-    lib.moves.delete(changed);
+    lib.discardWork(changed);
     expect(lib.moves.cacheCover(changed, jsonEncode(changed), art), false);
     expect(lib.moves.read(), isEmpty);
   });

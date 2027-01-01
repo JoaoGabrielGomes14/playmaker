@@ -652,6 +652,20 @@ class Performer {
     // Feet first. A planted foot rolls onto its toes before the hips give in.
     final feet = [for (int s = 0; s < 2; s++) _step(s, t, b)];
     final hip = Vector3.copy(b.middle);
+    final (leap, low) = a._leap(t);
+    hip.y += leap - low;
+    if (leap > 0) {
+      for (int s = 0; s < 2; s++) {
+        final (at, yaw, pitch, _) = feet[s];
+        // Toes hang down in the air.
+        feet[s] = (
+          at + up * leap,
+          yaw,
+          _mix(pitch, .7, smooth(leap / .2)),
+          false,
+        );
+      }
+    }
     Vector3 joint(int s) =>
         hip + pelvis.transformed(Vector3(s == 0 ? -.092 : .092, 0, 0));
     const full = leg * .992;
@@ -690,14 +704,32 @@ class Performer {
     bone(Bone.belly, waist, belly);
     bone(Bone.chest, ribs, chest);
 
+    // Both knees first, so that they can make way for each other.
+    final bends = <Vector3>[], heels = <Vector3>[];
+    for (int s = 0; s < 2; s++) {
+      final (at, yaw, _, _) = feet[s];
+      final pole = _get(f, _Take._leg ~/ 3 + s * 3 + 1);
+      final toes = _front(b.yaw + .55 * sin(yaw - b.yaw));
+      bends.add(
+        _blend(toes, base.transformed(pole) * 2, .3)..add(Vector3(0, .1, 0)),
+      );
+      heels.add(Vector3.copy(at));
+    }
+    final hips = [joint(0), joint(1)];
+    final knees = kneesApart(
+      hips,
+      [
+        for (int s = 0; s < 2; s++)
+          bendJoint(hips[s], heels[s], thigh, shin, bends[s]),
+      ],
+      heels,
+      pelvis.getColumn(0),
+    );
     for (int s = 0; s < 2; s++) {
       var (at, yaw, pitch, stands) = feet[s];
-      final from = joint(s), pole = _get(f, _Take._leg ~/ 3 + s * 3 + 1);
-      final toes = _front(b.yaw + .55 * sin(yaw - b.yaw));
-      final bend = _blend(toes, base.transformed(pole) * 2, .3)
-        ..add(Vector3(0, .1, 0));
+      final from = hips[s], bend = bends[s], mid = knees[s];
       final wanted = Vector3.copy(at);
-      final mid = bendJoint(from, at, thigh, shin, bend);
+      at = heels[s];
       final turnA = _hang(from, mid, -bend), turnB = _hang(mid, at, -bend);
       bone(Bone.thigh + s, from, turnA);
       bone(Bone.knee + s, mid, _between(turnA, turnB, .5));
@@ -968,6 +1000,27 @@ class Performer {
           }
         }
       }
+      // A hand on its way to the ball goes around the belly.
+      final tall = (neck - hip).normalized();
+      for (int k = 0; k < 6; k++) {
+        final d = wrist - hip, h = d.dot(tall);
+        if (h < -.05 || h > .5) break;
+        final o = d - tall * h, x = o.dot(across), z = o.dot(ahead);
+        final short = 1 - sqrt(x * x / (.17 * .17) + z * z / (.125 * .125));
+        if (short <= 0) break;
+        wrist += (ahead + across * (sign * .7)) * (short * .07);
+      }
+      pole = elbowOut(
+        hip,
+        tall,
+        across,
+        shoulder,
+        wrist,
+        pole,
+        sign,
+        upper: upperArm,
+        fore: foreArm,
+      );
       final mid = bendJoint(shoulder, wrist, upperArm, foreArm, pole);
       final turnA = _hang(shoulder, mid, pole);
       var turnB = _hang(mid, wrist, pole);

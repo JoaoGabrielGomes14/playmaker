@@ -5,8 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
@@ -23,6 +30,33 @@ class MainActivity : FlutterActivity() {
     private val studio = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var film: Film? = null
+    private var clip: Clip? = null
+
+    /** Plays 16 bit mono sound at 44.1 kHz through the media volume. */
+    private fun sound(data: ByteArray) {
+        try {
+            val track = android.media.AudioTrack.Builder()
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                )
+                .setAudioFormat(
+                    android.media.AudioFormat.Builder()
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(44100)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()
+                )
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(data.size).build()
+            track.write(data, 0, data.size)
+            track.play()
+            Thread.sleep(data.size / 2 * 1000L / 44100 + 150)
+            track.release()
+        } catch (_: Exception) {
+            // The timer still shows it.
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -36,6 +70,28 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("share", e.message, null)
                     }
+                    "print" -> try {
+                        print(call.argument("path")!!, call.argument("name")!!, call.argument<Boolean>("letter") == true)
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("print", e.message, null)
+                    }
+                    "sound" -> {
+                        val data = call.arguments as ByteArray
+                        studio.execute { sound(data) }
+                        result.success(null)
+                    }
+                    "awake" -> {
+                        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
+                        result.success(null)
+                    }
+                    "browse" -> try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("browse", e.message, null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -46,7 +102,22 @@ class MainActivity : FlutterActivity() {
             if (call.method == "close") window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             studio.execute {
                 try {
+                    var answer: Any? = null
                     when (call.method) {
+                        "read" -> {
+                            clip?.close()
+                            clip = null
+                            clip = Clip(
+                                call.argument("path")!!, call.argument("side")!!,
+                                call.argument("from")!!, call.argument("seconds")!!,
+                            )
+                            answer = clip!!.length
+                        }
+                        "next" -> answer = clip!!.next()?.let { (picture, time) -> listOf(picture, time) }
+                        "done" -> {
+                            clip?.close()
+                            clip = null
+                        }
                         "open" -> film = Film(
                             call.argument("path")!!, call.argument("width")!!,
                             call.argument("height")!!, call.argument("fps")!!,
@@ -58,7 +129,7 @@ class MainActivity : FlutterActivity() {
                             done?.close(call.arguments as Boolean)
                         }
                     }
-                    main.post { result.success(null) }
+                    main.post { result.success(answer) }
                 } catch (e: Exception) {
                     main.post { result.error("video", e.message, null) }
                 }
@@ -67,7 +138,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        studio.execute { film?.close(false); film = null }
+        studio.execute { film?.close(false); film = null; clip?.close(); clip = null }
         studio.shutdown()
         super.onDestroy()
     }
@@ -108,6 +179,35 @@ class MainActivity : FlutterActivity() {
         pending = mapOf("name" to name, "text" to text)
     }
 
+    /** Hands a finished PDF to the print service of the device. */
+    private fun print(path: String, name: String, letter: Boolean) {
+        val adapter = object : PrintDocumentAdapter() {
+            override fun onLayout(
+                old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal,
+                done: LayoutResultCallback, extras: Bundle?,
+            ) = done.onLayoutFinished(
+                PrintDocumentInfo.Builder("$name.pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(),
+                old != new,
+            )
+
+            override fun onWrite(
+                pages: Array<PageRange>, to: ParcelFileDescriptor, cancel: CancellationSignal,
+                done: WriteResultCallback,
+            ) = try {
+                File(path).inputStream().use { source ->
+                    ParcelFileDescriptor.AutoCloseOutputStream(to).use { source.copyTo(it) }
+                }
+                done.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            } catch (e: Exception) {
+                done.onWriteFailed(e.message)
+            }
+        }
+        val size = if (letter) PrintAttributes.MediaSize.NA_LETTER else PrintAttributes.MediaSize.ISO_A4
+        getSystemService(PrintManager::class.java)
+            .print(name, adapter, PrintAttributes.Builder().setMediaSize(size).build())
+    }
+
     /** Shares text as a file, or a finished file from the cache. */
     private fun share(name: String, text: String?, path: String?) {
         val folder = File(cacheDir, "shared").apply { deleteRecursively(); mkdirs() }
@@ -116,6 +216,8 @@ class MainActivity : FlutterActivity() {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = when {
+                name.endsWith(".pdf") -> "application/pdf"
+                name.endsWith(".png") -> "image/png"
                 path != null -> "video/mp4"
                 name.endsWith(".footwork") -> "application/x-playmaker-footwork"
                 else -> "application/octet-stream"

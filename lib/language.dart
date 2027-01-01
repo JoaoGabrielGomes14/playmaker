@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'clinic.dart';
 import 'phrases.dart';
+import 'texts.dart';
 import 'words.dart';
 
 enum Language {
@@ -20,7 +22,12 @@ enum Language {
   String tr(String key, [Object? first, Object? second]) {
     final value = this == english
         ? key
-        : (_strings[key] ?? phrases[key] ?? moveWords[key])?[index - 1] ?? key;
+        : (_strings[key] ??
+                  texts[key] ??
+                  clinic[key] ??
+                  phrases[key] ??
+                  moveWords[key])?[index - 1] ??
+              key;
     if (first == null) return value;
     return value.replaceAllMapped(
       RegExp(r'\{([01])\}'),
@@ -62,6 +69,11 @@ extension Translation on BuildContext {
       Language.fromCode(Localizations.localeOf(this).languageCode);
   String tr(String key, [Object? first, Object? second]) =>
       language.tr(key, first, second);
+
+  /// A text that names controls as [Finish] says what each is called in this
+  /// language, so a guide always matches the buttons.
+  String told(String key) =>
+      tr(key).replaceAllMapped(RegExp(r'\[([^\]]+)\]'), (m) => tr(m[1]!));
 }
 
 // English UI keys, then Portuguese, Simplified Chinese, German and Russian.
@@ -69,6 +81,8 @@ extension Translation on BuildContext {
 /// Whether a text has been translated.
 bool knows(String key) =>
     _strings.containsKey(key) ||
+    texts.containsKey(key) ||
+    clinic.containsKey(key) ||
     phrases.containsKey(key) ||
     moveWords.containsKey(key);
 
@@ -206,7 +220,6 @@ const _strings = <String, List<String>>{
   "Save": ["Guardar", "保存", "Speichern", "Сохранить"],
   "Done": ["Concluído", "完成", "Fertig", "Готово"],
   "Apply": ["Aplicar", "应用", "Anwenden", "Применить"],
-  "Create play": ["Criar jogada", "创建战术", "Spielzug erstellen", "Создать"],
   "Edit play": [
     "Editar jogada",
     "编辑战术",
@@ -972,7 +985,7 @@ const _strings = <String, List<String>>{
   ],
   "The lines you wrote, on the video": [
     "As frases que escreveu, no vídeo",
-    "你写的文字会显示在视频上",
+    "您写的文字会显示在视频上",
     "Ihre Zeilen im Video",
     "Ваши строки на видео",
   ],

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -15,6 +16,7 @@ import 'floors.dart';
 import 'footwork_grip.dart';
 import 'model.dart';
 import 'video.dart';
+import 'version.dart';
 
 part 'cinema.dart';
 part 'stands.dart';
@@ -484,7 +486,7 @@ class Arena {
     String? style,
   }) async {
     // Work on a copy, so that later edits cannot disturb a running animation.
-    final copy = Play.parse(play.toJson());
+    final copy = Play.parse(play.toJson())..called = {...play.names};
     final arena = (style ?? play.look.style) == Look.cinema
         ? await Cinema.create(copy, film)
         : Arena._(
@@ -925,6 +927,72 @@ class Arena {
       _V(area.right + .003, -.045, area.bottom + .003),
     );
     _scene.add(Node(mesh: Mesh(slab.build(), solid)));
+    if (!_study) await _highlights(shade);
+  }
+
+  /// The highlights of every slide that has some, as pictures the floor
+  /// takes in, so that light and shadows fall on them as on the court. Texts
+  /// are painted for all four sides, to be read from wherever one looks.
+  final _marks = <int, (List<Texture2D>, Rect)>{};
+  FmatMaterial? _marked;
+  Future<void> _highlights(FmatMaterial ground) async {
+    final done = <String, (List<Texture2D>, Rect)>{};
+    for (final (i, s) in play.slides.indexed) {
+      if (s.highlights.isEmpty) continue;
+      final key = jsonEncode(s.highlights);
+      if (done[key] case final same?) {
+        _marks[i] = same;
+        continue;
+      }
+      // Only as much of the floor as they need.
+      final area = s.highlights
+          .map(spread)
+          .reduce((a, b) => a.expandToInclude(b))
+          .intersect(_area);
+      final k = math.min(110.0, 2048 / area.longestSide);
+      final w = (area.width * k).ceil(), h = (area.height * k).ceil();
+      final sides = s.highlights.any((h) => h.text.isNotEmpty) ? 4 : 1;
+      final pictures = <Texture2D>[];
+      for (var side = 0; side < sides; side++) {
+        final r = ui.PictureRecorder(), c = ui.Canvas(r);
+        c.scale(w / area.width, h / area.height);
+        c.translate(-area.left, -area.top);
+        for (final mark in s.highlights) {
+          highlight(c, mark, turn: side * math.pi / 2);
+        }
+        final picture = r.endRecording(), image = await picture.toImage(w, h);
+        picture.dispose();
+        pictures.add(await Texture2D.fromImage(image));
+        image.dispose();
+      }
+      _marks[i] = done[key] = (pictures, area);
+    }
+    if (_marks.isNotEmpty) _marked = ground;
+  }
+
+  /// Lays out what belongs to the slide at [t]. All of a slide comes and goes
+  /// together, unless the slide beside it shows the same.
+  void _mark(double t, PerspectiveCamera view) {
+    final ground = _marked;
+    if (ground == null) return;
+    final (i, u) = acting.movie.sample(math.max(0, t * 1000 - .01));
+    final plan = acting.movie.plans[i];
+    var show = 0.0;
+    if (_marks[i] case (final pictures, final area)) {
+      final back = view.position - view.target;
+      // Upwards in a text points away from whoever looks.
+      final side = (math.atan2(back.x, -back.z) / (math.pi / 2)).round() + 2;
+      ground.parameters
+        ..setTextureSource('marks', pictures[side % pictures.length])
+        ..setVec4(
+          'marksat',
+          vm.Vector4(area.left, area.top, area.width, area.height),
+        );
+      show = plan.stage.highlights
+          .map((h) => plan.shows(h, u))
+          .reduce(math.max);
+    }
+    ground.parameters.setVec4('marked', vm.Vector4(show, 0, 0, 0));
   }
 
   void _hoops(Material solid) {
@@ -1068,9 +1136,7 @@ class Arena {
       final p = a.piece;
       final text = TextPainter(
         text: TextSpan(
-          text: p.kind == 'Coach'
-              ? 'C'
-              : '${p.kind == 'Defense' ? 'x' : ''}${p.number}',
+          text: p.kind == 'Coach' ? 'C' : shirtOf(play, p),
           style: TextStyle(
             fontFamily: 'Figtree',
             fontSize: cell * 100 / 128,
@@ -1401,6 +1467,14 @@ class Arena {
       _seen.add(_V(h.dx + .9, 4, h.dy));
       floor(h.dx, h.dy);
     }
+    for (final s in play.slides) {
+      for (final h in s.highlights) {
+        final r = spread(h).intersect(_area);
+        for (final p in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+          _seen.add(_V(p.dx, 0, p.dy));
+        }
+      }
+    }
     // A single player still gets a good piece of court around them.
     final centre = Offset.lerp(low, high, .5)!,
         area = Rect.fromLTRB(0, 0, 15, _deep);
@@ -1514,6 +1588,7 @@ class Arena {
         node.visible = -math.cos(turn) * end < .78;
       }
       final view = lens ?? camera(angles, size.aspectRatio);
+      if (study == null) _mark(seconds, view);
       Bench.fans.start();
       _crowd?.update(view.position, seconds);
       Bench.fans.stop();
@@ -1525,8 +1600,46 @@ class Arena {
         pixelRatio: pixelRatio == null ? null : math.max(1.25, pixelRatio),
       );
       Bench.scene.stop();
+      if (study == null && play.names.isNotEmpty) _tags(c, size, seconds, view);
     } finally {
       _painting = false;
+    }
+  }
+
+  /// The names over the heads, the nearest player's on top.
+  void _tags(ui.Canvas c, Size size, double t, PerspectiveCamera view) {
+    final area = Size2D(size.width, size.height);
+    final font = (size.shortestSide * .026).clamp(11.0, 60.0);
+    final all = <(double, Offset, Actor, String)>[];
+    for (final a in acting.actors) {
+      if (!a.person || a.piece.kind == 'Coach' || !a.here(t)) continue;
+      final name = play.names[numberOf(a.piece)]?.name ?? '';
+      if (name.isEmpty) continue;
+      final p = a.pose(t);
+      final top = _V(p.neck.x, p.neck.y + .46, p.neck.z);
+      final uv = view.projectToScreenUv(top, area);
+      if (uv == null) continue;
+      all.add((
+        (top - view.position).length,
+        Offset(uv.x * size.width, uv.y * size.height),
+        a,
+        name,
+      ));
+    }
+    all.sort((a, b) => b.$1.compareTo(a.$1));
+    for (final (_, at, a, name) in all) {
+      final p = a.piece;
+      nameTag(
+        c,
+        name,
+        at,
+        font,
+        above: true,
+        within: Offset.zero & size,
+        edge: p.fill == null
+            ? (p.kind == 'Defense' ? red : blue)
+            : Color(p.fill!),
+      );
     }
   }
 
@@ -1561,7 +1674,8 @@ class Stadium extends Scenes {
   final String? style;
   Arena? _arena;
   double _seconds = 0;
-  bool get ready => _arena != null;
+  @override
+  bool get prepared => _arena != null;
   Arena? get arena => _arena;
   Stadium(this.play, this.view, [this.style]);
   @override
@@ -1571,7 +1685,7 @@ class Stadium extends Scenes {
   }
 
   @override
-  ui.Size get size => const ui.Size(1920, 1080);
+  ui.Size get natural => const ui.Size(1920, 1080);
   @override
   double get seconds => _seconds;
   @override
@@ -1590,7 +1704,10 @@ class Stadium extends Scenes {
   }
 
   @override
-  void dispose() => _arena?.dispose();
+  void dispose() {
+    _arena?.dispose();
+    _arena = null;
+  }
 }
 
 /// Asks a view for another paint. A request in the middle of a frame waits

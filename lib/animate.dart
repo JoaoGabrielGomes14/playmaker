@@ -149,7 +149,7 @@ class Styles extends StatelessWidget {
               onTap: ready == null || ready!(id) ? () => pick(id) : null,
               child: Container(
                 constraints: BoxConstraints(
-                  minHeight: low ? (c.touch ? 36 : 30) : 40,
+                  minHeight: low && !c.touch ? 30 : 40,
                   minWidth: 72,
                 ),
                 alignment: Alignment.center,
@@ -178,10 +178,10 @@ class Styles extends StatelessWidget {
 }
 
 /// Asks where the camera of a 3D video stands, and which look it shows.
-Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
+Future<(Seat, String, Shape)?> askSeat(BuildContext c, Play play) {
   final full = play.full;
-  var view = Seat.first(full), style = play.look.style;
-  return showDialog<(Seat, String)>(
+  var view = Seat.first(full), style = play.look.style, shape = Shape.wide;
+  return showDialog<(Seat, String, Shape)>(
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
@@ -195,6 +195,8 @@ Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
               label(view.name),
               const SizedBox(height: 16),
               Styles(style, (v) => set(() => style = v)),
+              const SizedBox(height: 12),
+              shapes(d, shape, (v) => set(() => shape = v)),
             ],
           ),
         ),
@@ -204,7 +206,7 @@ Future<(Seat, String)?> askSeat(BuildContext c, Play play) {
             child: Text(c.tr('Cancel')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(d, (view, style)),
+            onPressed: () => Navigator.pop(d, (view, style, shape)),
             child: Text(c.tr('Make video')),
           ),
         ],
@@ -379,26 +381,48 @@ class ViewBar extends StatelessWidget {
                   ),
                 ),
                 if (wide) ...[const SizedBox(width: 6), look],
-                const Spacer(),
-                if (!c.touch || actions.isNotEmpty)
-                  plate(
-                    c,
-                    SizedBox(
-                      height: high,
-                      child: Row(
-                        children: [
-                          if (!c.touch) ...[
-                            icon(I.zoomOut, 'Zoom out', () => zoom(1 / 1.2)),
-                            icon(I.zoomIn, 'Zoom in', () => zoom(1.2)),
-                          ],
-                          ...actions,
-                        ],
-                      ),
-                    ),
-                  ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: !c.touch || actions.isNotEmpty
+                      ? Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: plate(
+                              c,
+                              SizedBox(
+                                height: high,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (!c.touch) ...[
+                                      icon(
+                                        I.zoomOut,
+                                        'Zoom out',
+                                        () => zoom(1 / 1.2),
+                                      ),
+                                      icon(
+                                        I.zoomIn,
+                                        'Zoom in',
+                                        () => zoom(1.2),
+                                      ),
+                                    ],
+                                    ...actions,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox(),
+                ),
               ],
             ),
-            if (!wide) ...[const SizedBox(height: 6), look],
+            if (!wide) ...[
+              const SizedBox(height: 6),
+              // Long names on the narrowest phones.
+              FittedBox(fit: BoxFit.scaleDown, child: look),
+            ],
           ],
         );
       },

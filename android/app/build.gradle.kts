@@ -4,6 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// A version such as 3.0.0-beta.1 is a separate app with its own data.
+val beta = rootProject.file("../pubspec.yaml").readLines().any { it.startsWith("version:") && "-beta" in it }
+
 android {
     namespace = "org.playmaker"
     compileSdk = flutter.compileSdkVersion
@@ -15,7 +18,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.playmaker"
+        applicationId = if (beta) "org.playmaker.beta" else "org.playmaker"
+        manifestPlaceholders["label"] = if (beta) "Playmaker Beta" else "Playmaker"
+        manifestPlaceholders["icon"] = if (beta) "@mipmap/ic_launcher_beta" else "@mipmap/ic_launcher"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

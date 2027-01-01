@@ -4,9 +4,12 @@ import 'dart:ui' show Offset;
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart';
 import 'arena.dart' show BasketHit, StudyFrame;
+import 'dose.dart' show Dose;
 import 'footwork.dart' show Work, Exercise, Orbit, degree, number;
 import 'model.dart';
+import 'shadow.dart';
 import 'skills.dart';
+export 'shadow.dart' show Cue, Read, rooms;
 
 const gravity = 9.81, _palm = .139, _grid = 240;
 final Offset rimSpot = hoops(false).first;
@@ -172,6 +175,9 @@ class Part {
 
   /// Landing of a foot → sideways, forward (m) and turned (°) by the coach.
   final Map<int, List<double>> steps;
+
+  /// What the defender does just before, and what is right then.
+  Read? read;
   Part(
     this.skill, {
     this.name = '',
@@ -181,6 +187,7 @@ class Part {
     List<Offset>? way,
     Map<int, List<double>>? steps,
     this.caption,
+    this.read,
   }) : way = way ?? [],
        steps = steps ?? {},
        set = set ?? {},
@@ -213,6 +220,7 @@ class Part {
       ],
     if (steps.isNotEmpty)
       'steps': {for (final e in steps.entries) '${e.key}': e.value},
+    if (read != null) 'read': read,
     ...Caption.write(caption),
   };
   factory Part.parse(Json j) {
@@ -223,6 +231,7 @@ class Part {
       j['skill'],
       name: j['name'] ?? '',
       caption: Caption.read(j),
+      read: Read.parse(j['read']),
       set: {
         for (final o in kind.options)
           if (given[o.key] is num)
@@ -295,10 +304,29 @@ const bodyParts = {
 class Routine extends Work {
   String note;
   List<Part> parts;
+  @override
+  Iterable<String> get notes => [
+    note,
+    for (final p in parts) ...[
+      p.name,
+      p.kind.name,
+      if (p.caption case final c?) c.text,
+    ],
+  ].where((t) => t.isNotEmpty);
 
   /// Where the player starts and faces, or null to fit the finish.
   Offset? start;
   double facing;
+
+  /// How much room a defender leaves. They are there when the view says so.
+  double room = rooms['Normal']!;
+
+  /// The ball starts in the left hand when the first move does not say. Only
+  /// for [mirrored], never saved.
+  bool _lefty = false;
+
+  /// How much of it the coach last asked for in a drill.
+  Dose? dose;
   @override
   Orbit view = Orbit(guides: false, footprints: false);
   Routine(
@@ -316,8 +344,11 @@ class Routine extends Work {
     'note': note,
     if (start != null) 'start': [start!.dx, start!.dy],
     'facing': facing,
+    if (room != rooms['Normal']) 'room': room,
+    if (dose != null) 'drill': dose,
     'view': view.toJson(),
     ...art,
+    ...filing,
     'parts': [for (final p in parts) p.toJson()],
   };
   factory Routine.decode(String text) {
@@ -344,7 +375,13 @@ class Routine extends Work {
         throw const FormatException('Invalid identifier');
       return routine
         ..id = j['id']
+        ..room = switch (j['room']) {
+          final num r => r.toDouble().clamp(.9, 3.0),
+          _ => rooms['Normal']!,
+        }
+        ..dose = Dose.parse(j['drill'])
         ..view = Orbit.parse(j['view'])
+        ..readFiling(j)
         ..readArt(j);
     } on FormatException {
       rethrow;
@@ -353,6 +390,30 @@ class Routine extends Work {
     }
   }
   Routine copy() => Routine.decode(jsonEncode(this))..id = uid();
+
+  bool get leftHanded => switch (parts.firstOrNull?.get('hand') ?? 0) {
+    0 => _lefty,
+    final hand => hand < 0,
+  };
+
+  /// The same movement with the other hand, on the other side of the court.
+  /// What is set for a move is kept for the ball's side and turns with it.
+  Routine mirrored() {
+    Offset flip(Offset p) => Offset(2 * rimSpot.dx - p.dx, p.dy);
+    final r = copy()
+      ..facing = -facing
+      .._lefty = !_lefty;
+    if (r.start case final p?) r.start = flip(p);
+    for (final p in r.parts) {
+      for (final key in const ['hand', 'finish']) {
+        if (p.set[key] case final v?) p.set[key] = -v;
+      }
+      p
+        ..way = [for (final q in p.way) flip(q)]
+        ..read = p.read?.mirrored;
+    }
+    return r;
+  }
 
   /// Changes a simple setting. Dribbles and distance depend on each other.
   static void tune(Part p, String key, double value) {
@@ -388,6 +449,8 @@ class Routine extends Work {
     parts = o.parts;
     start = o.start;
     facing = o.facing;
+    room = o.room;
+    dose = o.dose;
     setCover(o.cover, custom: o.customCover);
   }
 }
@@ -683,7 +746,7 @@ class Motion {
     // Before the first move is chosen the player waits with the ball.
     final parts = routine.parts.isEmpty ? [Part('dribble')] : routine.parts;
     final first = parts.first;
-    if (first.get('hand') != 0) sign = first.get('hand');
+    if (routine.leftHanded) sign = -1;
     held = first.kind.needsHold;
     if (_from case final from?) {
       final to = first.way.isEmpty
@@ -1698,14 +1761,17 @@ class Motion {
   Vector3 _reach(Vector3 at, List<Vector3?> palms, double t) {
     final body = _body(t), h = facing(t);
     final ball = _world(at, t)..y += _rise(t);
-    for (int pass = 0; pass < 3; pass++) {
+    for (int pass = 0; pass < 5; pass++) {
+      // Both arms pull at once, so that neither hand counts for more.
+      final pull = Vector3.zero();
       for (int side = 0; side < 2; side++) {
         final palm = palms[side];
         if (palm == null) continue;
         final hand = ball + _turned(palm, h) * _palm;
         final arm = hand - body.shoulder[side];
-        if (arm.length > .598) ball.sub(arm * (1 - .598 / arm.length));
+        if (arm.length > .598) pull.add(arm * (1 - .598 / arm.length));
       }
+      ball.sub(pull);
     }
     if (ball.y < ballSize) ball.y = ballSize;
     return ball;
@@ -1885,6 +1951,45 @@ class Motion {
     return smooth((t - f.t + .03) / .1) * (1 - smooth((t - f.lift + .08) / .1));
   }
 
+  /// A foot in the air turns the way the hips do.
+  double _turning(Fall from, Fall to) {
+    final body = facing(to.t) - facing(from.lift);
+    return body + wrap(to.angle - from.angle - body);
+  }
+
+  /// How far a swinging foot bows out so that it goes around the other leg.
+  Offset _around(int side, int step) => _bows[side][step] ??= () {
+    final from = _falls[side][step - 1], to = _falls[side][step];
+    final long = (to.spot - from.spot).distance;
+    if (to.jump || to.pivot || long < .1) return Offset.zero;
+    Offset ankle(Offset toe, double angle) =>
+        toe - Offset(sin(angle), -cos(angle)) * .13;
+    final others = _falls[1 - side];
+    final turn = _turning(from, to);
+    var worst = 0.0, bow = Offset.zero;
+    for (double u = .15; u <= .86; u += .05) {
+      final t = _mix(from.lift, to.t, u), w = smooth(u);
+      final k = others.lastIndexWhere((f) => f.t <= t);
+      if (k < 0 || k + 1 < others.length && others[k].lift < t) continue;
+      final at = ankle(
+        Offset.lerp(from.spot, to.spot, w)!,
+        from.angle + turn * w,
+      );
+      final gap = at - ankle(others[k].spot, others[k].angle);
+      final short = .15 - gap.distance;
+      if (short <= 0 || gap.distance < .001) continue;
+      final push = short / pow(sin(pi * w), 1.5);
+      if (push > worst) {
+        worst = push;
+        bow = gap / gap.distance * push;
+      }
+    }
+    return worst > .3 ? bow * (.3 / worst) : bow;
+  }();
+  late final _bows = [
+    for (final list in _falls) List<Offset?>.filled(list.length, null),
+  ];
+
   /// The foot as it moves over the floor. Planted toes never slide.
   Foot foot(int side, double t) {
     final list = _falls[side];
@@ -1907,8 +2012,7 @@ class Motion {
     // In a jump the feet travel with the body, on the ground they brake.
     final w = next.jump ? _mix(u, smooth(u), .3) : smooth(u);
     final angle =
-        f.angle +
-        (next.pivot ? next.angle - f.angle : wrap(next.angle - f.angle)) * w;
+        f.angle + (next.pivot ? next.angle - f.angle : _turning(f, next)) * w;
     if (next.pivot) {
       return Foot(toe(f.spot), angle, .16 + .2 * sin(pi * u), true);
     }
@@ -1921,9 +2025,17 @@ class Motion {
               (.12 + .8 * brisk) * sin(pi * pow(u, .7)) * (1 - u) +
               .1 * smooth(u);
     final by = _offset('foot$side', t) ?? const [0.0, 0.0, 0.0, 0.0];
+    // Off one foot the free knee drives up and forward with the ball.
+    final drive = next.jump && next.rise > .25 && far > .1
+        ? (next.spot - f.spot) / far * (.4 * sin(pi * pow(u, .62)))
+        : Offset.zero;
     return Foot(
-      toe(Offset.lerp(f.spot, next.spot, w)! + Offset(by[0], by[2]))
-        ..y = max(0, peak * arc + by[1]) + _rise(t),
+      toe(
+        Offset.lerp(f.spot, next.spot, w)! +
+            Offset(by[0], by[2]) +
+            drive +
+            _around(side, i + 1) * pow(sin(pi * w), 1.5).toDouble(),
+      )..y = max(0, peak * arc + by[1]) + _rise(t),
       angle,
       pitch,
       false,
@@ -2148,6 +2260,10 @@ class Motion {
             final short = room - gap.length;
             if (short <= 0) return;
             final flat = Vector3(gap.x, 0, gap.z);
+            // In front of the body the way around a leg is over the knee.
+            final front = frontOf(facing(t));
+            final fore = (at - body.hips).dot(front);
+            flat.add(front * (.12 * smooth((fore - .05) / .14)));
             if (flat.length < .01) return;
             away.add(flat * (short / flat.length));
           }
@@ -2163,7 +2279,7 @@ class Motion {
           final mine = Vector3(away.dot(rightOf(h)), 0, away.dot(frontOf(h)));
           for (final (n, w) in [(i, 1 - u), (i + 1, u)]) {
             final v = mine * w;
-            if (v.length2 > push[n].length2) push[n].setFrom(v);
+            if (v.length2 > push[n].length2 * 1.001 + 1e-8) push[n].setFrom(v);
           }
         }
       }
@@ -2291,6 +2407,12 @@ class Motion {
           w1 /= sum;
         }
         hand = free * (1 - w0 - w1) + leave * w0 + meet * w1;
+        // Coming back from the other side it goes around the chest.
+        if (w0 > 0 && !quick) {
+          final from = leave - p.neck, over = -from.dot(across) * s;
+          final front = smooth(from.dot(ahead) / .2);
+          hand += ahead * (.72 * w0 * (1 - w0) * front * smooth(over / .15));
+        }
         grip = max(w0, w1);
         // A passing ball pushes the palm aside, never through it.
         if (ball != null) {
@@ -2323,7 +2445,15 @@ class Motion {
           hand,
           .30,
           .31,
-          bend * cos(swing) + (up + across * (s * .4)) * sin(swing),
+          elbowOut(
+            p.hips,
+            p.spine,
+            across,
+            shoulder,
+            hand,
+            bend * cos(swing) + (up + across * (s * .4)) * sin(swing),
+            s,
+          ),
         ),
       );
       p.hand.add(hand);
@@ -2396,10 +2526,29 @@ class Motion {
         (1 - smooth((t - h.time - .35) / .8));
   }
 
-  StudyFrame sample(double t) {
+  /// When the ball leaves the hands for the basket.
+  double? get release {
+    final i = _nodes.indexWhere((n) => n.kind == 'rim' || n.kind == 'board');
+    return i < 1 ? null : _nodes[i - 1].t;
+  }
+
+  /// When a pass leaves the hands.
+  double? get passed {
+    final i = _nodes.lastIndexWhere((n) => n.held);
+    return routine.parts.lastOrNull?.skill == 'pass' &&
+            i >= 0 &&
+            i < _nodes.length - 1
+        ? _nodes[i].t
+        : null;
+  }
+
+  /// The defender, worked out only when there is one.
+  late final shadow = Shadow(this);
+
+  StudyFrame sample(double t, {bool defender = false}) {
     final time = t.clamp(0.0, total);
     return (
-      players: [pose(time)],
+      players: [pose(time), if (defender) shadow.pose(time)],
       ball: ball(time),
       spin: spin(time),
       hit: hit,

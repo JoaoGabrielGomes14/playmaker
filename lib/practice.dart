@@ -68,10 +68,11 @@ class _Footwork extends _Shelf<Footwork, Exercise> {
   @override
   Files<Exercise> get files => lib.moves;
   @override
+  final kind = 'Footwork';
+  @override
   final words = (
     options: 'Move options',
     rename: 'Move details',
-    delete: 'Delete move?',
     none: 'No moves of your own yet',
     missing: 'No matching moves',
     start: 'New move starts one, or copy a lesson',
@@ -160,6 +161,9 @@ class _FootMap extends CustomPainter {
   final int selected;
   final Offset centre;
   final double width;
+
+  /// The shoe that travels here.
+  final int? wrong;
   _FootMap(
     this.moment,
     this.sequence,
@@ -169,6 +173,7 @@ class _FootMap extends CustomPainter {
     this.selected = 0,
     this.centre = Offset.zero,
     this.width = 2,
+    this.wrong,
   });
   @override
   void paint(Canvas c, Size size) {
@@ -234,6 +239,14 @@ class _FootMap extends CustomPainter {
           shape,
           Paint()..color = color.withValues(alpha: active ? 1 : .19),
         );
+        if (active && wrong == i)
+          c.drawRRect(
+            shape.inflate(size.width > 80 ? 8 : 4),
+            Paint()
+              ..color = const Color(0xffc9352b)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.5,
+          );
         if (!preview && active && selected == i && size.width > 80)
           c.drawRRect(
             shape.inflate(4),
@@ -636,7 +649,7 @@ class _Practice extends State<Practice>
         context.message('The 3D view is not ready.');
         return;
       }
-      final settings = await showDialog<(Orbit, double)>(
+      final settings = await showDialog<(Orbit, double, Shape)>(
         context: context,
         builder: (_) => FilmDialog(
           (canvas, size, at, ratio, view) => studio.paint(
@@ -660,23 +673,29 @@ class _Practice extends State<Practice>
       );
       if (!mounted || captioned == null) return;
       final rate = settings.$2, film = move;
-      await shareFilm(context, widget.library, move.name, () {
-        final studio = Studio(
-          film,
-          settings.$1,
-          speed: rate,
-          language: language,
-        );
-        if (!captioned) return studio;
-        return Captioned(
-          studio,
-          () => Captions([
-            for (final (i, m) in film.steps.indexed)
-              (film.at(i) / rate, film.at(i + 1) / rate, m.caption),
-          ], film.duration / rate),
-          (_, _) => true,
-        );
-      });
+      await shareFilm(
+        context,
+        widget.library,
+        move.name,
+        shape: settings.$3,
+        () {
+          final studio = Studio(
+            film,
+            settings.$1,
+            speed: rate,
+            language: language,
+          );
+          if (!captioned) return studio;
+          return Captioned(
+            studio,
+            () => Captions([
+              for (final (i, m) in film.steps.indexed)
+                (film.at(i) / rate, film.at(i + 1) / rate, m.caption),
+            ], film.duration / rate),
+            (_, _) => true,
+          );
+        },
+      );
     } else {
       try {
         if (move.cover == null) {
@@ -699,7 +718,8 @@ class _Practice extends State<Practice>
           move.bundle(),
           suffix: 'footwork',
         );
-        if (mounted && path != null) context.message('Saved to $path');
+        if (mounted && path != null)
+          context.message(context.tr('Saved to {0}', path));
       } catch (_) {
         if (mounted) context.message('Could not share this move.');
       }
@@ -978,6 +998,11 @@ class _Practice extends State<Practice>
     child: ListView(
       scrollDirection: Axis.horizontal,
       children: [
+        if (!editing)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: chip(c, 'Compare', I.columns2, false, compare),
+          ),
         for (final (name, glyph, active, tap)
             in <(String, IconData, bool, VoidCallback)>[
               (
@@ -1010,9 +1035,59 @@ class _Practice extends State<Practice>
             padding: const EdgeInsets.only(right: 4),
             child: chip(c, name, glyph, active, () => changeView(tap)),
           ),
+        if (!editing && filmKey != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: chip(c, 'Real video', I.video, false, beside),
+          ),
       ],
     ),
   );
+
+  /// A lesson goes beside its usual mistake, anything else beside a choice.
+  Future<void> compare() async {
+    pause();
+    flush();
+    var other = mistakeOf(move.example)?.speak(context.tr);
+    final wrong = other != null;
+    other ??= await chooseMove(context, widget.library, move);
+    if (!mounted || other == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Compare(
+          widget.library,
+          move,
+          other!,
+          wrong: wrong,
+          host: ready ? studio : null,
+        ),
+      ),
+    );
+  }
+
+  /// The name under which a video of this move is kept.
+  String? get filmKey => widget.library.moves.has(move)
+      ? move.id
+      : move.example == null
+      ? null
+      : 'lesson-${move.example}';
+
+  /// The move next to a video from this device.
+  Future<void> beside() async {
+    pause();
+    flush();
+    final key = filmKey;
+    if (key == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            Beside(widget.library, move, key, host: ready ? studio : null),
+      ),
+    );
+  }
+
   Widget transport(BuildContext c, {bool stripVisible = true}) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -1103,6 +1178,10 @@ class _Practice extends State<Practice>
         arrow: c.colors.primary,
         selected: side,
         centre: stanceCentre(move.steps[i]),
+        wrong: switch (travel(move)) {
+          final slip? when slip.step == i => slip.foot,
+          _ => null,
+        },
         width: 1.04,
       ),
     ),
@@ -1128,6 +1207,16 @@ class _Practice extends State<Practice>
       gap,
       heading(m.name.isEmpty ? c.tr('Step {0}', index + 1) : m.name, 21, 2),
       if (m.note.isNotEmpty) ...[gap, Text(m.note)],
+      if (travel(move) case final slip? when widget.editable) ...[
+        gap,
+        InkWell(
+          onTap: () => select(slip.step),
+          child: Text(
+            '${c.tr('Step {0}', slip.step + 1)} · ${c.tr(slip.text)}',
+            style: TextStyle(color: c.colors.error, fontSize: 14),
+          ),
+        ),
+      ],
       const Divider(height: 28),
       for (final (name, body) in [
         ('When to use it', move.description),
@@ -1194,7 +1283,7 @@ class _Practice extends State<Practice>
 
   // The same bar as in the play designer.
   Widget header(BuildContext c) {
-    final own = widget.editable, narrow = MediaQuery.sizeOf(c).width < 780;
+    final own = widget.editable, narrow = c.room < 780;
     final title = heading(move.name, narrow ? 16 : 20);
     void turn(String mode) => changeView(() {
       pathMode = false;
@@ -1215,12 +1304,15 @@ class _Practice extends State<Practice>
               child: own
                   ? InkWell(
                       onTap: () => rename(false),
-                      child: Row(
-                        children: [
-                          Flexible(child: title),
-                          gap,
-                          if (!narrow) const Icon(I.pencil, size: 16),
-                        ],
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Row(
+                          children: [
+                            Flexible(child: title),
+                            gap,
+                            if (!narrow) const Icon(I.pencil, size: 16),
+                          ],
+                        ),
                       ),
                     )
                   : title,
@@ -1238,9 +1330,15 @@ class _Practice extends State<Practice>
               ),
             ],
             if (own && narrow)
-              TextButton(
-                onPressed: () => turn(editing ? 'Watch' : 'Edit'),
-                child: Text(c.tr(editing ? 'Watch' : 'Edit')),
+              Flexible(
+                flex: c.letters > 1.2 ? 1 : 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton(
+                    onPressed: () => turn(editing ? 'Watch' : 'Edit'),
+                    child: Text(c.tr(editing ? 'Watch' : 'Edit')),
+                  ),
+                ),
               )
             else if (own) ...[
               gap,
@@ -1252,10 +1350,16 @@ class _Practice extends State<Practice>
               ),
               gap,
             ] else
-              TextButton.icon(
-                onPressed: duplicate,
-                icon: const Icon(I.copy, size: 16),
-                label: Text(c.tr('Copy & edit')),
+              Flexible(
+                flex: c.letters > 1.2 ? 1 : 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton.icon(
+                    onPressed: duplicate,
+                    icon: const Icon(I.copy, size: 16),
+                    label: Text(c.tr('Copy & edit')),
+                  ),
+                ),
               ),
             if (!narrow) ...[
               if (!own) gap,
@@ -1476,7 +1580,10 @@ class _Practice extends State<Practice>
     }) {
       return Row(
         children: [
-          SizedBox(width: 92, child: label(name)),
+          SizedBox(
+            width: 92 * math.min(1.4, context.letters),
+            child: label(name),
+          ),
           Expanded(
             child: Slider(
               value: v.clamp(low, high),

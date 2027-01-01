@@ -12,6 +12,9 @@ const _upperArm = .3, _foreArm = .31, _thigh = .45, _shin = .45;
 // Where a ball rests in the hands, and where it leaves them.
 const _held = 1.08, _chest = 1.3, _low = 1.1, _above = 2.27;
 
+/// Where a rebound is taken out of the air.
+const _grab = 2.45;
+
 double smooth(double x) {
   final t = x.clamp(0, 1).toDouble();
   return t * t * (3 - 2 * t);
@@ -51,7 +54,7 @@ class Acting {
   final Movie movie;
   final actors = <Actor>[];
   final _spells = <_Spell>[];
-  double _tail = 0;
+  double _tail = 0, _land = 0;
 
   /// How high the ball leaves a jump shot and a layup, and how long everyone
   /// has to come to rest at the end. A style may ask for its own.
@@ -86,7 +89,7 @@ class Acting {
   }
 
   /// Seconds at normal speed.
-  double get total => movie.total / 1000 + max(_tail, settle);
+  double get total => movie.total / 1000 + max(max(_tail, _land), settle);
   double startOf(int i) => i == 0 ? 0 : movie.ends[i - 1] / 1000;
   double endOf(int i) => movie.ends[i] / 1000;
 
@@ -143,6 +146,23 @@ class Acting {
       }
       rest(1);
     }
+    // Whoever catches a rebound at the very end comes down with it.
+    if (_spells.length > 1 &&
+        _spells.last.held &&
+        _spells[_spells.length - 2].kind == 'Rebound' &&
+        _spells.last.length < .7) {
+      final last = _spells.removeLast();
+      _land = .7 - last.length;
+      _spells.add(
+        _Spell(
+          'Hold',
+          last.start,
+          last.start + .7,
+          to: last.to,
+          spot: last.spot,
+        ),
+      );
+    }
     // Give each spell its heights, so one always starts where another ended.
     for (final (i, s) in _spells.indexed) {
       final before = i == 0 ? null : _spells[i - 1];
@@ -173,11 +193,17 @@ class Acting {
               ? _low
               : _chest;
         } else if (s.kind == 'Shot' && hoop(s.spot!)) {
-          s.high = rimHeight;
+          // Off the top of the rim, or through it.
+          final off =
+              i + 1 < _spells.length && _spells[i + 1].kind == 'Rebound';
+          s.high = off ? rimHeight + ballSize + .02 : rimHeight;
         }
+        if (s.kind == 'Rebound' && s.to != null) s.high = _grab;
         s.arc = switch (s.kind) {
           'Shot' => s.finishHand != null ? .35 : .7 + distance * .13,
           'Handoff' => 0,
+          // Nothing but its weight, once it has left the rim.
+          'Rebound' => min(1.3, 9.81 * s.length * s.length / 8),
           _ => s.low < .3 && s.high < .3 ? 0 : min(1, .1 + distance * .05),
         };
         spin += s.length;
@@ -258,7 +284,8 @@ class Acting {
         y = ballSize + (peak - ballSize) * x * (2 - x);
       }
       final half = s.length / 2;
-      if (s.shooting && s.length > 0 && s.length < .5) {
+      final short = s.low > 2.3 && s.length < .5 || s.shooting && s.length < .5;
+      if (short && s.length > 0) {
         // A quick catch goes straight into the shot pocket without a
         // second dip to waist height.
         y = _mix(s.low, s.high, smooth((t - s.start) / s.length));
@@ -283,7 +310,12 @@ class Acting {
         final v = down
             ? u / bouncePoint
             : (u - bouncePoint) / (1 - bouncePoint);
-        final arc = down ? .17 : .12;
+        final part = s.length * (down ? bouncePoint : 1 - bouncePoint);
+        final arc = s.kind == 'Rebound'
+            ? 9.81 * part * part / 8
+            : down
+            ? .17
+            : .12;
         y =
             (down ? _mix(s.low, ballSize, v) : _mix(ballSize, s.high, v)) +
             4 * arc * v * (1 - v);
@@ -304,6 +336,8 @@ class Acting {
 
 /// One foot on the ground, from when it lands to when it lifts.
 class _Print {
+  /// Around the other leg on the way to the next one, once it is known.
+  Offset? bow;
   final double on, x, z, yaw;
   double off = double.infinity;
   final bool running;
@@ -337,6 +371,103 @@ class Pose {
 
 Vector3 _right(double yaw) => Vector3(cos(yaw), 0, sin(yaw));
 Vector3 _front(double yaw) => Vector3(sin(yaw), 0, -cos(yaw));
+
+/// How far a step has to bow out in its middle to pass the standing leg.
+/// [gaps] is where the foot would be beside it, over the time of the step,
+/// and [out] is its own side for when it would step right on it.
+Offset bowOut(List<(double, Offset)> gaps, Offset out) {
+  const room = .16;
+  if (gaps.length < 3) return Offset.zero;
+  var k = 0;
+  for (int i = 1; i < gaps.length; i++) {
+    if (gaps[i].$2.distance < gaps[k].$2.distance) k = i;
+  }
+  final (u, gap) = gaps[k];
+  if (gap.distance >= room) return Offset.zero;
+  final way = gaps[min(k + 1, gaps.length - 1)].$2 - gaps[max(k - 1, 0)].$2;
+  if (way.distance < 1e-4) return Offset.zero;
+  var across = Offset(-way.dy, way.dx) / way.distance;
+  double side(Offset v) => v.dx * across.dx + v.dy * across.dy;
+  final off = side(gap);
+  if ((off.abs() > .02 ? off : side(out)) < 0) across = -across;
+  final push = (room - off.abs()) / pow(sin(pi * u), 1.5);
+  return across * min(push, .25);
+}
+
+/// Knees that would touch give way to their own sides. Each turns about the
+/// line from hip to ankle, so that no bone changes its length.
+List<Vector3> kneesApart(
+  List<Vector3> hip,
+  List<Vector3> knee,
+  List<Vector3> ankle,
+  Vector3 across,
+) {
+  const room = .155;
+  var now = knee;
+  for (int k = 0; k < 8; k++) {
+    final gap = now[1] - now[0], short = room - gap.length;
+    if (short <= .001) break;
+    final way = (gap + across * .06)..normalize();
+    now = [
+      for (int s = 0; s < 2; s++)
+        () {
+          final line = (ankle[s] - hip[s])..normalize();
+          final foot = hip[s] + line * (now[s] - hip[s]).dot(line);
+          final arm = now[s] - foot, long = arm.length;
+          if (long < .03) return now[s];
+          var to = arm + way * ((s == 0 ? -.6 : .6) * short);
+          to -= line * to.dot(line);
+          return to.length < .01 ? now[s] : foot + to * (long / to.length);
+        }(),
+    ];
+  }
+  return now;
+}
+
+/// Swings [pole] out until neither the elbow nor the forearm is in the trunk,
+/// which stands on [hips] along [spine]. [side] is -1 for the left arm.
+Vector3 elbowOut(
+  Vector3 hips,
+  Vector3 spine,
+  Vector3 across,
+  Vector3 shoulder,
+  Vector3 hand,
+  Vector3 pole,
+  double side, {
+  double upper = .30,
+  double fore = .31,
+}) {
+  final line = hand - shoulder;
+  if (line.length < 1e-6) return pole;
+  line.normalize();
+  final out = across * side;
+  var way = pole - line * pole.dot(line);
+  if (way.length < 1e-6) return pole;
+  way.normalize();
+  for (int k = 0; k < 24; k++) {
+    final elbow = bendJoint(shoulder, hand, upper, fore, way);
+    final push = Vector3.zero();
+    for (final u in const [0.0, .3, .6]) {
+      final d = elbow + (hand - elbow) * u - hips;
+      final h = d.dot(spine);
+      if (h < -.05 || h > .56) continue;
+      final o = d - spine * h, x = o.dot(across);
+      final z = sqrt(max(0, o.length2 - x * x));
+      const wide = .185, deep = .135;
+      final short = 1 - sqrt(x * x / (wide * wide) + z * z / (deep * deep));
+      if (short <= 0) continue;
+      // Always out to its own side, however close to the middle.
+      final flat = out + o * (.4 / max(.08, o.length));
+      push.add(flat * (short * (1 - u * .5)));
+    }
+    if (push.length2 == 0) break;
+    way = way + push * .4;
+    way -= line * way.dot(line);
+    if (way.length < 1e-4) way = out - line * out.dot(line);
+    way.normalize();
+  }
+  return way;
+}
 
 /// The joint between two bones, bent towards [pole]. Moves [end] into reach.
 Vector3 bendJoint(
@@ -383,6 +514,9 @@ class Actor {
   final _steps = <double>[];
   final _gathers = <double, double>{};
   final _shots = <double>[];
+
+  /// When a rebound is caught, at the top of a jump.
+  final _boards = <double>[];
   // Spells in which this player has a hand on the ball.
   final _touch = <(double, double, double, double)>[];
 
@@ -609,6 +743,7 @@ class Actor {
           _gathers[s.end] = min(.57, max(.01, s.length));
         }
         if (after?.kind == 'Pass') _steps.add(s.end);
+        if (before?.kind == 'Rebound') _boards.add(s.start);
         if (after?.finishHand case final hand?) _finishes[s.end] = hand;
         paint(guard, s.start - .2, s.end + .1, 0);
         paint(screen, s.start - .2, s.end, 0);
@@ -864,6 +999,33 @@ class Actor {
     }
   }
 
+  /// A foot in the air turns the way the hips do.
+  double _veer(_Print p, _Print q) {
+    final yaw = _yaw;
+    final body = yaw == null ? 0.0 : _read(yaw, q.on) - _read(yaw, p.off);
+    return body + wrap(q.yaw - p.yaw - body);
+  }
+
+  /// How far a step bows out, so that it goes around the standing leg.
+  Offset _around(int side, _Print p, _Print q) {
+    Offset ankle(Offset toe, double yaw) => toe - ahead(yaw) * .13;
+    final from = Offset(p.x, p.z) - place(p.off);
+    final to = Offset(q.x, q.z) - place(q.on);
+    final turn = _veer(p, q);
+    final gaps = <(double, Offset)>[];
+    for (double u = .1; u <= .91; u += .04) {
+      final t = _mix(p.off, q.on, u), e = smooth(u);
+      final other = _prints[1 - side]
+          .where((o) => o.on <= t && t <= o.off)
+          .firstOrNull;
+      if (other == null) continue;
+      final at = ankle(place(t) + Offset.lerp(from, to, e)!, p.yaw + turn * e);
+      gaps.add((u, at - ankle(Offset(other.x, other.z), other.yaw)));
+    }
+    final right = ahead(bearing(_mix(p.off, q.on, .5)) + pi / 2);
+    return bowOut(gaps, right * (side == 0 ? -1.0 : 1.0));
+  }
+
   Foot foot(int side, double t) {
     final list = _prints[side];
     int lo = 0, hi = list.length - 1;
@@ -900,10 +1062,11 @@ class Actor {
     final now =
         place(t) +
         Offset.lerp(a, b, e)! -
-        ahead(p.yaw) * (.27 * drive * lift * (1 - u));
+        ahead(p.yaw) * (.27 * drive * lift * (1 - u)) +
+        (p.bow ??= _around(side, p, q)) * pow(lift, 1.5).toDouble();
     return Foot(
       Vector3(now.dx, up * lift * (1.34 - .68 * u), now.dy),
-      p.yaw + wrap(q.yaw - p.yaw) * e,
+      p.yaw + _veer(p, q) * e,
       pitch,
       false,
     );
@@ -925,7 +1088,7 @@ class Actor {
   }
 
   double _jump(double t) {
-    double up = 0;
+    double up = _leap(t).$1;
     for (final s in _shots) {
       final u = (t - s - .023) / .235;
       if (u.abs() < 1)
@@ -934,8 +1097,22 @@ class Actor {
     return up;
   }
 
+  /// Up for a rebound, and how low the knees go before and after.
+  (double, double) _leap(double t) {
+    var up = 0.0, low = 0.0;
+    for (final s in _boards) {
+      final u = (t - s) / .27;
+      if (u.abs() < 1) up = max(up, .34 * (1 - u * u));
+      for (final (middle, half) in const [(-.39, .15), (.38, .13)]) {
+        final v = (t - s - middle) / half;
+        if (v.abs() < 1) low = max(low, .1 * pow(1 - v * v, 2));
+      }
+    }
+    return (up, low);
+  }
+
   double _dip(double t) {
-    double d = 0;
+    double d = _leap(t).$2;
     for (final s in _shots) {
       final u = (t - s + .355) / .17;
       final land = (t - s - .33) / .105;
@@ -1161,6 +1338,10 @@ class Actor {
       );
       f.sole.add(ankle - wanted);
     }
+    p.knee.setAll(
+      0,
+      kneesApart(p.hip, p.knee, [for (final f in p.foot) f.ankle], right),
+    );
     // The chest turns with the arms, and towards a ball held at the side.
     p.chestYaw =
         p.yaw +
@@ -1359,7 +1540,18 @@ class Actor {
         }
       }
       p.shoulder.add(shoulder);
-      p.elbow.add(bendJoint(shoulder, hand, _upperArm, _foreArm, pole));
+      final way = elbowOut(
+        p.hips,
+        p.spine,
+        across,
+        shoulder,
+        hand,
+        pole,
+        s,
+        upper: _upperArm,
+        fore: _foreArm,
+      );
+      p.elbow.add(bendJoint(shoulder, hand, _upperArm, _foreArm, way));
       p.hand.add(hand);
       final fore = hand - p.elbow.last
         ..normalize();

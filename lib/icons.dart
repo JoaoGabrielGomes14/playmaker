@@ -3,6 +3,10 @@
 import 'package:flutter/widgets.dart';
 
 abstract final class I {
+  static const alignHorizontalDistributeCenter = IconData(
+    0xe03c,
+    fontFamily: 'Icons',
+  );
   static const arrowDownWideNarrow = IconData(0xe047, fontFamily: 'Icons');
   static const arrowLeft = IconData(0xe048, fontFamily: 'Icons');
   static const arrowRight = IconData(0xe049, fontFamily: 'Icons');
@@ -17,20 +21,31 @@ abstract final class I {
   static const chevronLeft = IconData(0xe06e, fontFamily: 'Icons');
   static const chevronRight = IconData(0xe06f, fontFamily: 'Icons');
   static const chevronUp = IconData(0xe070, fontFamily: 'Icons');
+  static const circle = IconData(0xe076, fontFamily: 'Icons');
   static const circleDot = IconData(0xe345, fontFamily: 'Icons');
   static const circleQuestionMark = IconData(0xe082, fontFamily: 'Icons');
   static const clapperboard = IconData(0xe29b, fontFamily: 'Icons');
+  static const clipboardEdit = IconData(0xe307, fontFamily: 'Icons');
+  static const clipboardList = IconData(0xe086, fontFamily: 'Icons');
+  static const clipboardPaste = IconData(0xe3e8, fontFamily: 'Icons');
   static const clock = IconData(0xe087, fontFamily: 'Icons');
   static const columns2 = IconData(0xe098, fontFamily: 'Icons');
   static const compass = IconData(0xe09b, fontFamily: 'Icons');
   static const copy = IconData(0xe09e, fontFamily: 'Icons');
   static const ellipsis = IconData(0xe0b6, fontFamily: 'Icons');
+  static const eraser = IconData(0xe28f, fontFamily: 'Icons');
+  static const eyeOff = IconData(0xe0bb, fontFamily: 'Icons');
   static const fileInput = IconData(0xe0c5, fontFamily: 'Icons');
   static const film = IconData(0xe0d0, fontFamily: 'Icons');
   static const flipHorizontal2 = IconData(0xe35e, fontFamily: 'Icons');
+  static const folder = IconData(0xe0d7, fontFamily: 'Icons');
   static const folderOpen = IconData(0xe247, fontFamily: 'Icons');
+  static const folderPlus = IconData(0xe0d9, fontFamily: 'Icons');
   static const footprints = IconData(0xe3b9, fontFamily: 'Icons');
+  static const gitBranch = IconData(0xe0e2, fontFamily: 'Icons');
+  static const gripVertical = IconData(0xe0eb, fontFamily: 'Icons');
   static const hand = IconData(0xe1d7, fontFamily: 'Icons');
+  static const highlighter = IconData(0xe0f4, fontFamily: 'Icons');
   static const hourglass = IconData(0xe296, fontFamily: 'Icons');
   static const image = IconData(0xe0f6, fontFamily: 'Icons');
   static const imagePlus = IconData(0xe1f7, fontFamily: 'Icons');
@@ -39,7 +54,12 @@ abstract final class I {
   static const layers = IconData(0xe529, fontFamily: 'Icons');
   static const layoutGrid = IconData(0xe0ff, fontFamily: 'Icons');
   static const letterText = IconData(0xe605, fontFamily: 'Icons');
+  static const lightbulb = IconData(0xe1c2, fontFamily: 'Icons');
   static const list = IconData(0xe106, fontFamily: 'Icons');
+  static const listChecks = IconData(0xe1d0, fontFamily: 'Icons');
+  static const listVideo = IconData(0xe2e2, fontFamily: 'Icons');
+  static const maximize = IconData(0xe112, fontFamily: 'Icons');
+  static const minimize = IconData(0xe11a, fontFamily: 'Icons');
   static const minus = IconData(0xe11c, fontFamily: 'Icons');
   static const monitor = IconData(0xe11d, fontFamily: 'Icons');
   static const moon = IconData(0xe11e, fontFamily: 'Icons');
@@ -54,6 +74,8 @@ abstract final class I {
   static const pencil = IconData(0xe1f9, fontFamily: 'Icons');
   static const play = IconData(0xe13c, fontFamily: 'Icons');
   static const plus = IconData(0xe13d, fontFamily: 'Icons');
+  static const printer = IconData(0xe141, fontFamily: 'Icons');
+  static const rectangleHorizontal = IconData(0xe376, fontFamily: 'Icons');
   static const rectangleVertical = IconData(0xe377, fontFamily: 'Icons');
   static const redo2 = IconData(0xe2a0, fontFamily: 'Icons');
   static const repeat = IconData(0xe146, fontFamily: 'Icons');
@@ -61,6 +83,7 @@ abstract final class I {
   static const rotateCcw = IconData(0xe148, fontFamily: 'Icons');
   static const rotateCw = IconData(0xe149, fontFamily: 'Icons');
   static const route = IconData(0xe53e, fontFamily: 'Icons');
+  static const save = IconData(0xe14d, fontFamily: 'Icons');
   static const scan = IconData(0xe257, fontFamily: 'Icons');
   static const search = IconData(0xe151, fontFamily: 'Icons');
   static const settings = IconData(0xe154, fontFamily: 'Icons');
@@ -71,9 +94,11 @@ abstract final class I {
   static const skipForward = IconData(0xe160, fontFamily: 'Icons');
   static const slidersHorizontal = IconData(0xe29a, fontFamily: 'Icons');
   static const sparkles = IconData(0xe412, fontFamily: 'Icons');
+  static const square = IconData(0xe167, fontFamily: 'Icons');
   static const star = IconData(0xe176, fontFamily: 'Icons');
   static const stickyNote = IconData(0xe303, fontFamily: 'Icons');
   static const sun = IconData(0xe178, fontFamily: 'Icons');
+  static const tag = IconData(0xe17f, fontFamily: 'Icons');
   static const timer = IconData(0xe1e0, fontFamily: 'Icons');
   static const trash2 = IconData(0xe18e, fontFamily: 'Icons');
   static const triangleAlert = IconData(0xe193, fontFamily: 'Icons');
@@ -81,6 +106,8 @@ abstract final class I {
   static const user = IconData(0xe19f, fontFamily: 'Icons');
   static const users = IconData(0xe1a4, fontFamily: 'Icons');
   static const video = IconData(0xe1a5, fontFamily: 'Icons');
+  static const volume2 = IconData(0xe1ab, fontFamily: 'Icons');
+  static const volumeX = IconData(0xe1ac, fontFamily: 'Icons');
   static const x = IconData(0xe1b2, fontFamily: 'Icons');
   static const zoomIn = IconData(0xe1b6, fontFamily: 'Icons');
   static const zoomOut = IconData(0xe1b7, fontFamily: 'Icons');

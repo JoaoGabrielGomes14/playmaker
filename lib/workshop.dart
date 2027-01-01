@@ -20,10 +20,11 @@ class _Handling extends _Shelf<Handling, Routine> {
   @override
   Files<Routine> get files => lib.movements;
   @override
+  final kind = 'Ball Handling';
+  @override
   final words = (
     options: 'Movement options',
     rename: 'Rename movement',
-    delete: 'Delete movement?',
     none: 'No movements of your own yet',
     missing: 'No matching movements',
     start: 'New movement starts one, or copy a ready-made one',
@@ -415,7 +416,14 @@ class _Workshop extends State<Workshop>
   bool adding = false, swapping = false;
 
   /// The body is being placed by hand, and the rarer settings are open.
-  bool detail = false, more = false, wide = false;
+  bool detail = false, more = false, wide = false, low = false;
+
+  /// Practising the reads: the slide that is asked about now, what was
+  /// answered, and how many were right the first time.
+  bool quiz = false;
+  int? asked;
+  String? answered;
+  int hits = 0, tries = 0;
   int index = 0, beat = 0;
   String? grip;
 
@@ -450,9 +458,12 @@ class _Workshop extends State<Workshop>
         (list[beat].$1 - now).abs() < .012;
   }
 
+  void reread() => setState(() => saved = widget.library.readParts());
+
   @override
   void initState() {
     super.initState();
+    widget.library.changes.addListener(reread);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
@@ -477,6 +488,7 @@ class _Workshop extends State<Workshop>
 
   @override
   void dispose() {
+    widget.library.changes.removeListener(reread);
     WidgetsBinding.instance.removeObserver(this);
     flush();
     fading?.cancel();
@@ -495,7 +507,7 @@ class _Workshop extends State<Workshop>
     if (!mounted || !playing) return;
     if (now >= until - 1e-6) return;
     final i = motion.at(now);
-    if (i != index && until == double.infinity) {
+    if (i != index && (until == double.infinity || quiz)) {
       setState(() {
         index = i;
         foot = knot = null;
@@ -524,6 +536,7 @@ class _Workshop extends State<Workshop>
         )
         .whenComplete(() {
           if (!mounted || !playing || clock.value < end - 1e-6) return;
+          if (quiz) return ask();
           if (orbit.loop && until == double.infinity) {
             clock.value = 0;
             return run(motion.total);
@@ -543,10 +556,315 @@ class _Workshop extends State<Workshop>
       return run(c?.end ?? motion.total);
     }
     foot = knot = null;
+    if (quiz) return goOn();
     // The close look at the feet would lose the player.
     if (orbit.focus == 'court') frame();
     if (clock.value >= 1 - 1e-6) clock.value = 0;
     run(motion.total);
+  }
+
+  // --- Reads ----------------------------------------------------------------
+
+  /// Plays the movement and stops at every read to ask what is right.
+  void practise() {
+    finish();
+    clock.stop();
+    // Left and right are as the player sees them.
+    if (orbit.focus != 'court' && math.cos(orbit.angle) > -.5) {
+      look('Behind');
+      // A little from the side and above, to see how far away they are.
+      changeView(() {
+        orbit
+          ..angle = math.pi * .84
+          ..tilt = .36;
+      });
+    }
+    if (orbit.focus == 'court') frame();
+    setState(() {
+      quiz = true;
+      adding = swapping = false;
+      foot = knot = asked = answered = null;
+      hits = tries = 0;
+      index = 0;
+    });
+    clock.value = 0;
+    goOn();
+  }
+
+  /// On to the next read, or to the end.
+  void goOn() {
+    setState(() => asked = answered = null);
+    final next = motion.shadow.reads.values
+        .map((r) => r.$2)
+        .where((t) => t > now + .02)
+        .fold(motion.total, math.min);
+    run(next);
+  }
+
+  void ask() {
+    final i = motion.shadow.reads.entries
+        .where((e) => (e.value.$2 - now).abs() < .02)
+        .firstOrNull
+        ?.key;
+    until = double.infinity;
+    setState(() {
+      playing = false;
+      if (i == null) {
+        quiz = false;
+      } else {
+        asked = index = i;
+      }
+    });
+    if (i == null) {
+      say(context.tr('{0} of {1} right', hits, tries));
+    } else {
+      track();
+    }
+  }
+
+  void answer(String a) => setState(() {
+    if (answered == null) {
+      tries++;
+      if (a == part!.read!.right) hits++;
+    }
+    answered = a;
+  });
+
+  /// The same moment once more, before the answer counts.
+  void lookAgain() {
+    final (from, _) = motion.shadow.reads[asked!]!;
+    clock.value = math.max(0, from - .4) / motion.total;
+    goOn();
+  }
+
+  void quit() {
+    pause();
+    setState(() {
+      quiz = false;
+      asked = answered = null;
+    });
+  }
+
+  String spoken(BuildContext c, String a) =>
+      Cue.answers.contains(a) ? c.tr(a) : a;
+
+  Widget watching(BuildContext c) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+    children: [
+      heading(c.tr('Watch the defender'), 19),
+      const SizedBox(height: 4),
+      Text(
+        c.tr('The movement stops when it is time to decide.'),
+        style: TextStyle(color: c.colors.onSurfaceVariant),
+      ),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonalIcon(
+          onPressed: quit,
+          icon: const Icon(I.x, size: 17),
+          label: Text(c.tr('Stop practising')),
+        ),
+      ),
+    ],
+  );
+
+  Widget question(BuildContext c) {
+    final read = routine.parts[asked!].read!, said = answered;
+    final right = said == read.right;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: heading(
+                    c.tr(
+                      said == null
+                          ? 'What now?'
+                          : right
+                          ? 'Right!'
+                          : 'Not this time',
+                    ),
+                    18,
+                  ),
+                ),
+                icon(I.x, 'Stop practising', quit),
+              ],
+            ),
+            if (said != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${c.tr(read.cue.seen)} ${c.tr('Right answer: {0}', spoken(c, read.right))}',
+                ),
+              ),
+            ],
+            gap,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (said == null) ...[
+                  for (final a in read.options)
+                    FilledButton.tonal(
+                      onPressed: () => answer(a),
+                      child: Text(spoken(c, a)),
+                    ),
+                ] else
+                  FilledButton(onPressed: goOn, child: Text(c.tr('Go on'))),
+                TextButton.icon(
+                  onPressed: lookAgain,
+                  icon: const Icon(I.rotateCcw, size: 16),
+                  label: Text(c.tr('Look again')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The defender, and what they do before this slide.
+  List<Widget> defending(BuildContext c, Part p) {
+    final read = p.read;
+    Widget pick(
+      String name,
+      String text,
+      Map<String, IconData?> items,
+      String? current,
+      ValueChanged<String> select,
+    ) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(flex: 4, child: label(name)),
+          Flexible(
+            flex: 7,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: choiceMenu(
+                name,
+                I.chevronDown,
+                items,
+                select,
+                current: current,
+                child: tag(c, text, read != null, more: true),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final names = {for (final q in Cue.values) q.label: q};
+    return [
+      const Divider(height: 28),
+      Row(
+        children: [
+          const Icon(I.shield, size: 17),
+          gap,
+          Expanded(child: label('Defender')),
+          Semantics(
+            label: c.tr('Defender'),
+            child: Switch(
+              value: orbit.defender,
+              onChanged: (v) => changeView(() {
+                orbit.defender = v;
+                if (!v) quiz = false;
+                asked = answered = null;
+              }),
+            ),
+          ),
+        ],
+      ),
+      if (orbit.defender) ...[
+        choice(
+          c,
+          'Room',
+          [...rooms.keys],
+          rooms.entries
+              .reduce(
+                (a, b) =>
+                    (a.value - routine.room).abs() <
+                        (b.value - routine.room).abs()
+                    ? a
+                    : b,
+              )
+              .key,
+          (v) => change(() => routine.room = rooms[v]!),
+        ),
+        pick(
+          'Before this move',
+          c.tr(read?.cue.label ?? 'Nothing special'),
+          {'Nothing special': null, for (final n in names.keys) n: null},
+          read?.cue.label ?? 'Nothing special',
+          (v) {
+            change(() => p.read = names[v] == null ? null : Read(names[v]!));
+            // The step just before the move.
+            if (motion.shadow.reads[index] case (final from, final to)?) {
+              clock.value = math.max(0, from - .5) / motion.total;
+              run(math.min(motion.total, to + .9));
+            }
+          },
+        ),
+        if (read != null) ...[
+          pick(
+            'Right answer',
+            spoken(c, read.right),
+            {for (final a in Cue.answers) a: null, 'Own words': I.pencil},
+            read.right,
+            (v) async {
+              var text = v;
+              if (v == 'Own words') {
+                final own = await _askName(
+                  context,
+                  'Right answer',
+                  spoken(context, read.right),
+                );
+                if (own == null || !mounted) return;
+                text = own.length > 80 ? own.substring(0, 80) : own;
+              }
+              change(() => p.read = Read(read.cue, text));
+            },
+          ),
+        ],
+        if (routine.parts.any((p) => p.read != null))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: FilledButton.tonalIcon(
+              onPressed: practise,
+              icon: const Icon(I.listChecks, size: 17),
+              label: Text(c.tr('Practise the reads')),
+            ),
+          ),
+      ],
+    ];
+  }
+
+  /// Sets, repetitions and rest, with this movement to follow.
+  Future<void> drill() async {
+    if (routine.parts.isEmpty) return say('Add a slide first.');
+    if (playing) pause();
+    if (quiz) quit();
+    finish();
+    final dose = await askDose(
+      context,
+      routine.dose ?? Dose(),
+      motion.total / orbit.speed,
+    );
+    if (dose == null || !mounted) return;
+    routine.dose = dose;
+    if (own) save();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => Drilling(routine, dose)),
+    );
   }
 
   /// Shows what a slide does as soon as it changed.
@@ -567,6 +885,7 @@ class _Workshop extends State<Workshop>
   }
 
   void seek(double seconds) {
+    asked = answered = null;
     pauses.cancel();
     clock.stop();
     until = double.infinity;
@@ -723,6 +1042,8 @@ class _Workshop extends State<Workshop>
 
   /// Every edit goes through here: one step of undo, one new solution.
   void change(VoidCallback update, {bool drag = false, bool artwork = false}) {
+    quiz = false;
+    asked = answered = null;
     clock.stop();
     until = double.infinity;
     final time = DateTime.now();
@@ -762,6 +1083,8 @@ class _Workshop extends State<Workshop>
 
   void restore(List<(String, int)> from, List<(String, int)> to) {
     if (from.isEmpty) return;
+    quiz = false;
+    asked = answered = null;
     to.add((jsonEncode(routine), index));
     final (data, i) = from.removeLast();
     clock.stop();
@@ -1592,7 +1915,7 @@ class _Workshop extends State<Workshop>
       return;
     }
     if (!ready) return say('The 3D view is not ready.');
-    final settings = await showDialog<(Orbit, double)>(
+    final settings = await showDialog<(Orbit, double, Shape)>(
       context: context,
       builder: (_) => FilmDialog(
         (canvas, size, at, ratio, view) =>
@@ -1621,17 +1944,23 @@ class _Workshop extends State<Workshop>
     );
     if (!mounted || captioned == null) return;
     final film = routine.copy(), pan = court.pan, rate = settings.$2;
-    await shareFilm(context, widget.library, routine.name, () {
-      final side = Courtside(film, view: settings.$1, speed: rate)..pan = pan;
-      if (!captioned) return side;
-      return Captioned(side, () => side.captions(rate), (_, _) => true);
-    });
+    await shareFilm(
+      context,
+      widget.library,
+      routine.name,
+      shape: settings.$3,
+      () {
+        final side = Courtside(film, view: settings.$1, speed: rate)..pan = pan;
+        if (!captioned) return side;
+        return Captioned(side, () => side.captions(rate), (_, _) => true);
+      },
+    );
   }
 
   // --- What is on the screen ------------------------------------------------
 
   Widget header(BuildContext c) {
-    final narrow = MediaQuery.sizeOf(c).width < 780;
+    final narrow = c.room < 780;
     return Material(
       color: c.colors.surfaceContainer,
       child: Padding(
@@ -1642,15 +1971,18 @@ class _Workshop extends State<Workshop>
             Expanded(
               child: InkWell(
                 onTap: rename,
-                child: Row(
-                  children: [
-                    Flexible(child: heading(routine.name, narrow ? 16 : 20)),
-                    gap,
-                    if (!own && !narrow)
-                      quiet(c, c.tr('Ready-made'))
-                    else if (!narrow)
-                      const Icon(I.pencil, size: 16),
-                  ],
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      Flexible(child: heading(routine.name, narrow ? 16 : 20)),
+                      gap,
+                      if (!own && !narrow)
+                        quiet(c, c.tr('Ready-made'))
+                      else if (!narrow)
+                        const Icon(I.pencil, size: 16),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1664,9 +1996,16 @@ class _Workshop extends State<Workshop>
               'Redo',
               future.isEmpty ? null : () => restore(future, history),
             ),
-            if (narrow)
-              icon(I.share2, 'Share', send)
-            else ...[
+            if (narrow) ...[
+              icon(I.timer, 'Practise as a drill', drill),
+              icon(I.share2, 'Share', send),
+            ] else ...[
+              gap,
+              OutlinedButton.icon(
+                onPressed: drill,
+                icon: const Icon(I.timer, size: 16),
+                label: Text(c.tr('Drill')),
+              ),
               gap,
               OutlinedButton.icon(
                 onPressed: send,
@@ -1714,6 +2053,19 @@ class _Workshop extends State<Workshop>
               color: orbit.footprints ? c.colors.primary : null,
             ),
           ),
+        IconButton(
+          tooltip: c.tr('Defender'),
+          isSelected: orbit.defender,
+          onPressed: () => changeView(() {
+            orbit.defender = !orbit.defender;
+            if (quiz) quit();
+          }),
+          icon: Icon(
+            I.shield,
+            size: 19,
+            color: orbit.defender ? c.colors.primary : null,
+          ),
+        ),
       ],
     );
   }
@@ -1762,6 +2114,8 @@ class _Workshop extends State<Workshop>
       ]);
     }
     if (playing) return null;
+    // Only a low screen has no better place for it.
+    if (asked != null) return low ? plate(c, question(c)) : null;
     if (knot != null && part != null && knot! < part!.way.length) {
       return part!.way.length < 2
           ? bar(I.move, 'Drag the point to where the slide ends')
@@ -2176,8 +2530,13 @@ class _Workshop extends State<Workshop>
                   top: 0,
                   right: 0,
                   child: icon(I.x, 'Remove from My moves', () {
-                    setState(() => saved.remove(p));
-                    widget.library.saveParts(saved);
+                    _discard(context, widget.library, [
+                      () => widget.library.discardPart(p, [
+                        for (final o in saved)
+                          if (o != p) o,
+                      ]),
+                    ]);
+                    reread();
                   }),
                 ),
             ],
@@ -2266,7 +2625,7 @@ class _Workshop extends State<Workshop>
     VoidCallback? type,
   }) => Row(
     children: [
-      SizedBox(width: 104, child: label(name)),
+      SizedBox(width: 104 * math.min(1.4, context.letters), child: label(name)),
       Expanded(
         child: Slider(
           value: v.clamp(low, high),
@@ -2464,7 +2823,8 @@ class _Workshop extends State<Workshop>
               ),
           ],
         ),
-        const SizedBox(height: 6),
+        ...defending(c, p),
+        const Divider(height: 28),
         InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () => setState(() => more = !more),
@@ -2760,11 +3120,15 @@ class _Workshop extends State<Workshop>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              text,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: on ? c.colors.onPrimaryContainer : null,
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: on ? c.colors.onPrimaryContainer : null,
+                ),
               ),
             ),
             if (more) ...[
@@ -2802,8 +3166,13 @@ class _Workshop extends State<Workshop>
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 150),
         child: KeyedSubtree(
-          key: ValueKey((choosing, detail)),
-          child: detail && part != null
+          key: ValueKey((choosing, detail, quiz)),
+          // The settings would give the answer away.
+          child: quiz
+              ? asked != null && !low
+                    ? Align(alignment: Alignment.topCenter, child: question(c))
+                    : watching(c)
+              : detail && part != null
               ? byHand(c)
               : choosing
               ? chooser(c)
@@ -2875,13 +3244,13 @@ class _Workshop extends State<Workshop>
 
   Widget body(BuildContext c, BoxConstraints box) {
     wide = box.maxWidth >= 820 && box.maxHeight > 430;
-    final low = box.maxHeight < 470;
+    low = box.maxHeight < 470 && box.maxWidth > 560;
     final below = [
       transport(c),
       if (motion.troubles.isNotEmpty) trouble(c),
       sequence(c),
     ];
-    if (low && box.maxWidth > 560) {
+    if (low) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
         child: Row(

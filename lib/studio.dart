@@ -51,6 +51,10 @@ class Studio extends Closeup {
     return play;
   }
 
+  /// Where the lens stands at [t].
+  FloorView camera(Size area, double t, Orbit orbit, StudyFrame frame) =>
+      FloorView.at(move, orbit, area, frame);
+
   @override
   void paint(
     Canvas canvas,
@@ -64,7 +68,7 @@ class Studio extends Closeup {
     var frame = study.sample(t, defender: orbit.defender);
     final floor = preview == null && fixed?.area == area
         ? fixed!
-        : FloorView.at(move, orbit, area, frame);
+        : camera(area, t, orbit, frame);
     if (preview == null) _framing = floor.framing;
     // Seen from the hoop, a made shot would drop right in front of the lens.
     if ((frame.hit, frame.ball) case (
@@ -243,6 +247,28 @@ void drawSteps(
       const Color(0xe619302e),
     );
 
+  const red = Color(0xffc9352b);
+  Offset? mark;
+  // A foot that goes a step too far is ringed until the ball is gone.
+  final slip = travel(move);
+  if (slip != null &&
+      index >= slip.step &&
+      !move.steps
+          .sublist(slip.step, index + 1)
+          .any((m) => m.hold == Hold.empty)) {
+    final side = orbit.mirrored ? 1 - slip.foot : slip.foot;
+    final shoe = study.moment(slip.step).feet[side];
+    final centre = project(shoe.toe - ahead(shoe.angle * degree) * .13);
+    c.drawOval(
+      Rect.fromCenter(center: centre, width: 78 * scale, height: 46 * scale),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 * scale
+        ..color = red,
+    );
+    mark = centre;
+  }
+
   final counts = [0, 0];
   int order = 0;
   for (int k = 0; k <= index; k++) {
@@ -371,5 +397,8 @@ void drawSteps(
         : '$tag ↑';
     // A lifted shoe is already named where it will land.
     if (foot.planted || !goals) badge(label, caption, color);
+  }
+  if (mark case final at?) {
+    badge(at + Offset(0, 36 * scale), language.tr('Travel'), red);
   }
 }

@@ -1,6 +1,6 @@
 // Fedora's OpenH264 is Cisco's own binary, which Cisco licenses for everyone. It is
 // loaded from the system, never shipped with the app. The MP4 container is written here.
-#include "video.h"
+#include "read.h"
 
 #include <dlfcn.h>
 #include <unistd.h>
@@ -144,6 +144,8 @@ bool finish(const Film& f) {
 }  // namespace
 
 const char* playmaker_video_error() { return error.c_str(); }
+
+void playmaker_video_fail(const char* why) { error = why; }
 
 void* playmaker_video_open(const char* path, int width, int height, int fps) {
   auto f = std::make_unique<Film>();

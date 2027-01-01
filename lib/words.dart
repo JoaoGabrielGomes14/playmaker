@@ -759,8 +759,8 @@ const moveWords = <String, List<String>>{
   ],
   'Saved as your own copy. The ready-made one stays as it was.': [
     'Guardado como cópia sua. A original fica como estava.',
-    '已存为你自己的副本，原版保持不变。',
-    'Als deine Kopie gespeichert. Die Vorlage bleibt, wie sie war.',
+    '已存为您自己的副本，原版保持不变。',
+    'Als Ihre Kopie gespeichert. Die Vorlage bleibt, wie sie war.',
     'Сохранено как ваша копия. Готовая связка не изменилась.',
   ],
   'What comes next?': [
@@ -771,8 +771,8 @@ const moveWords = <String, List<String>>{
   ],
   'Your slides line up here': [
     'Os seus diapositivos ficam aqui',
-    '你的页面会排在这里',
-    'Deine Folien erscheinen hier',
+    '您的页面会排在这里',
+    'Ihre Folien erscheinen hier',
     'Здесь появятся ваши слайды',
   ],
   'Previous slide': [

@@ -3,6 +3,7 @@ import 'dart:ui' show FramePhase, FrameTiming;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -11,51 +12,172 @@ import 'bench.dart';
 import 'icons.dart';
 import 'language.dart';
 import 'caption.dart';
+import 'defense.dart';
+import 'dose.dart';
+import 'mistakes.dart';
 import 'model.dart';
+import 'several.dart';
 import 'arena.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 import 'acting.dart' show Foot;
 import 'court_side.dart';
 import 'footwork.dart';
 import 'handling.dart';
+import 'hints.dart';
 import 'skills.dart';
 import 'drills.dart';
+import 'duel.dart';
 import 'cover.dart';
 import 'studio.dart';
 import 'court.dart';
+import 'filing.dart';
 import 'floors.dart';
+import 'formations.dart';
+import 'paper.dart';
+import 'quiz.dart';
+import 'names.dart';
+import 'plan.dart';
+import 'poster.dart';
+import 'reports.dart';
+import 'roster.dart';
 import 'storage.dart';
+import 'backup.dart';
+import 'footage.dart';
+import 'screening.dart';
+import 'trash.dart';
+import 'updates.dart';
+import 'version.dart';
 import 'video.dart';
+import 'whistle.dart';
+part 'advice.dart';
 part 'animate.dart';
+part 'beside.dart';
 part 'editor.dart';
+part 'folders.dart';
 part 'share.dart';
+part 'teams.dart';
+part 'locker.dart';
+part 'planner.dart';
+part 'printing.dart';
+part 'ways.dart';
+part 'marks.dart';
+part 'guarding.dart';
 part 'practice.dart';
 part 'film_dialog.dart';
 part 'shelf.dart';
+part 'sideline.dart';
+part 'stage.dart';
 part 'strip.dart';
+part 'lineup.dart';
+part 'coaching.dart';
+part 'compare.dart';
+part 'courtsider.dart';
+part 'discarded.dart';
+part 'drilling.dart';
+part 'guide.dart';
+part 'safety.dart';
+part 'trouble.dart';
 part 'workshop.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   Bench.start();
+  LicenseRegistry.addLicense(licences);
+  await begin(args);
+}
+
+/// The fonts and icons, beside the packages that Flutter lists by itself.
+Stream<LicenseEntry> licences() async* {
+  for (final (name, file) in const [
+    ('Figtree', 'figtree'),
+    ('Bricolage Grotesque', 'bricolagegrotesque'),
+    ('Lucide', 'icons'),
+  ]) {
+    yield LicenseEntryWithLineBreaks([
+      name,
+    ], await rootBundle.loadString('assets/$file.LICENSE'));
+  }
+}
+
+Future<void> begin(List<String> args) async {
   try {
     final library = await Library.open();
+    if (Reports.all == null)
+      Reports.watch(Reports(Directory('${library.directory.path}/reports')));
     // A play opened from the file manager arrives as a path.
     final path = args.where((a) => File(a).existsSync()).firstOrNull;
     runApp(Playmaker(library, incoming: path == null ? null : contents(path)));
   } catch (e) {
-    runApp(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SelectableText(
-              'Could not open your playbook. Saved files have been preserved.\n$e',
+    runApp(Unopened(e, () => begin(args)));
+  }
+}
+
+/// Shown instead of the app when the saved work cannot be opened.
+class Unopened extends StatelessWidget {
+  final Object error;
+  final VoidCallback again;
+  const Unopened(this.error, this.again, {super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: appName,
+    debugShowCheckedModeBanner: false,
+    // The chosen language is among the files that did not open.
+    supportedLocales: Language.values.map((l) => l.locale),
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: skin(false),
+    darkTheme: skin(true),
+    home: Builder(
+      builder: (c) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    brand(c),
+                    const SizedBox(height: 24),
+                    heading(c.tr('Your playbook could not be opened'), 22, 3),
+                    gap,
+                    if (error is BackupFailed) ...[
+                      Text(
+                        c.tr(
+                          'This version first makes a safe copy of your work, and there was not enough space for it. Free some storage and try again.',
+                        ),
+                      ),
+                      gap,
+                    ],
+                    Text(
+                      c.tr(
+                        'Nothing was changed or lost. Your saved files are still on this device.',
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: again,
+                      child: Text(c.tr('Try again')),
+                    ),
+                    const SizedBox(height: 24),
+                    label('Details'),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      '$error',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: c.colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 // Unreadable files become empty text, which is reported like any wrong file.
@@ -119,10 +241,7 @@ ThemeData skin(bool dark) {
   final style = TextButton.styleFrom(
     shape: round,
     padding: const EdgeInsets.symmetric(horizontal: 14),
-    minimumSize: Size(
-      0,
-      defaultTargetPlatform == TargetPlatform.android ? 42 : 36,
-    ),
+    minimumSize: Size(0, onTouch ? 42 : 36),
     textStyle: const TextStyle(
       fontFamily: 'Figtree',
       fontSize: 14,
@@ -162,9 +281,7 @@ ThemeData skin(bool dark) {
         shape: round,
         iconSize: 19,
         padding: EdgeInsets.zero,
-        minimumSize: Size.square(
-          defaultTargetPlatform == TargetPlatform.android ? 42 : 34,
-        ),
+        minimumSize: Size.square(onTouch ? 42 : 34),
         foregroundColor: scheme.onSurfaceVariant,
       ),
     ),
@@ -188,12 +305,63 @@ ThemeData skin(bool dark) {
 }
 
 class _Playmaker extends State<Playmaker> {
+  // A restored backup may bring another language or theme.
+  void refresh() => setState(() {});
+  final pages = GlobalKey<NavigatorState>();
+  final messages = GlobalKey<ScaffoldMessengerState>();
+
+  /// Says it once until the next start, however much goes wrong.
+  bool said = false;
+  void trouble() {
+    if (said) return;
+    said = true;
+    // Never while a frame is being made, which is when most things fail.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final lang = widget.library.language;
+      messages.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(
+            lang.tr('Something went wrong. A report was kept on this device.'),
+          ),
+          duration: const Duration(seconds: 8),
+          persist: false,
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: lang.tr('Read'),
+            onPressed: () => pages.currentState?.push(
+              MaterialPageRoute(
+                builder: (_) => ReportsPage(widget.library, Reports.all!),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.library.changes.addListener(refresh);
+    Reports.all?.fresh.addListener(trouble);
+  }
+
+  @override
+  void dispose() {
+    widget.library.changes.removeListener(refresh);
+    Reports.all?.fresh.removeListener(trouble);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: pages,
+    scaffoldMessengerKey: messages,
     locale: widget.library.language.locale,
     supportedLocales: Language.values.map((l) => l.locale),
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    title: 'Playmaker',
+    title: appName,
     debugShowCheckedModeBanner: false,
     theme: skin(false),
     darkTheme: skin(true),
@@ -202,10 +370,7 @@ class _Playmaker extends State<Playmaker> {
       widget.library,
       onLanguage: (value) => setState(() => widget.library.setLanguage(value)),
       incoming: widget.incoming,
-      theme: (mode) => setState(() {
-        widget.library.theme = mode;
-        widget.library.write('appearance', '$mode');
-      }),
+      theme: (mode) => setState(() => widget.library.setTheme(mode)),
     ),
   );
 }
@@ -213,16 +378,32 @@ class _Playmaker extends State<Playmaker> {
 extension Design on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   bool get dark => colors.brightness == Brightness.dark;
-  bool get compact => MediaQuery.sizeOf(this).width < 650;
-  bool get touch => defaultTargetPlatform == TargetPlatform.android;
-  void message(String text) {
+
+  /// How much larger than usual the system wants its letters, at least 1.
+  double get letters =>
+      math.max(1, MediaQuery.textScalerOf(this).scale(14) / 14);
+
+  /// The width as the letters see it: with large ones a page has less room.
+  double get room => MediaQuery.sizeOf(this).width / letters;
+  bool get compact => room < 650;
+  bool get touch => onTouch;
+
+  /// Says [text] at the bottom, in the language of the app. An [act] can be
+  /// taken back or added for a while.
+  void message(String text, {String? act, VoidCallback? tap}) {
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(text),
-          duration: const Duration(seconds: 3),
+          content: Text(tr(text)),
+          duration: Duration(seconds: act == null ? 3 : 8),
+          persist: false,
+          action: act == null
+              ? null
+              : SnackBarAction(label: tr(act), onPressed: tap!),
           behavior: SnackBarBehavior.floating,
+          // Beside the sidebar rather than over it.
+          width: MediaQuery.sizeOf(this).width >= 650 ? 460 : null,
         ),
       );
   }
@@ -239,11 +420,13 @@ Widget heading(String s, [double size = 24, int lines = 1]) => Text(
     fontWeight: FontWeight.w700,
   ),
 );
-Widget quiet(BuildContext c, String text) => Text(
+
+/// A small grey text on one line, or on as many as a whole sentence needs.
+Widget quiet(BuildContext c, String text, {int? lines = 1}) => Text(
   text,
   style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
-  maxLines: 1,
-  overflow: TextOverflow.ellipsis,
+  maxLines: lines,
+  overflow: lines == null ? null : TextOverflow.ellipsis,
 );
 Widget icon(IconData data, String tip, VoidCallback? fn, {Color? color}) =>
     Builder(
@@ -258,8 +441,9 @@ Widget steps(
   BuildContext c,
   List<String> labels,
   String value,
-  ValueChanged<String> pick,
-) => Container(
+  ValueChanged<String> pick, {
+  double pad = 11,
+}) => Container(
   padding: const EdgeInsets.all(3),
   decoration: BoxDecoration(
     color: c.colors.surfaceContainerHigh,
@@ -277,8 +461,9 @@ Widget steps(
             onTap: label == value ? null : () => pick(label),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
-              height: c.touch ? 36 : 30,
-              padding: const EdgeInsets.symmetric(horizontal: 11),
+              height: c.touch ? 40 : 30,
+              constraints: const BoxConstraints(minWidth: 40),
+              padding: EdgeInsets.symmetric(horizontal: pad),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: label == value ? c.colors.primary : Colors.transparent,
@@ -483,26 +668,52 @@ Widget brand(BuildContext c) => Row(
     ),
     gap,
     heading('Playmaker', 21),
+    if (beta) ...[
+      gap,
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          color: const Color(0xffffb562),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: const Text(
+          'BETA',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: Color(0xff0e3f2d),
+          ),
+        ),
+      ),
+    ],
   ],
 );
-Future<bool> confirm(BuildContext c, String title, String info) async =>
+Future<bool> confirm(
+  BuildContext c,
+  String title,
+  String info, {
+  String act = 'Delete',
+  bool grave = true,
+}) async =>
     await showDialog<bool>(
       context: c,
       builder: (d) => AlertDialog(
         title: heading(c.tr(title), 20, 3),
-        content: Text(info),
+        content: Text(c.tr(info)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d),
             child: Text(c.tr('Cancel')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: d.colors.error,
-              foregroundColor: d.colors.onError,
-            ),
+            style: grave
+                ? FilledButton.styleFrom(
+                    backgroundColor: d.colors.error,
+                    foregroundColor: d.colors.onError,
+                  )
+                : null,
             onPressed: () => Navigator.pop(d, true),
-            child: Text(c.tr('Delete')),
+            child: Text(c.tr(act)),
           ),
         ],
       ),
@@ -756,6 +967,10 @@ Future<Look?> defaults(BuildContext c, Library library) {
   );
 }
 
+/// Whether a play still has the name it was created with.
+bool untitled(BuildContext c, String name) =>
+    RegExp('^${RegExp.escape(c.tr('Untitled'))}( \\d+)?\$').hasMatch(name);
+
 Future<({String name, String notes, Look look})?> details(
   BuildContext c, {
   Play? play,
@@ -765,6 +980,10 @@ Future<({String name, String notes, Look look})?> details(
   String name = stage?.name ?? play?.name ?? '',
       notes = stage?.description ?? play?.description ?? '';
   final look = (play?.look ?? library?.look ?? Look()).copy();
+  // A name nobody chose is replaced by typing the first one.
+  final first = TextEditingController(text: name);
+  if (play != null && untitled(c, name))
+    first.selection = TextSelection(baseOffset: 0, extentOffset: name.length);
   return showDialog<({String name, String notes, Look look})>(
     context: c,
     builder: (d) => StatefulBuilder(
@@ -804,11 +1023,7 @@ Future<({String name, String notes, Look look})?> details(
           title: tight
               ? null
               : heading(
-                  stage != null
-                      ? c.tr('Slide notes')
-                      : play == null
-                      ? c.tr('New play')
-                      : c.tr('Edit play'),
+                  stage != null ? c.tr('Slide notes') : c.tr('Edit play'),
                   21,
                 ),
           content: SizedBox(
@@ -826,7 +1041,7 @@ Future<({String name, String notes, Look look})?> details(
                     stage != null ? 'Name (optional)' : 'Name',
                     TextFormField(
                       autofocus: true,
-                      initialValue: name,
+                      controller: first,
                       textCapitalization: TextCapitalization.sentences,
                       onChanged: (v) => update(() => name = v),
                       onFieldSubmitted: (_) => submit(),
@@ -858,11 +1073,7 @@ Future<({String name, String notes, Look look})?> details(
             ),
             FilledButton(
               onPressed: stage == null && name.trim().isEmpty ? null : submit,
-              child: Text(
-                stage == null && play == null
-                    ? c.tr('Create play')
-                    : c.tr('Save'),
-              ),
+              child: Text(c.tr('Save')),
             ),
           ],
         );
@@ -871,71 +1082,18 @@ Future<({String name, String notes, Look look})?> details(
   );
 }
 
-Future<void> help(BuildContext c) => showDialog<void>(
-  context: c,
-  builder: (d) => AlertDialog(
-    title: heading(c.tr('How it works'), 20, 3),
-    content: SizedBox(
-      width: 400,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (title, text) in const [
-              (
-                'Place',
-                'Pick Attack or Defense and tap the court. Drag anyone to move them.',
-              ),
-              (
-                'Draw',
-                'Pick a line, tap the player, then tap points along the way and choose Finish. Tap a line later to change it.',
-              ),
-              (
-                'Next slide',
-                'Add slide starts where everyone ended. Hold a slide to reorder it.',
-              ),
-              (
-                'Watch',
-                'Play runs every slide. Everyone moves together and arrives together.',
-              ),
-              (
-                'Move to your phone',
-                'Share, then Share play. Send yourself the file and tap it on the phone.',
-              ),
-              (
-                'Send a video',
-                'Share, then Share animation, makes an MP4 that anyone can watch.',
-              ),
-            ]) ...[
-              Text(
-                c.tr(title),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 14),
-                child: Text(c.tr(text)),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      FilledButton(
-        onPressed: () => Navigator.pop(d),
-        child: Text(c.tr('Done')),
-      ),
-    ],
-  ),
-);
-
 Future<void> sharePlays(
   BuildContext c,
   Library library,
   List<Play> plays,
 ) async {
+  final named = await withNames(c, plays);
+  if (named == null || !c.mounted) return;
   try {
-    final path = await library.export(plays);
+    final path = await library.export(
+      plays,
+      named ? library.casting(plays) : null,
+    );
     if (path == null || !c.mounted) return;
     await showDialog<void>(
       context: c,
@@ -964,6 +1122,9 @@ Future<void> sharePlays(
   }
 }
 
+/// Ends the selection of the Footwork or Ball Handling page, while it has one.
+VoidCallback? _unpick;
+
 class Home extends StatefulWidget {
   final Library library;
   final ValueChanged<Language> onLanguage;
@@ -985,27 +1146,90 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    lib.changes.addListener(refresh);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (lib.damaged > 0)
         context.message(
           lib.damaged == 1
               ? 'One saved play could not be read. Its file is kept.'
-              : '${lib.damaged} saved plays could not be read. Their files are kept.',
+              : context.tr(
+                  '{0} saved plays could not be read. Their files are kept.',
+                  lib.damaged,
+                ),
         );
-      if (widget.incoming != null) receive(widget.incoming!);
-      if (Platform.isAndroid) {
+      if (lib.greet) await greet();
+      if (!mounted) return;
+      remind();
+      look();
+      if (widget.incoming != null) {
+        receive(widget.incoming!);
+      } else if (lib.unseen.contains('welcome')) {
+        final start = await welcome(context, lib, widget.onLanguage);
+        lib.saw('welcome');
+        if (start && mounted) await begin(guided: true);
+      }
+      if (handheld) {
         files.setMethodCallHandler((_) => take());
         take();
       }
     });
   }
 
+  /// Says once that a beta is an app of its own, and how plays get here.
+  Future<void> greet() async {
+    lib.greet = false;
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: heading(d.tr('Welcome to the beta'), 20, 3),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  d.tr(
+                    'Playmaker Beta has its own library. Nothing you do here changes your normal Playmaker.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  d.told(
+                    'To try it with your own plays, open your normal Playmaker, choose “[Options]” and “[Share all plays]”, then import that file here.',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(d.tr('Import a copy')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d),
+            child: Text(d.tr('Start')),
+          ),
+        ],
+      ),
+    );
+    try {
+      lib.write('greeted', '');
+    } catch (_) {
+      // It is only shown once more.
+    }
+    if (copy == true && mounted) await import();
+  }
+
   // Another window may have changed the playbook meanwhile.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
-        !Platform.isAndroid &&
+        !handheld &&
         (ModalRoute.of(context)?.isCurrent ?? false))
       setState(lib.load);
   }
@@ -1028,18 +1252,65 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   final handling = GlobalKey<_Handling>();
   bool get moves => section == 'Footwork';
   bool get ballwork => section == 'Ball Handling';
+  bool get coaching => section == 'Coaching plays';
+  bool get binned => section == 'Trash';
+  bool get planning => section == 'Practice';
+  bool get rostering => section == 'Teams';
+  final squads = GlobalKey<_Teams>();
+  final sessions = GlobalKey<_Plans>();
+  void refresh() => setState(gather);
+
+  /// A newer version, once one was found.
+  Release? release;
+  Future<void> look() async {
+    if (!lib.live) return;
+    final found = await lib.update();
+    if (mounted && found?.version != release?.version)
+      setState(() => release = found);
+  }
+
+  /// Whether to show the line about a backup. Looked up only now and then.
+  bool reminding = false;
+  void remind() {
+    if (!mounted) return;
+    try {
+      final value = lib.remind();
+      if (value != reminding) setState(() => reminding = value);
+    } catch (_) {
+      // Without space for the note, nothing is lost.
+    }
+  }
+
   void enter(String name) {
     // Otherwise the keyboard would come back with every return from a play.
     focus.unfocus();
     setState(() {
       section = name;
+      folder = '';
+      tagged.clear();
+      picked = null;
       search.clear();
     });
+    if (_intros.containsKey(name) && !lib.player) introduce(context, lib, name);
   }
 
   Future<void> receive(String text) async {
     try {
       final data = jsonDecode(text);
+      if (Backup.recognizes(data)) {
+        if (await restoreBackup(context, lib, data) && mounted) {
+          enter('All plays');
+          remind();
+        }
+        return;
+      }
+      if (data is Map && data.containsKey('practice')) {
+        final plan = lib.receivePlan(text);
+        enter('Practice');
+        await WidgetsBinding.instance.endOfFrame;
+        await sessions.currentState?.open(plan);
+        return;
+      }
       if (data is Map && data.containsKey('handling')) {
         final routine = await _receive(
           context,
@@ -1143,17 +1414,22 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   String section = 'All plays', sort = 'Last edited';
   @override
   void dispose() {
+    lib.changes.removeListener(refresh);
     WidgetsBinding.instance.removeObserver(this);
     search.dispose();
     focus.dispose();
     super.dispose();
   }
 
-  Future<void> open(Play p) async {
+  Future<void> open(Play p, {bool guided = false}) async {
     focus.unfocus();
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Editor(p, lib)),
+      MaterialPageRoute(
+        builder: (_) => lib.player
+            ? Playback(p, lib, sample: true)
+            : Editor(p, lib, guided: guided),
+      ),
     );
     if (mounted) setState(() {});
   }
@@ -1170,9 +1446,29 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> create() async {
     if (moves) return footwork.currentState?.create();
     if (ballwork) return handling.currentState?.create();
-    final data = await details(context, library: lib);
-    if (data == null || !mounted) return;
-    final p = Play(data.name, description: data.notes, look: data.look);
+    if (planning) return sessions.currentState?.create();
+    if (rostering) return squads.currentState?.create();
+    return begin();
+  }
+
+  Future<void> courtside() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => Sideline(lib)),
+    );
+    if (mounted) setState(() {});
+  }
+
+  /// One tap: the court opens at once, and the name can wait.
+  Future<void> begin({bool guided = false}) async {
+    final names = {for (final p in lib.plays) p.name};
+    final plain = context.tr(guided ? 'My first play' : 'Untitled');
+    var name = plain;
+    for (int n = 2; names.contains(name); n++) {
+      name = '$plain $n';
+    }
+    // It belongs to the folder that is open.
+    final p = Play(name, look: lib.look.copy())..folder = guided ? '' : folder;
     try {
       lib.add(p);
     } catch (_) {
@@ -1180,8 +1476,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       return;
     }
     section = 'All plays';
+    if (guided) folder = '';
+    tagged.clear();
+    picked = null;
     search.clear();
-    open(p);
+    await open(p, guided: guided);
+    // Opened and left without a single mark: nothing worth keeping.
+    final left = lib.twin(p);
+    if (left == null || left.name != name || !left.blank || !mounted) return;
+    lib.delete(left);
+    setState(() {});
   }
 
   Future<void> import() async {
@@ -1191,6 +1495,62 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted) context.message('This is not a Playmaker file.');
     }
+  }
+
+  /// The folder that is open, or empty, and the tags everything must have.
+  String folder = '';
+  final tagged = <String>{};
+
+  /// The plays being selected, or null when that is not going on.
+  Set<Play>? picked;
+  void pick(Play p) => setState(() {
+    final set = picked ??= {};
+    if (!set.remove(p)) set.add(p);
+  });
+
+  Future<void> fileMany(List<Play> list) async {
+    final changed = await fileAway(context, lib, list, TagRow.used(lib.plays));
+    if (mounted && changed) setState(() => picked = null);
+  }
+
+  Future<void> fill() async {
+    final changed = await fillFolder(context, lib, folder);
+    if (mounted && changed) setState(gather);
+  }
+
+  void openFolder(String name) {
+    enter('All plays');
+    setState(() {
+      folder = name;
+      gather();
+    });
+  }
+
+  /// The moves and movements in the open folder.
+  List<Work> works = const [];
+  void gather() => works = folder.isEmpty
+      ? const []
+      : [
+          for (final m in lib.moves.read())
+            if (m.folder == folder) m,
+          for (final r in lib.movements.read())
+            if (r.folder == folder) r,
+        ];
+
+  /// Ends a selection, if there is one.
+  bool unpick() {
+    if (_unpick case final end?) {
+      end();
+      return true;
+    }
+    if (picked == null) return false;
+    setState(() => picked = null);
+    return true;
+  }
+
+  Future<void> addFolder() async {
+    final name = await newFolder(context, lib);
+    if (name != null && mounted) openFolder(name);
   }
 
   Future<void> option(Play p, String value) async {
@@ -1206,20 +1566,25 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         final copy = Play.parse(p.toJson())
           ..name = '${p.name} ${context.tr('copy')}';
         lib.add(copy);
+        if (lib.castOf(p) case final cast?) lib.cast(copy, cast);
         setState(() {});
       case 'Delete':
-        if (await confirm(
-          context,
-          'Delete play?',
-          context.tr('Remove “{0}” from this device?', p.name),
-        )) {
-          lib.delete(p);
-          setState(() {});
-        }
+        _discard(context, lib, [() => lib.discard(p)]);
+        setState(() {});
+      case 'Who plays?':
+        await castPlayers(context, lib, p);
+      case 'Take out of this folder':
+        setState(() => takeOut(context, lib, p));
+      case 'Folder and tags':
+        await fileMany([p]);
       case 'Share':
         await share(context, lib, p);
+      case 'Print':
+        await printPlays(context, lib, [p], p.name);
       case 'Play animation':
         showMovie(context, p, lib);
+      case 'Present':
+        showMovie(context, p, lib, staged: true);
     }
   }
 
@@ -1265,6 +1630,25 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  void toggleHints() {
+    try {
+      lib.givesHints = !lib.givesHints;
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+    }
+    setState(() {});
+  }
+
+  void toggleUpdates() {
+    try {
+      lib.checksUpdates = !lib.checksUpdates;
+    } catch (_) {
+      context.message('Could not save. Check available storage.');
+    }
+    setState(() => release = null);
+    look();
+  }
+
   Future<void> about() => showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
@@ -1274,7 +1658,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          heading('Playmaker'),
+          heading(appName),
+          quiet(c, version),
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => browse('${Release.home}releases'),
+            child: Text(c.tr('All versions')),
+          ),
           gap,
           Text(c.tr('Made by')),
           const SelectableText('João Gabriel Bexiga Gomes'),
@@ -1284,6 +1674,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           Text(c.tr('Movement data')),
           const SelectableText(
             'mocap.cs.cmu.edu\nCreated with funding from NSF EIA-0196217',
+          ),
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => showLicensePage(
+              context: c,
+              applicationName: appName,
+              applicationVersion: version,
+            ),
+            child: Text(c.tr('Licences')),
           ),
         ],
       ),
@@ -1295,35 +1694,135 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       ],
     ),
   );
+
+  /// As a printed playbook is looked through.
+  List<Play> ordered(Iterable<Play> plays) =>
+      [...plays]..sort((a, b) => a.name.compareTo(b.name));
+
+  /// Turns this device into one for a player, or back into a coach's.
+  Future<void> playerMode(bool on) async {
+    if (!await confirm(
+          context,
+          on ? 'Turn on player mode?' : 'Leave player mode?',
+          on
+              ? context.told(
+                  'For a player’s phone: plays and moves to watch, and quizzes about your plays. Nothing can be changed. To leave it, choose “[Leave player mode]” under “[Options]”.',
+                )
+              : 'You can change plays and moves again.',
+          act: on ? 'Turn on' : 'Leave',
+          grave: false,
+        ) ||
+        !mounted)
+      return;
+    unpick();
+    try {
+      lib.player = on;
+    } catch (_) {
+      return context.message('Could not save. Check available storage.');
+    }
+    enter('All plays');
+  }
+
+  Future<void> forgetQuiz() async {
+    if (!await confirm(
+          context,
+          'Start the quizzes over?',
+          'What you know so far is forgotten. The plays stay.',
+          act: 'Start over',
+        ) ||
+        !mounted)
+      return;
+    lib.forgetScores();
+    lib.changes.value++;
+  }
+
+  /// What a player needs of the options.
+  Widget few() => choiceMenu(
+    'Options',
+    I.settings,
+    {
+      'System theme': I.monitor,
+      'Light': I.sun,
+      'Dark': I.moon,
+      'Language': I.languages,
+      'Start the quizzes over': I.rotateCcw,
+      'About': I.info,
+      'Leave player mode': I.user,
+    },
+    (v) => switch (v) {
+      'Language' => chooseLanguage(),
+      'About' => about(),
+      'Start the quizzes over' => forgetQuiz(),
+      'Leave player mode' => playerMode(false),
+      _ => widget.theme(['System theme', 'Light', 'Dark'].indexOf(v)),
+    },
+    current: ['System theme', 'Light', 'Dark'][lib.theme],
+  );
+
   Widget settings({Widget? child}) => choiceMenu(
     'Options',
     I.settings,
     {
-      if (lib.plays.isNotEmpty) 'Share all plays': I.share2,
+      if (lib.plays.isNotEmpty) ...{
+        'Share all plays': I.share2,
+        'Print all plays': I.printer,
+      },
       'System theme': I.monitor,
       'Light': I.sun,
       'Dark': I.moon,
       'Defaults for new plays': I.slidersHorizontal,
       'Language': I.languages,
+      'Player mode': I.user,
+      'Backup': I.shield,
+      // The sidebar has a place of its own for it.
+      if (child == null) ...{'Teams': I.shirt, 'Trash': I.trash2},
+      'Tell me about new versions': lib.checksUpdates ? I.check : null,
+      'Hints while drawing': lib.givesHints ? I.check : null,
       'How it works': I.circleQuestionMark,
+      if (Reports.all?.read().isNotEmpty ?? false)
+        'Error reports': I.triangleAlert,
       'About': I.info,
     },
-    (v) => v == 'Language'
+    (v) => v == 'Error reports'
+        ? Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => ReportsPage(lib, Reports.all!)),
+          )
+        : v == 'Hints while drawing'
+        ? toggleHints()
+        : v == 'Tell me about new versions'
+        ? toggleUpdates()
+        : v == 'Backup'
+        ? backups(context, lib, import).then((_) => remind())
+        : v == 'Player mode'
+        ? playerMode(true)
+        : v == 'Trash' || v == 'Teams'
+        ? enter(v)
+        : v == 'Language'
         ? chooseLanguage()
         : v == 'About'
         ? about()
         : v == 'Share all plays'
         ? sharePlays(context, lib, lib.plays)
+        : v == 'Print all plays'
+        ? printPlays(context, lib, ordered(lib.plays), context.tr('Playbook'))
         : v == 'Defaults for new plays'
         ? prefer()
         : v == 'How it works'
-        ? help(context)
+        ? Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => HelpPage(() => begin(guided: true)),
+            ),
+          )
         : widget.theme(['System theme', 'Light', 'Dark'].indexOf(v)),
     current: ['System theme', 'Light', 'Dark'][lib.theme],
     child: child,
   );
-  Widget tile(Play p) {
+  Widget tile(Play p, List<String> terms) {
     final c = context;
+    // Why it is here, when the search found it in its notes.
+    final note = p.found(terms);
     final art = ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: diagram(
@@ -1349,7 +1848,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               const SizedBox(height: 1),
               quiet(
                 c,
-                '${c.language.count(p.slides.length, slides: true)}  ·  ${c.tr(p.full ? 'Full court' : 'Half court')}',
+                note ??
+                    [
+                      c.language.count(p.slides.length, slides: true),
+                      if (p.options.isNotEmpty)
+                        c.tr('Options: {0}', p.options.length),
+                      if (p.folder.isNotEmpty && folder.isEmpty)
+                        p.folder
+                      else
+                        c.tr(p.full ? 'Full court' : 'Half court'),
+                      ...p.tags,
+                    ].join('  ·  '),
               ),
               if (list && p.description.isNotEmpty) quiet(c, p.description),
             ],
@@ -1358,9 +1867,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         star(p),
         choiceMenu('Play options', I.ellipsis, {
           'Play animation': I.play,
+          'Present': I.maximize,
           'Edit play': I.pencil,
+          'Who plays?': I.shirt,
+          'Folder and tags': I.folder,
+          if (folder.isNotEmpty) 'Take out of this folder': I.x,
           'Duplicate': I.copy,
           'Share': I.share2,
+          'Print': I.printer,
           'Delete': I.trash2,
         }, (v) => option(p, v)),
       ],
@@ -1370,7 +1884,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => open(p),
+        onTap: () => picked == null ? open(p) : pick(p),
+        // The way to select several that every phone knows.
+        onLongPress: () => pick(p),
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: list
@@ -1385,7 +1901,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   children: [
                     Expanded(child: art),
                     SizedBox(
-                      height: 54,
+                      height: 14 + 40 * c.letters,
                       child: Padding(
                         padding: const EdgeInsets.only(left: 4),
                         child: info,
@@ -1393,6 +1909,56 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+
+  /// The way to the coaching plays, where a coach looks for more plays.
+  Widget more() {
+    final c = context;
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => enter('Coaching plays'),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!list) ...[
+                    Icon(I.sparkles, size: 26, color: c.colors.primary),
+                    gap,
+                  ],
+                  Text(
+                    c.tr('Ten coaching plays'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    c.tr('Man, zone, press and inbounds. Watch and add them.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: c.colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1406,6 +1972,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     IconData glyph,
     String label, {
     bool on = false,
+    // A name the coach gave is never translated.
+    bool own = false,
     VoidCallback? tap,
   }) {
     final color = on ? context.colors.primary : context.colors.onSurfaceVariant;
@@ -1416,11 +1984,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         children: [
           Icon(glyph, size: 17, color: color),
           const SizedBox(width: 11),
-          Text(
-            context.tr(label),
-            style: TextStyle(
-              color: color,
-              fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                own ? label : context.tr(label),
+                style: TextStyle(
+                  color: color,
+                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ],
@@ -1447,79 +2021,127 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     return Container(
       width: 226,
       color: c.colors.surfaceContainer,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
-            child: brand(c),
-          ),
-          for (final e in {
-            'All plays': I.bookOpen,
-            'Starred': I.star,
-            'Half court': I.panelTop,
-            'Full court': I.columns2,
-          }.entries) ...[
-            if (e.key == 'Half court')
-              const Divider(height: 15, indent: 10, endIndent: 10),
-            entry(
-              e.value,
-              e.key,
-              on: section == e.key,
-              tap: () => enter(e.key),
+      // It scrolls where the window is too low for all of it.
+      child: LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - 28),
             ),
-          ],
-          const Divider(height: 15, indent: 10, endIndent: 10),
-          entry(
-            I.footprints,
-            'Footwork',
-            on: moves,
-            tap: () => enter('Footwork'),
-          ),
-          entry(
-            I.hand,
-            'Ball Handling',
-            on: ballwork,
-            tap: () => enter('Ball Handling'),
-          ),
-          const Spacer(),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            decoration: BoxDecoration(
-              color: Theme.of(c).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.colors.outlineVariant),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: brand(c)),
+                  ),
+                  for (final e in {
+                    'All plays': I.bookOpen,
+                    'Starred': I.star,
+                    'Half court': I.panelTop,
+                    'Full court': I.columns2,
+                  }.entries) ...[
+                    if (e.key == 'Half court')
+                      const Divider(height: 15, indent: 10, endIndent: 10),
+                    entry(
+                      e.value,
+                      e.key,
+                      on: section == e.key && folder.isEmpty,
+                      tap: () => enter(e.key),
+                    ),
+                  ],
+                  entry(
+                    I.sparkles,
+                    'Coaching plays',
+                    on: coaching,
+                    tap: () => enter('Coaching plays'),
+                  ),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  for (final f in lib.folders)
+                    entry(
+                      I.folder,
+                      f,
+                      own: true,
+                      on: folder == f,
+                      tap: () => openFolder(f),
+                    ),
+                  entry(I.folderPlus, 'New folder', tap: addFolder),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  entry(
+                    I.footprints,
+                    'Footwork',
+                    on: moves,
+                    tap: () => enter('Footwork'),
+                  ),
+                  entry(
+                    I.hand,
+                    'Ball Handling',
+                    on: ballwork,
+                    tap: () => enter('Ball Handling'),
+                  ),
+                  entry(
+                    I.clipboardList,
+                    'Practice',
+                    on: planning,
+                    tap: () => enter('Practice'),
+                  ),
+                  entry(I.clipboardEdit, 'Courtside', tap: courtside),
+                  entry(
+                    I.shirt,
+                    'Teams',
+                    on: rostering,
+                    tap: () => enter('Teams'),
+                  ),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
+                  entry(
+                    I.trash2,
+                    'Trash',
+                    on: binned,
+                    tap: () => enter('Trash'),
+                  ),
+                  const Spacer(),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(c).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.colors.outlineVariant),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.tr('Saved on this device'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        quiet(
+                          c,
+                          '${c.language.count(lib.plays.length)}, ${c.language.count(slides, slides: true)}',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  settings(child: entry(I.settings, 'Options')),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  c.tr('Saved on this device'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                quiet(
-                  c,
-                  '${c.language.count(lib.plays.length)}, ${c.language.count(slides, slides: true)}',
-                ),
-              ],
-            ),
           ),
-          const SizedBox(height: 6),
-          settings(child: entry(I.settings, 'Options')),
-        ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext c) {
-    final w = MediaQuery.sizeOf(c).width,
-        rail = w >= 950,
+    final rail = c.room >= 950,
         phone = c.compact,
-        query = search.text.toLowerCase();
+        query = search.text.toLowerCase(),
+        terms = Filed.terms(query);
     final data =
         lib.plays
             .where(
@@ -1527,7 +2149,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   (section == 'All plays' ||
                       section == 'Starred' && p.star ||
                       section == (p.full ? 'Full court' : 'Half court')) &&
-                  '${p.name} ${p.description}'.toLowerCase().contains(query),
+                  (folder.isEmpty || p.folder == folder) &&
+                  TagRow.passes(p, tagged) &&
+                  p.matches(terms),
             )
             .toList()
           ..sort(
@@ -1539,6 +2163,30 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ? a.tone.compareTo(b.tone)
                 : b.changed.compareTo(a.changed),
           );
+    // What went away meanwhile cannot stay selected.
+    picked?.retainAll(data.toSet());
+    final inside = <Filed>[
+      for (final p in lib.plays)
+        if (folder.isEmpty || p.folder == folder) p,
+      if (folder.isNotEmpty) ...works,
+    ];
+    // Selecting several is about plays.
+    final others = [
+      if (folder.isNotEmpty && picked == null)
+        for (final w in works)
+          if (TagRow.passes(w, tagged) && w.matches(terms)) w,
+    ];
+    if (sort == 'Name') others.sort((a, b) => a.name.compareTo(b.name));
+    final labels = inside.any((p) => p.tags.isNotEmpty) || tagged.isNotEmpty;
+    // Until the coach has them all, the last card leads to the coaching plays.
+    final offer =
+        section == 'All plays' &&
+        folder.isEmpty &&
+        tagged.isEmpty &&
+        picked == null &&
+        query.isEmpty &&
+        lib.plays.where((p) => p.id.startsWith('clinic-')).length <
+            Coaching.files.length;
     final tall = ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
       shape: WidgetStatePropertyAll(
@@ -1556,10 +2204,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       icon: const Icon(I.plus, size: 18),
       label: Text(
         c.tr(
-          ballwork
+          planning
+              ? 'New practice'
+              : ballwork
               ? 'New movement'
               : moves
               ? 'New move'
+              : rostering
+              ? 'New team'
               : 'New play',
         ),
       ),
@@ -1576,14 +2228,25 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         hintText: c.tr(
-          ballwork
+          lib.player
+              ? 'Search'
+              : planning
+              ? 'Search practices'
+              : ballwork
               ? 'Search movements'
               : moves
               ? 'Search moves'
+              : rostering
+              ? 'Search teams'
+              : binned
+              ? 'Search the trash'
               : 'Search plays',
         ),
         hintStyle: TextStyle(color: c.colors.onSurfaceVariant),
-        constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
+        constraints: BoxConstraints(
+          minHeight: 22 + 20 * c.letters,
+          maxHeight: 22 + 20 * c.letters,
+        ),
         contentPadding: EdgeInsets.zero,
         enabledBorder: rim(c.colors.outlineVariant),
         focusedBorder: rim(c.colors.primary, 2),
@@ -1598,301 +2261,647 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             : icon(I.x, 'Clear', () => setState(search.clear)),
       ),
     );
+    if (lib.player) {
+      return Locker(
+        lib,
+        query: query,
+        field: field,
+        menu: few(),
+        open: import,
+        key: ValueKey(lib.changes.value),
+      );
+    }
     // Without a sidebar, this is the way between the sections.
     final part = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: steps(
         c,
-        const ['Plays', 'Footwork', 'Ball Handling'],
-        moves || ballwork ? section : 'Plays',
+        const ['Plays', 'Footwork', 'Ball Handling', 'Practice'],
+        moves || ballwork || planning || binned || rostering
+            ? section
+            : 'Plays',
         (v) => enter(v == 'Plays' ? 'All plays' : v),
+        pad: phone ? 8 : 11,
       ),
     );
+    // The name of what is shown. Without a sidebar it also opens the rest.
+    final Widget place = rail
+        ? heading(folder.isEmpty ? c.tr(section) : folder, 26)
+        : PopupMenuButton<String>(
+            // A folder comes with a slash before its name, which no section has.
+            onSelected: (v) => v == '/'
+                ? addFolder()
+                : v.startsWith('/')
+                ? openFolder(v.substring(1))
+                : enter(v),
+            itemBuilder: (_) => [
+              for (final t in [
+                'All plays',
+                'Starred',
+                'Half court',
+                'Full court',
+                'Coaching plays',
+                'Teams',
+                'Trash',
+              ])
+                PopupMenuItem(value: t, child: Text(c.tr(t))),
+              const PopupMenuDivider(),
+              for (final f in lib.folders)
+                PopupMenuItem(
+                  value: '/$f',
+                  child: Row(
+                    children: [
+                      const Icon(I.folder, size: 17),
+                      gap,
+                      Flexible(child: Text(f, overflow: TextOverflow.ellipsis)),
+                    ],
+                  ),
+                ),
+              PopupMenuItem(
+                value: '/',
+                child: Row(
+                  children: [
+                    const Icon(I.folderPlus, size: 17),
+                    gap,
+                    Flexible(child: Text(c.tr('New folder'))),
+                  ],
+                ),
+              ),
+            ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!rail && !phone) ...[Flexible(child: part), gap, gap],
+                  // The switch gets what this name leaves.
+                  if (!rail && !phone)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 190),
+                      child: heading(
+                        folder.isEmpty ? c.tr(section) : folder,
+                        20,
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: heading(
+                          folder.isEmpty ? c.tr(section) : folder,
+                          20,
+                        ),
+                      ),
+                    ),
+                  const Icon(I.chevronDown, size: 17),
+                ],
+              ),
+            ),
+          );
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): unpick,
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): create,
         const SingleActivator(LogicalKeyboardKey.keyF, control: true):
             focus.requestFocus,
       },
-      child: Scaffold(
-        body: SafeArea(
-          child: Row(
-            children: [
-              if (rail) ...[sidebar(), const VerticalDivider(width: 1)],
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    phone ? 14 : 24,
-                    phone ? 10 : 14,
-                    phone ? 14 : 24,
-                    0,
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
+      // Back leads to all the plays first, and only from there out of the app.
+      child: PopScope(
+        canPop: section == 'All plays' && folder.isEmpty && picked == null,
+        onPopInvokedWithResult: (left, _) {
+          if (!left && !unpick()) enter('All plays');
+        },
+        // Whatever is closed or goes away, the shortcuts still reach the page.
+        child: FocusScope(
+          autofocus: true,
+          child: Scaffold(
+            body: SafeArea(
+              child: Row(
+                children: [
+                  if (rail) ...[sidebar(), const VerticalDivider(width: 1)],
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        phone ? 14 : 24,
+                        phone ? 10 : 14,
+                        phone ? 14 : 24,
+                        0,
+                      ),
+                      child: Column(
                         children: [
-                          if (!rail) ...[
-                            if (phone)
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
+                          Row(
+                            children: [
+                              if (!rail) ...[
+                                if (phone)
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: brand(c),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  brand(c),
+                                if (!phone) gap,
+                              ],
+                              if (!phone)
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 680,
+                                      ),
+                                      child: field,
+                                    ),
+                                  ),
+                                )
+                              else
+                                const SizedBox.shrink(),
+
+                              if (!rail) ...[
+                                if (!phone)
+                                  icon(I.clipboardEdit, 'Courtside', courtside),
+                                settings(),
+                              ],
+                              if (!phone) ...[gap, load],
+                              gap,
+                              // Long words in large letters give way.
+                              if (phone &&
+                                  c.letters > 1.2 &&
+                                  MediaQuery.sizeOf(c).width < 650)
+                                Flexible(
+                                  flex: 2,
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
-                                    child: brand(c),
+                                    child: add,
                                   ),
-                                ),
-                              )
-                            else
-                              brand(c),
-                            if (!phone) gap,
-                          ],
-                          if (!phone)
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 680,
-                                  ),
-                                  child: field,
-                                ),
-                              ),
-                            )
-                          else
-                            const SizedBox.shrink(),
-
-                          if (!rail) settings(),
-                          if (!phone) ...[gap, load],
-                          gap,
-                          add,
-                        ],
-                      ),
-                      if (phone) ...[
-                        gap,
-                        Row(
-                          children: [
-                            Expanded(child: field),
+                                )
+                              else
+                                add,
+                            ],
+                          ),
+                          if (phone) ...[
                             gap,
-                            load,
+                            Row(
+                              children: [
+                                Expanded(child: field),
+                                gap,
+                                load,
+                              ],
+                            ),
                           ],
-                        ),
-                      ],
-                      SizedBox(height: phone ? 8 : 20),
-                      if (phone)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: part,
-                          ),
-                        ),
-                      if (ballwork)
-                        Expanded(
-                          child: Handling(
-                            lib,
-                            query: query,
-                            title: rail
-                                ? heading(c.tr(section), 26)
-                                : phone
-                                ? null
-                                : part,
-                            key: handling,
-                          ),
-                        )
-                      else if (moves)
-                        Expanded(
-                          child: Footwork(
-                            lib,
-                            query: query,
-                            title: rail
-                                ? heading(c.tr(section), 26)
-                                : phone
-                                ? null
-                                : part,
-                            key: footwork,
-                          ),
-                        )
-                      else ...[
-                        Row(
-                          children: [
-                            Expanded(
+                          SizedBox(height: phone ? 8 : 20),
+                          if (phone)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
                               child: Row(
                                 children: [
-                                  Flexible(
-                                    child: rail
-                                        ? heading(c.tr(section), 26)
-                                        : PopupMenuButton<String>(
-                                            onSelected: (v) =>
-                                                setState(() => section = v),
-                                            itemBuilder: (_) => [
-                                              for (final t in [
-                                                'All plays',
-                                                'Starred',
-                                                'Half court',
-                                                'Full court',
-                                              ])
-                                                PopupMenuItem(
-                                                  value: t,
-                                                  child: Text(c.tr(t)),
-                                                ),
-                                            ],
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                if (!rail && !phone) ...[
-                                                  Flexible(child: part),
-                                                  gap,
-                                                  gap,
-                                                ],
-                                                Flexible(
-                                                  child: FittedBox(
-                                                    fit: BoxFit.scaleDown,
-                                                    child: heading(
-                                                      c.tr(section),
-                                                      20,
-                                                    ),
-                                                  ),
-                                                ),
-                                                const Icon(
-                                                  I.chevronDown,
-                                                  size: 17,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: part,
+                                    ),
                                   ),
                                   gap,
-                                  quiet(c, '${data.length}'),
+                                  IconButton.filledTonal(
+                                    tooltip: c.tr('Courtside'),
+                                    onPressed: courtside,
+                                    icon: const Icon(I.clipboardEdit, size: 20),
+                                  ),
                                 ],
                               ),
                             ),
-                            choiceMenu(
-                              'Sort plays',
-                              I.arrowDownWideNarrow,
-                              {
-                                'Last edited': I.clock,
-                                'Name': I.letterText,
-                                'Most slides': I.layers,
-                              },
-                              (v) => setState(() => sort = v),
-                              current: sort,
-                              child: SizedBox(
-                                height: 40,
-                                child: Row(
-                                  children: [
-                                    gap,
-                                    Icon(
-                                      I.arrowDownWideNarrow,
-                                      size: 17,
-                                      color: c.colors.onSurfaceVariant,
-                                    ),
-                                    if (!phone) ...[
-                                      gap,
-                                      Text(
-                                        c.tr(sort),
-                                        style: TextStyle(
-                                          color: c.colors.onSurfaceVariant,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                    gap,
-                                  ],
-                                ),
+                          if (planning)
+                            Expanded(
+                              child: Plans(
+                                lib,
+                                query: query,
+                                title: rail
+                                    ? heading(c.tr(section), 26)
+                                    : phone
+                                    ? null
+                                    : part,
+                                key: sessions,
                               ),
-                            ),
-                            for (final (glyph, label, on) in [
-                              (I.layoutGrid, 'Grid view', !list),
-                              (I.list, 'List view', list),
-                            ])
-                              IconButton(
-                                tooltip: c.tr(label),
-                                isSelected: on,
-                                style: IconButton.styleFrom(
-                                  backgroundColor: on
-                                      ? c.colors.primaryContainer
-                                      : null,
-                                  foregroundColor: on
-                                      ? c.colors.primary
-                                      : c.colors.onSurfaceVariant,
-                                ),
-                                onPressed: () =>
-                                    setState(() => list = label == 'List view'),
-                                icon: Icon(glyph, size: 18),
+                            )
+                          else if (ballwork)
+                            Expanded(
+                              child: Handling(
+                                lib,
+                                query: query,
+                                title: rail
+                                    ? heading(c.tr(section), 26)
+                                    : phone
+                                    ? null
+                                    : part,
+                                key: handling,
                               ),
-                          ],
-                        ),
-                        gap,
-                        Expanded(
-                          child: data.isEmpty
-                              ? Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        query.isNotEmpty
-                                            ? I.search
-                                            : I.bookOpen,
-                                        size: 30,
-                                        color: c.colors.outline,
-                                      ),
-                                      gap,
-                                      heading(
-                                        query.isNotEmpty
-                                            ? c.tr('No matching plays')
-                                            : c.tr('No plays here yet'),
-                                        19,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      quiet(
-                                        c,
-                                        query.isNotEmpty
-                                            ? c.tr('Try another name')
-                                            : c.tr('New play starts one'),
-                                      ),
-                                    ],
+                            )
+                          else if (moves)
+                            Expanded(
+                              child: Footwork(
+                                lib,
+                                query: query,
+                                title: rail
+                                    ? heading(c.tr(section), 26)
+                                    : phone
+                                    ? null
+                                    : part,
+                                key: footwork,
+                              ),
+                            )
+                          else if (rostering)
+                            Expanded(
+                              child: Teams(
+                                lib,
+                                query: query,
+                                title: place,
+                                key: squads,
+                              ),
+                            )
+                          else if (binned)
+                            Expanded(
+                              child: TrashShelf(
+                                lib,
+                                query: query,
+                                title: place,
+                              ),
+                            )
+                          else if (coaching)
+                            Expanded(
+                              child: CoachingShelf(
+                                lib,
+                                query: query,
+                                title: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: place,
+                                ),
+                                open: open,
+                              ),
+                            )
+                          else ...[
+                            if (reminding)
+                              NoteLine(
+                                I.shield,
+                                switch (lib.backedUp) {
+                                  null => c.tr(
+                                    'Your plays have no backup yet.',
                                   ),
-                                )
-                              : LayoutBuilder(
-                                  builder: (_, box) {
-                                    final count = list
-                                        ? 1
-                                        : math.max(
-                                            1,
-                                            (box.maxWidth / 320).round(),
-                                          );
-                                    final height = list
-                                        ? 100.0
-                                        : ((box.maxWidth - (count - 1) * 16) /
-                                                      count *
-                                                      .63 +
-                                                  76)
-                                              .clamp(230, 355)
-                                              .toDouble();
-                                    return GridView.builder(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 24,
-                                      ),
-                                      gridDelegate:
-                                          SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: count,
-                                            mainAxisExtent: height,
-                                            mainAxisSpacing: 8,
-                                            crossAxisSpacing: 16,
-                                          ),
-                                      itemCount: data.length,
-                                      itemBuilder: (_, i) => tile(data[i]),
-                                    );
-                                  },
+                                  final last => c.tr(
+                                    'Last backup: {0}',
+                                    _day(c, last),
+                                  ),
+                                },
+                                'Back up',
+                                () async {
+                                  await _backUp(c, lib);
+                                  remind();
+                                },
+                                () {
+                                  try {
+                                    lib.remindLater();
+                                  } catch (_) {
+                                    // It only comes back sooner.
+                                  }
+                                  remind();
+                                },
+                              )
+                            else if (release case final r?)
+                              NoteLine(
+                                I.sparkles,
+                                c.tr('Playmaker {0} is here.', r.version),
+                                'See what is new',
+                                () async {
+                                  if (!await browse(r.page) && mounted)
+                                    context.message(r.page);
+                                },
+                                () {
+                                  try {
+                                    lib.skipUpdate(r);
+                                  } catch (_) {
+                                    // It only comes back.
+                                  }
+                                  setState(() => release = null);
+                                },
+                              ),
+                            if (picked case final some?)
+                              SelectBar(
+                                count: some.length,
+                                all: data.length,
+                                close: () => setState(() => picked = null),
+                                every: () => setState(
+                                  () => some.length == data.length
+                                      ? some.clear()
+                                      : some.addAll(data),
                                 ),
-                        ),
-                      ],
-                    ],
+                                file: () => fileMany(
+                                  data.where(some.contains).toList(),
+                                ),
+                                print: () => printPlays(
+                                  context,
+                                  lib,
+                                  data.where(some.contains).toList(),
+                                  context.tr('Playbook'),
+                                ),
+                                share: () => sharePlays(
+                                  context,
+                                  lib,
+                                  data.where(some.contains).toList(),
+                                ),
+                                delete: () {
+                                  _discard(context, lib, [
+                                    for (final p in data.where(some.contains))
+                                      () => lib.discard(p),
+                                  ]);
+                                  setState(() => picked = null);
+                                },
+                              )
+                            else
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Flexible(child: place),
+                                        gap,
+                                        quiet(
+                                          c,
+                                          '${data.length + others.length}',
+                                        ),
+                                        if (folder.isNotEmpty)
+                                          folderMenu(
+                                            c,
+                                            lib,
+                                            folder,
+                                            (name) => setState(() {
+                                              folder = name ?? '';
+                                              gather();
+                                            }),
+                                          ),
+                                        if (folder.isNotEmpty &&
+                                            inside.isNotEmpty &&
+                                            !phone) ...[
+                                          gap,
+                                          Flexible(child: FillButton(fill)),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  if (data.length > 1)
+                                    icon(
+                                      I.listChecks,
+                                      'Select several',
+                                      () => setState(() => picked = {}),
+                                    ),
+                                  choiceMenu(
+                                    'Sort plays',
+                                    I.arrowDownWideNarrow,
+                                    {
+                                      'Last edited': I.clock,
+                                      'Name': I.letterText,
+                                      'Most slides': I.layers,
+                                    },
+                                    (v) => setState(() => sort = v),
+                                    current: sort,
+                                    child: Container(
+                                      height: 40,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 40,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          gap,
+                                          Icon(
+                                            I.arrowDownWideNarrow,
+                                            size: 17,
+                                            color: c.colors.onSurfaceVariant,
+                                          ),
+                                          if (!phone) ...[
+                                            gap,
+                                            Text(
+                                              c.tr(sort),
+                                              style: TextStyle(
+                                                color:
+                                                    c.colors.onSurfaceVariant,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                          gap,
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  for (final (glyph, label, on) in [
+                                    (I.layoutGrid, 'Grid view', !list),
+                                    (I.list, 'List view', list),
+                                  ])
+                                    IconButton(
+                                      tooltip: c.tr(label),
+                                      isSelected: on,
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: on
+                                            ? c.colors.primaryContainer
+                                            : null,
+                                        foregroundColor: on
+                                            ? c.colors.primary
+                                            : c.colors.onSurfaceVariant,
+                                      ),
+                                      onPressed: () => setState(
+                                        () => list = label == 'List view',
+                                      ),
+                                      icon: Icon(glyph, size: 18),
+                                    ),
+                                ],
+                              ),
+                            if (phone &&
+                                folder.isNotEmpty &&
+                                inside.isNotEmpty &&
+                                picked == null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: FillButton(fill),
+                                ),
+                              ),
+                            if (labels)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: TagRow(
+                                      inside,
+                                      tagged,
+                                      () => setState(() {}),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            gap,
+                            Expanded(
+                              child: folder.isNotEmpty && inside.isEmpty
+                                  ? EmptyFolder(fill)
+                                  : data.isEmpty && others.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            query.isNotEmpty
+                                                ? I.search
+                                                : I.bookOpen,
+                                            size: 30,
+                                            color: c.colors.outline,
+                                          ),
+                                          gap,
+                                          heading(
+                                            query.isNotEmpty
+                                                ? c.tr('No matching plays')
+                                                : c.tr('No plays here yet'),
+                                            19,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          quiet(
+                                            c,
+                                            query.isNotEmpty
+                                                ? c.tr('Try another name')
+                                                : c.tr('New play starts one'),
+                                          ),
+                                          if (query.isEmpty) ...[
+                                            const SizedBox(height: 14),
+                                            OutlinedButton.icon(
+                                              onPressed: () =>
+                                                  enter('Coaching plays'),
+                                              icon: const Icon(
+                                                I.sparkles,
+                                                size: 16,
+                                              ),
+                                              label: Text(
+                                                c.tr('See the coaching plays'),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    )
+                                  : LayoutBuilder(
+                                      builder: (_, box) {
+                                        final count = list
+                                            ? 1
+                                            : math.max(
+                                                1,
+                                                (box.maxWidth / 320).round(),
+                                              );
+                                        final height = list
+                                            ? 60 + 40 * c.letters
+                                            : ((box.maxWidth -
+                                                                  (count - 1) *
+                                                                      16) /
+                                                              count *
+                                                              .63 +
+                                                          76)
+                                                      .clamp(230, 355) +
+                                                  40 * (c.letters - 1);
+                                        final cells =
+                                            SliverGridDelegateWithFixedCrossAxisCount(
+                                              crossAxisCount: count,
+                                              mainAxisExtent: height,
+                                              mainAxisSpacing: 8,
+                                              crossAxisSpacing: 16,
+                                            );
+                                        if (others.isNotEmpty)
+                                          return CustomScrollView(
+                                            slivers: [
+                                              for (final (name, cards) in [
+                                                (
+                                                  'Plays',
+                                                  [
+                                                    for (final p in data)
+                                                      tile(p, terms),
+                                                  ],
+                                                ),
+                                                for (final name
+                                                    in _foldered.skip(1))
+                                                  (
+                                                    name,
+                                                    [
+                                                      for (final w in others)
+                                                        if ((w is Exercise) ==
+                                                            (name ==
+                                                                'Footwork'))
+                                                          FolderCard(
+                                                            lib,
+                                                            w,
+                                                            list: list,
+                                                            changed: () {
+                                                              if (mounted)
+                                                                setState(
+                                                                  gather,
+                                                                );
+                                                            },
+                                                            key: ValueKey(w.id),
+                                                          ),
+                                                    ],
+                                                  ),
+                                              ])
+                                                if (cards.isNotEmpty) ...[
+                                                  SliverToBoxAdapter(
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.fromLTRB(
+                                                            6,
+                                                            6,
+                                                            6,
+                                                            8,
+                                                          ),
+                                                      child: label(name),
+                                                    ),
+                                                  ),
+                                                  SliverGrid(
+                                                    gridDelegate: cells,
+                                                    delegate:
+                                                        SliverChildListDelegate(
+                                                          cards,
+                                                        ),
+                                                  ),
+                                                ],
+                                              const SliverToBoxAdapter(
+                                                child: SizedBox(height: 24),
+                                              ),
+                                            ],
+                                          );
+                                        return GridView.builder(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 24,
+                                          ),
+                                          gridDelegate: cells,
+                                          itemCount:
+                                              data.length + (offer ? 1 : 0),
+                                          itemBuilder: (_, i) => i < data.length
+                                              ? _Picked(
+                                                  picked?.contains(data[i]),
+                                                  tile(data[i], terms),
+                                                )
+                                              : more(),
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

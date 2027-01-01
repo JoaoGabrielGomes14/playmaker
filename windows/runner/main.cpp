@@ -13,6 +13,14 @@ __declspec(dllexport) DWORD NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 }
 
+#ifdef PLAYMAKER_BETA
+constexpr wchar_t kName[] = L"Playmaker Beta";
+constexpr wchar_t kMutex[] = L"org.playmaker.beta.app";
+#else
+constexpr wchar_t kName[] = L"Playmaker";
+constexpr wchar_t kMutex[] = L"org.playmaker.app";
+#endif
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // Attach to console when present (e.g., 'flutter run') or create a
@@ -23,7 +31,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // Playmaker: tells the uninstaller that Playmaker is open (native/windows.iss).
   // Several windows may share it; Windows frees it when the last one closes.
-  ::CreateMutexW(nullptr, FALSE, L"org.playmaker.app");
+  ::CreateMutexW(nullptr, FALSE, kMutex);
 
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
@@ -43,7 +51,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"Playmaker", origin, size)) {
+  if (!window.Create(kName, origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

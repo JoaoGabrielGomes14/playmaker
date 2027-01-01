@@ -8,6 +8,13 @@ set(BINARY_NAME "playmaker")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
 set(APPLICATION_ID "org.playmaker")
+set(APP_NAME "Playmaker")
+# A version such as 3.0.0-beta.1 is a separate app with its own data.
+file(STRINGS "${CMAKE_SOURCE_DIR}/../pubspec.yaml" BETA REGEX "^version:.*-beta")
+if(BETA)
+  set(APPLICATION_ID "org.playmaker.beta")
+  set(APP_NAME "Playmaker Beta")
+endif()
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -57,8 +64,10 @@ pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
-# Writes animations as MP4 through the system's OpenH264.
-add_library(playmaker_video SHARED "../native/video/linux.cc")
+# Writes animations as MP4 through the system's OpenH264, and reads videos
+# through its GStreamer.
+add_library(playmaker_video SHARED "../native/video/linux.cc"
+  "../native/video/read_linux.cc")
 apply_standard_settings(playmaker_video)
 target_link_libraries(playmaker_video PRIVATE ${CMAKE_DL_LIBS})
 set_target_properties(playmaker_video PROPERTIES CXX_VISIBILITY_PRESET hidden)

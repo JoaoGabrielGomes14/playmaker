@@ -6,8 +6,9 @@ The user's briefs follow below, word for word, in the order they came. Where two
 - Plays and movements travel as .playmaker files, footwork moves as .footwork files. Every version of either still opens.
 - In Ball Handling the floor of the main view is the editor: tap it or draw a curve. There is no separate map.
 - The separation rules of the parallel branches (work only on this branch, keep Footwork apart, leave plays as they are) ended with the last brief, which unified them. "Never force push", private signing material and never touching Alcove still hold.
-- The Windows installer is one file, Playmaker-Setup.exe, made by double-clicking Build-Windows.cmd on a Windows PC. It needs no administrator password, terminal, internet or other installation, adds Desktop and Start menu icons, opens .playmaker and .footwork files, keeps saved work on update and asks before deleting it on uninstall. It is never put in git. No GitHub run is spent on it.
-- Merging into main and pushing is allowed. Never discard work or force push. A branch may be deleted only when all its commits are in main.
+- The Windows installer is one file, Playmaker-Setup.exe, made by double-clicking Build-Windows.cmd on a Windows PC. It needs no administrator password, terminal, internet or other installation, adds Desktop and Start menu icons, opens .playmaker and .footwork files, keeps saved work on update and asks before deleting it on uninstall. It is never put in git. The GitHub workflow is tried for each beta; Build-Windows.cmd is the fallback.
+- main is the last version the user approved. Nothing is merged into it until they write "approve" and the version number. Every version and feature has its own branch, betas are pre-releases of a separate app, Playmaker Beta, and no branch is deleted without asking (THE CLUB BRIEF, 31 December 2026). On 1 January 2027 the user approved everything up to 4.0 in one go: a commit BACKUP on main, then the merge with all its commits, and out of beta.
+- The club part (27. Club packs, 29. Shared club library) was removed at the user's wish on 1 January 2027. Teams and player mode stay. A folder holds plays, footwork and ball handling, with a clear button to add them.
 - The GitHub repository is public by the user's choice (30 December 2026, confirmed again for 2.7.0 although the finish brief asked to check it was private), so signing material and secrets must never enter it.
 - The energy wall on screens and on-screen captions are options, off by default; nothing else about default behaviour changes. The better animations are the new default. Speed work must not change the picture (30 December 2026).
 - Speed is measured in the installed release on the real GPU and never bought with lower quality; Cinema matches the screen's refresh rate on a capable PC. A large README explains the architecture with diagrams and pictures (30 December 2026).
@@ -770,3 +771,108 @@ at the end add a beutifful big README using graphs connections example images , 
 Then, in a short message:
 i saw the most lag specially in the footwork and in the ball handling, ther it is litterally unusable
 
+THE CLUB BRIEF (31 December 2026)
+
+Turn Playmaker into a finished, polished product that a coach happily spends hours in and a whole club can use. The 3D and the drawing are already strong. What is missing is everything around a coach's week: prepare, teach, share, repeat. Build everything below, in order, as four versions: 3.0, 3.1, 3.2 and 4.0.
+
+BRANCH RULES (THE MOST IMPORTANT PART)
+Protecting what already works matters more than finishing. These rules win over everything else in this brief.
+
+Before starting:
+- Run git fetch --all and git worktree list, and commit any loose work on its own branch. Never discard anything.
+- Confirm that main works and matches GitHub. Mark it with the tag before-3.0 and the branch stable/2.x, and push both. Never change them, except for an urgent fix I ask for.
+
+Structure:
+- main is always the last version I approved. Never commit to it directly.
+- Each version has one branch: version/3.0, version/3.1, version/3.2 and version/4.0. version/3.0 starts from main, and each later one starts from the version before it.
+- Each numbered item is built on its own branch from its version branch, such as feature/3.0-trash. Work on one at a time.
+- Merge a feature into its version branch only when it is finished, tested and looks right. Use a merge commit (--no-ff), so the whole feature can be removed later with one revert. Run all the tests again after merging.
+- If a feature is not good enough, leave it unmerged, explain why in PROGRESS.md, and continue.
+
+Merging into main:
+- Only I decide this. Never merge a version into main until I write "approve 3.0", or the number of that version. Silence, passing tests or an earlier approval do not count.
+- When a version is ready, publish it as a beta, tell me what to test, and continue with the next version on its own branch.
+- If I report problems, fix them first, on the version where they belong, then merge that fix forward into the later versions.
+- After I approve: merge with a merge commit, run all the tests on main, tag it, such as v3.0.0, and publish the final release.
+
+Never:
+- Never force push, rebase or rewrite pushed commits, move or delete tags, reset away work, or delete a branch or folder without asking me.
+- Never use git clean or bulk deletes. dist/ and other folders may contain the work of another agent.
+- Never touch branches you did not create, such as those starting with ChatGPT. If they contain work that is missing from main, only tell me.
+- If a merge has conflicts, understand both sides and keep both features. If you are not sure, stop that merge and ask me.
+
+Commits:
+- Make small, clear commits with one purpose each, and push the branch after every finished step, so nothing exists only on this PC.
+- Keep cleanups and renames separate from features. Do not rewrite working code without a real need.
+- The repository is public. Check every push for keys, passwords, personal data and large built files.
+
+PROTECT SAVED WORK
+- Every older file must still open. Before changing how anything is stored, write tests with real files from older versions, and back up the user's data automatically before the first change.
+- Betas install as a separate app called Playmaker Beta, with its own icon mark, application ID and data folder, next to the normal app. A beta must never read, change or replace the normal app's data. Let the user import a copy of their plays into it.
+- Only the approved version uses the normal application ID and updates the installed app.
+- Never use my real saved plays for testing.
+
+HOW TO WORK
+- Save this whole brief in SPEC.md and turn it into a checklist in PROGRESS.md, including the current version, feature branch and exact next step. Any session can end suddenly. At the start of each session, check the branch, git status and PROGRESS.md before touching anything.
+- Think very deeply and make no mistakes. For each item: design it, build it, use it with mouse and touch, look at screenshots, improve it, test it, and only then tick it.
+- First use the current app as a coach who has never seen it, and check the claims below against it. If something already exists, improve it instead of building it twice.
+- Simple first. The app must become easier as it grows. Show common actions, keep advanced ones out of the way, and make every new part look and behave like the rest.
+- Never lose a feature, lower the visual quality or slow the app down. Repeat the benchmarks for each version.
+- The app stays native and fully usable offline, without accounts. Anything that uses the internet is optional.
+- Translate every new text into all the app's languages.
+- Do not spend money, create accounts, start an online service, change repository settings or accept licenses for me. Prepare the work and tell me what I need to decide.
+- Run only one heavy build or emulator at a time, because my PC froze before.
+
+VERSION 3.0: EASY TO USE
+1. New play: one tap creates "Untitled" and opens the editor, with naming later. Offer starting formations with realistic positions, such as empty, 5-out, 4-out 1-in, Horns, Box, 1-4 high and low, and baseline and sideline inbounds, plus man, 2-3, 3-2, 1-3-1 and press defenses. The coach can save their own.
+2. Coaching plays: the ten plays in the plays folder are hidden from users. Add an obvious place in the app to preview them and add one or all, without adding them automatically.
+3. Visible options: jump shot or layup, normal or bounce pass, and steady or active arms are hidden behind right click and long press. Show them clearly when a line or player is selected. Keep the old shortcuts.
+4. Safe deleting: an immediate Undo, and a trash that keeps items for 30 days, in all three sections.
+5. Full backup: one file with all plays, Footwork, Ball Handling, folders, pictures and settings. Restoring shows what will happen and never silently overwrites anything. Remind the user gently if they have no recent backup.
+6. First-time guide: a short, skippable, interactive guide in which the user makes and animates a first play, plus short introductions the first time 3D, Footwork and Ball Handling are opened. Rewrite "How it works" as searchable help.
+7. Folders and tags: such as U16, against zone, or last 10 seconds. Add filters, search inside notes, and moving or tagging many items at once. It must stay fast and clear with 500 items.
+8. Update notice: an optional check of the GitHub releases, with a quiet message and a link. It sends no personal data, can be turned off, ignores betas in the normal app, and does nothing without internet.
+9. Error reports: if something fails, save a report on the device. The user can read it and choose to share it. Never send it automatically.
+
+VERSION 3.1: USEFUL EVERY WEEK
+10. Practice plans: a new main section that connects everything. The coach drags plays, footwork, ball handling and custom activities into a session, with minutes, notes, equipment and groups. Show the total time, allow reordering, duplicating and templates, and run it courtside with a large timer, the next activity and sound.
+11. Presentation mode: full screen for a TV, projector or tablet, with large controls, step by step playback, and temporary drawing on top while it plays or is paused.
+12. Courtside mode: open a starred play in two taps, or a blank board, and draw quickly with one finger. Large targets, readable in bright light, quick clear, and saving only if the coach wants.
+13. Print and PDF: one play per page with all slides and notes, compact playbook cards, a whole folder as a playbook, and a practice plan. Readable in black and white, with correct A4 and Letter pages.
+14. Pictures and videos: export a slide or a whole play as an image. Offer vertical, square and wide MP4, framed so that nothing important is cut off.
+
+VERSION 3.2: DEEPER BASKETBALL
+15. Options in a play: a slide can branch into named options, such as "if they switch". They are easy to see, edit, play one at a time or in sequence, share, print and export. Plays without options stay as simple as now.
+16. Editing several things: select several players, lines or cones to move, copy, paste, align and delete. Mirror a slide or the whole play, including paths, screens and hands.
+17. Zones, arrows and text on the court, with color, size and transparency, per slide, in 2D, 3D and exports.
+18. Automatic defense: suggest believable positions and movement for man and zone defenses, reacting to the ball, cuts and screens. It creates normal, editable defenders and never changes the attackers or overwrites what the coach did.
+19. Missed shots: choose made or missed, with a believable bounce, box-outs, a rebound by a chosen player, and what follows.
+20. Gentle hints: poor spacing, impossible speed, players in the same place, unclear possession and common rule problems. They never block the coach, can be hidden, and rarely appear without a good reason.
+21. Footwork: add the missing traveling hint, based on current FIBA rules including the gather step. Add a synchronized side by side comparison of two moves, such as correct and mistake, with good ready-made examples of common mistakes.
+22. Footwork with real video: place a video from the device next to a move, with separate start points, slow motion, frame by frame and synchronized playback. The video stays on the device unless the user shares it.
+23. Ball Handling: add an optional defender with believable reactions, balance and reach. Add reads, such as "defender steps left, so go right", where the coach defines the reaction and the correct answer.
+24. Ball Handling drills: repetitions, sets, time, rest and both hands, usable in practice plans.
+25. Known visual flaws: hook and turnaround releases, shorts stretching at high knees, and limbs entering the body in extreme poses. Then review every ready-made move and play closely, and fix anything stiff or incorrect.
+
+VERSION 4.0: FOR A WHOLE CLUB
+26. Teams and roster: names, numbers and positions. Assign players to a play, so it can show "Miguel" instead of "4" in 2D, 3D, prints and videos. Names stay on the device, and sharing asks whether to include them, because players may be children.
+27. Club packs: one file with chosen folders, plays, moves, practice plans and optionally the roster. Importing a newer version shows what changed and never overwrites personal edits without asking.
+28. Player mode: a simple view for watching and learning, where nothing can be changed by accident. Add quizzes made from the coach's own plays, such as "Where does 3 go next?", with progress kept on the device.
+29. Shared club library: let several coaches use a common folder that they already sync with a service of their choice, with safe handling of simultaneous changes and no server of ours. Also write a short plan for a real online version, with its cost, privacy, security and maintenance. Do not build or publish that server.
+30. iPhone and iPad: research what is needed for 3D, video, files and sharing, make the shared code ready and add an iOS version. If GitHub offers a free Mac machine for this public repository, build and test it in a simulator. Do not claim it works on a real iPhone. Tell me what Apple requires to install it and what it costs.
+
+POLISH, IN EVERY VERSION
+- Good empty, loading and error states, clear wording, keyboard shortcuts, good touch targets, readable contrast, and support for large text and screen readers.
+- Test very small, very large, damaged and older content, low storage, interruptions and different screen sizes.
+- Prepare short checklists for a real coach to check the plays and moves, native speakers to check the translations, and my friend to test on his Redmi Note 12 Pro+ 5G. Never tick these yourself.
+- Check that the licenses of everything used also allow a club to use the app, including the installer tool. Tell me about any problem.
+
+WHEN A VERSION IS READY
+- Use the whole app again as a new coach, simplify anything confusing, and run all the tests and benchmarks.
+- Merge the current main into the version branch if main changed, and test again.
+- Build the beta for Android and Fedora, and try the GitHub Windows workflow. If it does not run, prepare everything so that I only need to run Build-Windows.cmd once.
+- Publish it on GitHub as a pre-release, such as v3.0.0-beta.1. It must never be marked as the latest release, so my friend's normal download link keeps giving the approved version.
+- Send me: screenshots, what is new, what to test first, what is still weak, any feature you left out, and how to go back if I don't like it.
+- Remind me that you are waiting for "approve" for that version, then continue with the next one.
+
+Quality matters more than speed. No half-finished parts, fake buttons or placeholders. If something cannot be done well, tell me honestly why and propose what to do instead.
