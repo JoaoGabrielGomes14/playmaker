@@ -2425,6 +2425,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ),
             ),
           );
+    final low = MediaQuery.sizeOf(c).height < 480;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): unpick,
@@ -2493,6 +2494,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                   icon(I.clipboardEdit, 'Courtside', courtside),
                                 settings(),
                               ],
+                              // A phone on its side has no height to spare.
+                              if (!rail && !phone && low) ...[
+                                icon(I.qrCode, 'Share with QR code', handOver),
+                                icon(I.scanQrCode, 'Scan QR code', scan),
+                              ],
                               if (!phone) ...[gap, load],
                               gap,
                               // Long words in large letters give way.
@@ -2521,6 +2527,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                             ),
                           ],
                           if (!rail &&
+                              (phone || !low) &&
                               picked == null &&
                               !planning &&
                               !rostering &&
