@@ -3,8 +3,6 @@ package org.playmaker
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -27,15 +25,12 @@ import java.util.concurrent.Executors
 
 /** Shares plays through Android and accepts the ones opened from chat, mail or files. */
 class MainActivity : FlutterActivity() {
-    private companion object { const val FOLDER = 41 }
     private var channel: MethodChannel? = null
     private var pending: Map<String, String>? = null
     private val studio = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var film: Film? = null
     private var clip: Clip? = null
-    private val shelf = Executors.newSingleThreadExecutor()
-    private var choosing: MethodChannel.Result? = null
 
     /** Plays 16 bit mono sound at 44.1 kHz through the media volume. */
     private fun sound(data: ByteArray) {
@@ -97,15 +92,6 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("browse", e.message, null)
                     }
-                    "folder" -> choose(result)
-                    "list", "get", "put", "drop" -> shelf.execute {
-                        try {
-                            val answer = folder(call.method, Uri.parse(call.argument("tree")!!), call.argument("name"), call)
-                            main.post { result.success(answer) }
-                        } catch (e: Exception) {
-                            main.post { result.error(call.method, e.message, null) }
-                        }
-                    }
                     else -> result.notImplemented()
                 }
             }
@@ -151,79 +137,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Asks for a folder and keeps the right to it, also after a restart. */
-    private fun choose(result: MethodChannel.Result) {
-        choosing?.success(null)
-        choosing = result
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(
-                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
-                ),
-                FOLDER,
-            )
-        } catch (e: Exception) {
-            choosing = null
-            result.error("folder", e.message, null)
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(request: Int, code: Int, data: Intent?) {
-        if (request != FOLDER) {
-            @Suppress("DEPRECATION")
-            return super.onActivityResult(request, code, data)
-        }
-        val result = choosing ?: return
-        choosing = null
-        val tree = data?.data?.takeIf { code == RESULT_OK } ?: return result.success(null)
-        try {
-            contentResolver.takePersistableUriPermission(
-                tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-            val top = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-            val name = contentResolver.query(top, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
-                if (it.moveToFirst()) it.getString(0) else null
-            }
-            result.success(mapOf("tree" to tree.toString(), "name" to (name ?: tree.lastPathSegment.orEmpty())))
-        } catch (e: Exception) {
-            result.error("folder", e.message, null)
-        }
-    }
-
-    /** One step in the folder a club shares. */
-    private fun folder(step: String, tree: Uri, name: String?, call: io.flutter.plugin.common.MethodCall): Any? {
-        val top = DocumentsContract.getTreeDocumentId(tree)
-        val files = HashMap<String, String>()
-        contentResolver.query(
-            DocumentsContract.buildChildDocumentsUriUsingTree(tree, top),
-            arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID), null, null, null,
-        )!!.use { while (it.moveToNext()) files[it.getString(0)] = it.getString(1) }
-        if (step == "list") return files.keys.toList()
-        val file = files[name]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
-        when (step) {
-            "get" -> {
-                val most = call.argument<Int>("most")!!
-                val data = contentResolver.openInputStream(file!!)!!.use { it.readBytes() }
-                check(data.size <= most) { "Too large" }
-                return String(data, Charsets.UTF_8)
-            }
-            "put" -> {
-                val to = file ?: DocumentsContract.createDocument(
-                    contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, top),
-                    "application/octet-stream", name!!,
-                )!!
-                contentResolver.openOutputStream(to, "wt")!!.use { it.write(call.argument<String>("text")!!.toByteArray()) }
-            }
-            "drop" -> if (file != null) DocumentsContract.deleteDocument(contentResolver, file)
-        }
-        return null
-    }
-
     override fun onDestroy() {
-        shelf.shutdown()
         studio.execute { film?.close(false); film = null; clip?.close(); clip = null }
         studio.shutdown()
         super.onDestroy()

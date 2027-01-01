@@ -51,8 +51,6 @@ void main() {
     'Drill': (l) => Drilling(starters().first, Dose()),
     'Quiz': (l) =>
         QuizPage(l, 'Quiz', [for (final p in l.plays) ...questions(p)]),
-    'Packs': (l) => PacksPage(l, () async {}),
-    'Club library': ClubPage.new,
     'Help': (l) => HelpPage(() async {}),
   };
 

@@ -6,7 +6,6 @@ import 'formations.dart';
 import 'handling.dart';
 import 'language.dart';
 import 'model.dart';
-import 'pack.dart';
 import 'plan.dart';
 import 'roster.dart';
 import 'storage.dart';
@@ -81,7 +80,6 @@ class Backup {
     folder('handling/', r'\.routine$');
     folder('practice/', r'\.plan$');
     if (names) folder('teams/', r'\.team$');
-    folder('packs/', names ? r'^mine$|\.pack$' : r'^mine$');
     for (final name in [
       'handling/moves',
       'formations',
@@ -138,8 +136,6 @@ class Restoring {
   int damaged = 0;
   var _folders = const <Object?>[];
   final _casts = <String, Cast>{};
-  final _recipes = <Recipe>[];
-  final _packs = <String, String>{};
   Look? _look;
   int? _theme;
   Language? _language;
@@ -206,17 +202,9 @@ class Restoring {
             if (!casts.containsKey(e.key))
               _casts['${e.key}'] = Cast.parse(e.value);
           }
-        } else if (name == 'packs/mine') {
-          final own = {for (final r in library.readRecipes()) r.id};
-          for (final j in jsonDecode(text)) {
-            final r = Recipe.parse(j);
-            if (!own.contains(r.id)) _recipes.add(r);
-          }
         } else if (name.startsWith('packs/')) {
-          if (!Exercise.validId(id)) throw const FormatException('Bad name');
-          final j = jsonDecode(text) as Json;
-          Pack.parse(j['file']);
-          if (library.readPack(id) == null) _packs[id] = text;
+          // From a beta that had club packs.
+          continue;
         } else if (name == 'handling/moves') {
           for (final j in jsonDecode(text)) {
             final p = Part.parse(j);
@@ -315,9 +303,8 @@ class Restoring {
     if (k.edited case final time?) library.file(name).setLastModifiedSync(time);
   }
 
-  /// Whether it brings names or packs that are not here.
-  bool get casting =>
-      _casts.isNotEmpty || _recipes.isNotEmpty || _packs.isNotEmpty;
+  /// Whether it brings names that are not here.
+  bool get casting => _casts.isNotEmpty;
 
   /// Does it. What the backup replaces goes to the trash. Whatever is done
   /// when something fails stays done, and running it again does the rest.
@@ -351,14 +338,6 @@ class Restoring {
       library.saveCasts({...library.readCasts(), ..._casts});
     } else {
       library.nameAll();
-    }
-    if (_recipes.isNotEmpty)
-      library.saveRecipes([...library.readRecipes(), ..._recipes]);
-    if (_packs.isNotEmpty) {
-      Directory('${library.directory.path}/packs').createSync(recursive: true);
-      for (final e in _packs.entries) {
-        library.write('packs/${e.key}.pack', e.value);
-      }
     }
     if (settings) {
       if (_look case final look?) {
