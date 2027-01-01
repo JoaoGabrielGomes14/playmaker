@@ -55,6 +55,19 @@ void main() {
     'language': lib.language,
   };
 
+  test('a backup of the beta that had club packs still opens', () {
+    final from = fresh();
+    play(from, 'Horns');
+    final j = jsonDecode(Backup.write(from)) as Map<String, dynamic>;
+    (j['files'] as Map)
+      ..['packs/mine'] = ['[{"id":"a","name":"U16","version":1}]', 0]
+      ..['packs/a.pack'] = ['{"file":{}}', 0];
+    final to = fresh(), p = plan(to, jsonEncode(j));
+    expect(p.damaged, 0);
+    p.apply(Clash.both);
+    expect(names(to), {'Horns'});
+  });
+
   for (final old in Directory('test/old').listSync().whereType<Directory>()) {
     test('everything of ${old.path.split('/').last} moves to a new device', () {
       final from = fresh(old);

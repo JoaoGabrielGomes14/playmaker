@@ -33,8 +33,6 @@ import 'court.dart';
 import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
-import 'merge.dart';
-import 'pack.dart';
 import 'paper.dart';
 import 'quiz.dart';
 import 'names.dart';
@@ -44,7 +42,6 @@ import 'reports.dart';
 import 'roster.dart';
 import 'storage.dart';
 import 'backup.dart';
-import 'club.dart';
 import 'footage.dart';
 import 'screening.dart';
 import 'trash.dart';
@@ -55,13 +52,11 @@ import 'whistle.dart';
 part 'advice.dart';
 part 'animate.dart';
 part 'beside.dart';
-part 'clubhouse.dart';
 part 'editor.dart';
 part 'folders.dart';
 part 'share.dart';
 part 'teams.dart';
 part 'locker.dart';
-part 'packs.dart';
 part 'planner.dart';
 part 'printing.dart';
 part 'ways.dart';
@@ -1167,7 +1162,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (!mounted) return;
       remind();
       look();
-      ask();
       if (widget.incoming != null) {
         receive(widget.incoming!);
       } else if (lib.unseen.contains('welcome')) {
@@ -1287,30 +1281,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
-  /// How much the other coaches put into the shared folder. Looked up once at
-  /// the start, and quietly: a folder that is not there is no trouble.
-  int news = 0;
-  Future<void> ask() async {
-    if (!lib.live || lib.player) return;
-    try {
-      final club = Club.joined(lib);
-      if (club == null) return;
-      await club.look();
-      if (mounted && club.news != news) setState(() => news = club.news);
-    } catch (_) {
-      // The page of the club says so.
-    }
-  }
-
-  Future<void> clubhouse() async {
-    setState(() => news = 0);
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => ClubPage(lib)),
-    );
-    if (mounted) setState(() {});
-  }
-
   void enter(String name) {
     // Otherwise the keyboard would come back with every return from a play.
     focus.unfocus();
@@ -1329,13 +1299,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       final data = jsonDecode(text);
       if (Backup.recognizes(data)) {
         if (await restoreBackup(context, lib, data) && mounted) {
-          enter('All plays');
-          remind();
-        }
-        return;
-      }
-      if (Pack.recognizes(data)) {
-        if (await openPack(context, lib, data) && mounted) {
           enter('All plays');
           remind();
         }
@@ -1809,8 +1772,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       'Dark': I.moon,
       'Defaults for new plays': I.slidersHorizontal,
       'Language': I.languages,
-      'Club packs': I.box,
-      'Club library': I.users,
       'Player mode': I.user,
       'Backup': I.shield,
       // The sidebar has a place of its own for it.
@@ -1833,15 +1794,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ? toggleUpdates()
         : v == 'Backup'
         ? backups(context, lib, import).then((_) => remind())
-        : v == 'Club library'
-        ? clubhouse()
         : v == 'Player mode'
         ? playerMode(true)
-        : v == 'Club packs'
-        ? Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => PacksPage(lib, import)),
-          )
         : v == 'Trash' || v == 'Teams'
         ? enter(v)
         : v == 'Language'
@@ -2615,14 +2569,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                   }
                                   remind();
                                 },
-                              )
-                            else if (news > 0)
-                              NoteLine(
-                                I.users,
-                                c.tr('News in the club library: {0}', news),
-                                'See',
-                                clubhouse,
-                                () => setState(() => news = 0),
                               )
                             else if (release case final r?)
                               NoteLine(

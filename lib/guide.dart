@@ -343,16 +343,8 @@ const _help = <(String, List<(String, String)>)>[
         'Write your players down once under “[Teams]”. The shirt above the court, or in the menu of a play, puts them on its numbers, so the court says Miguel under the 4. Names stay on this device: sharing asks each time, and the file of a play never holds them unless you say so.',
       ),
       (
-        'One file for the whole club',
-        '“[Club packs]”, under “[Options]”, puts folders, plays, moves and practices into one file for the other coaches. Share it again later: they see what is new and what changed, and nothing they changed themselves is replaced without asking.',
-      ),
-      (
-        'One library for several coaches',
-        '“[Club library]”, under “[Options]”, keeps plays in a folder that you and the other coaches already share with a service of your choice. Everyone gets what the others change. If two change the same play, you see both and decide.',
-      ),
-      (
         'For the players',
-        'Send your players a club pack. On their phone, “[Player mode]” under “[Options]” leaves only watching and quizzes made from your plays, such as where 3 goes next. What they know is kept on their phone only.',
+        'Send your players the plays with “[Share]”. On their phone, “[Player mode]” under “[Options]” leaves only watching and quizzes made from your plays, such as where 3 goes next. What they know is kept on their phone only.',
       ),
       (
         'Pictures and shapes',

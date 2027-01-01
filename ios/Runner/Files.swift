@@ -3,15 +3,13 @@ import Flutter
 import UIKit
 import UniformTypeIdentifiers
 
-/// What the app asks of the device: files, sharing, printing, sound and the
-/// folder of a club. The same calls as MainActivity.kt answers on Android.
-final class Files: NSObject, UIDocumentPickerDelegate {
+/// What the app asks of the device: files, sharing, printing and sound.
+/// The same calls as MainActivity.kt answers on Android.
+final class Files: NSObject {
   static let shared = Files()
   private var channel: FlutterMethodChannel?
   private var pending: [String: String]?
-  private var choosing: FlutterResult?
   private var player: AVAudioPlayer?
-  private let shelf = DispatchQueue(label: "org.playmaker.folder")
 
   func listen(_ messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "playmaker/files", binaryMessenger: messenger)
@@ -63,25 +61,6 @@ final class Files: NSObject, UIDocumentPickerDelegate {
     case "browse":
       guard let page = URL(string: call.arguments as? String ?? "") else { return result(fail("browse")) }
       UIApplication.shared.open(page) { $0 ? result(nil) : result(self.fail("browse")) }
-    case "folder":
-      choosing?(nil)
-      choosing = result
-      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
-      picker.delegate = self
-      guard let top else {
-        choosing = nil
-        return result(fail("folder"))
-      }
-      top.present(picker, animated: true)
-    case "list", "get", "put", "drop":
-      shelf.async {
-        do {
-          let answer = try self.folder(call.method, words)
-          DispatchQueue.main.async { result(answer) }
-        } catch {
-          DispatchQueue.main.async { result(self.fail(call.method, error)) }
-        }
-      }
     default: result(FlutterMethodNotImplemented)
     }
   }
@@ -116,74 +95,5 @@ final class Files: NSObject, UIDocumentPickerDelegate {
     let text = (try? Data(contentsOf: file)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     pending = ["name": file.lastPathComponent, "text": text]
     channel?.invokeMethod("received", arguments: nil)
-  }
-
-  // MARK: The folder of a club
-
-  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    let result = choosing
-    choosing = nil
-    guard let folder = urls.first else { result?(nil); return }
-    let open = folder.startAccessingSecurityScopedResource()
-    defer { if open { folder.stopAccessingSecurityScopedResource() } }
-    do {
-      let mark = try folder.bookmarkData()
-      result?(["tree": mark.base64EncodedString(), "name": folder.lastPathComponent])
-    } catch { result?(fail("folder", error)) }
-  }
-
-  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-    choosing?(nil)
-    choosing = nil
-  }
-
-  private func folder(_ step: String, _ words: [String: Any]) throws -> Any? {
-    guard let mark = Data(base64Encoded: words["tree"] as! String) else { throw CocoaError(.fileNoSuchFile) }
-    var stale = false
-    let folder = try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &stale)
-    let open = folder.startAccessingSecurityScopedResource()
-    defer { if open { folder.stopAccessingSecurityScopedResource() } }
-    let disk = FileManager.default
-    if step == "list" {
-      return try disk.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        .map { plain($0.lastPathComponent) }
-    }
-    let file = folder.appendingPathComponent(words["name"] as! String)
-    var trouble: NSError?
-    var found: Result<Any?, Error> = .success(nil)
-    let agent = NSFileCoordinator()
-    switch step {
-    case "get":
-      // This also fetches a file that is still only in the cloud.
-      agent.coordinate(readingItemAt: file, options: [], error: &trouble) { at in
-        found = Result {
-          let data = try Data(contentsOf: at)
-          guard data.count <= words["most"] as! Int, let text = String(data: data, encoding: .utf8)
-          else { throw CocoaError(.fileReadCorruptFile) }
-          return text
-        }
-      }
-    case "put":
-      agent.coordinate(writingItemAt: file, options: .forReplacing, error: &trouble) { at in
-        found = Result {
-          try Data((words["text"] as! String).utf8).write(to: at, options: .atomic)
-          return nil
-        }
-      }
-    default:
-      agent.coordinate(writingItemAt: file, options: .forDeleting, error: &trouble) { at in
-        found = Result {
-          try disk.removeItem(at: at)
-          return nil
-        }
-      }
-    }
-    if let trouble { throw trouble }
-    return try found.get()
-  }
-
-  /// iCloud names a file that is not on the device yet ".name.icloud".
-  private func plain(_ name: String) -> String {
-    name.hasPrefix(".") && name.hasSuffix(".icloud") ? String(name.dropFirst().dropLast(7)) : name
   }
 }

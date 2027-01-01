@@ -148,20 +148,16 @@
 - Print and PDF (3.1): pages are drawn on the app's own canvas and stored as 300 dpi pictures in a PDF written by lib/paper.dart, without a package. The preview is then exactly the print, and every language prints without shipping a Chinese font. The price: the text of a PDF cannot be searched, and a page takes about 0.3 to 0.5 MB
 - Courtside drawings (3.1) are an optional "ink" list of a slide. A play without one is stored exactly as before; older versions ignore it
 
-## Club library and a possible online version (item 29)
-Shared folder: every version of a thing is its own file, named after its content, and lists all versions it follows. Two coaches never write the same file, so sync services cannot make conflicts, half-arrived files do not match their name, and two versions that follow the same one mean that both changed it. Superseded files go after 60 days. An empty folder never deletes anything.
+## Removed: club packs and the club library (items 27 and 29)
+- Built for the 4.0 beta and removed on 1 January 2027: the user found them weird. They stay in git before the merge of feature/4.0-no-club. Backups made by that beta still open; the packs in them are skipped.
+- An online version (accounts, a small server) was planned and not built; the plan is in git at the same place.
+- Plays for other coaches or players travel with Share, as before.
 
-Plan for an online version. Nothing of it is built or published, and the app must stay complete without it.
-- What it adds: accounts by invitation, groups (club, team), the same version files over HTTPS instead of a folder, notice of news. The engine in club.dart stays: only a third kind of Depot is new. No live editing together at first.
-- Server: one small program with SQLite and a folder of files, on one rented machine in the EU, with daily backups to a second place and a tested way back.
-- Cost: about 6 EUR a month for the smallest Hetzner machine with IPv4 and 3 EUR for backup space, before tax (prices of December 2026, from comparison sites; check with Hetzner), plus a domain and a mail service: roughly 10 to 20 EUR a month for a few clubs. Files are small, so more clubs cost little more. Time costs more than machines.
-- Privacy: whoever runs it becomes responsible for data of others, under the GDPR. Needs a privacy text, a contract with each club and with the host, export and deletion, and a short list of what is kept. Players are often minors: no player accounts, no names of players by default, no analytics. In Portugal children consent for themselves from 13, and a rise to 16 is being discussed. Ask a lawyer before it opens.
-- Security: sign-in by a link in a mail or passkeys, no passwords; roles (owner, coach, read only); invitations that run out; limits on size and speed; TLS; updates of the system by itself; a log of who changed what. Encrypting on the devices would keep even the server from reading plays, but a lost key loses everything: decide with a real club.
-- Maintenance: a few hours a month for updates, backups, questions and lost access, a second person who can step in, and a promise of how it ends (notice, export). Without somebody who wants that job, the shared folder is the better answer.
-- Order: first one club for some months on the shared folder; then the server for that club; accounts for others only after that.
+## Folders
+- A folder shows plays, footwork and ball handling on one page. Ready-made moves cannot be filed, so choosing one puts a copy in the folder, with its packaged picture.
 
 ## iPhone and iPad (item 30)
-- The same Dart code. Files.swift and Video.swift answer the calls that MainActivity.kt, Film.kt and Clip.kt answer on Android: share, print, whistle, screen, the club folder (a bookmark), MP4 with AVAssetWriter, reading with AVAssetReader. No new package. 3D needs FLTEnableFlutterGPU in Info.plist.
+- The same Dart code. Files.swift and Video.swift answer the calls that MainActivity.kt, Film.kt and Clip.kt answer on Android: share, print, whistle, screen (a bookmark), MP4 with AVAssetWriter, reading with AVAssetReader. No new package. 3D needs FLTEnableFlutterGPU in Info.plist.
 - native/ios.sh builds without a signature. native/ios_simulator.sh runs tool/ios_check.dart on an iPhone and an iPad simulator and photographs the pages; .github/workflows/ios.yml does that on GitHub's Macs, free for a public repository.
 - Not known without a real device: speed and heat in 3D, the sound of the whistle, printing, the folders of sync apps, opening the file chooser.
 - What Apple asks for (December 2026): a Mac with Xcode. With a free Apple ID an app runs only on own devices and stops after 7 days. For others the Apple Developer Program, 99 USD a year: TestFlight (up to 10,000 testers, a build lasts 90 days, the first is reviewed) and the App Store after review. The fee is only waived for organisations, not for a person. Accounts, payment and the terms are the user's to decide.

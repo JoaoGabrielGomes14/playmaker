@@ -136,10 +136,6 @@ Future<void> _run(Directory folder) async {
   home.enter('Ball Handling');
   await _shot('handling', 6);
   back();
-  home.enter('All plays');
-  home.clubhouse();
-  await _shot('club', 3);
-  back();
   lib.player = true;
   home.enter('All plays');
   await _shot('player', 3);
