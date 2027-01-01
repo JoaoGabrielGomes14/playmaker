@@ -158,6 +158,13 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
     });
   }
 
+  /// Something of the coach's own that the open folder does not have yet.
+  bool get fillable => folder.isNotEmpty && mine.any((w) => w.folder != folder);
+  Future<void> fill() async {
+    final changed = await fillFolder(context, lib, folder, mine);
+    if (mounted && changed) setState(() => mine = files.read());
+  }
+
   /// The folders in front of the other filters, once there are any.
   Widget filing(BuildContext c) {
     final names = Filed.tidy([
@@ -207,6 +214,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
               ),
             ),
           ),
+          if (fillable) icon(I.plus, 'Add to this folder', fill),
           gap,
         ],
         filters(c),
@@ -466,6 +474,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
                         c,
                         c.tr(query.isEmpty ? words.start : 'Try another name'),
                       ),
+                      if (query.isEmpty && fillable) FillHint(fill),
                     ],
                   ),
                 )

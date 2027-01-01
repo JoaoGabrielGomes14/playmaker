@@ -874,6 +874,24 @@ const texts = <String, List<String>>{
   "No folder": ["Sem pasta", "无文件夹", "Kein Ordner", "Без папки"],
   "New folder": ["Nova pasta", "新建文件夹", "Neuer Ordner", "Новая папка"],
   "All folders": ["Todas as pastas", "所有文件夹", "Alle Ordner", "Все папки"],
+  "Add to this folder": [
+    "Adicionar a esta pasta",
+    "添加到此文件夹",
+    "Zu diesem Ordner hinzufügen",
+    "Добавить в эту папку",
+  ],
+  "Add to “{0}”": [
+    "Adicionar a “{0}”",
+    "添加到“{0}”",
+    "Zu „{0}“ hinzufügen",
+    "Добавить в «{0}»",
+  ],
+  "Moves here from “{0}”": [
+    "Vem da pasta “{0}”",
+    "将从“{0}”移到这里",
+    "Kommt aus „{0}“ hierher",
+    "Переместится сюда из «{0}»",
+  ],
   "Folder and tags": [
     "Pasta e etiquetas",
     "文件夹和标签",
