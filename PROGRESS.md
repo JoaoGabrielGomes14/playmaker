@@ -11,12 +11,12 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] The clubs are gone: no screen, button, network code, permission or text was left. Only old beta backups that mention packs still open. What the 4.0 beta had stored for them is now removed at the start
 - [x] Codes: made by qrcodegen, read by zxing-cpp, tested in every size and through a simulated camera (blur, tilt, turn, size, darkness, glare)
 - [x] Transfer: fountain codes with any order, gaps, repeats and damage; 1, 10, 100 and 500 items, older libraries, accents, pictures and names
-- [ ] Android camera
-- [ ] Webcam on Fedora, and on Windows
-- [ ] Share screen, choose list, code page
-- [ ] Scan page, what arrived, Update or Keep both
-- [ ] Translations, themes, small and large screens, large letters
-- [ ] Whole way tried between two windows and on the emulator, with times
+- [x] Android camera: refused, refused for good, allowed in the settings, turned, left and come back, tried in the emulator with a filmed screen. No real phone camera was tried
+- [x] Webcam on Fedora: the one of this PC opens (1080p), and two windows filming each other copy everything identically
+- [x] Share screen, choose list, code page, scan page, what arrived, Update or Keep both: three taps to share everything, two to receive it
+- [x] Translations, both themes, 320 wide to 1920, large letters
+- [x] Times between two windows: one play 0.2 s, ten plays 0.9 s, 64 items (71 KB) 7.0 s. A hand and a real camera add to that
+- [ ] Windows: compiled on GitHub only, its camera was never opened
 - [ ] Beta for Android and Fedora, GitHub Windows build tried
 
 ## Before the first feature

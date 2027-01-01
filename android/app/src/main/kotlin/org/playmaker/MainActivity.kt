@@ -178,15 +178,16 @@ class MainActivity : FlutterActivity() {
 
     private fun scan() {
         scanner?.close()
-        var own: Scanner? = null
-        own = Scanner(this) { what, data ->
-            // What an older one still had to say does not matter.
-            main.post { if (scanner === own) camera?.invokeMethod(what, data) }
-        }
-        scanner = own
+        scanner = null
         try {
+            var own: Scanner? = null
+            own = Scanner(this) { what, data ->
+                // What an older one still had to say does not matter.
+                main.post { if (scanner === own) camera?.invokeMethod(what, data) }
+            }
+            scanner = own
             own.start()
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             main.post { camera?.invokeMethod("failed", "busy") }
         }
     }

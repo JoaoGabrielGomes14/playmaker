@@ -924,76 +924,91 @@ class _ScanPage extends State<ScanPage> with WidgetsBindingObserver {
         : c.told(
             'Point the camera at the code. On the other device it is under “[Share with QR code]”.',
           );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: Colors.black),
-        if (picture != null)
-          // All of it, as the code may be anywhere in it.
-          RepaintBoundary(
-            child: RawImage(
-              image: picture,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.medium,
-            ),
-          ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SingleChildScrollView(
-            child: Container(
-              margin: const EdgeInsets.all(14),
-              padding: const EdgeInsets.all(14),
-              constraints: const BoxConstraints(maxWidth: 480),
-              decoration: BoxDecoration(
-                color: c.colors.surface,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  Semantics(
-                    label: c.tr('Progress'),
-                    value: '${(part * 100).floor()}%',
-                    child: SizedBox.square(
-                      dimension: 76,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CircularProgressIndicator(
-                            value: part,
-                            strokeWidth: 7,
-                            strokeCap: StrokeCap.round,
-                            backgroundColor: c.colors.surfaceContainerHighest,
-                          ),
-                          Center(
-                            child: ExcludeSemantics(
-                              child: FittedBox(
-                                child: Text(
-                                  '${(part * 100).floor()}%',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
+    final panel = SingleChildScrollView(
+      child: Container(
+        margin: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(14),
+        constraints: const BoxConstraints(maxWidth: 480),
+        decoration: BoxDecoration(
+          color: c.colors.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Semantics(
+              label: c.tr('Progress'),
+              value: '${(part * 100).floor()}%',
+              child: SizedBox.square(
+                dimension: 76,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: part,
+                      strokeWidth: 7,
+                      strokeCap: StrokeCap.round,
+                      backgroundColor: c.colors.surfaceContainerHighest,
+                    ),
+                    Center(
+                      child: ExcludeSemantics(
+                        child: FittedBox(
+                          child: Text(
+                            '${(part * 100).floor()}%',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(text, style: const TextStyle(fontSize: 15)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final view = RepaintBoundary(
+      // All of it, as the code may be anywhere in it.
+      child: RawImage(
+        image: picture,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+      ),
+    );
+    return ColoredBox(
+      color: Colors.black,
+      child: LayoutBuilder(
+        // Nothing may lie over the code.
+        builder: (_, box) => box.maxWidth > box.maxHeight
+            ? Row(
+                children: [
+                  Expanded(child: SizedBox.expand(child: view)),
+                  SizedBox(
+                    width: math.min(360, box.maxWidth * .42),
+                    child: Center(child: panel),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(text, style: const TextStyle(fontSize: 15)),
-                    ),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(child: SizedBox.expand(child: view)),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: box.maxHeight * .6),
+                    child: panel,
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -1037,7 +1052,11 @@ class _ScanPage extends State<ScanPage> with WidgetsBindingObserver {
     return _page([
       Icon(I.camera, size: 38, color: c.colors.outline),
       const SizedBox(height: 14),
-      Center(child: heading(c.tr(title), 21, 3)),
+      Text(
+        c.tr(title),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      ),
       const SizedBox(height: 8),
       Text(c.told(text), textAlign: TextAlign.center),
       const SizedBox(height: 22),

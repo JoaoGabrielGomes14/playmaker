@@ -47,7 +47,7 @@ Future<void> codes(BuildInput input, BuildOutputBuilder output) async {
     // Nothing to ship beside it on a phone.
     cppLinkStdLib: os == OS.android ? 'c++_static' : null,
     libraries: [
-      if (os == OS.windows) ...['mfuuid', 'ole32'],
+      if (os == OS.windows) ...['mfuuid', 'ole32'] else 'm',
     ],
     defines: {'ZXING_INTERNAL': null},
     flags: [
@@ -57,6 +57,8 @@ Future<void> codes(BuildInput input, BuildOutputBuilder output) async {
         '/DNOMINMAX',
       ] else
         '-fvisibility=hidden',
+      // What is missing must stop the build, not the app on a phone.
+      if (os == OS.android || os == OS.linux) '-Wl,--no-undefined',
     ],
   ).run(input: input, output: output);
 }
