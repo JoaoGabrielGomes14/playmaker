@@ -68,6 +68,8 @@ class _Footwork extends _Shelf<Footwork, Exercise> {
   @override
   Files<Exercise> get files => lib.moves;
   @override
+  final kind = 'Footwork';
+  @override
   final words = (
     options: 'Move options',
     rename: 'Move details',

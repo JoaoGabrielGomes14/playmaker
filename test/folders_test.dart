@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:playmaker/icons.dart';
 import 'package:playmaker/language.dart';
+import 'package:playmaker/drills.dart';
 import 'package:playmaker/lessons.dart';
 import 'package:playmaker/main.dart';
 import 'package:playmaker/model.dart';
+import 'package:playmaker/skills.dart';
 import 'package:playmaker/storage.dart';
 import 'package:playmaker/trash.dart';
 import 'fonts.dart';
@@ -192,39 +194,93 @@ void main() {
       await tap(find.text(language.tr('Save')));
       // The new folder is open, empty, and says how to fill it.
       expect(find.text('First'), findsNothing);
-      final add = language.tr('Add to this folder');
-      await tap(find.text(add));
-      await tap(find.text('First'));
-      await tap(find.text('Third'));
-      await tap(find.widgetWithText(FilledButton, '${language.tr('Add')}  2'));
+      expect(find.text(language.tr('This folder is empty')), findsOneWidget);
+      final add = find.text(language.tr('Add to this folder'));
+      final within = find.byType(AlertDialog);
+      Future<void> choose(String name) async {
+        final row = find.descendant(
+          of: within,
+          matching: find.widgetWithText(CheckboxListTile, name),
+        );
+        await t.dragUntilVisible(
+          row,
+          find.descendant(of: within, matching: find.byType(CustomScrollView)),
+          const Offset(0, -40),
+        );
+        await tap(row);
+      }
+
+      await tap(add);
+      await choose('First');
+      await choose('Third');
+      // A ready-made move and movement too, all in one go.
+      final move = language.tr(footworkLessons().first.name);
+      final movement = language.tr(starters().first.name);
+      for (final (part, name) in [
+        ('Footwork', move),
+        ('Ball Handling', movement),
+      ]) {
+        await t.drag(
+          find.descendant(of: within, matching: find.byType(CustomScrollView)),
+          const Offset(0, 3000),
+        );
+        await t.pumpAndSettle();
+        await tap(
+          find.descendant(of: within, matching: find.text(language.tr(part))),
+        );
+        await choose(name);
+      }
+      final done = find.widgetWithText(
+        FilledButton,
+        '${language.tr('Add')}  4',
+      );
+      // Loading a picture of the app takes real time.
+      await t.runAsync(() async {
+        await t.tap(done);
+        for (var i = 0; i < 40 && lib.movements.read().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+      });
+      await t.pumpAndSettle();
       expect((a.folder, b.folder, c.folder), ('U16', '', 'U16'));
-      expect(find.text('First'), findsWidgets);
+      expect(lib.moves.read().single.folder, 'U16');
+      expect(lib.moves.read().single.cover, isNotNull);
+      expect(lib.movements.read().single.folder, 'U16');
+      expect(lib.movements.read().single.cover, isNotNull);
       expect(find.text('Second'), findsNothing);
-      // And kept, without changing the order of the library.
+      // All of it shows on the page of the folder.
+      await tap(find.byTooltip(language.tr('List view')));
+      final page = find.byType(CustomScrollView);
+      for (final name in ['First', 'Third', move, movement]) {
+        await t.dragUntilVisible(find.text(name), page, const Offset(0, -60));
+      }
+      // And is kept.
       final again = Library(lib.directory)..read('[]');
       expect(again.plays.where((p) => p.folder == 'U16').length, 2);
       // A folder with plays takes more, and Cancel changes nothing.
-      Future<void> more() async {
-        if (size.width >= 650) return tap(find.byTooltip(add));
-        await tap(find.byTooltip(language.tr('Folder options')));
-        await tap(find.text(add));
-      }
-
-      await more();
-      await tap(find.text('Second'));
+      await tap(add);
+      await choose('Second');
       await tap(find.text(language.tr('Cancel')));
       expect(b.folder, '');
-      await more();
-      await tap(find.text('Second'));
+      await tap(add);
+      await choose('Second');
       await tap(find.widgetWithText(FilledButton, '${language.tr('Add')}  1'));
       expect(b.folder, 'U16');
-      // Nothing is left to add.
-      expect(find.byTooltip(add), findsNothing);
+      // What goes out of the folder stays in the library.
+      await t.dragUntilVisible(
+        find.byTooltip(language.tr('Movement options')),
+        page,
+        const Offset(0, -60),
+      );
+      await tap(find.byTooltip(language.tr('Movement options')));
+      await tap(find.text(language.tr('Take out of this folder')));
+      expect(lib.movements.read().single.folder, '');
+      expect(find.text(movement), findsNothing);
       expect(t.takeException(), isNull);
     });
   }
 
-  testWidgets('an empty folder takes moves too', (t) async {
+  testWidgets('the folder of a section takes its moves', (t) async {
     t.view
       ..physicalSize = const Size(393, 873)
       ..devicePixelRatio = 1;
@@ -238,6 +294,8 @@ void main() {
     await t.pumpWidget(Playmaker(lib));
     await t.pumpAndSettle();
     Future<void> tap(Finder f) async {
+      await t.ensureVisible(f.last);
+      await t.pumpAndSettle();
       await t.tap(f.last);
       await t.pumpAndSettle();
     }
