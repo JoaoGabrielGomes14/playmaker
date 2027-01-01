@@ -3,27 +3,13 @@
 #include <algorithm>
 #include <thread>
 
+#include "view.h"
+
 void Camera::look(const uint8_t* y, int w, int h, int stride, const uint8_t* uv, int step) {
   {
-    const int by = std::max(1, (std::max(w, h) + 639) / 640), a = w / by, b = h / by;
     const std::lock_guard<std::mutex> hold(lock);
-    view.resize(size_t(a) * b * 4);
-    for (int j = 0; j < b; j++) {
-      const uint8_t* line = y + size_t(j) * by * stride;
-      const uint8_t* color = uv + size_t(j) * by / 2 * step;
-      // Mirrored, as everyone expects to see themselves.
-      uint8_t* out = view.data() + (size_t(j) * a + a - 1) * 4;
-      for (int i = 0; i < a; i++, out -= 4) {
-        const int x = i * by, l = 298 * (line[x] - 16) + 128;
-        const int u = color[x / 2 * 2] - 128, v = color[x / 2 * 2 + 1] - 128;
-        out[0] = uint8_t(std::clamp((l + 459 * v) >> 8, 0, 255));
-        out[1] = uint8_t(std::clamp((l - 55 * u - 136 * v) >> 8, 0, 255));
-        out[2] = uint8_t(std::clamp((l + 541 * u) >> 8, 0, 255));
-        out[3] = 255;
-      }
-    }
-    width = a;
-    height = b;
+    // Mirrored, as everyone expects to see themselves.
+    playmaker_view({y, uv, uv + 1, w, h, stride, step, 2}, 640, 0, true, view, width, height);
     fresh = true;
   }
   uint8_t data[2953];

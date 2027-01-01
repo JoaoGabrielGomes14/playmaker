@@ -32,6 +32,7 @@ class Parcel {
     this._casts,
     this._bare,
   );
+  bool get bare => _bare.isNotEmpty;
   int get length => plays.length + moves.length + movements.length;
 
   /// Everything a coach made or changed. The examples that nobody touched are
@@ -51,6 +52,20 @@ class Parcel {
   };
 
   static Uint8List pack(
+    Iterable<Filed> items, {
+    bool pictures = false,
+    Map<String, Cast> casts = const {},
+  }) => squeeze(write(items, pictures: pictures, casts: casts));
+
+  static Uint8List squeeze(String text) => Uint8List.fromList(
+    ZLibEncoder(
+      level: 9,
+      memLevel: 9,
+      dictionary: _common,
+    ).convert(utf8.encode(text)),
+  );
+
+  static String write(
     Iterable<Filed> items, {
     bool pictures = false,
     Map<String, Cast> casts = const {},
@@ -82,7 +97,7 @@ class Parcel {
     final plays = [for (final p in items.whereType<Play>()) plain(p)];
     final moves = [for (final w in items.whereType<Exercise>()) plain(w)];
     final others = [for (final w in items.whereType<Routine>()) plain(w)];
-    final text = jsonEncode({
+    return jsonEncode({
       'app': version,
       if (plays.isNotEmpty) 'plays': plays,
       if (moves.isNotEmpty) 'footwork': moves,
@@ -91,13 +106,6 @@ class Parcel {
       if (photos.isNotEmpty) 'pictures': photos,
       if (casts.isNotEmpty) 'casts': casts,
     });
-    return Uint8List.fromList(
-      ZLibEncoder(
-        level: 9,
-        memLevel: 9,
-        dictionary: _common,
-      ).convert(utf8.encode(text)),
-    );
   }
 
   /// Reads all of it or fails: nothing is left out in silence.

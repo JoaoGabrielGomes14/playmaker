@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Only to look for a newer version, which can be turned off. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Only to scan the code on another device, asked for at that moment. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <application
         android:label="${label}"
         android:name="${applicationName}"

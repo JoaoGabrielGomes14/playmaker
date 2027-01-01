@@ -11,6 +11,12 @@ Future<void> share(
 }) async {
   final what = await _ask(c, c.tr('Share “{0}”', play.name), const [
     (
+      'qr',
+      I.qrCode,
+      'Share with QR code',
+      'The other device scans it. It needs no internet',
+    ),
+    (
       'play',
       I.fileInput,
       'Share play',
@@ -30,6 +36,7 @@ Future<void> share(
     ),
   ]);
   if (what == null || !c.mounted) return;
+  if (what == 'qr') return showCode(c, library, [play]);
   if (what == 'picture') {
     return sharePicture(c, library, play, slide ?? -1, way);
   }
