@@ -150,6 +150,108 @@ void main() {
       expect(find.text(c.name), findsNothing);
     });
   }
+  for (final (size, language) in const [
+    (Size(320, 640), Language.russian),
+    (Size(873, 393), Language.german),
+    (Size(1280, 800), Language.english),
+  ]) {
+    testWidgets('filling a new folder at $size', (t) async {
+      t.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final lib = fresh()..setLanguage(language);
+      final a = play(lib, 'First'), b = play(lib, 'Second');
+      final c = play(lib, 'Third')..folder = 'Old';
+      lib.save(c, touch: false);
+      await t.pumpWidget(Playmaker(lib));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f.last);
+        await t.pumpAndSettle();
+        await t.tap(f.last);
+        await t.pumpAndSettle();
+      }
+
+      if (size.width < 950) {
+        await tap(
+          find.descendant(
+            of: find.byType(PopupMenuButton<String>),
+            matching: find.byIcon(I.chevronDown),
+          ),
+        );
+      }
+      final make = find.text(language.tr('New folder'));
+      await tap(
+        make.evaluate().isEmpty
+            ? find.byTooltip(language.tr('New folder'))
+            : make,
+      );
+      await t.enterText(find.byType(TextField).last, 'U16');
+      await tap(find.text(language.tr('Save')));
+      // The new folder is open, empty, and says how to fill it.
+      expect(find.text('First'), findsNothing);
+      final add = language.tr('Add to this folder');
+      await tap(find.text(add));
+      await tap(find.text('First'));
+      await tap(find.text('Third'));
+      await tap(find.widgetWithText(FilledButton, '${language.tr('Add')}  2'));
+      expect((a.folder, b.folder, c.folder), ('U16', '', 'U16'));
+      expect(find.text('First'), findsWidgets);
+      expect(find.text('Second'), findsNothing);
+      // And kept, without changing the order of the library.
+      final again = Library(lib.directory)..read('[]');
+      expect(again.plays.where((p) => p.folder == 'U16').length, 2);
+      // A folder with plays takes more, and Cancel changes nothing.
+      Future<void> more() async {
+        if (size.width >= 650) return tap(find.byTooltip(add));
+        await tap(find.byTooltip(language.tr('Folder options')));
+        await tap(find.text(add));
+      }
+
+      await more();
+      await tap(find.text('Second'));
+      await tap(find.text(language.tr('Cancel')));
+      expect(b.folder, '');
+      await more();
+      await tap(find.text('Second'));
+      await tap(find.widgetWithText(FilledButton, '${language.tr('Add')}  1'));
+      expect(b.folder, 'U16');
+      // Nothing is left to add.
+      expect(find.byTooltip(add), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('an empty folder takes moves too', (t) async {
+    t.view
+      ..physicalSize = const Size(393, 873)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final lib = fresh()..addFolder('U16');
+    lib.moves.save(
+      curriculum().first
+        ..id = uid()
+        ..name = 'Mine',
+    );
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    Future<void> tap(Finder f) async {
+      await t.tap(f.last);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.text('Footwork'));
+    await tap(find.text('All folders'));
+    await tap(find.text('U16'));
+    expect(find.text('Mine'), findsNothing);
+    await tap(find.text('Add to this folder'));
+    await tap(find.text('Mine'));
+    await tap(find.widgetWithText(FilledButton, 'Add  1'));
+    expect(lib.moves.read().single.folder, 'U16');
+    expect(find.text('Mine'), findsWidgets);
+  });
+
   testWidgets('footwork has the same folders and tags', (t) async {
     t.view
       ..physicalSize = const Size(393, 873)
