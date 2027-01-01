@@ -3,7 +3,7 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 
 ## Now
 - Branch feature/qr-share, from main: THE QR BRIEF at the end of SPEC.md. Never merge into main before the user approves it
-- Next step: see the first open box below
+- Next step: the user tries the beta on real devices
 - Safe points: the commit BACKUP on main, and tag before-3.0 with branch stable/2.x at eea5a21 (2.7.2). Never change them
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
 
@@ -16,8 +16,10 @@ SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in 
 - [x] Share screen, choose list, code page, scan page, what arrived, Update or Keep both: three taps to share everything, two to receive it
 - [x] Translations, both themes, 320 wide to 1920, large letters
 - [x] Times between two windows: one play 0.2 s, ten plays 0.9 s, 64 items (71 KB) 7.0 s. A hand and a real camera add to that
-- [ ] Windows: compiled on GitHub only, its camera was never opened
-- [ ] Beta for Android and Fedora, GitHub Windows build tried
+- [x] Windows compiles and passes all tests on GitHub, iPhone in the simulator. The camera of Windows was never opened
+- [x] Beta 4.1.0-beta.1 for Android and Fedora in dist/, GitHub Windows build tried
+- [ ] Tried by the user on two real devices: one play, ten plays, everything, a dark room, phone to PC
+- [ ] Approved by the user, then merged into main
 
 ## Before the first feature
 - [x] Fetch, worktrees checked: all clean, nothing loose. main equals GitHub and works
