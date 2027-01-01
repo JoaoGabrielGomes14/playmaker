@@ -1264,7 +1264,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   bool get rostering => section == 'Teams';
   final squads = GlobalKey<_Teams>();
   final sessions = GlobalKey<_Plans>();
-  void refresh() => setState(() {});
+  void refresh() => setState(gather);
 
   /// A newer version, once one was found.
   Release? release;
@@ -1551,14 +1551,28 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> fill() async {
-    final changed = await fillFolder(context, lib, folder, lib.plays);
-    if (mounted && changed) setState(() {});
+    final changed = await fillFolder(context, lib, folder);
+    if (mounted && changed) setState(gather);
   }
 
   void openFolder(String name) {
     enter('All plays');
-    setState(() => folder = name);
+    setState(() {
+      folder = name;
+      gather();
+    });
   }
+
+  /// The moves and movements in the open folder.
+  List<Work> works = const [];
+  void gather() => works = folder.isEmpty
+      ? const []
+      : [
+          for (final m in lib.moves.read())
+            if (m.folder == folder) m,
+          for (final r in lib.movements.read())
+            if (r.folder == folder) r,
+        ];
 
   /// Ends a selection, if there is one.
   bool unpick() {
@@ -1596,6 +1610,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         setState(() {});
       case 'Who plays?':
         await castPlayers(context, lib, p);
+      case 'Take out of this folder':
+        setState(() => takeOut(context, lib, p));
       case 'Folder and tags':
         await fileMany([p]);
       case 'Share':
@@ -1901,6 +1917,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           'Edit play': I.pencil,
           'Who plays?': I.shirt,
           'Folder and tags': I.folder,
+          if (folder.isNotEmpty) 'Take out of this folder': I.x,
           'Duplicate': I.copy,
           'Share': I.share2,
           'Print': I.printer,
@@ -2194,11 +2211,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           );
     // What went away meanwhile cannot stay selected.
     picked?.retainAll(data.toSet());
-    final inside = folder.isEmpty
-        ? lib.plays
-        : lib.plays.where((p) => p.folder == folder);
-    final fillable =
-        folder.isNotEmpty && lib.plays.any((p) => p.folder != folder);
+    final inside = <Filed>[
+      for (final p in lib.plays)
+        if (folder.isEmpty || p.folder == folder) p,
+      if (folder.isNotEmpty) ...works,
+    ];
+    // Selecting several is about plays.
+    final others = [
+      if (folder.isNotEmpty && picked == null)
+        for (final w in works)
+          if (TagRow.passes(w, tagged) && w.matches(terms)) w,
+    ];
+    if (sort == 'Name') others.sort((a, b) => a.name.compareTo(b.name));
     final labels = inside.any((p) => p.tags.isNotEmpty) || tagged.isNotEmpty;
     // Until the coach has them all, the last card leads to the coaching plays.
     final offer =
@@ -2658,23 +2682,26 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                       children: [
                                         Flexible(child: place),
                                         gap,
-                                        quiet(c, '${data.length}'),
-                                        if (fillable && !phone)
-                                          icon(
-                                            I.plus,
-                                            'Add to this folder',
-                                            fill,
-                                          ),
+                                        quiet(
+                                          c,
+                                          '${data.length + others.length}',
+                                        ),
                                         if (folder.isNotEmpty)
                                           folderMenu(
                                             c,
                                             lib,
                                             folder,
-                                            (name) => setState(
-                                              () => folder = name ?? '',
-                                            ),
-                                            fill: fillable ? fill : null,
+                                            (name) => setState(() {
+                                              folder = name ?? '';
+                                              gather();
+                                            }),
                                           ),
+                                        if (folder.isNotEmpty &&
+                                            inside.isNotEmpty &&
+                                            !phone) ...[
+                                          gap,
+                                          Flexible(child: FillButton(fill)),
+                                        ],
                                       ],
                                     ),
                                   ),
@@ -2745,6 +2772,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                     ),
                                 ],
                               ),
+                            if (phone &&
+                                folder.isNotEmpty &&
+                                inside.isNotEmpty &&
+                                picked == null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: FillButton(fill),
+                                ),
+                              ),
                             if (labels)
                               Padding(
                                 padding: const EdgeInsets.only(top: 8),
@@ -2762,7 +2800,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                               ),
                             gap,
                             Expanded(
-                              child: data.isEmpty
+                              child: folder.isNotEmpty && inside.isEmpty
+                                  ? EmptyFolder(fill)
+                                  : data.isEmpty && others.isEmpty
                                   ? Center(
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
@@ -2788,9 +2828,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                                 ? c.tr('Try another name')
                                                 : c.tr('New play starts one'),
                                           ),
-                                          if (query.isEmpty && fillable)
-                                            FillHint(fill)
-                                          else if (query.isEmpty) ...[
+                                          if (query.isEmpty) ...[
                                             const SizedBox(height: 14),
                                             OutlinedButton.icon(
                                               onPressed: () =>
@@ -2825,17 +2863,79 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                                           76)
                                                       .clamp(230, 355) +
                                                   40 * (c.letters - 1);
+                                        final cells =
+                                            SliverGridDelegateWithFixedCrossAxisCount(
+                                              crossAxisCount: count,
+                                              mainAxisExtent: height,
+                                              mainAxisSpacing: 8,
+                                              crossAxisSpacing: 16,
+                                            );
+                                        if (others.isNotEmpty)
+                                          return CustomScrollView(
+                                            slivers: [
+                                              for (final (name, cards) in [
+                                                (
+                                                  'Plays',
+                                                  [
+                                                    for (final p in data)
+                                                      tile(p, terms),
+                                                  ],
+                                                ),
+                                                for (final name
+                                                    in _foldered.skip(1))
+                                                  (
+                                                    name,
+                                                    [
+                                                      for (final w in others)
+                                                        if ((w is Exercise) ==
+                                                            (name ==
+                                                                'Footwork'))
+                                                          FolderCard(
+                                                            lib,
+                                                            w,
+                                                            list: list,
+                                                            changed: () {
+                                                              if (mounted)
+                                                                setState(
+                                                                  gather,
+                                                                );
+                                                            },
+                                                            key: ValueKey(w.id),
+                                                          ),
+                                                    ],
+                                                  ),
+                                              ])
+                                                if (cards.isNotEmpty) ...[
+                                                  SliverToBoxAdapter(
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.fromLTRB(
+                                                            6,
+                                                            6,
+                                                            6,
+                                                            8,
+                                                          ),
+                                                      child: label(name),
+                                                    ),
+                                                  ),
+                                                  SliverGrid(
+                                                    gridDelegate: cells,
+                                                    delegate:
+                                                        SliverChildListDelegate(
+                                                          cards,
+                                                        ),
+                                                  ),
+                                                ],
+                                              const SliverToBoxAdapter(
+                                                child: SizedBox(height: 24),
+                                              ),
+                                            ],
+                                          );
                                         return GridView.builder(
                                           padding: const EdgeInsets.only(
                                             bottom: 24,
                                           ),
-                                          gridDelegate:
-                                              SliverGridDelegateWithFixedCrossAxisCount(
-                                                crossAxisCount: count,
-                                                mainAxisExtent: height,
-                                                mainAxisSpacing: 8,
-                                                crossAxisSpacing: 16,
-                                              ),
+                                          gridDelegate: cells,
                                           itemCount:
                                               data.length + (offer ? 1 : 0),
                                           itemBuilder: (_, i) => i < data.length

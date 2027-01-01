@@ -886,6 +886,36 @@ const texts = <String, List<String>>{
     "Zu „{0}“ hinzufügen",
     "Добавить в «{0}»",
   ],
+  "Ready-made, adds a copy": [
+    "Já pronto, adiciona uma cópia",
+    "现成动作，添加副本",
+    "Fertig, fügt eine Kopie hinzu",
+    "Готовое, добавится копия",
+  ],
+  "They are all in this folder.": [
+    "Já estão todas nesta pasta.",
+    "已全部在此文件夹中。",
+    "Alle sind schon in diesem Ordner.",
+    "Всё уже в этой папке.",
+  ],
+  "This folder is empty": [
+    "Esta pasta está vazia",
+    "此文件夹为空",
+    "Dieser Ordner ist leer",
+    "Эта папка пуста",
+  ],
+  "Put plays, footwork and ball handling in it.": [
+    "Coloque aqui jogadas, trabalho de pés e controlo de bola.",
+    "把战术、脚步和控球放进来。",
+    "Legen Sie Spielzüge, Beinarbeit und Ballhandling hinein.",
+    "Добавьте комбинации, работу ног и дриблинг.",
+  ],
+  "Take out of this folder": [
+    "Retirar desta pasta",
+    "移出此文件夹",
+    "Aus diesem Ordner nehmen",
+    "Убрать из этой папки",
+  ],
   "Moves here from “{0}”": [
     "Vem da pasta “{0}”",
     "将从“{0}”移到这里",

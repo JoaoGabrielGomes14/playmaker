@@ -203,86 +203,146 @@ Future<String?> newFolder(BuildContext c, Library lib) async {
   return lib.folders.firstWhere((f) => f.toLowerCase() == name.toLowerCase());
 }
 
-/// Shows what is not in [folder] yet and moves the chosen ones into it.
+/// Everything that can go into a folder from its own page.
+const _foldered = ['Plays', 'Footwork', 'Ball Handling'];
+
+/// Shows what is not in [folder] yet, by kind, and puts the chosen ones in.
+/// Ready-made moves stay where they are: a copy goes into the folder.
 /// Gives true when something changed.
 Future<bool> fillFolder(
   BuildContext c,
   Library lib,
-  String folder,
-  Iterable<Filed> items,
-) async {
-  final others = [
-    for (final w in items)
-      if (w.folder != folder) w,
-  ];
+  String folder, {
+  String part = 'Plays',
+}) async {
+  Iterable<T> others<T extends Filed>(Iterable<T> all) =>
+      all.where((w) => w.folder != folder);
+  final ready = <Filed>{
+    for (final m in footworkLessons()) m.speak(c.tr),
+    for (final r in starters())
+      r
+        ..name = c.tr(r.name)
+        ..note = c.tr(r.note),
+  };
+  final all = <String, List<Filed>>{
+    'Plays': others(lib.plays).toList()
+      ..sort((a, b) => b.changed.compareTo(a.changed)),
+    'Footwork': [...others(lib.moves.read()), ...ready.whereType<Exercise>()],
+    'Ball Handling': [
+      ...others(lib.movements.read()),
+      ...ready.whereType<Routine>(),
+    ],
+  };
   final chosen = <Filed>{};
-  var query = '';
+  final entry = TextEditingController();
   final ok = await showDialog<bool>(
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (d, update) {
-        final terms = Filed.terms(query);
-        final shown = others.where((w) => w.matches(terms)).toList();
+        final terms = Filed.terms(entry.text);
+        final shown = all[part]!.where((w) => w.matches(terms)).toList();
+        final wide = d.room >= 380;
         return AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           title: heading(d.tr('Add to “{0}”', folder), 20, 2),
-          contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
+          contentPadding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
           content: SizedBox(
-            width: 440,
-            height: math.min(
-              MediaQuery.sizeOf(d).height * .6,
-              68 + others.length * 60,
-            ),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: TextField(
-                    onChanged: (v) => update(() => query = v),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(I.search, size: 18),
-                      hintText: d.tr('Search'),
+            width: 480,
+            height: MediaQuery.sizeOf(d).height * .62,
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: steps(
+                            d,
+                            _foldered,
+                            part,
+                            (v) => update(() => part = v),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: entry,
+                          onChanged: (_) => update(() {}),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(I.search, size: 18),
+                            hintText: d.tr('Search'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                gap,
-                Expanded(
-                  child: shown.isEmpty
-                      ? Center(child: quiet(d, d.tr('Try another name')))
-                      : Material(
-                          type: MaterialType.transparency,
-                          child: ListView.builder(
-                            itemCount: shown.length,
-                            itemBuilder: (_, i) {
-                              final w = shown[i];
-                              return CheckboxListTile(
-                                value: chosen.contains(w),
-                                controlAffinity:
-                                    ListTileControlAffinity.leading,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                title: Text(
-                                  w.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                // It can be in one folder only.
-                                subtitle: w.folder.isEmpty
-                                    ? null
-                                    : quiet(
-                                        d,
-                                        d.tr('Moves here from “{0}”', w.folder),
-                                      ),
-                                onChanged: (on) => update(
-                                  () => on! ? chosen.add(w) : chosen.remove(w),
-                                ),
-                              );
-                            },
+                if (shown.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Center(
+                        child: quiet(
+                          d,
+                          d.tr(
+                            terms.isEmpty
+                                ? 'They are all in this folder.'
+                                : 'Try another name',
                           ),
+                          lines: null,
                         ),
+                      ),
+                    ),
+                  ),
+                SliverList.builder(
+                  itemCount: shown.length,
+                  itemBuilder: (_, i) {
+                    final w = shown[i];
+                    return Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        key: ObjectKey(w),
+                        value: chosen.contains(w),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        title: Text(
+                          w.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: ready.contains(w)
+                            ? quiet(d, d.tr('Ready-made, adds a copy'))
+                            // It can be in one folder only.
+                            : w.folder.isNotEmpty
+                            ? quiet(d, d.tr('Moves here from “{0}”', w.folder))
+                            : null,
+                        secondary: wide
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: SizedBox(
+                                  width: 76,
+                                  height: 46,
+                                  child: ExcludeSemantics(child: _small(d, w)),
+                                ),
+                              )
+                            : null,
+                        onChanged: (on) => update(
+                          () => on! ? chosen.add(w) : chosen.remove(w),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -307,7 +367,32 @@ Future<bool> fillFolder(
   );
   if (ok != true) return false;
   try {
-    for (final w in others.where(chosen.contains)) {
+    for (final w in all.values.expand((l) => l).where(chosen.contains)) {
+      if (w is Work && ready.contains(w)) {
+        final copy = switch (w) {
+          final Exercise e => e.copy(),
+          final Routine r => r.copy(),
+          _ => throw ArgumentError('Not a ready-made one'),
+        };
+        // Its own picture, as long as nothing in it changes.
+        final art = await rootBundle.load(packagedCover(w)!);
+        final bytes = art.buffer.asUint8List(
+          art.offsetInBytes,
+          art.lengthInBytes,
+        );
+        validateCover(bytes);
+        copy
+          ..folder = folder
+          ..view.style = lib.look.style
+          ..setCover(bytes, custom: false);
+        switch (copy) {
+          case final Exercise e:
+            lib.moves.save(e);
+          case final Routine r:
+            lib.movements.save(r);
+        }
+        continue;
+      }
       final before = w.folder;
       try {
         lib.refile(w..folder = folder);
@@ -322,19 +407,233 @@ Future<bool> fillFolder(
   return true;
 }
 
-/// What an empty folder offers as long as there is something to put in.
-class FillHint extends StatelessWidget {
-  final VoidCallback fill;
-  const FillHint(this.fill, {super.key});
-  @override
-  Widget build(BuildContext c) => Padding(
-    padding: const EdgeInsets.only(top: 14),
-    child: FilledButton.icon(
-      onPressed: fill,
-      icon: const Icon(I.folderPlus, size: 17),
-      label: Text(c.tr('Add to this folder')),
+/// The picture of a move or movement: its own, the packaged one or a drawing.
+Widget workPicture(BuildContext c, Work w) {
+  Widget sketch() => CustomPaint(
+    painter: switch (w) {
+      final Exercise e => _FootMap(
+        e.steps.last,
+        e.steps,
+        c.language,
+        preview: true,
+      ),
+      final Routine r => PathMap(Motion(r), c.dark),
+      _ => null,
+    },
+  );
+  final own = w.cover, packaged = packagedCover(w);
+  return ColoredBox(
+    color: c.colors.surfaceContainerHigh,
+    child: SizedBox.expand(
+      child: own != null
+          ? Image.memory(
+              own,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, _, _) => sketch(),
+            )
+          : packaged != null
+          ? Image.asset(
+              packaged,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, _, _) => sketch(),
+            )
+          : sketch(),
     ),
   );
+}
+
+Widget _small(BuildContext c, Filed w) => switch (w) {
+  final Play p => diagram(
+    Board(p, TransitionPlan(p.slides.first), preview: true, dark: c.dark),
+  ),
+  final Work w => workPicture(c, w),
+  _ => const SizedBox.shrink(),
+};
+
+/// The button that fills a folder, always with its name on it.
+class FillButton extends StatelessWidget {
+  final VoidCallback fill;
+  const FillButton(this.fill, {super.key});
+  @override
+  Widget build(BuildContext c) => FilledButton.icon(
+    onPressed: fill,
+    icon: const Icon(I.folderPlus, size: 17),
+    label: Text(
+      c.tr('Add to this folder'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+}
+
+/// What an empty folder says.
+class EmptyFolder extends StatelessWidget {
+  final VoidCallback fill;
+  const EmptyFolder(this.fill, {super.key});
+  @override
+  Widget build(BuildContext c) => Center(
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(I.folderOpen, size: 30, color: c.colors.outline),
+          gap,
+          heading(c.tr('This folder is empty'), 19, 2),
+          const SizedBox(height: 4),
+          Text(
+            c.tr('Put plays, footwork and ball handling in it.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 14),
+          FillButton(fill),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A move or movement on the page of its folder.
+class FolderCard extends StatelessWidget {
+  final Library library;
+  final Work work;
+  final bool list;
+
+  /// Called once something about it may have changed.
+  final VoidCallback changed;
+  const FolderCard(
+    this.library,
+    this.work, {
+    required this.list,
+    required this.changed,
+    super.key,
+  });
+
+  Future<void> open(BuildContext c) async {
+    await Navigator.push(
+      c,
+      MaterialPageRoute<void>(
+        builder: (_) => switch (work) {
+          final Exercise e => Practice(library, e, editable: true),
+          final Routine r => Workshop(library, r, own: true),
+          _ => throw ArgumentError('Not a move'),
+        },
+      ),
+    );
+    changed();
+  }
+
+  Future<void> act(BuildContext c, String action) async {
+    switch (action) {
+      case 'Take out of this folder':
+        takeOut(c, library, work);
+      case 'Folder and tags':
+        await fileAway(
+          c,
+          library,
+          [work],
+          TagRow.used([
+            ...library.plays,
+            ...library.moves.read(),
+            ...library.movements.read(),
+          ]),
+        );
+      case 'Delete':
+        _discard(c, library, [() => library.discardWork(work)]);
+    }
+    changed();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final art = ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: workPicture(c, work),
+    );
+    final info = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                work.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 1),
+              quiet(
+                c,
+                [
+                  c.tr(work is Exercise ? 'Footwork' : 'Ball Handling'),
+                  ...work.tags,
+                ].join('  ·  '),
+              ),
+            ],
+          ),
+        ),
+        choiceMenu(
+          work is Exercise ? 'Move options' : 'Movement options',
+          I.ellipsis,
+          const {
+            'Take out of this folder': I.x,
+            'Folder and tags': I.folder,
+            'Delete': I.trash2,
+          },
+          (v) => act(c, v),
+        ),
+      ],
+    );
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => open(c),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: list
+              ? Row(
+                  children: [
+                    SizedBox(width: c.compact ? 96 : 130, child: art),
+                    const SizedBox(width: 12),
+                    Expanded(child: info),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Expanded(child: art),
+                    SizedBox(
+                      height: 14 + 40 * c.letters,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: info,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Leaves it in the library, outside every folder.
+void takeOut(BuildContext c, Library lib, Filed w) {
+  final before = w.folder;
+  try {
+    lib.refile(w..folder = '');
+  } catch (_) {
+    w.folder = before;
+    c.message('Could not save. Check available storage.');
+  }
 }
 
 /// What a folder itself can do. Gives its new name through [done], or null
@@ -343,19 +642,16 @@ Widget folderMenu(
   BuildContext c,
   Library lib,
   String folder,
-  ValueChanged<String?> done, {
-  VoidCallback? fill,
-}) => choiceMenu(
+  ValueChanged<String?> done,
+) => choiceMenu(
   'Folder options',
   I.ellipsis,
   {
-    if (fill != null) 'Add to this folder': I.plus,
     if (lib.plays.any((p) => p.folder == folder)) 'Print folder': I.printer,
     'Rename folder': I.pencil,
     'Remove folder': I.trash2,
   },
   (action) async {
-    if (action == 'Add to this folder') return fill!();
     try {
       if (action == 'Print folder') {
         return await printPlays(

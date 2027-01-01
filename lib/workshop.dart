@@ -20,6 +20,8 @@ class _Handling extends _Shelf<Handling, Routine> {
   @override
   Files<Routine> get files => lib.movements;
   @override
+  final kind = 'Ball Handling';
+  @override
   final words = (
     options: 'Movement options',
     rename: 'Rename movement',

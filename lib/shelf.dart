@@ -158,10 +158,11 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
     });
   }
 
-  /// Something of the coach's own that the open folder does not have yet.
-  bool get fillable => folder.isNotEmpty && mine.any((w) => w.folder != folder);
+  /// What the picker of a folder calls this section.
+  String get kind;
+  bool get fillable => folder.isNotEmpty && !lib.player;
   Future<void> fill() async {
-    final changed = await fillFolder(context, lib, folder, mine);
+    final changed = await fillFolder(context, lib, folder, part: kind);
     if (mounted && changed) setState(() => mine = files.read());
   }
 
@@ -214,7 +215,7 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
               ),
             ),
           ),
-          if (fillable) icon(I.plus, 'Add to this folder', fill),
+          if (fillable) ...[gap, FillButton(fill)],
           gap,
         ],
         filters(c),
@@ -474,7 +475,6 @@ abstract class _Shelf<W extends StatefulWidget, T extends Work>
                         c,
                         c.tr(query.isEmpty ? words.start : 'Try another name'),
                       ),
-                      if (query.isEmpty && fillable) FillHint(fill),
                     ],
                   ),
                 )
