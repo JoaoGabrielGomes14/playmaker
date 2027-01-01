@@ -1487,6 +1487,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (mounted && changed) setState(() => picked = null);
   }
 
+  Future<void> fill() async {
+    final changed = await fillFolder(context, lib, folder, lib.plays);
+    if (mounted && changed) setState(() {});
+  }
+
   void openFolder(String name) {
     enter('All plays');
     setState(() => folder = name);
@@ -2047,6 +2052,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final inside = folder.isEmpty
         ? lib.plays
         : lib.plays.where((p) => p.folder == folder);
+    final fillable =
+        folder.isNotEmpty && lib.plays.any((p) => p.folder != folder);
     final labels = inside.any((p) => p.tags.isNotEmpty) || tagged.isNotEmpty;
     // Until the coach has them all, the last card leads to the coaching plays.
     final offer =
@@ -2439,6 +2446,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                         Flexible(child: place),
                                         gap,
                                         quiet(c, '${data.length}'),
+                                        if (fillable && !phone)
+                                          icon(
+                                            I.plus,
+                                            'Add to this folder',
+                                            fill,
+                                          ),
                                         if (folder.isNotEmpty)
                                           folderMenu(
                                             c,
@@ -2447,6 +2460,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                             (name) => setState(
                                               () => folder = name ?? '',
                                             ),
+                                            fill: fillable ? fill : null,
                                           ),
                                       ],
                                     ),
@@ -2558,7 +2572,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                                 ? c.tr('Try another name')
                                                 : c.tr('New play starts one'),
                                           ),
-                                          if (query.isEmpty) ...[
+                                          if (query.isEmpty && fillable)
+                                            FillHint(fill)
+                                          else if (query.isEmpty) ...[
                                             const SizedBox(height: 14),
                                             OutlinedButton.icon(
                                               onPressed: () =>
