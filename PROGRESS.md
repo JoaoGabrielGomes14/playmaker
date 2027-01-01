@@ -2,11 +2,22 @@
 SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- On 1 January 2027 the user approved everything in one go: BACKUP commit on main, version/4.0 merged into main with all its commits, out of beta as 4.0.0
-- No feature branch is open. Next step: publish v4.0.0 (Fedora, Android, Windows by the GitHub workflow), then wait for the user
-- Fix a problem on a feature branch from main. Merging into main again needs the user's word
+- Branch feature/qr-share, from main: THE QR BRIEF at the end of SPEC.md. Never merge into main before the user approves it
+- Next step: see the first open box below
 - Safe points: the commit BACKUP on main, and tag before-3.0 with branch stable/2.x at eea5a21 (2.7.2). Never change them
 - Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
+
+## Sharing by QR code
+- [x] The clubs are gone: no screen, button, network code, permission or text was left. Only old beta backups that mention packs still open. What the 4.0 beta had stored for them is now removed at the start
+- [x] Codes: made by qrcodegen, read by zxing-cpp, tested in every size and through a simulated camera (blur, tilt, turn, size, darkness, glare)
+- [x] Transfer: fountain codes with any order, gaps, repeats and damage; 1, 10, 100 and 500 items, older libraries, accents, pictures and names
+- [ ] Android camera
+- [ ] Webcam on Fedora, and on Windows
+- [ ] Share screen, choose list, code page
+- [ ] Scan page, what arrived, Update or Keep both
+- [ ] Translations, themes, small and large screens, large letters
+- [ ] Whole way tried between two windows and on the emulator, with times
+- [ ] Beta for Android and Fedora, GitHub Windows build tried
 
 ## Before the first feature
 - [x] Fetch, worktrees checked: all clean, nothing loose. main equals GitHub and works

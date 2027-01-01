@@ -176,7 +176,24 @@ class Library {
     }
   }
 
+  String _seeds = '[]';
+
+  /// The examples as they come with the app.
+  late final Map<String, String> _examples = {
+    for (final j in jsonDecode(_seeds))
+      if (Play.parse(j) case final p) p.id: _drawn(p),
+  };
+  static String _drawn(Play p) {
+    final j = p.toJson();
+    ['changed', 'star', 'folder', 'tags'].forEach(j.remove);
+    return jsonEncode(j);
+  }
+
+  /// Whether it is an example that nobody changed.
+  bool untouched(Play p) => p.changed == 0 && _examples[p.id] == _drawn(p);
+
   void read(String seeds) {
+    _seeds = seeds;
     directory.createSync(recursive: true);
     protect();
     if (!file('initialized').existsSync()) {
@@ -201,6 +218,7 @@ class Library {
     }
     readFormations();
     load();
+    dropClub();
     sweep();
     sweepFootage();
     final deleted = [
@@ -220,6 +238,18 @@ class Library {
         for (final p in plays) p.look.floor,
         for (final p in deleted) p!.look.floor,
       });
+    }
+  }
+
+  /// What the 4.0 beta noted for its club packs and club library, which are
+  /// gone. Everything a coach made was always kept elsewhere.
+  void dropClub() {
+    try {
+      if (file('club').existsSync()) file('club').deleteSync();
+      final packs = Directory('${directory.path}/packs');
+      if (packs.existsSync()) packs.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Another time.
     }
   }
 
