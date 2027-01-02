@@ -1,0 +1,46 @@
+name: Fedora release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rpm:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 45
+    steps:
+      - name: Tools
+        run: >
+          dnf -y install git curl unzip xz zip which file findutils clang lld llvm cmake ninja-build
+          pkgconf-pkg-config gtk3-devel gstreamer1-devel gstreamer1-plugins-base-devel
+          rpm-build desktop-file-utils mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES
+          libstdc++-static xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+      - name: Allow the checkout in the container
+        run: git config --global --add safe.directory '*'
+      - run: flutter pub get
+      - run: flutter test
+      - run: bash native/fedora.sh
+      - name: Install the package and start the app
+        run: |
+          set -eux
+          dnf -y install ./dist/native/*.rpm
+          export XDG_DATA_HOME=$PWD/build/try LIBGL_ALWAYS_SOFTWARE=1
+          Xvfb :9 -screen 0 1280x800x24 & sleep 2
+          export DISPLAY=:9
+          dbus-run-session -- /usr/bin/playmaker > build/run.log 2>&1 & sleep 15
+          import -window root dist/native/start.png
+          cat build/run.log
+          pgrep -f /usr/lib64/playmaker/playmaker || pgrep playmaker
+          test -f build/try/org.playmaker/plays/initialized
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Playmaker-Fedora
+          path: dist/native/
+          if-no-files-found: error
