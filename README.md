@@ -1,8 +1,8 @@
 # 🏀 Playmaker
 
-### ⬇️ [Download the latest version for Android and Fedora](https://github.com/JoaoGabrielGomes14/playmaker/releases/latest)
+### ⬇️ [Download the latest version](https://github.com/JoaoGabrielGomes14/playmaker/releases/latest)
 
-The Windows version is coming soon.
+For **Windows**: download `Playmaker-Windows.exe`, open it and press Install.
 
 **A basketball app for coaches.** Draw plays on a FIBA court, then watch them in 3D. Study footwork step by step, build dribble moves, and export everything as MP4 videos. It works offline and runs natively on **Windows, Fedora Linux and Android**. It is built with **Flutter** and a real-time 3D engine.
 

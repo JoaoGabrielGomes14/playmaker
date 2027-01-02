@@ -1,11 +1,41 @@
-# Playmaker 3.0 to 4.0: the club brief
-SPEC.md holds the brief (THE CLUB BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
+# Playmaker 4.1 and 4.2
+SPEC.md holds the brief (THE 4.2 BRIEF, at the end). Ticked means exercised in the native app, by test or by hand.
 
 ## Now
-- Branch feature/qr-share, from main: THE QR BRIEF at the end of SPEC.md. Never merge into main before the user approves it
-- Next step: the user tries the beta on real devices
-- Safe points: the commit BACKUP on main, and tag before-3.0 with branch stable/2.x at eea5a21 (2.7.2). Never change them
-- Tests and hand checks use a data folder of their own (XDG_DATA_HOME), never the user's plays
+- main: 4.1.0 for Windows. Then tag before-4.2, and everything else on branch version/4.2
+- The user allowed merging feature/qr-share into main, and version/4.2 into main only if every point of PART 8 is true
+- Safe points, never change them: tag before-3.0 and branch stable/2.x (2.7.2), tag before-4.2
+- Tests and hand checks use a data folder of their own, never the user's plays: PLAYMAKER_LIBRARY=<folder> on Windows, XDG_DATA_HOME on Linux. The user's library of 2 January is copied in C:\playmaker-build\library-backups
+- Measuring tools of this PC are in C:\playmaker-build\bench\tools (bench.py, measure.py, win.py)
+
+## Checklist of the 4.2 brief
+- [x] Installed 2.7.2 measured (table below), before any change
+- [ ] PART 1: 4.1.0
+  - [x] feature/qr-share merged, 791 tests pass, analyze clean, version 4.1.0
+  - [ ] Windows app built and installed; the older version updated without losing plays
+  - [ ] Tried on this PC: webcam scanning, sounds, screen on, full screen, printing, video beside a move, file opening
+  - [ ] Fedora package from GitHub's Linux machine
+  - [ ] v4.1.0 published, README without "coming soon", tag before-4.2, branch version/4.2
+- [ ] PART 2: Practice redesigned
+- [ ] PART 3: animations from real movement, one sequence first, compared with the old ones
+- [ ] PART 4: existing features feel better
+- [ ] PART 5: all examples redone, offered beside what the user has
+- [ ] PART 6: faster and lighter, tests for repaints and memory
+- [ ] PART 7: README as a showcase, ARCHITECTURE.md
+- [ ] PART 8: merged and released only if all is true
+
+## Speed of 2.7.2 on 2 January 2027 (installed release, RTX 5060 laptop, 1920 x 1200 at 165 Hz, maximised, on mains)
+| View | fps | slowest ms | paints per frame | UI ms | private MB | video MB |
+|---|---|---|---|---|---|---|
+| Plays Classic, 10 players, fans, wall | 165 | 8.5 | 1.0 | 1.5 | 1565 | 1184 |
+| Plays Cinema, 10 players, fans, wall | 165 | 8.7 | 1.0 | 1.8 | 1755 | 1185 |
+| Footwork Classic | 166 | 9.8 | 1.0 | 1.1 | 1270 | 669 |
+| Footwork Cinema | 165 | 9.1 | 1.0 | 1.2 | 1700 | 1056 |
+| Ball Handling Classic | 165 | 10.3 | 1.0 | 1.0 | 1247 | 795 |
+| Ball Handling Cinema | 167 | 8.4 | 1.0 | 1.2 | 1792 | 1132 |
+| Library after closing 3D | - | - | - | - | 1539 | 1131 |
+
+No stutters. The RTX draws (11 to 33 % busy), the Intel only shows the window. First picture 3.5 s after a cold start. 69 MB installed, 19 MB installer.
 
 ## Sharing by QR code
 - [x] The clubs are gone: no screen, button, network code, permission or text was left. Only old beta backups that mention packs still open. What the 4.0 beta had stored for them is now removed at the start

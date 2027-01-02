@@ -921,3 +921,115 @@ Then show the code large, with the brightness raised and the screen kept on. Sho
 
 FINISH
 Use it as someone who has never seen it. Sharing everything must take no more than three taps, and receiving it no more than three. Simplify anything that takes longer. Run all the tests, update PROGRESS.md, commit and push the branch, and build a beta for Android and Fedora. Then show me screenshots, the measured time for one play, ten plays and everything, and tell me honestly what could not be tested. Wait for my approval before merging into main.
+
+THE 4.2 BRIEF (2 January 2027)
+
+You are on my Windows PC. Do everything below in order, in one go: release the current Playmaker for Windows, redesign Practice, make the animations far more human, redo all the examples with them, make everything fast and light, rewrite the README, and then merge and release it if it is truly good.
+
+RULES
+- Run git fetch --all --tags first. Keep any local work safe on its own branch. Read AGENTS.md, SPEC.md, PROGRESS.md and DECISIONS.md, and follow the branch rules there, except where this brief gives you permission.
+- Never force push, rewrite history, delete branches or use my real saved plays for testing.
+- Save this brief in SPEC.md and a checklist in PROGRESS.md. Do one thing at a time, test it, commit it and push it, because the session can end at any moment.
+- Think very deeply and make no mistakes. Never say something works unless you saw it work. Don't stop to ask me between parts unless you are truly blocked.
+
+SPEED IS A RULE, NOT A LAST STEP
+This app once fell to 1 to 6 FPS on this RTX 5060 laptop, because the close views painted themselves again and again and the app used the Intel graphics. That must never happen again.
+- Before changing anything, measure the installed release: FPS, slowest frames, paints per frame, memory, which GPU is used, opening times and app size, in every 3D view, including Footwork and Ball Handling.
+- Measure again after every animation change. If something makes a view clearly slower or heavier, fix it before continuing. Never leave it for later.
+- Add automatic tests that fail if a view repaints more than once per frame, or if memory keeps growing.
+
+PART 1: RELEASE 4.1.0, OUT OF BETA
+- I approve merging feature/qr-share into main. Merge it with a merge commit, run all the tests, and set the version to 4.1.0, without beta.
+- Build and install the real Windows app with Build-Windows.cmd. Test what was never tried on a real Windows PC: QR scanning with the webcam, practice sounds, keeping the screen on, full screen presentation, printing, video beside a move, file opening, and updating from the older version without losing plays. Fix what fails.
+- Publish v4.1.0 as a normal release, marked as latest, with Playmaker-Windows.exe and simple installation steps. Remove "Windows is coming soon" from the README.
+- Build the Fedora package from the same commit on GitHub's free Linux machine, if that works, and add it.
+- The Android signing key is only on my Fedora system. Never create another one. On the release page, link to the last signed Android version and say that the new one is coming.
+
+Then tag main as before-4.2, push the tag, and create the branch version/4.2 for everything below.
+
+PART 2: REDESIGN PRACTICE
+I don't like it. It is cluttered, and even one practice feels like too much. Use it yourself first, write down everything that competes for attention, and rethink it instead of moving buttons around.
+- The Practice page is a calm library: clear cards with name, date or team, total time and a few small pictures. Folders work as in the other sections and are easy to find. At the moment I could not even tell that practices can have folders.
+- Opening a practice shows one clean list of activities, the total time, and one main button: Start. Each row shows only a picture, a name and the minutes.
+- One clear Add button opens the library when needed. It should not fill the screen all the time.
+- Notes, equipment, groups, drills and other options appear only after tapping an activity. Undo, print, share, duplicate and templates stay available without always being visible.
+- Changing minutes and order is direct and quick, with mouse and touch.
+- While a practice runs, show only the current activity, the time left, what comes next and very few large buttons.
+- A coach must be able to build a 60-minute practice in under two minutes without help. Keep every existing practice and function.
+
+PART 3: MORE HUMAN AND FLUID ANIMATIONS
+This is one serious push based on real movement, not more small corrections by hand. Cinema now uses only 10 short captures, and dribbling and passing are mostly calculated.
+
+Real movement:
+- On my Desktop there is a mocap folder or a zip file with Anderson Rohr's free basketball pack: 23 clips at 60 fps, including dribbles, passes, defense, layups and shots. Find it, and unzip it outside the repository if needed. If it is missing, tell me and continue with the other sources.
+- Its terms allow commercial use but not redistributing the pack. Never put its original files in git or in a release. Ship only the small, processed data our characters need, and record the source and terms in DECISIONS.md.
+- Add more clips from the CMU Motion Capture Database, which we already use, including its basketball dribbling (subject 06) and other basketball and sports subjects. Use other sources only if their license clearly allows this use.
+- Install free tools such as Blender if you need them to read the files.
+- Clean every clip: remove shaking and sliding feet, mark foot and ball contacts, and adapt it to our body.
+
+Make it flow:
+- Choose the best matching clip and moment for what the player does: speed, direction, turn, stop, ball hand and next action. Research motion matching, inertialized transitions, foot locking and motion warping, and choose the simplest and lightest approach that gives excellent results. Avoid patented local-phase methods.
+- Each action prepares the next one: slow down before a stop, drop the hips before a change of direction, look before a pass, and recover after a shot.
+- Use the whole body. The head and eyes lead, the hips and shoulders follow, arms and clothing settle slightly later, and the weight is always over the correct foot.
+- Add variety, so players never move like copies.
+- Make the ball feel heavy and real: hand contact, spin, bounce height and timing.
+- Dribbling, passing and catching, defensive slides, starts, stops, cuts and shots need the most attention.
+
+Limits:
+- The coach's positions, paths, order and timing never change, feet never slide, and 2D and 3D still match.
+- In Footwork and Ball Handling, correct technique and exact foot placement come first. Use the captures for hips, trunk, arms, head and rhythm.
+- First make one sequence excellent: dribble, stop, pass, cut, catch and shoot. Compare closely spaced frames and video with the real clip and the old version. Expand only if it is clearly better. Where the old movement is still better, keep it and tell me.
+- Use the same movement in Classic where it fits its look.
+
+PART 4: MAKE THE EXISTING FEATURES FEEL BETTER
+Do not add new sections. Improve what is there:
+- Smooth, quick transitions between screens, slides, 2D and 3D, and camera angles.
+- A camera that moves gently with the play and never cuts off the action, with the fixed angles still available.
+- Smooth scrubbing, including backwards, and true slow motion.
+- Natural sounds for the ball, shoes and net, off by default.
+- Every drag, tap and menu responds immediately, and loading never freezes the screen.
+- Find other rough edges in every section, list them by how much they would annoy a coach, and fix the worst ones first.
+
+PART 5: REDO ALL THE EXAMPLES
+Remake every ready-made example so that it shows the new animations at their best: the example plays, the coaching plays, all Footwork lessons, drills and common mistakes, and all Ball Handling movements.
+- Review each one from several angles and up close. Improve its paths, timing, spacing, technique, notes and captions, not only its appearance. Replace weak examples with better ones, and remove duplicates.
+- The technique must be correct and follow FIBA rules. Check it against real coaching references.
+- Choose the style, camera and floor that make each one look best, and make new, beautiful thumbnails from the best moments.
+- Never change or overwrite examples that a user already has in their library or has edited. Offer the new ones separately.
+- Translate every new text into all the app's languages.
+
+PART 6: MUCH FASTER AND LIGHTER
+Now make a dedicated pass over the whole app, with the new animations included.
+- Targets on this PC, full screen, in Cinema, with 10 players, fans, shadows, energy wall and captions: the full refresh rate of the screen, no visible stutters, exactly one paint per frame, and the RTX GPU in use. Every other view must have plenty of power to spare.
+- Use clearly less memory than the version measured at the start, even with more movement data. Return the memory when a 3D view closes. Nothing may grow during an hour of use.
+- Keep the movement data compact, load it only when needed, and share it between players. Do the heavy work once, in advance, instead of on every frame.
+- Also measure an Android configuration similar to a Redmi Note 12 Pro+ 5G, opening the app, large libraries, practices, searching, suggested defense, comparing moves, video beside a move, QR sharing and video export.
+- The branch ChatGPT-performance has unmerged work, such as lighter shaders and faster dragging. Bring over only the parts that are still useful, proven and safe.
+- Find the biggest cost, fix it, measure again, and repeat until only real limits remain. Never reduce visual quality, movement, features or tests to improve the numbers.
+- Show honest numbers before and after.
+
+PART 7: README AND ARCHITECTURE
+- Move everything technical out of the README into ARCHITECTURE.md: architecture, data model, diagrams, rendering, performance, project structure, building, tests and how to extend the app. Keep it accurate for this version, and link to it once at the end of the README.
+- Rewrite the README as a beautiful showcase of everything the app can do, for a coach who knows nothing about programming. Use mostly pictures with very few words.
+- Start with the name, one sentence, large download buttons for each system, and one impressive picture or short animation.
+- Then show every feature with real, new images from the finished app: drawing plays, formations, options, automatic defense, highlights, Classic and Cinema, the energy wall, captions, Footwork, comparing moves, video beside a move, Ball Handling, reads and drills, Practice, Present, Courtside, teams, player mode and quizzes, printing, videos, folders, QR sharing and backup, on PC and phone.
+- Use short looping animations where movement matters. Keep the page fast to load and the files reasonably small.
+- Every image must be sharp, well composed, consistent and from the real app, in light and dark. Use invented names only. Check the finished page on GitHub.
+
+PART 8: MERGE AND RELEASE, ONLY IF IT IS GOOD
+You may merge version/4.2 into main without asking me, but only if all of these are true:
+- The new animations are clearly better than the old ones in side by side videos, and nothing looks worse.
+- All the speed and memory targets are met in the installed Windows release, not only in tests.
+- All tests pass, older plays and files open, and no feature is missing.
+- You used every section as a new coach and found no serious problem.
+
+If they are all true, merge with a merge commit, run all the tests on main, tag it v4.2.0, build and install the Windows version, and publish it as the latest release in the same way as 4.1.0. If any is not true, do not merge. Publish it as a pre-release and tell me exactly what is missing. If only one part is not good enough, leave that part out and merge the rest.
+
+AT THE END
+Send me:
+- Videos of the same play, lesson and ball movement before and after.
+- The new Practice screens and the README link.
+- A simple table of FPS, memory and size before and after.
+- What was merged and released, what was left out, and how to go back to the version before.
+- The exact commands to build and add the signed Android app and, if needed, the Fedora package from my Fedora system.
+- What still looks weak, and your honest opinion on whether more animation work is worth it.

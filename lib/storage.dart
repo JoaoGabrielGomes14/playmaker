@@ -62,9 +62,14 @@ class Library {
     Floors.all.directory = Directory('${directory.path}/floors');
   }
   static Future<Library> open() async {
-    final folder = await getApplicationSupportDirectory();
+    // PLAYMAKER_LIBRARY=<folder> tries the installed app on data of its own,
+    // away from the coach's plays. Nobody else sets it.
+    final own = handheld ? null : Platform.environment['PLAYMAKER_LIBRARY'];
+    final folder = own == null || own.isEmpty
+        ? await getApplicationSupportDirectory()
+        : Directory(own);
     // An iPhone keeps the two apart by itself, in folders without a name.
-    if (!Platform.isIOS && !ownFolder(folder.path))
+    if (own == null && !Platform.isIOS && !ownFolder(folder.path))
       throw StateError('This build must not open the data in ${folder.path}');
     final lib = Library(Directory('${folder.path}/plays'));
     final fresh = !lib.file('initialized').existsSync();
