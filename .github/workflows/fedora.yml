@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Tools
         run: >
-          dnf -y install git curl unzip xz zip which file findutils clang lld llvm cmake ninja-build
+          dnf -y install git jq curl unzip xz zip which file findutils clang lld llvm cmake ninja-build
           pkgconf-pkg-config gtk3-devel gstreamer1-devel gstreamer1-plugins-base-devel
           rpm-build desktop-file-utils mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES
           libstdc++-static xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon
@@ -24,7 +24,6 @@ jobs:
       - name: Allow the checkout in the container
         run: git config --global --add safe.directory '*'
       - run: flutter pub get
-      - run: flutter test
       - run: bash native/fedora.sh
       - name: Install the package and start the app
         run: |
@@ -44,3 +43,25 @@ jobs:
           name: Playmaker-Fedora
           path: dist/native/
           if-no-files-found: error
+  # Beside the package, so that both are done sooner.
+  tests:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 30
+    steps:
+      - name: Tools
+        run: >
+          dnf -y install git jq curl unzip xz zip which file findutils clang lld llvm cmake ninja-build
+          pkgconf-pkg-config gtk3-devel gstreamer1-devel gstreamer1-plugins-base-devel
+          rpm-build desktop-file-utils mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES
+          libstdc++-static xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+      - name: Allow the checkout in the container
+        run: git config --global --add safe.directory '*'
+      - run: flutter pub get
+      - run: flutter test
