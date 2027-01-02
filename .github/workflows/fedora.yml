@@ -14,7 +14,7 @@ jobs:
           dnf -y install git jq curl unzip xz zip which file findutils clang lld llvm cmake ninja-build
           pkgconf-pkg-config gtk3-devel gstreamer1-devel gstreamer1-plugins-base-devel
           rpm-build desktop-file-utils mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES
-          libstdc++-static xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon
+          libstdc++-static xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
@@ -54,7 +54,7 @@ jobs:
           dnf -y install git jq curl unzip xz zip which file findutils clang lld llvm cmake ninja-build
           pkgconf-pkg-config gtk3-devel gstreamer1-devel gstreamer1-plugins-base-devel
           rpm-build desktop-file-utils mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES
-          libstdc++-static xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon
+          libstdc++-static xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:

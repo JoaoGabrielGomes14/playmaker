@@ -3173,6 +3173,12 @@ const texts = <String, List<String>>{
     "Die Kamera startet",
     "Камера включается",
   ],
+  "The camera shows only black. Open its cover, or turn it on with the switch or key of this computer.": [
+    "A câmara só mostra preto. Abra a tampa ou ligue-a no interruptor ou na tecla deste computador.",
+    "摄像头画面全黑。请打开镜头盖，或用电脑上的开关或按键开启摄像头。",
+    "Die Kamera zeigt nur Schwarz. Öffne ihre Abdeckung oder schalte sie am Schalter oder mit der Taste dieses Computers ein.",
+    "Камера показывает только чёрный экран. Откройте шторку или включите камеру переключателем или клавишей на компьютере.",
+  ],
   "Move closer or further away until the whole code is sharp, and hold still.": [
     "Aproxime ou afaste até ver o código inteiro e nítido, e mantenha firme.",
     "前后移动，直到整个二维码清晰，然后保持不动。",

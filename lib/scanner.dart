@@ -65,11 +65,25 @@ abstract class Scanner extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Since when every picture is black: a cover or a switch of the computer.
+  DateTime? _dark;
+  bool get covered =>
+      _dark != null &&
+      DateTime.now().difference(_dark!) > const Duration(milliseconds: 1500);
+
+  static bool _black(Uint8List rgba) {
+    for (int i = 0; i < rgba.length; i += 4 * 97) {
+      if (rgba[i] > 20 || rgba[i + 1] > 20 || rgba[i + 2] > 20) return false;
+    }
+    return true;
+  }
+
   bool _drawing = false;
   void show(Uint8List rgba, int width, int height) {
     // Better to miss one than to fall behind.
     if (_drawing || _closed) return;
     _drawing = true;
+    _dark = _black(rgba) ? _dark ?? DateTime.now() : null;
     ui.decodeImageFromPixels(rgba, width, height, ui.PixelFormat.rgba8888, (
       image,
     ) {

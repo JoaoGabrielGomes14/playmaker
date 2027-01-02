@@ -217,6 +217,28 @@ void main() {
     await leave(t);
   });
 
+  testWidgets('a covered camera says so, until it sees again', (t) async {
+    final camera = FakeCamera();
+    await t.pumpWidget(MaterialApp(home: scanPage(library(), camera)));
+    await settle(t);
+    void see(int grey) => camera.show(
+      Uint8List(160 * 90 * 4)..fillRange(0, 160 * 90 * 4, grey),
+      160,
+      90,
+    );
+    final text = find.textContaining('shows only black');
+    see(3);
+    await settle(t);
+    expect(text, findsNothing);
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 1600)));
+    see(3);
+    await settle(t);
+    expect(text, findsOneWidget);
+    see(120);
+    await settle(t);
+    expect(text, findsNothing);
+  });
+
   testWidgets('a refusal is explained, and a file is the other way', (t) async {
     screen(t, const Size(360, 640));
     await scan(t, library(), FakeCamera(trouble: Hitch.refused));

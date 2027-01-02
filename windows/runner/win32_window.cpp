@@ -230,6 +230,15 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
 
+    // Playmaker: the keyboard always belongs to the app view. Windows gives it
+    // to the frame after some changes of the window, such as full screen.
+    case WM_SETFOCUS:
+      if (child_content_ != nullptr) {
+        SetFocus(child_content_);
+        return 0;
+      }
+      break;
+
     case WM_DWMCOLORIZATIONCOLORCHANGED:
       UpdateTheme(hwnd);
       return 0;

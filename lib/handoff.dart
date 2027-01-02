@@ -915,6 +915,10 @@ class _ScanPage extends State<ScanPage> with WidgetsBindingObserver {
         ? c.tr(note)
         : picture == null
         ? c.tr('The camera is starting')
+        : scanner.covered
+        ? c.tr(
+            'The camera shows only black. Open its cover, or turn it on with the switch or key of this computer.',
+          )
         : stuck
         ? c.tr(
             'Move closer or further away until the whole code is sharp, and hold still.',
