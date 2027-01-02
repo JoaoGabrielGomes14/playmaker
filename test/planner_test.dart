@@ -1,9 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:playmaker/icons.dart';
 import 'package:playmaker/language.dart';
 import 'package:playmaker/main.dart';
 import 'package:playmaker/model.dart';
@@ -72,26 +72,32 @@ void main() {
       expect(saved().minutes, 45);
       expect(find.text(language.tr('{0} min', 45)), findsWidgets);
 
-      // Add the play, by a click or from the sheet.
-      final wide = size.width >= 860;
-      if (!wide) {
-        await tap(text('Add'));
-        await tap(find.text('Horns'));
-        await t.tapAt(const Offset(20, 20));
-        await t.pumpAndSettle();
-      } else {
-        await tap(find.text('Horns'));
-      }
+      // Add the play from the library, which opens only now.
+      expect(find.text('Horns'), findsNothing);
+      await tap(text('Add'));
+      await tap(text('Plays').last);
+      await tap(find.text('Horns'));
+      await tap(text('Done'));
       expect(saved().activities.last.link, p.id);
       expect(saved().minutes, 55);
       await tap(tip('Undo'));
       expect(saved().minutes, 45);
-      await tap(tip('Redo'));
+      // Nothing to take back, so there is no button for it.
+      expect(tip('Undo'), findsNothing);
+      await tap(tip('Practice options'));
+      await tap(text('Redo'));
       expect(saved().minutes, 55);
 
-      // Everything about one activity.
+      // Any time is two taps away.
       await t.drag(find.byType(ReorderableListView), const Offset(0, 2000));
       await t.pumpAndSettle();
+      await tap(tip('Minutes'));
+      await tap(find.text('20'));
+      expect(saved().activities.first.minutes, 20);
+      await tap(tip('Undo'));
+      expect(saved().activities.first.minutes, 8);
+
+      // Everything about one activity.
       await tap(text('Warm-up'));
       Finder inside(Finder f) =>
           find.descendant(of: find.byType(AlertDialog), matching: f);
@@ -102,25 +108,110 @@ void main() {
       await tap(text('Save'));
       expect(saved().activities.first.group, 'Guards');
       expect(saved().activities.first.minutes, 9);
-      expect(find.textContaining('Guards'), findsOneWidget);
+      // A row says only the name and the time.
+      expect(find.textContaining('Guards'), findsNothing);
 
       // Two groups at the same time: the shorter one takes no extra time.
-      await t.drag(find.byType(ReorderableListView), const Offset(0, 2000));
-      await t.pumpAndSettle();
-      await tap(
-        find.descendant(
-          of: find.ancestor(
-            of: text('Shooting in pairs'),
-            matching: find.byType(IntrinsicHeight),
-          ),
-          matching: tip('Activity options'),
-        ),
-      );
-      await tap(text('At the same time as the one before'));
+      await tap(text('Shooting in pairs'));
+      await tap(inside(text('At the same time as the one before')));
+      await tap(text('Save'));
       expect(saved().activities[1].along, isTrue);
       expect(saved().minutes, 56 - 8);
+
+      // Copied and deleted from there too.
+      await tap(text('Shooting in pairs'));
+      await tap(inside(tip('Duplicate')));
+      expect(saved().activities.length, 8);
+      await tap(text('Shooting in pairs'));
+      await tap(inside(tip('Delete')));
+      expect(saved().activities.length, 7);
+      expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('an hour from nothing, with a mouse', (t) async {
+    view(t, const Size(1280, 800));
+    final lib = fresh();
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    int steps = 0;
+    Future<void> tap(Finder f) async {
+      steps++;
+      await t.tap(f.first);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.text('Practice'));
+    await tap(find.text('New practice'));
+    await tap(find.text('Empty practice'));
+    await tap(find.text('Add'));
+    for (final name in const ['Warm-up', 'Form shooting', 'Shell drill']) {
+      await tap(find.text(name));
+    }
+    // One of the coach's own needs only its name.
+    await t.enterText(find.byType(TextField).last, 'Zone press');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    await tap(find.text('Scrimmage').last);
+    await tap(find.text('Done'));
+    await tap(find.byTooltip('Minutes').at(4));
+    await tap(find.text('20').last);
+    final p = lib.plans.read().single;
+    expect(p.activities.map((a) => a.name), [
+      'Warm-up',
+      'Form shooting',
+      'Shell drill',
+      'Zone press',
+      'Scrimmage',
+    ]);
+    expect(p.minutes, 62);
+    expect(steps, lessThan(12));
+  });
+
+  testWidgets('a practice has a day, a team and a folder', (t) async {
+    view(t, const Size(1280, 800));
+    final lib = fresh();
+    lib.addFolder('January');
+    final plan = Plan('Tuesday', activities: [Activity('One')])
+      ..day = DateTime(2027, 1, 5)
+      ..team = 'Under 16';
+    lib.plans.save(plan);
+    final back = lib.plans.read().single;
+    expect((back.day, back.team), (DateTime(2027, 1, 5), 'Under 16'));
+    expect(
+      Plan.decode(jsonEncode(plan).replaceFirst('2027-01-05', 'soon')).day,
+      isNull,
+    );
+    await t.pumpWidget(Playmaker(lib));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Practice').first);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Under 16'), findsOneWidget);
+    // An empty folder is in sight and can be filled right there.
+    await t.tap(find.widgetWithText(FilterChip, 'January'));
+    await t.pumpAndSettle();
+    expect(find.text('This folder is empty'), findsOneWidget);
+    await t.tap(find.text('Add to this folder'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(CheckboxListTile).first);
+    await t.pumpAndSettle();
+    await t.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(lib.plans.read().single.folder, 'January');
+    expect(find.text('Tuesday'), findsOneWidget);
+    // The page of the folder shows it among the rest.
+    await t.tap(find.text('January').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tuesday'));
+    await t.pumpAndSettle();
+    expect(find.text('One'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('dragged with the mouse, from the library and in the plan', (
     t,
@@ -135,6 +226,10 @@ void main() {
     await t.pumpWidget(
       MaterialApp(theme: skin(false), home: Planner(lib, plan)),
     );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Plays'));
     await t.pumpAndSettle();
     final g = await t.startGesture(
       t.getCenter(find.text('Horns')),
@@ -151,7 +246,7 @@ void main() {
     expect([for (final a in plan.activities) a.name], ['One', 'Horns', 'Two']);
 
     final h = await t.startGesture(
-      t.getCenter(find.byIcon(I.gripVertical).last),
+      t.getCenter(find.text('Two')),
       kind: PointerDeviceKind.mouse,
     );
     await t.pump(const Duration(milliseconds: 50));
@@ -219,6 +314,12 @@ void main() {
       await t.tap(find.text('+1 min'));
       await t.pump();
       expect(find.textContaining(RegExp(r'^(1:5\d|2:00)$')), findsOneWidget);
+      // What to bring and do is one tap away.
+      expect(find.text('Running and stretching'), findsNothing);
+      await t.ensureVisible(find.text('Notes'));
+      await t.tap(find.text('Notes'));
+      await t.pump();
+      expect(find.text('Running and stretching'), findsOneWidget);
       // Both groups are on at once.
       await t.tap(find.byTooltip('Next activity'));
       await t.pump();

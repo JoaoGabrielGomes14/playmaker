@@ -1588,8 +1588,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     });
   }
 
-  /// The moves and movements in the open folder.
-  List<Work> works = const [];
+  /// The moves, movements and practices in the open folder.
+  List<Item> works = const [];
+  Sources? _from;
+  Sources get from => _from ??= Sources(lib, context.tr);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The names of the ready-made moves follow the language.
+    _from = null;
+  }
+
   void gather() => works = folder.isEmpty
       ? const []
       : [
@@ -1597,6 +1606,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             if (m.folder == folder) m,
           for (final r in lib.movements.read())
             if (r.folder == folder) r,
+          for (final p in lib.plans.read())
+            if (p.folder == folder) p,
         ];
 
   /// Ends a selection, if there is one.
@@ -2915,12 +2926,19 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                                     name,
                                                     [
                                                       for (final w in others)
-                                                        if ((w is Exercise) ==
-                                                            (name ==
-                                                                'Footwork'))
+                                                        if (name ==
+                                                            switch (w) {
+                                                              Exercise() =>
+                                                                'Footwork',
+                                                              Plan() =>
+                                                                'Practice',
+                                                              _ =>
+                                                                'Ball Handling',
+                                                            })
                                                           FolderCard(
                                                             lib,
                                                             w,
+                                                            from: from,
                                                             list: list,
                                                             changed: () {
                                                               if (mounted)

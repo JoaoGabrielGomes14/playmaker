@@ -511,10 +511,15 @@ class Press {
     String Function(Activity) name,
     Play? Function(Activity) picture, {
     bool plays = false,
+    String when = '',
   }) {
     _title = plan.name;
     _page();
-    _heading(plan.name, tr('{0} min', plan.minutes), plan.note);
+    _heading(
+      plan.name,
+      [tr('{0} min', plan.minutes), if (when.isNotEmpty) when].join('  ·  '),
+      plan.note,
+    );
     if (plan.gear.isNotEmpty) {
       _flow(_text(tr('Bring: {0}', plan.gear.join(', ')), 11, width: width));
       y += 8;

@@ -177,6 +177,7 @@ class _ChoosePage extends State<ChoosePage> {
   final chosen = <Filed>{};
   final entry = TextEditingController();
   String folder = '';
+  late final Sources from = Sources(widget.library, context.tr);
   @override
   void dispose() {
     entry.dispose();
@@ -343,7 +344,7 @@ class _ChoosePage extends State<ChoosePage> {
                                                   width: 76,
                                                   height: 46,
                                                   child: ExcludeSemantics(
-                                                    child: _small(c, w),
+                                                    child: _small(c, w, from),
                                                   ),
                                                 ),
                                               )

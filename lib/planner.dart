@@ -148,49 +148,62 @@ Widget activityPicture(BuildContext c, Sources from, Activity a) {
   );
 }
 
-/// How a practice divides its time, one stripe for each part.
-class TimeBar extends StatelessWidget {
-  final Plan plan;
-  final double height;
-  const TimeBar(this.plan, {this.height = 8, super.key});
-  static Color color(BuildContext c, Topic t) => switch (t) {
-    Topic.play => c.colors.primary,
-    Topic.footwork => const Color(0xff3f7fd0),
-    Topic.handling => const Color(0xffd98a35),
-    Topic.other => c.colors.outline,
-  };
-  @override
-  Widget build(BuildContext c) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(height / 2),
-      child: SizedBox(
-        height: height,
-        child: plan.activities.isEmpty
-            ? ColoredBox(color: c.colors.surfaceContainerHigh)
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, r) in plan.rounds.indexed) ...[
-                    if (i > 0) const SizedBox(width: 2),
-                    Expanded(
-                      flex: r.minutes,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final a in r.activities)
-                            Expanded(
-                              child: ColoredBox(color: color(c, a.topic)),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+/// A few small pictures of what a practice holds, in the place where a play
+/// or a move has its own.
+Widget planPicture(BuildContext c, Sources from, Plan p) {
+  final some = [
+    for (final a in p.activities)
+      if (a.topic != Topic.other && from.of(a) != null) a,
+  ].take(3).toList();
+  Widget part(Activity a) =>
+      SizedBox.expand(child: activityPicture(c, from, a));
+  return RepaintBoundary(
+    child: switch (some) {
+      [] => DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: SizedBox.expand(
+          child: Icon(I.clipboardList, size: 28, color: c.colors.outline),
+        ),
       ),
-    ),
+      [final a] => part(a),
+      [final a, final b] => Row(
+        children: [
+          Expanded(child: part(a)),
+          const SizedBox(width: 4),
+          Expanded(child: part(b)),
+        ],
+      ),
+      [final a, ...final rest] => Row(
+        children: [
+          Expanded(flex: 2, child: part(a)),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              children: [
+                for (final (i, b) in rest.indexed) ...[
+                  if (i > 0) const SizedBox(height: 4),
+                  Expanded(child: part(b)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    },
   );
 }
+
+/// The day and the team of a practice, as far as they are known.
+String occasion(BuildContext c, Plan p) => [
+  if (p.day case final d?)
+    d.year == DateTime.now().year
+        ? MaterialLocalizations.of(c).formatMediumDate(d)
+        : MaterialLocalizations.of(c).formatShortDate(d),
+  if (p.team.isNotEmpty) p.team,
+].join('  ·  ');
 
 /// The library page of practices.
 class Plans extends StatefulWidget {
@@ -208,6 +221,7 @@ class _Plans extends State<Plans> {
   String filter = 'All';
   final tagged = <String>{};
   String folder = '';
+  late final Sources from = Sources(lib, context.tr);
 
   @override
   void initState() {
@@ -221,7 +235,10 @@ class _Plans extends State<Plans> {
     super.dispose();
   }
 
-  void reread() => setState(() => mine = lib.plans.read());
+  void reread() => setState(() {
+    mine = lib.plans.read();
+    from.refresh();
+  });
 
   String fresh(String base) {
     final names = {for (final p in mine) p.name};
@@ -311,7 +328,9 @@ class _Plans extends State<Plans> {
     if (from.name.isEmpty) {
       plan = Plan(fresh(context.tr('New practice')));
     } else {
-      plan = from.copy()..template = false;
+      plan = from.copy()
+        ..template = false
+        ..day = null;
       if (ready.contains(from)) {
         plan.name = context.tr(from.name);
         for (final a in plan.activities) {
@@ -348,7 +367,7 @@ class _Plans extends State<Plans> {
     try {
       switch (action) {
         case 'Duplicate':
-          keep(p.copy()..name = fresh('${p.name} ${context.tr('copy')}'));
+          keep(twinOf(p, fresh('${p.name} ${context.tr('copy')}')));
         case 'Use as a template' || 'Not a template':
           p.template = !p.template;
           lib.plans.refile(p);
@@ -372,62 +391,68 @@ class _Plans extends State<Plans> {
     }
   }
 
+  Future<void> fill() async {
+    if (await fillFolder(context, lib, folder, part: 'Practice') && mounted)
+      reread();
+  }
+
   Widget card(Plan p) {
-    final c = context;
+    final c = context, when = occasion(context, p);
     return Material(
-      color: c.colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: c.colors.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
+        borderRadius: BorderRadius.circular(14),
         onTap: () => open(p),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 6, 14),
+          padding: const EdgeInsets.all(6),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
+              Expanded(child: ExcludeSemantics(child: planPicture(c, from, p))),
+              SizedBox(
+                height: 14 + 40 * c.letters,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              p.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            quiet(
+                              c,
+                              [
+                                c.tr('{0} min', p.minutes),
+                                if (when.isNotEmpty) when,
+                                if (p.template) c.tr('Template'),
+                              ].join('  ·  '),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                      choiceMenu('Practice options', I.ellipsis, {
+                        'Duplicate': I.copy,
+                        p.template ? 'Not a template' : 'Use as a template':
+                            I.star,
+                        'Folder and tags': I.folder,
+                        'Share': I.share2,
+                        'Print': I.printer,
+                        'Delete': I.trash2,
+                      }, (v) => act(v, p)),
+                    ],
                   ),
-                  choiceMenu('Practice options', I.ellipsis, {
-                    'Duplicate': I.copy,
-                    p.template ? 'Not a template' : 'Use as a template': I.star,
-                    'Folder and tags': I.folder,
-                    'Share': I.share2,
-                    'Print': I.printer,
-                    'Delete': I.trash2,
-                  }, (v) => act(v, p)),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: quiet(
-                  c,
-                  [
-                    c.tr('{0} min', p.minutes),
-                    c.tr('Activities: {0}', p.activities.length),
-                    if (p.template) c.tr('Template'),
-                    if (p.folder.isNotEmpty) p.folder,
-                    ...p.tags,
-                  ].join('  ·  '),
                 ),
-              ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: TimeBar(p),
               ),
             ],
           ),
@@ -436,11 +461,111 @@ class _Plans extends State<Plans> {
     );
   }
 
+  /// The folders, always in sight, and the way to make one.
+  Widget shelves(BuildContext c) {
+    final names = Filed.tidy([
+      ...lib.folders,
+      for (final p in mine) p.folder,
+    ], limit: false)..sort(byName);
+    if (folder.isNotEmpty && !names.contains(folder)) folder = '';
+    final templates = mine.any((p) => p.template);
+    if (!templates) filter = 'All';
+    Widget one(String text, IconData glyph, bool on, VoidCallback tap) =>
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: FilterChip(
+            label: Text(text),
+            avatar: Icon(glyph, size: 15),
+            showCheckmark: false,
+            selected: on,
+            onSelected: (_) => setState(tap),
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          if (names.isNotEmpty)
+            one(
+              c.tr('All folders'),
+              I.clipboardList,
+              folder.isEmpty && filter == 'All',
+              () {
+                folder = '';
+                filter = 'All';
+              },
+            ),
+          for (final f in names)
+            one(f, I.folder, folder == f, () => folder = folder == f ? '' : f),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              avatar: const Icon(I.folderPlus, size: 15),
+              label: Text(c.tr('New folder')),
+              onPressed: () async {
+                final name = await newFolder(context, lib);
+                if (name != null && mounted) setState(() => folder = name);
+              },
+            ),
+          ),
+          if (templates)
+            one(
+              c.tr('Templates'),
+              I.star,
+              filter != 'All',
+              () => filter = filter == 'All' ? 'Templates' : 'All',
+            ),
+          TagRow(mine, tagged, () => setState(() {})),
+        ],
+      ),
+    );
+  }
+
+  Widget empty(BuildContext c) {
+    final searching = widget.query.isNotEmpty;
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              searching ? I.search : I.clipboardList,
+              size: 30,
+              color: c.colors.outline,
+            ),
+            gap,
+            heading(
+              c.tr(searching ? 'No matching practices' : 'No practices yet'),
+              19,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              c.tr(
+                searching
+                    ? 'Try another name'
+                    : 'Plan a session with your plays, moves and own activities, then run it with a timer.',
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.colors.onSurfaceVariant),
+            ),
+            if (!searching) ...[
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: create,
+                icon: const Icon(I.plus, size: 16),
+                label: Text(c.tr('New practice')),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext c) {
+    final row = shelves(c);
     final terms = Filed.terms(widget.query);
-    final folders = {for (final p in mine) p.folder}..remove('');
-    if (!folders.contains(folder)) folder = '';
     final data = [
       for (final p in mine)
         if ((filter == 'All' || p.template) &&
@@ -449,102 +574,58 @@ class _Plans extends State<Plans> {
             p.matches(terms))
           p,
     ];
+    final bare = folder.isNotEmpty && !mine.any((p) => p.folder == folder);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.title case final title?) ...[
-          Row(
-            children: [
-              Flexible(child: title),
-              gap,
-              quiet(c, '${data.length}'),
-            ],
-          ),
+          title,
           const SizedBox(height: 10),
         ],
-        if (mine.any(
-          (p) => p.template || p.folder.isNotEmpty || p.tags.isNotEmpty,
-        )) ...[
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                steps(
-                  c,
-                  const ['All', 'Templates'],
-                  filter,
-                  (v) => setState(() => filter = v),
-                ),
-                gap,
-                for (final f in folders.toList()..sort(byName)) ...[
-                  FilterChip(
-                    label: Text(f),
-                    avatar: const Icon(I.folder, size: 15),
-                    showCheckmark: false,
-                    selected: folder == f,
-                    onSelected: (on) => setState(() => folder = on ? f : ''),
-                  ),
-                  gap,
-                ],
-                TagRow(mine, tagged, () => setState(() {})),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: row),
+            if (folder.isNotEmpty) ...[
+              gap,
+              if (!bare && !c.compact) ...[FillButton(fill), gap],
+              folderMenu(
+                c,
+                lib,
+                folder,
+                (name) => setState(() => folder = name ?? ''),
+              ),
+            ],
+          ],
+        ),
+        if (folder.isNotEmpty && !bare && c.compact) ...[
+          gap,
+          SizedBox(width: double.infinity, child: FillButton(fill)),
         ],
+        const SizedBox(height: 12),
         Expanded(
-          child: data.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          widget.query.isEmpty ? I.clipboardList : I.search,
-                          size: 30,
-                          color: c.colors.outline,
-                        ),
-                        gap,
-                        heading(
-                          c.tr(
-                            widget.query.isEmpty
-                                ? 'No practices yet'
-                                : 'No matching practices',
-                          ),
-                          19,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          c.tr(
-                            widget.query.isEmpty
-                                ? 'Plan a session with your plays, moves and own activities, then run it with a timer.'
-                                : 'Try another name',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: c.colors.onSurfaceVariant),
-                        ),
-                        if (widget.query.isEmpty) ...[
-                          const SizedBox(height: 14),
-                          FilledButton.icon(
-                            onPressed: create,
-                            icon: const Icon(I.plus, size: 16),
-                            label: Text(c.tr('New practice')),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                )
-              : GridView.builder(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 440,
-                    mainAxisExtent: 116,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 14,
-                  ),
-                  itemCount: data.length,
-                  itemBuilder: (_, i) => card(data[i]),
+          child: bare
+              ? EmptyFolder(fill)
+              : data.isEmpty
+              ? empty(c)
+              : LayoutBuilder(
+                  builder: (_, box) {
+                    final count = math.max(1, (box.maxWidth / 300).round());
+                    return GridView.builder(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: count,
+                        mainAxisExtent:
+                            ((box.maxWidth - (count - 1) * 16) / count * .42)
+                                .clamp(110, 170) +
+                            26 +
+                            40 * c.letters,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 16,
+                      ),
+                      itemCount: data.length,
+                      itemBuilder: (_, i) => card(data[i]),
+                    );
+                  },
                 ),
         ),
       ],
@@ -561,14 +642,139 @@ Future<void> sharePlan(BuildContext c, Library lib, Plan p) async {
   }
 }
 
-/// Asks for everything about one activity. False when nothing was changed.
-Future<bool> editActivity(
+/// The same practice once more, for another day.
+Plan twinOf(Plan p, String name) => p.copy()
+  ..name = name
+  ..template = false
+  ..day = null;
+
+/// Name, day, team and notes of a practice. False when nothing was changed.
+Future<bool> editPlan(BuildContext c, Library lib, Plan p) async {
+  final name = TextEditingController(text: p.name),
+      note = TextEditingController(text: p.note),
+      team = TextEditingController(text: p.team);
+  var day = p.day;
+  final ok = await showDialog<bool>(
+    context: c,
+    builder: (d) => StatefulBuilder(
+      builder: (d, update) {
+        final gear = p.gear;
+        return AlertDialog(
+          title: heading(d.tr('Practice details'), 20),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  label('Name'),
+                  const SizedBox(height: 6),
+                  TextField(controller: name),
+                  const SizedBox(height: 14),
+                  label('Day'),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                          ),
+                          onPressed: () async {
+                            final now = DateTime.now();
+                            final picked = await showDatePicker(
+                              context: d,
+                              initialDate: day ?? now,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(now.year + 10, 12, 31),
+                            );
+                            if (picked != null && d.mounted)
+                              update(() => day = picked);
+                          },
+                          child: Text(
+                            day == null
+                                ? d.tr('Choose a day')
+                                : MaterialLocalizations.of(
+                                    d,
+                                  ).formatFullDate(day!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      if (day != null)
+                        icon(I.x, 'Clear', () => update(() => day = null)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  label('Team'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: team,
+                    maxLength: Filed.longest,
+                    decoration: const InputDecoration(counterText: ''),
+                  ),
+                  if (lib.teams.read() case final all when all.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final t in all)
+                          ActionChip(
+                            label: Text(t.name),
+                            onPressed: () => update(() => team.text = t.name),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  label('Notes'),
+                  const SizedBox(height: 6),
+                  TextField(controller: note, minLines: 2, maxLines: 5),
+                  if (gear.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    quiet(d, d.tr('Bring: {0}', gear.join(', ')), lines: null),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d),
+              child: Text(d.tr('Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: Text(d.tr('Save')),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (ok != true) return false;
+  if (name.text.trim().isNotEmpty) p.name = name.text.trim();
+  p
+    ..note = note.text.trim()
+    ..team = Filed.clean(team.text)
+    ..day = day;
+  return true;
+}
+
+/// Everything about one activity, which its row does not say. Gives what the
+/// coach chose: 'Save', 'Duplicate', 'Delete' or 'Look at it', or null.
+Future<String?> editActivity(
   BuildContext c,
   Activity a, {
   required String name,
   required bool first,
+  Widget? picture,
   double? once,
   bool fresh = false,
+  bool look = false,
 }) async {
   final title = TextEditingController(text: name),
       note = TextEditingController(text: a.note),
@@ -577,7 +783,7 @@ Future<bool> editActivity(
   var minutes = a.minutes, along = a.along;
   var dose = a.dose?.copy();
   final custom = a.topic == Topic.other;
-  final ok = await showDialog<bool>(
+  final done = await showDialog<String>(
     context: c,
     builder: (d) => StatefulBuilder(
       builder: (d, update) {
@@ -601,10 +807,25 @@ Future<bool> editActivity(
           ),
         );
         return AlertDialog(
-          title: heading(
-            custom ? d.tr(fresh ? 'New activity' : 'Activity') : name,
-            20,
-            2,
+          title: Row(
+            children: [
+              Expanded(
+                child: heading(
+                  custom ? d.tr(fresh ? 'New activity' : 'Activity') : name,
+                  20,
+                  2,
+                ),
+              ),
+              if (!fresh) ...[
+                icon(I.copy, 'Duplicate', () => Navigator.pop(d, 'Duplicate')),
+                icon(
+                  I.trash2,
+                  'Delete',
+                  () => Navigator.pop(d, 'Delete'),
+                  color: d.colors.error,
+                ),
+              ],
+            ],
           ),
           content: SizedBox(
             width: 400,
@@ -613,6 +834,33 @@ Future<bool> editActivity(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (look && picture != null) ...[
+                    Semantics(
+                      button: true,
+                      label: d.tr('Look at it'),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => Navigator.pop(d, 'Look at it'),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SizedBox(
+                              height: 150,
+                              width: double.infinity,
+                              child: picture,
+                            ),
+                            CircleAvatar(
+                              radius: 20,
+                              backgroundColor: d.colors.primary,
+                              foregroundColor: d.colors.onPrimary,
+                              child: const Icon(I.play, size: 19),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   if (custom) field('Name', title),
                   Row(
                     children: [
@@ -658,7 +906,7 @@ Future<bool> editActivity(
               child: Text(d.tr('Cancel')),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(d, true),
+              onPressed: () => Navigator.pop(d, 'Save'),
               child: Text(d.tr(fresh ? 'Add' : 'Save')),
             ),
           ],
@@ -666,7 +914,8 @@ Future<bool> editActivity(
       },
     ),
   );
-  if (ok != true) return false;
+  // What was typed is kept with a copy too, and when it is only looked at.
+  if (done == null || done == 'Delete') return done;
   if (custom && title.text.trim().isNotEmpty) a.name = title.text.trim();
   a
     ..minutes = minutes
@@ -675,10 +924,10 @@ Future<bool> editActivity(
     ..note = note.text.trim()
     ..gear = gear.text.trim()
     ..group = group.text.trim();
-  return true;
+  return done;
 }
 
-/// Minutes with a button on each side. Holding one goes on.
+/// Minutes with a button on each side.
 class Minutes extends StatelessWidget {
   final int value;
   final ValueChanged<int> set;
@@ -717,8 +966,140 @@ class Minutes extends StatelessWidget {
   }
 }
 
-/// Where a practice is put together: the library on one side, the session on
-/// the other. On a phone the library opens from the button below.
+/// The minutes on a row. A tap opens the usual ones, so that any time is two
+/// taps away.
+class QuickMinutes extends StatefulWidget {
+  final int value;
+  final ValueChanged<int> set;
+  const QuickMinutes(this.value, this.set, {super.key});
+  @override
+  State<QuickMinutes> createState() => _QuickMinutes();
+}
+
+class _QuickMinutes extends State<QuickMinutes> {
+  static const usual = [3, 5, 8, 10, 12, 15, 20, 30];
+  final menu = MenuController();
+  @override
+  Widget build(BuildContext c) => MenuAnchor(
+    controller: menu,
+    alignmentOffset: const Offset(0, 4),
+    menuChildren: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+        child: SizedBox(
+          width: 212,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final n in usual)
+                    SizedBox(
+                      width: 50,
+                      height: 44,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          backgroundColor: n == widget.value
+                              ? c.colors.primaryContainer
+                              : c.colors.surfaceContainerHigh,
+                          foregroundColor: c.colors.onSurface,
+                        ),
+                        onPressed: () {
+                          menu.close();
+                          widget.set(n);
+                        },
+                        child: Text(
+                          '$n',
+                          textScaler: TextScaler.noScaling,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              FittedBox(child: Minutes(widget.value, widget.set)),
+            ],
+          ),
+        ),
+      ),
+    ],
+    builder: (c, menu, _) => Tooltip(
+      message: c.tr('Minutes'),
+      child: TextButton(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(76, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: c.colors.onSurface,
+        ),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        child: Text(
+          c.tr('{0} min', widget.value),
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Drags a whole row: at once with a mouse, after a hold with a finger, so
+/// that a swipe still scrolls and a click with a small slip is still a click.
+class _Grab extends StatelessWidget {
+  final int index;
+  final Widget child;
+  const _Grab(this.index, this.child);
+  @override
+  Widget build(BuildContext c) => Listener(
+    onPointerDown: (e) =>
+        SliverReorderableList.maybeOf(c)?.startItemDragReorder(
+          index: index,
+          event: e,
+          recognizer: e.kind == PointerDeviceKind.mouse
+              ? _Pull(debugOwner: this)
+              : DelayedMultiDragGestureRecognizer(
+                  debugOwner: this,
+                  delay: const Duration(milliseconds: 300),
+                ),
+        ),
+    child: child,
+  );
+}
+
+class _Pull extends MultiDragGestureRecognizer {
+  _Pull({super.debugOwner})
+    : super(allowedButtonsFilter: (b) => b == kPrimaryButton);
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent e) =>
+      _PullState(e.position, e.kind, gestureSettings);
+  @override
+  String get debugDescription => 'row drag';
+}
+
+class _PullState extends MultiDragPointerState {
+  _PullState(super.position, super.kind, super.gestureSettings);
+  @override
+  void checkForResolutionAfterMove() {
+    if (pendingDelta!.distance > 6) resolve(GestureDisposition.accepted);
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) =>
+      starter(initialPosition);
+}
+
+/// Where a practice is put together: one list, and the library beside it only
+/// while something is being added.
 class Planner extends StatefulWidget {
   final Library library;
   final Plan plan;
@@ -735,6 +1116,9 @@ class _Planner extends State<Planner> {
   late String last;
   final keys = FocusNode(debugLabel: 'planner');
   final scroll = ScrollController();
+
+  /// The library stands beside the list, which needs some width.
+  bool adding = false;
 
   @override
   void initState() {
@@ -778,6 +1162,9 @@ class _Planner extends State<Planner> {
       plan
         ..name = p.name
         ..note = p.note
+        ..day = p.day
+        ..team = p.team
+        ..template = p.template
         ..activities = p.activities;
     });
     save();
@@ -804,44 +1191,94 @@ class _Planner extends State<Planner> {
       });
   }
 
-  Future<void> addOwn() async {
+  Future<void> addOwn([String name = '']) async {
+    if (name.isNotEmpty) return add(Activity(name));
     final a = Activity(context.tr('Activity'));
     if (await editActivity(
-          context,
-          a,
-          name: '',
-          first: plan.activities.isEmpty,
-          fresh: true,
-        ) &&
+              context,
+              a,
+              name: '',
+              first: plan.activities.isEmpty,
+              fresh: true,
+            ) !=
+            null &&
         mounted)
       add(a);
   }
 
   Future<void> edit(int i) async {
     final a = plan.activities[i], copy = a.copy();
-    if (await editActivity(
-          context,
-          copy,
-          name: from.name(a),
-          first: i == 0,
-          once: from.once(a),
-        ) &&
-        mounted)
-      change(() => plan.activities[i] = copy);
+    final done = await editActivity(
+      context,
+      copy,
+      name: from.name(a),
+      first: i == 0,
+      once: from.once(a),
+      picture: activityPicture(context, from, a),
+      look: a.topic != Topic.other && !from.lost(a),
+    );
+    if (done == null || !mounted) return;
+    change(() {
+      switch (done) {
+        case 'Delete':
+          plan.activities.removeAt(i);
+          plan.settle();
+        case 'Duplicate':
+          plan.activities
+            ..[i] = copy
+            ..insert(i + 1, copy.copy());
+        default:
+          plan.activities[i] = copy;
+      }
+    });
+    if (done == 'Look at it') {
+      await from.show(context, copy);
+      if (mounted) setState(() {});
+    }
   }
 
-  Future<void> rename() async {
-    final data = await _writeMove(
-      context,
-      'Practice details',
-      plan.name,
-      plan.note,
+  Future<void> details() async {
+    final copy = Plan.decode(jsonEncode(plan));
+    if (!await editPlan(context, lib, copy) || !mounted) return;
+    change(
+      () => plan
+        ..name = copy.name
+        ..note = copy.note
+        ..day = copy.day
+        ..team = copy.team,
     );
-    if (data == null || !mounted) return;
-    change(() {
-      if (data.$1.isNotEmpty) plan.name = data.$1;
-      plan.note = data.$2;
-    });
+  }
+
+  Future<void> act(String action) async {
+    switch (action) {
+      case 'Practice details':
+        await details();
+      case 'Redo':
+        redo();
+      case 'Print':
+        await printPlan(context, lib, plan);
+      case 'Share':
+        await sharePlan(context, lib, plan);
+      case 'Use as a template' || 'Not a template':
+        change(() => plan.template = !plan.template);
+      case 'Folder and tags':
+        if (await fileAway(context, lib, [
+              plan,
+            ], TagRow.used([...lib.plays, ...lib.plans.read()])) &&
+            mounted)
+          setState(() => last = jsonEncode(plan));
+      case 'Duplicate':
+        final copy = twinOf(plan, '${plan.name} ${context.tr('copy')}');
+        try {
+          lib.plans.save(copy);
+        } catch (_) {
+          return context.message('Could not save. Check available storage.');
+        }
+        await Navigator.pushReplacement(
+          context,
+          MaterialPageRoute<void>(builder: (_) => Planner(lib, copy)),
+        );
+    }
   }
 
   Future<void> run() => Navigator.push(
@@ -849,136 +1286,64 @@ class _Planner extends State<Planner> {
     MaterialPageRoute(builder: (_) => Courtsider(plan, from)),
   );
 
-  Future<void> show(Activity a) async {
-    await from.show(context, a);
-    if (mounted) setState(() {});
-  }
-
-  void act(String action, int i) {
-    final a = plan.activities[i];
-    switch (action) {
-      case 'Look at it':
-        show(a);
-      case 'Change':
-        edit(i);
-      case 'Duplicate':
-        change(() => plan.activities.insert(i + 1, a.copy()));
-      case 'At the same time as the one before':
-        change(() => a.along = !a.along);
-      case 'Delete':
-        change(() {
-          plan.activities.removeAt(i);
-          plan.settle();
-        });
-    }
-  }
-
-  Widget row(BuildContext c, int i, int start, bool wide) {
+  Widget row(BuildContext c, int i) {
     final a = plan.activities[i], lost = from.lost(a);
-    final info = [
-      if (a.dose case final d?) d.told((k, [a]) => c.tr(k, a)),
-      if (a.group.isNotEmpty) a.group,
-      if (a.gear.isNotEmpty) a.gear,
-      if (a.note.isNotEmpty) a.note,
-    ].join('  ·  ');
     return Padding(
-      padding: EdgeInsets.only(left: a.along ? 26 : 0, bottom: 8),
-      child: Material(
-        color: c.colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.colors.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => edit(i),
-          child: IntrinsicHeight(
-            child: Row(
-              children: [
-                ReorderableDragStartListener(
-                  index: i,
-                  child: Semantics(
-                    label: c.tr('Change the order'),
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.grab,
-                      child: Container(
-                        width: 36,
-                        color: Colors.transparent,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          I.gripVertical,
-                          size: 18,
-                          color: c.colors.onSurfaceVariant,
+      // What runs at the same time hangs from the one before.
+      padding: EdgeInsets.only(left: a.along ? 28 : 0),
+      child: _Grab(
+        i,
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => edit(i),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 66),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 2, 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 78,
+                      height: 50,
+                      child: activityPicture(c, from, a),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Semantics(
+                        hint: a.along
+                            ? c.tr('At the same time as the one before')
+                            : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              from.name(a),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (lost)
+                              Text(
+                                c.tr('No longer in your library'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: c.colors.error,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
+                    QuickMinutes(a.minutes, (v) => change(() => a.minutes = v)),
+                  ],
                 ),
-                SizedBox(
-                  width: 38 * math.min(1.5, c.letters),
-                  child: Text(
-                    a.along ? '=' : "$start'",
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: c.colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                gap,
-                SizedBox(
-                  width: wide ? 72 : 52,
-                  height: wide ? 46 : 40,
-                  child: activityPicture(c, from, a),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          from.name(a),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        if (lost)
-                          Text(
-                            c.tr('No longer in your library'),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: c.colors.error,
-                            ),
-                          )
-                        else if (info.isNotEmpty)
-                          quiet(c, info),
-                        if (!wide) quiet(c, c.tr('{0} min', a.minutes)),
-                      ],
-                    ),
-                  ),
-                ),
-                if (wide)
-                  Minutes(a.minutes, (v) => change(() => a.minutes = v)),
-                choiceMenu(
-                  'Activity options',
-                  I.ellipsis,
-                  {
-                    if (a.topic != Topic.other && !lost) 'Look at it': I.play,
-                    'Change': I.pencil,
-                    'Duplicate': I.copy,
-                    if (i > 0) 'At the same time as the one before': I.users,
-                    'Delete': I.trash2,
-                  },
-                  (v) => act(v, i),
-                  on: {if (a.along) 'At the same time as the one before'},
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -986,52 +1351,63 @@ class _Planner extends State<Planner> {
     );
   }
 
+  Widget marker(BuildContext c, bool on) => AnimatedContainer(
+    duration: const Duration(milliseconds: 120),
+    height: on ? 6 : 0,
+    margin: EdgeInsets.only(bottom: on ? 8 : 0),
+    decoration: BoxDecoration(
+      color: c.colors.primary,
+      borderRadius: BorderRadius.circular(3),
+    ),
+  );
+
   /// Takes what is dragged from the library and shows where it will go.
   Widget target(int at, Widget child) => DragTarget<Activity>(
     onAcceptWithDetails: (d) => add(d.data, at),
     builder: (c, over, _) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          height: over.isEmpty ? 0 : 6,
-          margin: EdgeInsets.only(bottom: over.isEmpty ? 0 : 8),
-          decoration: BoxDecoration(
-            color: c.colors.primary,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        child,
-      ],
+      children: [marker(c, over.isNotEmpty), child],
     ),
   );
 
+  Widget addButton(BuildContext c, double height) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(minimumSize: Size(0, height)),
+    onPressed: browse,
+    icon: const Icon(I.plus, size: 18),
+    label: FittedBox(fit: BoxFit.scaleDown, child: Text(c.tr('Add'))),
+  );
+  Widget startButton(BuildContext c, double height) => FilledButton.icon(
+    style: FilledButton.styleFrom(minimumSize: Size(0, height)),
+    onPressed: plan.activities.isEmpty ? null : run,
+    icon: const Icon(I.play, size: 18),
+    label: Text(c.tr('Start'), maxLines: 1, overflow: TextOverflow.ellipsis),
+  );
+
   Widget session(BuildContext c, bool wide) {
-    final starts = <int>[];
-    for (final r in plan.rounds) {
-      starts.addAll([for (final _ in r.activities) r.start]);
-    }
-    final gear = plan.gear;
+    final when = occasion(c, plan);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            heading(c.tr('{0} min', plan.minutes), 26),
-            const SizedBox(width: 12),
             Expanded(
-              child: quiet(c, c.tr('Activities: {0}', plan.activities.length)),
+              child: Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  heading(c.tr('{0} min', plan.minutes), 30),
+                  if (when.isNotEmpty) quiet(c, when),
+                ],
+              ),
             ),
+            if (wide) ...[
+              if (!adding) ...[addButton(c, 44), gap],
+              startButton(c, 44),
+            ],
           ],
         ),
-        const SizedBox(height: 8),
-        TimeBar(plan, height: 10),
-        if (plan.note.isNotEmpty || gear.isNotEmpty) const SizedBox(height: 10),
-        if (plan.note.isNotEmpty)
-          Text(plan.note, maxLines: 3, overflow: TextOverflow.ellipsis),
-        if (gear.isNotEmpty) quiet(c, c.tr('Bring: {0}', gear.join(', '))),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Expanded(
           child: plan.activities.isEmpty
               ? DragTarget<Activity>(
@@ -1042,28 +1418,27 @@ class _Planner extends State<Planner> {
                           ? null
                           : c.colors.primaryContainer.withValues(alpha: .4),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: c.colors.outlineVariant),
                     ),
-                    padding: const EdgeInsets.all(24),
                     alignment: Alignment.center,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          I.clipboardList,
-                          size: 30,
-                          color: c.colors.outline,
-                        ),
-                        gap,
-                        Text(
-                          c.told(
-                            wide
-                                ? 'Drag plays, moves and activities here, or click them.'
-                                : 'Add plays, moves and activities with “[Add]”.',
+                    padding: const EdgeInsets.all(24),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            I.clipboardList,
+                            size: 30,
+                            color: c.colors.outline,
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                          gap,
+                          Text(
+                            c.told(
+                              'Add plays, moves and activities with “[Add]”.',
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 )
@@ -1072,25 +1447,38 @@ class _Planner extends State<Planner> {
                   buildDefaultDragHandles: false,
                   itemCount: plan.activities.length,
                   onReorderItem: (a, b) => change(() => plan.move(a, b)),
+                  proxyDecorator: (child, _, _) => Material(
+                    color: c.colors.surface,
+                    elevation: 5,
+                    borderRadius: BorderRadius.circular(12),
+                    child: child,
+                  ),
                   footer: DragTarget<Activity>(
                     onAcceptWithDetails: (d) => add(d.data),
-                    builder: (c, over, _) => Container(
-                      height: 96,
-                      alignment: Alignment.topCenter,
-                      child: over.isEmpty
-                          ? null
-                          : Container(
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: c.colors.primary,
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
+                    builder: (c, over, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        marker(c, over.isNotEmpty),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 14, 8, 40),
+                          child: quiet(
+                            c,
+                            plan.activities.length < 2
+                                ? ''
+                                : c.tr(
+                                    c.touch
+                                        ? 'Hold an activity and drag it to change the order.'
+                                        : 'Drag an activity to change the order.',
+                                  ),
+                            lines: null,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   itemBuilder: (c, i) => KeyedSubtree(
                     key: ObjectKey(plan.activities[i]),
-                    child: target(i, row(c, i, starts[i], wide)),
+                    child: target(i, row(c, i)),
                   ),
                 ),
         ),
@@ -1098,22 +1486,38 @@ class _Planner extends State<Planner> {
     );
   }
 
-  Future<void> browseLibrary() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (d) => SizedBox(
-      height: MediaQuery.sizeOf(d).height * .8,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Shelfful(from, add, addOwn, drag: false),
+  bool get wide => MediaQuery.sizeOf(context).width >= 860;
+
+  void browse() {
+    if (wide) return setState(() => adding = true);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (d) => SizedBox(
+        height: MediaQuery.sizeOf(d).height * .88,
+        child: Padding(
+          // The keyboard covers the list otherwise.
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            MediaQuery.viewInsetsOf(d).bottom,
+          ),
+          child: Shelfful(
+            from,
+            add,
+            addOwn,
+            close: () => Navigator.pop(d),
+            drag: false,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext c) {
-    final wide = MediaQuery.sizeOf(c).width >= 860;
+    final wide = this.wide;
     return Shortcut(
       node: keys,
       bindings: {
@@ -1124,6 +1528,9 @@ class _Planner extends State<Planner> {
           shift: true,
         ): redo,
         const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
+        const SingleActivator(LogicalKeyboardKey.escape): () => wide && adding
+            ? setState(() => adding = false)
+            : Navigator.maybePop(c),
       },
       child: Scaffold(
         body: SafeArea(
@@ -1137,129 +1544,90 @@ class _Planner extends State<Planner> {
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: rename,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 9,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(child: heading(plan.name, 18)),
-                                gap,
-                                const Icon(I.pencil, size: 15),
-                              ],
+                        child: Tooltip(
+                          message: c.tr('Practice details'),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: details,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 9,
+                              ),
+                              child: heading(plan.name, 18),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    icon(I.undo2, 'Undo', past.isEmpty ? null : undo),
-                    icon(I.redo2, 'Redo', future.isEmpty ? null : redo),
-                    icon(
-                      I.share2,
-                      'Share',
-                      () => sharePlan(context, lib, plan),
-                    ),
-                    icon(
-                      I.printer,
-                      'Print',
-                      plan.activities.isEmpty
-                          ? null
-                          : () => printPlan(context, lib, plan),
-                    ),
-                    if (wide) ...[
-                      gap,
-                      FilledButton.icon(
-                        onPressed: plan.activities.isEmpty ? null : run,
-                        icon: const Icon(I.play, size: 16),
-                        label: Text(c.tr('Start practice')),
-                      ),
-                      gap,
-                    ],
+                    // Only once there is something to take back.
+                    if (past.isNotEmpty) icon(I.undo2, 'Undo', undo),
+                    choiceMenu('Practice options', I.ellipsis, {
+                      'Practice details': I.pencil,
+                      if (future.isNotEmpty) 'Redo': I.redo2,
+                      if (plan.activities.isNotEmpty) 'Print': I.printer,
+                      'Share': I.share2,
+                      'Duplicate': I.copy,
+                      plan.template ? 'Not a template' : 'Use as a template':
+                          I.star,
+                      'Folder and tags': I.folder,
+                    }, act),
                   ],
                 ),
               ),
-              const Divider(),
               Expanded(
-                child: wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Container(
-                            width: 340,
-                            color: c.colors.surfaceContainer,
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                            child: Shelfful(from, add, addOwn, drag: true),
-                          ),
-                          const VerticalDivider(width: 1),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 860,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    24,
-                                    18,
-                                    24,
-                                    0,
-                                  ),
-                                  child: session(c, true),
-                                ),
-                              ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              wide ? 24 : 14,
+                              wide ? 10 : 2,
+                              wide ? 24 : 14,
+                              0,
                             ),
+                            child: session(c, wide),
                           ),
-                        ],
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                        child: session(c, false),
+                        ),
                       ),
+                    ),
+                    if (wide && adding)
+                      Container(
+                        width: 360,
+                        decoration: BoxDecoration(
+                          color: c.colors.surfaceContainer,
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(16),
+                          ),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                        child: Shelfful(
+                          from,
+                          add,
+                          addOwn,
+                          close: () => setState(() => adding = false),
+                          drag: true,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              if (!wide) ...[
-                const Divider(),
+              if (!wide)
                 Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                          ),
-                          onPressed: browseLibrary,
-                          icon: const Icon(I.plus, size: 18),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(c.tr('Add')),
-                          ),
-                        ),
-                      ),
+                      Expanded(child: addButton(c, 52)),
                       gap,
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                          ),
-                          onPressed: plan.activities.isEmpty ? null : run,
-                          icon: const Icon(I.play, size: 18),
-                          label: Text(
-                            c.tr('Start'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
+                      Expanded(flex: 2, child: startButton(c, 52)),
                     ],
                   ),
                 ),
-              ],
             ],
           ),
         ),
@@ -1272,12 +1640,16 @@ class _Planner extends State<Planner> {
 class Shelfful extends StatefulWidget {
   final Sources from;
   final void Function(Activity) add;
-  final VoidCallback own;
+
+  /// Makes an activity with this name, or asks for everything about it.
+  final void Function([String name]) own;
+  final VoidCallback close;
   final bool drag;
   const Shelfful(
     this.from,
     this.add,
     this.own, {
+    required this.close,
     required this.drag,
     super.key,
   });
@@ -1286,8 +1658,11 @@ class Shelfful extends StatefulWidget {
 }
 
 class _Shelfful extends State<Shelfful> {
-  Topic topic = Topic.play;
+  Topic topic = Topic.other;
   final search = TextEditingController();
+
+  /// Found once, and again when the library may have changed.
+  late final all = {for (final t in Topic.values) t: widget.from.all(t)};
 
   /// Said on the row itself, since the plan is hidden behind on a phone.
   final added = <String, int>{};
@@ -1297,126 +1672,166 @@ class _Shelfful extends State<Shelfful> {
     super.dispose();
   }
 
+  void mark(String name) =>
+      setState(() => added.update(name, (n) => n + 1, ifAbsent: () => 1));
+
   void add(Activity a) {
     widget.add(a);
-    setState(() => added.update(a.name, (n) => n + 1, ifAbsent: () => 1));
+    mark(a.name);
+  }
+
+  /// What was typed becomes an activity of its own.
+  void write() {
+    final name = search.text.trim();
+    if (name.isEmpty) return;
+    widget.own(name);
+    setState(search.clear);
+    mark(name);
+  }
+
+  Widget line(BuildContext c, Activity a) {
+    final row = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => add(a),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              if (a.topic != Topic.other) ...[
+                SizedBox(
+                  width: 72,
+                  height: 46,
+                  child: activityPicture(c, widget.from, a),
+                ),
+                const SizedBox(width: 12),
+              ] else
+                const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  a.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
+              ),
+              if (added[a.name] case final n?) ...[
+                Icon(I.check, size: 16, color: c.colors.primary),
+                if (n > 1) quiet(c, ' ×$n'),
+                gap,
+              ],
+              quiet(c, c.tr('{0} min', a.minutes)),
+              const SizedBox(width: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!widget.drag) return row;
+    final feedback = Material(
+      elevation: 6,
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(width: 300, height: 60, child: row),
+    );
+    // On a tablet a finger scrolls first and drags after a hold.
+    return c.touch
+        ? LongPressDraggable<Activity>(data: a, feedback: feedback, child: row)
+        : Draggable<Activity>(
+            data: a,
+            affinity: Axis.horizontal,
+            feedback: feedback,
+            child: row,
+          );
   }
 
   @override
   Widget build(BuildContext c) {
     const names = {
+      'Activities': Topic.other,
       'Plays': Topic.play,
       'Footwork': Topic.footwork,
       'Ball Handling': Topic.handling,
-      'Activities': Topic.other,
     };
-    final terms = Filed.terms(search.text);
+    final typed = search.text.trim();
+    final terms = Filed.terms(typed);
+    // A search looks through everything at once.
     final list = [
-      for (final a in widget.from.all(topic))
-        if (switch (widget.from.of(a)) {
-          final Filed w => w.matches(terms),
-          _ => terms.every(a.name.toLowerCase().contains),
-        })
-          a,
+      for (final t in terms.isEmpty ? [topic] : names.values)
+        for (final a in all[t]!)
+          if (terms.isEmpty ||
+              switch (widget.from.of(a)) {
+                final Filed w => w.matches(terms),
+                _ => terms.every(a.name.toLowerCase().contains),
+              })
+            a,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: steps(
-            c,
-            names.keys.toList(),
-            names.keys.firstWhere((k) => names[k] == topic),
-            (v) => setState(() => topic = names[v]!),
-          ),
+        Row(
+          children: [
+            Expanded(child: heading(c.tr('Add'), 20)),
+            TextButton(onPressed: widget.close, child: Text(c.tr('Done'))),
+          ],
         ),
-        const SizedBox(height: 10),
+        gap,
         TextField(
           controller: search,
           onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => list.length == 1 ? add(list.single) : write(),
           decoration: InputDecoration(
-            hintText: c.tr('Search'),
+            hintText: c.tr('Search or write a new activity'),
             prefixIcon: const Icon(I.search, size: 18),
-            constraints: const BoxConstraints(maxHeight: 42),
+            suffixIcon: typed.isEmpty
+                ? null
+                : icon(I.x, 'Clear', () => setState(search.clear)),
+            constraints: BoxConstraints(maxHeight: 24 + 20 * c.letters),
             contentPadding: EdgeInsets.zero,
           ),
         ),
         const SizedBox(height: 10),
-        if (topic == Topic.other)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: OutlinedButton.icon(
-              onPressed: widget.own,
-              icon: const Icon(I.plus, size: 16),
-              label: Text(c.tr('New activity')),
+        if (typed.isEmpty)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: steps(
+              c,
+              names.keys.toList(),
+              names.keys.firstWhere((k) => names[k] == topic),
+              (v) => setState(() => topic = names[v]!),
             ),
           ),
+        gap,
         Expanded(
-          child: list.isEmpty
-              ? Center(child: quiet(c, c.tr('Nothing found')))
-              : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  itemExtent: 60,
-                  itemCount: list.length,
-                  itemBuilder: (c, i) {
-                    final a = list[i];
-                    final row = Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => add(a),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 72,
-                                height: 46,
-                                child: activityPicture(c, widget.from, a),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  a.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              if (added[a.name] case final n?) quiet(c, '×$n'),
-                              gap,
-                              Icon(I.plus, size: 18, color: c.colors.primary),
-                              const SizedBox(width: 4),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                    if (!widget.drag) return row;
-                    final feedback = Material(
-                      elevation: 6,
-                      borderRadius: BorderRadius.circular(10),
-                      child: SizedBox(width: 300, height: 60, child: row),
-                    );
-                    // On a tablet a finger scrolls first and drags after a hold.
-                    return c.touch
-                        ? LongPressDraggable<Activity>(
-                            data: a,
-                            feedback: feedback,
-                            child: row,
-                          )
-                        : Draggable<Activity>(
-                            data: a,
-                            affinity: Axis.horizontal,
-                            feedback: feedback,
-                            child: row,
-                          );
-                  },
-                ),
+          child: ListView.builder(
+            padding: const EdgeInsets.only(bottom: 20),
+            itemExtent: 36 + 24 * c.letters,
+            itemCount: list.length + 1,
+            itemBuilder: (c, i) {
+              // An own one comes after the ready-made ones, and last in a
+              // search, where it says what was typed.
+              if (i == list.length) {
+                if (typed.isEmpty && topic != Topic.other)
+                  return const SizedBox.shrink();
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: typed.isEmpty ? () => widget.own() : write,
+                    icon: const Icon(I.plus, size: 18),
+                    label: Text(
+                      typed.isEmpty
+                          ? c.tr('New activity')
+                          : c.tr('Add “{0}” as an activity', typed),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                );
+              }
+              return line(c, list[i]);
+            },
+          ),
         ),
       ],
     );

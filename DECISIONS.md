@@ -176,3 +176,10 @@
 - Videos are cut to their display area (MF_MT_MINIMUM_DISPLAY_APERTURE). H.264 stores 1080 rows as 1088.
 - PLAYMAKER_DATA gives the installed app a library of its own, because Windows finds the normal one through the system and not the environment.
 - The Fedora package is built in a fedora:44 container on GitHub (.github/workflows/fedora.yml), installed there and started under Xvfb.
+
+## Practice, 4.2
+- A row is a picture, a name and the minutes. All else is behind a tap on it. Undo shows only when there is something to take back.
+- Any time is two taps away: the minutes open the usual ones. A whole row is dragged, at once with a mouse (after 6 px, so a click that slips stays a click) and after a hold with a finger.
+- The library opens with Add. What is typed in its search can be added as an activity of its own.
+- A practice has a day and a team by name. Copies and practices from a template start without a day. Older versions ignore both.
+- Practices are in folders like plays and moves: on the page of the folder, in the picker that fills it, and as chips on the Practice page.

@@ -1159,6 +1159,38 @@ const texts = <String, List<String>>{
     "Gleichzeitig mit der vorigen",
     "Одновременно с предыдущим",
   ],
+  "Day": ["Dia", "日期", "Tag", "День"],
+  "Choose a day": ["Escolher um dia", "选择日期", "Tag wählen", "Выбрать день"],
+  "Search or write a new activity": [
+    "Pesquise ou escreva uma nova atividade",
+    "搜索或输入新活动",
+    "Suchen oder neue Übung eingeben",
+    "Найдите или впишите упражнение",
+  ],
+  "Add “{0}” as an activity": [
+    "Adicionar “{0}” como atividade",
+    "将“{0}”添加为活动",
+    "„{0}“ als Übung hinzufügen",
+    "Добавить упражнение «{0}»",
+  ],
+  "Hold an activity and drag it to change the order.": [
+    "Mantenha premida uma atividade e arraste-a para mudar a ordem.",
+    "按住活动并拖动即可更改顺序。",
+    "Halten Sie eine Übung gedrückt und ziehen Sie sie, um die Reihenfolge zu ändern.",
+    "Удерживайте упражнение и перетащите его, чтобы изменить порядок.",
+  ],
+  "Drag an activity to change the order.": [
+    "Arraste uma atividade para mudar a ordem.",
+    "拖动活动即可更改顺序。",
+    "Ziehen Sie eine Übung, um die Reihenfolge zu ändern.",
+    "Перетащите упражнение, чтобы изменить порядок.",
+  ],
+  "Put plays, moves and practices in it.": [
+    "Ponha nela jogadas, movimentos e treinos.",
+    "将战术、动作和训练放入其中。",
+    "Legen Sie Spielzüge, Bewegungen und Trainings hinein.",
+    "Положите в неё комбинации, движения и тренировки.",
+  ],
   "New activity": ["Nova atividade", "新建活动", "Neue Übung", "Новое упражнение"],
   "Activity options": [
     "Opções da atividade",

@@ -87,7 +87,13 @@ class _PrintPage extends State<PrintPage> {
   void lay() {
     press = Press(printer.paper, context.tr, mono: printer.mono);
     if (widget.plan case final plan?) {
-      press.practice(plan, from!.name, picture, plays: along);
+      press.practice(
+        plan,
+        from!.name,
+        picture,
+        plays: along,
+        when: occasion(context, plan),
+      );
     } else if (small) {
       press.cards([...widget.plays.map(shown)], widget.title);
     } else {

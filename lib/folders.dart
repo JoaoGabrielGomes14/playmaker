@@ -204,7 +204,7 @@ Future<String?> newFolder(BuildContext c, Library lib) async {
 }
 
 /// Everything that can go into a folder from its own page.
-const _foldered = ['Plays', 'Footwork', 'Ball Handling'];
+const _foldered = ['Plays', 'Footwork', 'Ball Handling', 'Practice'];
 
 /// Shows what is not in [folder] yet, by kind, and puts the chosen ones in.
 /// Ready-made moves stay where they are: a copy goes into the folder.
@@ -232,7 +232,9 @@ Future<bool> fillFolder(
       ...others(lib.movements.read()),
       ...ready.whereType<Routine>(),
     ],
+    'Practice': others(lib.plans.read()).toList(),
   };
+  final from = Sources(lib, c.tr);
   final chosen = <Filed>{};
   final entry = TextEditingController();
   final ok = await showDialog<bool>(
@@ -333,7 +335,9 @@ Future<bool> fillFolder(
                                 child: SizedBox(
                                   width: 76,
                                   height: 46,
-                                  child: ExcludeSemantics(child: _small(d, w)),
+                                  child: ExcludeSemantics(
+                                    child: _small(d, w, from),
+                                  ),
                                 ),
                               )
                             : null,
@@ -445,7 +449,8 @@ Widget workPicture(BuildContext c, Work w) {
   );
 }
 
-Widget _small(BuildContext c, Filed w) => switch (w) {
+Widget _small(BuildContext c, Filed w, Sources from) => switch (w) {
+  final Plan p => planPicture(c, from, p),
   final Play p => diagram(
     Board(p, TransitionPlan(p.slides.first), preview: true, dark: c.dark),
   ),
@@ -484,7 +489,7 @@ class EmptyFolder extends StatelessWidget {
           heading(c.tr('This folder is empty'), 19, 2),
           const SizedBox(height: 4),
           Text(
-            c.tr('Put plays, footwork and ball handling in it.'),
+            c.tr('Put plays, moves and practices in it.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: c.colors.onSurfaceVariant),
           ),
@@ -496,10 +501,11 @@ class EmptyFolder extends StatelessWidget {
   );
 }
 
-/// A move or movement on the page of its folder.
+/// A move, a movement or a practice on the page of its folder.
 class FolderCard extends StatelessWidget {
   final Library library;
-  final Work work;
+  final Item work;
+  final Sources from;
   final bool list;
 
   /// Called once something about it may have changed.
@@ -507,6 +513,7 @@ class FolderCard extends StatelessWidget {
   const FolderCard(
     this.library,
     this.work, {
+    required this.from,
     required this.list,
     required this.changed,
     super.key,
@@ -519,6 +526,7 @@ class FolderCard extends StatelessWidget {
         builder: (_) => switch (work) {
           final Exercise e => Practice(library, e, editable: true),
           final Routine r => Workshop(library, r, own: true),
+          final Plan p => Planner(library, p),
           _ => throw ArgumentError('Not a move'),
         },
       ),
@@ -539,6 +547,7 @@ class FolderCard extends StatelessWidget {
             ...library.plays,
             ...library.moves.read(),
             ...library.movements.read(),
+            ...library.plans.read(),
           ]),
         );
       case 'Delete':
@@ -551,7 +560,11 @@ class FolderCard extends StatelessWidget {
   Widget build(BuildContext c) {
     final art = ClipRRect(
       borderRadius: BorderRadius.circular(10),
-      child: workPicture(c, work),
+      child: switch (work) {
+        final Work w => workPicture(c, w),
+        final Plan p => planPicture(c, from, p),
+        _ => const SizedBox.shrink(),
+      },
     );
     final info = Row(
       children: [
@@ -573,7 +586,15 @@ class FolderCard extends StatelessWidget {
               quiet(
                 c,
                 [
-                  c.tr(work is Exercise ? 'Footwork' : 'Ball Handling'),
+                  ...switch (work) {
+                    final Plan p => [
+                      c.tr('{0} min', p.minutes),
+                      if (occasion(c, p) case final day when day.isNotEmpty)
+                        day,
+                    ],
+                    Exercise() => [c.tr('Footwork')],
+                    _ => [c.tr('Ball Handling')],
+                  },
                   ...work.tags,
                 ].join('  ·  '),
               ),
@@ -581,7 +602,11 @@ class FolderCard extends StatelessWidget {
           ),
         ),
         choiceMenu(
-          work is Exercise ? 'Move options' : 'Movement options',
+          switch (work) {
+            Plan() => 'Practice options',
+            Exercise() => 'Move options',
+            _ => 'Movement options',
+          },
           I.ellipsis,
           const {
             'Take out of this folder': I.x,

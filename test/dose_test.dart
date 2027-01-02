@@ -236,10 +236,14 @@ void main() {
           (4, true, Hands.left),
         );
         expect(a.minutes, a.dose!.minutes(3));
+        // The row stays short: the sets are told where they are changed.
+        expect(find.textContaining('4 × ', skipOffstage: false), findsNothing);
+        await tap(find.text('Mine'));
         expect(
-          find.textContaining('4 × ${tr('{0} s', 30)}', skipOffstage: false),
-          findsOneWidget,
+          t.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
+          isTrue,
         );
+        await tap(find.text(tr('Cancel')));
 
         await t.pumpWidget(app(language, Workshop(lib, r, own: true)));
         await t.pump(const Duration(milliseconds: 300));

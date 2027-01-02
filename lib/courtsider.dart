@@ -89,7 +89,7 @@ class _Courtsider extends State<Courtsider>
     });
   }
 
-  void more(int minutes) => setState(() {
+  void extend(int minutes) => setState(() {
     final extra = Duration(minutes: minutes);
     if (due case final d?) {
       due = d.add(extra);
@@ -124,30 +124,63 @@ class _Courtsider extends State<Courtsider>
     if (mounted) setState(() {});
   }
 
+  /// Notes and equipment of the current activity, once they are asked for.
+  bool more = false;
+
   Widget button(
+    BuildContext c,
     IconData glyph,
-    String tip,
-    VoidCallback? tap, {
+    String name,
+    VoidCallback tap, {
     bool main = false,
-  }) => Builder(
-    builder: (c) => IconButton(
-      tooltip: c.tr(tip),
-      onPressed: tap,
-      iconSize: main ? 38 : 28,
-      style: IconButton.styleFrom(
-        fixedSize: Size.square(main ? 84 : 64),
+  }) => Tooltip(
+    message: c.tr(name),
+    child: TextButton(
+      style: TextButton.styleFrom(
+        fixedSize: const Size(190, 84),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         backgroundColor: main
             ? c.colors.primary
             : c.colors.surfaceContainerHigh,
         foregroundColor: main ? c.colors.onPrimary : c.colors.onSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
-      icon: Icon(glyph),
+      onPressed: tap,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          children: [
+            Icon(glyph, size: 30),
+            const SizedBox(width: 10),
+            Text(
+              // The short word; the tip says all of it.
+              c.tr(switch (name) {
+                'Next activity' => 'Next',
+                'Finish practice' => 'Done',
+                _ => name,
+              }),
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 
   Widget activity(BuildContext c, Activity a, double scale) {
     final from = widget.from;
     final can = a.topic != Topic.other && !from.lost(a);
+    Widget small(String text) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 18 * scale,
+          color: c.colors.onSurfaceVariant,
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
@@ -166,7 +199,7 @@ class _Courtsider extends State<Courtsider>
                       color: c.colors.primary,
                     ),
                   ),
-                heading(from.name(a), 28 * scale, 3),
+                heading(from.name(a), 32 * scale, 3),
                 if (a.dose case final d?)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -178,22 +211,9 @@ class _Courtsider extends State<Courtsider>
                       ),
                     ),
                   ),
-                if (a.note.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(a.note, style: TextStyle(fontSize: 18 * scale)),
-                  ),
-                if (a.gear.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      c.tr('Bring: {0}', a.gear),
-                      style: TextStyle(
-                        fontSize: 16 * scale,
-                        color: c.colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
+                if (more && a.note.isNotEmpty) small(a.note),
+                if (more && a.gear.isNotEmpty)
+                  small(c.tr('Bring: {0}', a.gear)),
               ],
             ),
           ),
@@ -267,7 +287,7 @@ class _Courtsider extends State<Courtsider>
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
           child: LinearProgressIndicator(
-            minHeight: 12,
+            minHeight: 8,
             value: (1 - time.inMilliseconds / total.inMilliseconds).clamp(
               0.0,
               1.0,
@@ -276,17 +296,12 @@ class _Courtsider extends State<Courtsider>
             backgroundColor: c.colors.surfaceContainerHigh,
           ),
         ),
-        SizedBox(height: 16 * scale),
+        SizedBox(height: 20 * scale),
         FittedBox(
           child: Row(
             children: [
               button(
-                I.skipBack,
-                'Previous activity',
-                index == 0 ? null : () => go(index - 1),
-              ),
-              const SizedBox(width: 12),
-              button(
+                c,
                 running ? I.pause : I.play,
                 running ? 'Pause' : 'Go on',
                 toggle,
@@ -294,34 +309,38 @@ class _Courtsider extends State<Courtsider>
               ),
               const SizedBox(width: 12),
               button(
+                c,
                 next == null ? I.check : I.skipForward,
                 next == null ? 'Finish practice' : 'Next activity',
                 () => go(index + 1),
-              ),
-              const SizedBox(width: 20),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(64, 64),
-                  backgroundColor: c.colors.surfaceContainerHigh,
-                  foregroundColor: c.colors.onSurface,
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: () => more(1),
-                child: Text(
-                  c.tr('+1 min'),
-                  style: const TextStyle(fontSize: 17),
-                ),
               ),
             ],
           ),
         ),
       ],
     );
+    final told = round.activities.any(
+      (a) => a.note.isNotEmpty || a.gear.isNotEmpty,
+    );
     final now = ListView(
+      // Beside the clock it stands at the same height, in the middle.
+      shrinkWrap: wide,
       padding: EdgeInsets.zero,
       children: [
         for (final a in round.activities) activity(c, a, scale),
-        const Divider(height: 28),
+        if (told)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.only(right: 10),
+              ),
+              onPressed: () => setState(() => more = !more),
+              icon: Icon(more ? I.chevronUp : I.chevronDown, size: 18),
+              label: Text(c.tr('Notes')),
+            ),
+          ),
+        const SizedBox(height: 18),
         if (next == null)
           Text(
             c.tr('This is the last activity.'),
@@ -330,20 +349,27 @@ class _Courtsider extends State<Courtsider>
               color: c.colors.onSurfaceVariant,
             ),
           )
-        else
-          for (final (i, a) in next.activities.indexed)
+        else ...[
+          Text(
+            c.tr('Next'),
+            style: TextStyle(
+              fontSize: 15 * scale,
+              color: c.colors.onSurfaceVariant,
+            ),
+          ),
+          for (final a in next.activities)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(top: 3),
               child: Text(
-                '${i == 0 ? c.tr('Next') : ' '}: '
                 '${widget.from.name(a)}, ${c.tr('{0} min', a.minutes)}'
                 '${a.group.isEmpty ? '' : ' (${a.group})'}',
                 style: TextStyle(
-                  fontSize: 19 * scale,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 20 * scale,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
+        ],
       ],
     );
     return Shortcut(
@@ -370,24 +396,33 @@ class _Courtsider extends State<Courtsider>
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          finished
-                              ? widget.plan.name
-                              : '${widget.plan.name}  ·  ${index + 1}/${rounds.length}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                        child: finished
+                            ? const SizedBox.shrink()
+                            : quiet(
+                                c,
+                                '${index + 1} / ${rounds.length}'
+                                '  ·  ${c.tr('Ends at {0}', ends)}',
+                              ),
                       ),
                       if (!finished) ...[
-                        quiet(c, c.tr('Ends at {0}', ends)),
-                        gap,
+                        TextButton(
+                          onPressed: () => extend(1),
+                          child: Text(c.tr('+1 min')),
+                        ),
+                        choiceMenu(
+                          'More',
+                          I.ellipsis,
+                          {
+                            if (index > 0) 'Previous activity': I.skipBack,
+                            sound ? 'Sound is on' : 'Sound is off': sound
+                                ? I.volume2
+                                : I.volumeX,
+                          },
+                          (v) => v == 'Previous activity'
+                              ? go(index - 1)
+                              : setState(() => sound = !sound),
+                        ),
                       ],
-                      icon(
-                        sound ? I.volume2 : I.volumeX,
-                        sound ? 'Sound is on' : 'Sound is off',
-                        () => setState(() => sound = !sound),
-                      ),
                       icon(I.x, 'Stop', leave),
                     ],
                   ),
@@ -418,7 +453,7 @@ class _Courtsider extends State<Courtsider>
                             children: [
                               Expanded(flex: 5, child: timer),
                               const SizedBox(width: 28),
-                              Expanded(flex: 4, child: now),
+                              Expanded(flex: 4, child: Center(child: now)),
                             ],
                           )
                         : Column(

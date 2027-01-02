@@ -10,15 +10,17 @@ SPEC.md holds the brief (THE 4.2 BRIEF, at the end). Ticked means exercised in t
 
 ## Checklist of the 4.2 brief
 - [x] Installed 2.7.2 measured (table below), before any change
-- [ ] PART 1: 4.1.0
+- [x] PART 1: 4.1.0, but for the webcam below
   - [x] feature/qr-share merged, 791 tests pass, analyze clean, version 4.1.0
   - [x] Windows app built and installed with native/windows.ps1 over 2.7.2: the six plays of the user are byte for byte the same, a copy is in backups/before-3. A 2.7.2 library with footwork and movements opens too
   - [x] Tried on this PC: whistle (measured at the output of the app), screen kept on and released, full screen with F11 and Esc, printing (the PDF opens in the reader), a video from a folder with accents beside a move, opening a .playmaker file
   - [x] Found and fixed: in full screen Windows took the keyboard from the app; full HD videos had a green line below
   - [ ] Webcam: it opens and sends pictures, but the camera switch of this laptop is off, so they are black, which the app now explains. Reading a real code with it is still to be tried
-  - [ ] Fedora package from GitHub's Linux machine
-  - [ ] v4.1.0 published, README without "coming soon", tag before-4.2, branch version/4.2
-- [ ] PART 2: Practice redesigned
+  - [x] Fedora package from GitHub's Linux machine
+  - [x] v4.1.0 published, README without "coming soon", tag before-4.2, branch version/4.2
+- [x] PART 2: Practice redesigned. Seen in the Windows app at 1920x1200 and at phone width. An hour from nothing took 9 clicks and 10 s by script
+  - What fought for attention before: the library panel always open with four tabs, a coloured time bar, start times, grips, minus and plus on every row, a menu on every row, notes, gear and groups in the rows, five header buttons, four round buttons and the plan's name while it runs, and folders nobody could see
+  - [ ] Long press and drag with a finger on a real touch screen
 - [ ] PART 3: animations from real movement, one sequence first, compared with the old ones
 - [ ] PART 4: existing features feel better
 - [ ] PART 5: all examples redone, offered beside what the user has

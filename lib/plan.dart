@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dose.dart';
+import 'filing.dart';
 import 'footwork.dart';
 import 'handling.dart';
 import 'model.dart';
@@ -103,11 +104,17 @@ class Plan extends Item {
 
   /// A pattern to start new practices from.
   bool template;
+
+  /// The day it is for, without a time, and the name of the team.
+  DateTime? day;
+  String team;
   Plan(
     super.name, {
     this.note = '',
     List<Activity>? activities,
     this.template = false,
+    this.day,
+    this.team = '',
   }) : activities = activities ?? [];
 
   List<Round> get rounds {
@@ -147,6 +154,7 @@ class Plan extends Item {
   @override
   Iterable<String> get notes => [
     note,
+    team,
     for (final a in activities) ...[a.name, a.note, a.gear, a.group],
   ].where((t) => t.isNotEmpty);
 
@@ -157,6 +165,11 @@ class Plan extends Item {
     'name': name,
     if (note.isNotEmpty) 'note': note,
     if (template) 'template': true,
+    if (day case final d?)
+      'day':
+          '${'${d.year}'.padLeft(4, '0')}-${'${d.month}'.padLeft(2, '0')}-'
+          '${'${d.day}'.padLeft(2, '0')}',
+    if (team.isNotEmpty) 'team': team,
     ...filing,
     'activities': [for (final a in activities) a.toJson()],
   };
@@ -175,6 +188,13 @@ class Plan extends Item {
           note: j['note'] as String? ?? '',
           activities: [for (final a in list) Activity.parse(a)],
           template: j['template'] == true,
+          // A day from elsewhere that makes no sense is left out.
+          day: switch (j['day']) {
+            final String d when RegExp(r'^\d{4}-\d\d-\d\d$').hasMatch(d) =>
+              DateTime.tryParse(d),
+            _ => null,
+          },
+          team: Filed.clean(j['team']),
         )
         ..id = j['id']
         ..readFiling(j)
