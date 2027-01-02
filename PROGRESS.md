@@ -5,15 +5,17 @@ SPEC.md holds the brief (THE 4.2 BRIEF, at the end). Ticked means exercised in t
 - main: 4.1.0 for Windows. Then tag before-4.2, and everything else on branch version/4.2
 - The user allowed merging feature/qr-share into main, and version/4.2 into main only if every point of PART 8 is true
 - Safe points, never change them: tag before-3.0 and branch stable/2.x (2.7.2), tag before-4.2
-- Tests and hand checks use a data folder of their own, never the user's plays: PLAYMAKER_LIBRARY=<folder> on Windows, XDG_DATA_HOME on Linux. The user's library of 2 January is copied in C:\playmaker-build\library-backups
+- Tests and hand checks use a data folder of their own, never the user's plays: PLAYMAKER_DATA=<folder> on Windows, XDG_DATA_HOME on Linux. The user's library of 2 January is copied in C:\playmaker-build\library-backups
 - Measuring tools of this PC are in C:\playmaker-build\bench\tools (bench.py, measure.py, win.py)
 
 ## Checklist of the 4.2 brief
 - [x] Installed 2.7.2 measured (table below), before any change
 - [ ] PART 1: 4.1.0
   - [x] feature/qr-share merged, 791 tests pass, analyze clean, version 4.1.0
-  - [ ] Windows app built and installed; the older version updated without losing plays
-  - [ ] Tried on this PC: webcam scanning, sounds, screen on, full screen, printing, video beside a move, file opening
+  - [x] Windows app built and installed with native/windows.ps1 over 2.7.2: the six plays of the user are byte for byte the same, a copy is in backups/before-3. A 2.7.2 library with footwork and movements opens too
+  - [x] Tried on this PC: whistle (measured at the output of the app), screen kept on and released, full screen with F11 and Esc, printing (the PDF opens in the reader), a video from a folder with accents beside a move, opening a .playmaker file
+  - [x] Found and fixed: in full screen Windows took the keyboard from the app; full HD videos had a green line below
+  - [ ] Webcam: it opens and sends pictures, but the camera switch of this laptop is off, so they are black, which the app now explains. Reading a real code with it is still to be tried
   - [ ] Fedora package from GitHub's Linux machine
   - [ ] v4.1.0 published, README without "coming soon", tag before-4.2, branch version/4.2
 - [ ] PART 2: Practice redesigned

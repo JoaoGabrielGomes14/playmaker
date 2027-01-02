@@ -62,9 +62,9 @@ class Library {
     Floors.all.directory = Directory('${directory.path}/floors');
   }
   static Future<Library> open() async {
-    // PLAYMAKER_LIBRARY=<folder> tries the installed app on data of its own,
+    // PLAYMAKER_DATA=<folder> tries the installed app on data of its own,
     // away from the coach's plays. Nobody else sets it.
-    final own = handheld ? null : Platform.environment['PLAYMAKER_LIBRARY'];
+    final own = handheld ? null : Platform.environment['PLAYMAKER_DATA'];
     final folder = own == null || own.isEmpty
         ? await getApplicationSupportDirectory()
         : Directory(own);

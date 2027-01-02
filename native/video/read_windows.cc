@@ -29,6 +29,8 @@ struct Clip {
   IWICImagingFactory* images = nullptr;
   double from = 0, seconds = 0, length = 0, last = -1;
   int side = 0, w = 0, h = 0, stride = 0, turn = 0;
+  // All the rows in memory, and where the picture begins in them.
+  int rows = 0, left = 0, top = 0;
   std::vector<uint8_t> pixels, picture;
 };
 
@@ -54,6 +56,21 @@ HRESULT measure(Clip* c) {
     UINT32 stride = 0;
     c->stride = SUCCEEDED(t->GetUINT32(MF_MT_DEFAULT_STRIDE, &stride)) ? int(INT32(stride))
                                                                        : int(w) * 4;
+    c->rows = int(h);
+    c->left = c->top = 0;
+    // Full HD is stored in 1088 rows. The last eight are not part of the
+    // picture, and would be a green line below it.
+    MFVideoArea area = {};
+    if (SUCCEEDED(t->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<UINT8*>(&area),
+                             sizeof area, nullptr)) &&
+        area.Area.cx > 0 && area.Area.cy > 0 && area.OffsetX.value >= 0 &&
+        area.OffsetY.value >= 0 && area.OffsetX.value + area.Area.cx <= LONG(w) &&
+        area.OffsetY.value + area.Area.cy <= LONG(h)) {
+      c->left = area.OffsetX.value;
+      c->top = area.OffsetY.value;
+      c->w = int(area.Area.cx);
+      c->h = int(area.Area.cy);
+    }
   }
   drop(t);
   return hr;
@@ -233,11 +250,12 @@ int playmaker_read_next(void* clip, const uint8_t** jpeg, int* size, double* tim
     hr = sample->ConvertToContiguousBuffer(&buffer);
     if (SUCCEEDED(hr)) hr = buffer->Lock(&data, nullptr, &length);
     if (SUCCEEDED(hr)) {
-      if (length < DWORD(abs(c->stride)) * DWORD(c->h)) {
+      if (length < DWORD(abs(c->stride)) * DWORD(c->rows)) {
         hr = E_UNEXPECTED;
       } else {
         // A negative stride begins with the last line.
-        const uint8_t* first = c->stride < 0 ? data + size_t(-c->stride) * (c->h - 1) : data;
+        const uint8_t* first = c->stride < 0 ? data + size_t(-c->stride) * (c->rows - 1) : data;
+        first += ptrdiff_t(c->top) * c->stride + ptrdiff_t(c->left) * 4;
         shape(c, first, c->stride, w, h);
       }
       buffer->Unlock();

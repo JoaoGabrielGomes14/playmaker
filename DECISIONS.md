@@ -170,3 +170,9 @@
 - Shipped plays that were never changed are not sent. Coaching plays count as the coach's own once imported.
 - Update puts the older item in the trash for 30 days. Folder, tags and star stay as they are on the receiving device.
 - iPhone and iPad show codes and say that scanning is not ready.
+
+## 4.1.0 on a real Windows PC
+- The frame of the window hands the keyboard to the Flutter view whenever it gets it (WM_SETFOCUS in win32_window.cpp). After a change to full screen it kept it, and Esc, space and the arrows did nothing.
+- Videos are cut to their display area (MF_MT_MINIMUM_DISPLAY_APERTURE). H.264 stores 1080 rows as 1088.
+- PLAYMAKER_DATA gives the installed app a library of its own, because Windows finds the normal one through the system and not the environment.
+- The Fedora package is built in a fedora:44 container on GitHub (.github/workflows/fedora.yml), installed there and started under Xvfb.

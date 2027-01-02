@@ -44,6 +44,9 @@ install -Dm644 "%{project}/native/org.playmaker.xml" %{buildroot}%{_datadir}/mim
 %{_datadir}/mime/packages/org.playmaker.xml
 %endif
 %changelog
+* Sat Jan 02 2027 Playmaker <playmaker@localhost> - 4.1.0-1
+- Out of beta: practices, teams, options, automatic defense, presenting, printing, player mode and sharing by QR code
+
 * Wed Dec 30 2026 Playmaker <playmaker@localhost> - 2.7.2-1
 - Transition speed and Caption beside the slide count
 
