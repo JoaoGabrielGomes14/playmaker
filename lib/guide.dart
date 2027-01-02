@@ -406,6 +406,10 @@ const _help = <(String, List<(String, String)>)>[
     'Share and keep',
     [
       (
+        'Copy to another device',
+        '“[Share with QR code]” shows a code, and “[Scan QR code]” on the other device copies what is in it. It goes from screen to camera, without internet. More than one or two plays take several codes that change by themselves. Practices and teams are not in it, and floor photos only if you choose so.',
+      ),
+      (
         'Move to your phone',
         'Share, then Share play. Send yourself the file and tap it on the phone.',
       ),

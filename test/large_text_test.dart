@@ -9,8 +9,10 @@ import 'package:playmaker/main.dart';
 import 'package:playmaker/plan.dart';
 import 'package:playmaker/quiz.dart';
 import 'package:playmaker/roster.dart';
+import 'package:playmaker/scanner.dart';
 import 'package:playmaker/skills.dart';
 import 'package:playmaker/storage.dart';
+import 'fake_camera.dart';
 import 'fonts.dart';
 
 /// Every page with the letters of the system at up to twice their size, which
@@ -52,6 +54,15 @@ void main() {
     'Quiz': (l) =>
         QuizPage(l, 'Quiz', [for (final p in l.plays) ...questions(p)]),
     'Help': (l) => HelpPage(() async {}),
+    'QR': (l) => HandoffPage(mine(l)),
+    'QR choice': (l) => ChoosePage(l, l.plays),
+    'QR code': (l) => CodePage(l, l.plays),
+    'Scan': (l) => scanPage(l, FakeCamera()),
+    'Scan without a camera': (l) =>
+        scanPage(l, FakeCamera(trouble: Hitch.missing)),
+    'Scan refused': (l) => scanPage(l, FakeCamera(trouble: Hitch.refused)),
+    'Scan barred': (l) => scanPage(l, FakeCamera(trouble: Hitch.barred)),
+    'Arrived': (l) => scanPage(l, FakeCamera(codes: clashing(l))),
   };
 
   Future<List<String>> visit(

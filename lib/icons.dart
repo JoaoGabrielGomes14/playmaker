@@ -75,6 +75,7 @@ abstract final class I {
   static const play = IconData(0xe13c, fontFamily: 'Icons');
   static const plus = IconData(0xe13d, fontFamily: 'Icons');
   static const printer = IconData(0xe141, fontFamily: 'Icons');
+  static const qrCode = IconData(0xe1df, fontFamily: 'Icons');
   static const rectangleHorizontal = IconData(0xe376, fontFamily: 'Icons');
   static const rectangleVertical = IconData(0xe377, fontFamily: 'Icons');
   static const redo2 = IconData(0xe2a0, fontFamily: 'Icons');
@@ -85,6 +86,7 @@ abstract final class I {
   static const route = IconData(0xe53e, fontFamily: 'Icons');
   static const save = IconData(0xe14d, fontFamily: 'Icons');
   static const scan = IconData(0xe257, fontFamily: 'Icons');
+  static const scanQrCode = IconData(0xe5f6, fontFamily: 'Icons');
   static const search = IconData(0xe151, fontFamily: 'Icons');
   static const settings = IconData(0xe154, fontFamily: 'Icons');
   static const share2 = IconData(0xe156, fontFamily: 'Icons');
@@ -98,6 +100,7 @@ abstract final class I {
   static const star = IconData(0xe176, fontFamily: 'Icons');
   static const stickyNote = IconData(0xe303, fontFamily: 'Icons');
   static const sun = IconData(0xe178, fontFamily: 'Icons');
+  static const switchCamera = IconData(0xe17c, fontFamily: 'Icons');
   static const tag = IconData(0xe17f, fontFamily: 'Icons');
   static const timer = IconData(0xe1e0, fontFamily: 'Icons');
   static const trash2 = IconData(0xe18e, fontFamily: 'Icons');

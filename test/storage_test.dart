@@ -29,6 +29,17 @@ Future<Uint8List> sample(int w, int h) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final seed = File('assets/plays.json').readAsStringSync();
+  test('nothing is left of the clubs of the 4.0 beta', () {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Library(dir).read(seed);
+    final before = dir.listSync().length;
+    File('${dir.path}/club').writeAsStringSync('{"me":"Ana"}');
+    File('${dir.path}/packs/a.pack').createSync(recursive: true);
+    final lib = Library(dir)..read(seed);
+    expect(dir.listSync().length, before);
+    expect(lib.plays, hasLength(6));
+  });
   test(
     'technique choices survive disk, bundle and import, old plays use defaults',
     () {

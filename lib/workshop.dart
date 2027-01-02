@@ -1889,6 +1889,12 @@ class _Workshop extends State<Workshop>
     final answer =
         await _ask(context, context.tr('Share “{0}”', routine.name), const [
           (
+            'qr',
+            I.qrCode,
+            'Share with QR code',
+            'The other device scans it. It needs no internet',
+          ),
+          (
             'file',
             I.fileInput,
             'Share movement',
@@ -1902,6 +1908,10 @@ class _Workshop extends State<Workshop>
           ),
         ]);
     if (!mounted || answer == null) return;
+    if (answer == 'qr') {
+      if (!widget.own) return say(_everywhere);
+      return showCode(context, widget.library, [routine]);
+    }
     if (answer == 'file') {
       try {
         final path = await widget.library.exportText(

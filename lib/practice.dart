@@ -631,6 +631,12 @@ class _Practice extends State<Practice>
     final answer =
         await _ask(context, context.tr('Share “{0}”', move.name), const [
           (
+            'qr',
+            I.qrCode,
+            'Share with QR code',
+            'The other device scans it. It needs no internet',
+          ),
+          (
             'move',
             I.fileInput,
             'Share move',
@@ -644,6 +650,11 @@ class _Practice extends State<Practice>
           ),
         ]);
     if (!mounted || answer == null) return;
+    if (answer == 'qr') {
+      // The other device has the ready-made ones.
+      if (!widget.editable) return context.message(_everywhere);
+      return showCode(context, widget.library, [move]);
+    }
     if (answer == 'mp4') {
       if (!ready) {
         context.message('The 3D view is not ready.');

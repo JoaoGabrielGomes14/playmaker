@@ -9,13 +9,14 @@ class Locker extends StatefulWidget {
   /// The search field and the menu of the page around it.
   final Widget field;
   final Widget menu;
-  final Future<void> Function() open;
+  final Future<void> Function() open, scan;
   const Locker(
     this.library, {
     required this.query,
     required this.field,
     required this.menu,
     required this.open,
+    required this.scan,
     super.key,
   });
   @override

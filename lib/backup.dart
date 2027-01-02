@@ -103,6 +103,9 @@ class Backup {
     });
   }
 
+  /// Some files of a library that came another way, with when each was edited.
+  Backup.of(this._files, this._pictures) : made = DateTime.now(), app = version;
+
   factory Backup.parse(Object? data) {
     if (data is! Map || data['backup'] != 1 || data['files'] is! Map)
       throw const FormatException('Unknown backup');
@@ -150,14 +153,16 @@ class Restoring {
     return jsonEncode(j);
   }
 
-  Restoring(this.library, this.backup) {
+  /// A [careful] one also asks before it replaces an untouched example.
+  Restoring(this.library, this.backup, {bool careful = false}) {
     void compare(Scrap kind, Object saved, Object? here, [int? time]) {
       final edited = time == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(time);
       if (here != null && _content(here) == _content(saved)) {
         same++;
-      } else if (here == null || here is Play && here.changed == 0) {
+      } else if (here == null ||
+          !careful && here is Play && here.changed == 0) {
         // A sample nobody touched is not the coach's work.
         added.add(Kept(kind, saved, here: here, edited: edited));
       } else {

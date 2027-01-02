@@ -24,6 +24,9 @@ class Floors extends ChangeNotifier {
   // The floors that come with the app, and their boards.
   static const boards = {wood: 'assets/wood.jpg', fiba: 'assets/maple.jpg'};
   static final valid = RegExp(r'^[a-zA-Z0-9_-]{1,64}$');
+
+  /// Whether every device has it: none, or one that comes with the app.
+  static bool stock(String name) => name.isEmpty || boards.containsKey(name);
   Directory? directory;
   final _ready = <String, Ground>{}, _waiting = <String, Future<Ground?>>{};
 

@@ -8,7 +8,8 @@ The user's briefs follow below, word for word, in the order they came. Where two
 - The separation rules of the parallel branches (work only on this branch, keep Footwork apart, leave plays as they are) ended with the last brief, which unified them. "Never force push", private signing material and never touching Alcove still hold.
 - The Windows installer is one file, Playmaker-Setup.exe, made by double-clicking Build-Windows.cmd on a Windows PC. It needs no administrator password, terminal, internet or other installation, adds Desktop and Start menu icons, opens .playmaker and .footwork files, keeps saved work on update and asks before deleting it on uninstall. It is never put in git. The GitHub workflow is tried for each beta; Build-Windows.cmd is the fallback.
 - main is the last version the user approved. Nothing is merged into it until they write "approve" and the version number. Every version and feature has its own branch, betas are pre-releases of a separate app, Playmaker Beta, and no branch is deleted without asking (THE CLUB BRIEF, 31 December 2026). On 1 January 2027 the user approved everything up to 4.0 in one go: a commit BACKUP on main, then the merge with all its commits, and out of beta.
-- The club part (27. Club packs, 29. Shared club library) was removed at the user's wish on 1 January 2027. Teams and player mode stay. A folder holds plays, footwork and ball handling, with a clear button to add them.
+- The clubs feature (27. Club packs, 29. Shared club library) was removed at the user's wish on 1 January 2027, because it was strange and did not work. Never build it again in any form: no club screens, shared folders, packs or online version. Teams and player mode stay. A folder holds plays, footwork and ball handling, with a clear button to add them.
+- Sharing by QR code (THE QR BRIEF, 1 January 2027) goes from screen to camera only. It never uses a network and adds no permission but the camera, asked for when Scan is pressed.
 - The GitHub repository is public by the user's choice (30 December 2026, confirmed again for 2.7.0 although the finish brief asked to check it was private), so signing material and secrets must never enter it.
 - The energy wall on screens and on-screen captions are options, off by default; nothing else about default behaviour changes. The better animations are the new default. Speed work must not change the picture (30 December 2026).
 - Speed is measured in the installed release on the real GPU and never bought with lower quality; Cinema matches the screen's refresh rate on a capable PC. A large README explains the architecture with diagrams and pictures (30 December 2026).
@@ -876,3 +877,47 @@ WHEN A VERSION IS READY
 - Remind me that you are waiting for "approve" for that version, then continue with the next one.
 
 Quality matters more than speed. No half-finished parts, fake buttons or placeholders. If something cannot be done well, tell me honestly why and propose what to do instead.
+
+THE QR BRIEF (1 January 2027)
+
+Add sharing by QR code to Playmaker. One person shows a code, the other scans it with the camera, and everything is copied. It must work with no internet, Wi-Fi, Bluetooth, hotspot, server, account or pairing. All the data travels through the screen and the camera.
+
+BEFORE STARTING
+- Check git status, the current branch and PROGRESS.md, and follow the branch rules in SPEC.md. Commit any loose work on its own branch and never discard it.
+- Work on a new branch called feature/qr-share, created from the version branch we are using now, or from main if there is none. Never force push, and do not merge into main until I approve it.
+- I asked for the clubs feature to be removed, because it was strange and did not work. Confirm that no club screens, buttons, network code, permissions, texts or stored data are left, without touching anything else. Update SPEC.md so it is not built again.
+
+1. SHARING
+Put an obvious "Share with QR code" button in the library and in the Share menu. It opens one simple screen with:
+- Quick options, one tap each: Everything, All plays, All Footwork, All Ball Handling. Show how many items each has.
+- "Choose what to share": one list with the three sections, pictures, search, select all, and folders if the app has them. The user ticks any mix of items.
+- From inside a play, footwork move or ball movement, the button goes straight to the code for that item.
+Then show the code large, with the brightness raised and the screen kept on. Show what is being shared and a short instruction: "Open Playmaker on the other device and press Scan".
+
+2. SCANNING
+- Put an obvious "Scan QR code" button in the library. It opens the camera immediately, with a clear progress ring and percentage.
+- When it finishes, show what arrived, for example "12 plays, 4 footwork, 3 ball handling", with one large "Add all" button. Details are available but not required.
+- For items the person already has, ask once for all of them: Update or Keep both. Never silently overwrite or delete anything.
+- Everything arrives complete: slides, notes, captions, settings and options. Ready-made content that is already in the app is not sent again.
+
+3. HOW IT TRANSFERS
+- Compress the data well. A single play is only 1 to 2 KB compressed, so use one normal QR code whenever it scans reliably.
+- For more data, show a sequence of changing codes. Use a proven method, such as fountain codes, so the scanner can start at any moment, and missed or repeated frames do not matter. The sender repeats until the user closes it.
+- Find the best size, error correction and speed by measuring, not guessing. Prefer reliable scanning on an ordinary phone over a theoretical maximum speed. Show an honest time estimate.
+- Custom floor photos and chosen thumbnails are much larger. Leave them out by default, say so clearly, and use the normal look on the other side. Offer to include them only with the estimated time, and suggest normal file sharing if it would take too long.
+- Include a version and an integrity check. Add items only when everything has arrived correctly. Damaged, unrelated or newer-format codes show a clear message and change nothing.
+
+4. DEVICES
+- Android can show and scan. Fedora and Windows can show codes, and scan with a webcam if there is one. Without a webcam, explain it simply and suggest sharing a file instead.
+- Ask for the camera only when Scan is pressed. Handle refusal kindly. Never save or send camera images.
+- Use native, offline libraries whose licenses allow redistribution. Do not add internet permission for this feature.
+- Keep the existing file sharing and MP4 export exactly as they are.
+
+5. TEST IT PROPERLY
+- Automated tests: every type of content, one item, 10, 100 and 500 items, accents, missing, repeated and out of order frames, damaged codes, duplicates and older data. What arrives must be identical to what was sent.
+- Test the real images too: generate the codes, blur, tilt, resize and darken them, and confirm that the scanner reads them. Use a virtual camera or webcam where possible.
+- Check light and dark themes, small phones, large screens and all languages.
+- An emulator cannot prove that a real phone camera works well. Say so clearly, and give me a short list of tests to do with two real devices: one play, ten plays, everything, a dark room, and phone to PC.
+
+FINISH
+Use it as someone who has never seen it. Sharing everything must take no more than three taps, and receiving it no more than three. Simplify anything that takes longer. Run all the tests, update PROGRESS.md, commit and push the branch, and build a beta for Android and Fedora. Then show me screenshots, the measured time for one play, ten plays and everything, and tell me honestly what could not be tested. Wait for my approval before merging into main.

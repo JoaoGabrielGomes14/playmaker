@@ -161,3 +161,12 @@
 - native/ios.sh builds without a signature. native/ios_simulator.sh runs tool/ios_check.dart on an iPhone and an iPad simulator and photographs the pages; .github/workflows/ios.yml does that on GitHub's Macs, free for a public repository.
 - Not known without a real device: speed and heat in 3D, the sound of the whistle, printing, the folders of sync apps, opening the file chooser.
 - What Apple asks for (December 2026): a Mac with Xcode. With a free Apple ID an app runs only on own devices and stops after 7 days. For others the Apple Developer Program, 99 USD a year: TestFlight (up to 10,000 testers, a build lasts 90 days, the first is reviewed) and the App Store after review. The fee is only waived for organisations, not for a person. Accounts, payment and the terms are the user's to decide.
+
+## Sharing by QR code (4.1)
+- qrcodegen (MIT) makes the codes and zxing-cpp (Apache 2.0) reads them, both inside native/scan, so nothing comes from Google services and nothing needs a network.
+- One code up to version 25 L (about 1.2 KB). More is a sequence of version 20 L, 12 a second: larger ones failed through a soft, far or dark camera, more correction did not help, and faster ones fell behind a slow camera. tool/codes.dart measures it.
+- The sequence is a random linear fountain code: first the blocks, then mixtures of them, so any codes will do. Every code has a CRC-32 and the whole a SHA-256. The format and its dictionary are frozen; a change needs a new Beam.format.
+- Floor photos, chosen thumbnails and names of players stay out unless ticked. Practices, teams and formations are not part of it; a backup holds them.
+- Shipped plays that were never changed are not sent. Coaching plays count as the coach's own once imported.
+- Update puts the older item in the trash for 30 days. Folder, tags and star stay as they are on the receiving device.
+- iPhone and iPad show codes and say that scanning is not ready.

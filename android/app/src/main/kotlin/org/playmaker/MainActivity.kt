@@ -1,7 +1,9 @@
 package org.playmaker
 
+import android.Manifest
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
@@ -31,6 +33,11 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var film: Film? = null
     private var clip: Clip? = null
+    private var camera: MethodChannel? = null
+    private var scanner: Scanner? = null
+    private var asking: MethodChannel.Result? = null
+
+    private companion object { const val CAMERA = 7 }
 
     /** Plays 16 bit mono sound at 44.1 kHz through the media volume. */
     private fun sound(data: ByteArray) {
@@ -86,11 +93,43 @@ class MainActivity : FlutterActivity() {
                         if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
                         result.success(null)
                     }
+                    "bright" -> {
+                        // Only this window, and only while a code is shown.
+                        window.attributes = window.attributes.apply {
+                            screenBrightness = if (call.arguments == true) 1f else -1f
+                        }
+                        result.success(null)
+                    }
                     "browse" -> try {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("browse", e.message, null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        camera = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "playmaker/camera").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        scan()
+                        result.success("open")
+                    } else {
+                        asking?.success("refused")
+                        asking = result
+                        requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA)
+                    }
+                    "stop" -> { scanner?.close(); scanner = null; result.success(null) }
+                    "settings" -> {
+                        runCatching {
+                            startActivity(Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", packageName, null),
+                            ))
+                        }
+                        result.success(null)
                     }
                     else -> result.notImplemented()
                 }
@@ -137,7 +176,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun scan() {
+        scanner?.close()
+        scanner = null
+        try {
+            var own: Scanner? = null
+            own = Scanner(this) { what, data ->
+                // What an older one still had to say does not matter.
+                main.post { if (scanner === own) camera?.invokeMethod(what, data) }
+            }
+            scanner = own
+            own.start()
+        } catch (_: Throwable) {
+            main.post { camera?.invokeMethod("failed", "busy") }
+        }
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(request, permissions, results)
+        if (request != CAMERA) return
+        val answer = asking ?: return
+        asking = null
+        when {
+            results.firstOrNull() == PackageManager.PERMISSION_GRANTED -> { scan(); answer.success("open") }
+            // Android no longer asks once it was refused twice.
+            results.isNotEmpty() && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) -> answer.success("barred")
+            else -> answer.success("refused")
+        }
+    }
+
     override fun onDestroy() {
+        scanner?.close()
+        scanner = null
         studio.execute { film?.close(false); film = null; clip?.close(); clip = null }
         studio.shutdown()
         super.onDestroy()

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'dart:ui' show FramePhase, FrameTiming;
 import 'dart:convert';
 import 'dart:io';
@@ -6,8 +7,10 @@ import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'beam.dart';
 import 'bench.dart';
 import 'icons.dart';
 import 'language.dart';
@@ -34,6 +37,7 @@ import 'filing.dart';
 import 'floors.dart';
 import 'formations.dart';
 import 'paper.dart';
+import 'parcel.dart';
 import 'quiz.dart';
 import 'names.dart';
 import 'plan.dart';
@@ -43,6 +47,7 @@ import 'roster.dart';
 import 'storage.dart';
 import 'backup.dart';
 import 'footage.dart';
+import 'scanner.dart';
 import 'screening.dart';
 import 'trash.dart';
 import 'updates.dart';
@@ -75,6 +80,7 @@ part 'courtsider.dart';
 part 'discarded.dart';
 part 'drilling.dart';
 part 'guide.dart';
+part 'handoff.dart';
 part 'safety.dart';
 part 'trouble.dart';
 part 'workshop.dart';
@@ -86,12 +92,14 @@ Future<void> main(List<String> args) async {
   await begin(args);
 }
 
-/// The fonts and icons, beside the packages that Flutter lists by itself.
+/// The fonts, icons and QR codes, beside the packages that Flutter lists by itself.
 Stream<LicenseEntry> licences() async* {
   for (final (name, file) in const [
     ('Figtree', 'figtree'),
     ('Bricolage Grotesque', 'bricolagegrotesque'),
     ('Lucide', 'icons'),
+    ('ZXing-C++', 'zxing'),
+    ('QR Code generator library', 'qrcodegen'),
   ]) {
     yield LicenseEntryWithLineBreaks([
       name,
@@ -1451,6 +1459,60 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     return begin();
   }
 
+  Future<void> handOver() async {
+    focus.unfocus();
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => HandoffPage(lib)),
+    );
+  }
+
+  /// Scans, and shows what was added where it is kept now.
+  Future<void> scan() async {
+    focus.unfocus();
+    final got = await Navigator.push<Parcel>(
+      context,
+      MaterialPageRoute(builder: (_) => ScanPage(lib, import)),
+    );
+    if (got == null || !mounted) return;
+    if (!lib.player) {
+      enter(
+        got.plays.isNotEmpty
+            ? 'All plays'
+            : got.moves.isNotEmpty
+            ? 'Footwork'
+            : 'Ball Handling',
+      );
+    }
+    context.message(
+      got.length == 1
+          ? context.tr('“{0}” was added.', got.all.single.name)
+          : context.tr('Added: {0}', got.length),
+    );
+  }
+
+  /// The two ways of a QR code, where there is no sidebar.
+  Widget qr() {
+    Widget one(IconData glyph, String name, VoidCallback tap) => Expanded(
+      child: FilledButton.tonalIcon(
+        onPressed: tap,
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(0, 42)),
+          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+        ),
+        icon: Icon(glyph, size: 18),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.tr(name))),
+      ),
+    );
+    return Row(
+      children: [
+        one(I.qrCode, 'Share with QR code', handOver),
+        gap,
+        one(I.scanQrCode, 'Scan QR code', scan),
+      ],
+    );
+  }
+
   Future<void> courtside() async {
     await Navigator.push(
       context,
@@ -2095,6 +2157,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     tap: () => enter('Teams'),
                   ),
                   const Divider(height: 15, indent: 10, endIndent: 10),
+                  entry(I.qrCode, 'Share with QR code', tap: handOver),
+                  entry(I.scanQrCode, 'Scan QR code', tap: scan),
+                  const Divider(height: 15, indent: 10, endIndent: 10),
                   entry(
                     I.trash2,
                     'Trash',
@@ -2268,6 +2333,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         field: field,
         menu: few(),
         open: import,
+        scan: scan,
         key: ValueKey(lib.changes.value),
       );
     }
@@ -2359,6 +2425,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ),
             ),
           );
+    final low = MediaQuery.sizeOf(c).height < 480;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): unpick,
@@ -2427,6 +2494,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                   icon(I.clipboardEdit, 'Courtside', courtside),
                                 settings(),
                               ],
+                              // A phone on its side has no height to spare.
+                              if (!rail && !phone && low) ...[
+                                icon(I.qrCode, 'Share with QR code', handOver),
+                                icon(I.scanQrCode, 'Scan QR code', scan),
+                              ],
                               if (!phone) ...[gap, load],
                               gap,
                               // Long words in large letters give way.
@@ -2453,6 +2525,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                                 load,
                               ],
                             ),
+                          ],
+                          if (!rail &&
+                              (phone || !low) &&
+                              picked == null &&
+                              !planning &&
+                              !rostering &&
+                              !binned &&
+                              !coaching) ...[
+                            SizedBox(height: phone ? 8 : 12),
+                            qr(),
                           ],
                           SizedBox(height: phone ? 8 : 20),
                           if (phone)
